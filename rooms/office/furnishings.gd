@@ -118,8 +118,11 @@ func _pendant() -> void:
 		if finish == "curtain":
 			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
 			local.emission_texture = local.albedo_texture
+			# The turned shade has no UVs.
+			local.uv1_triplanar = true
+			local.uv1_scale = Vector3.ONE * 5.0
 		local.emission = Color(1, 0.7, 0.3)
-		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.6
+		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
 		local.emission_enabled = ceiling.visible
 		mesh.set_surface_override_material(i, local)
 		ceiling.visibility_changed.connect(func() -> void:

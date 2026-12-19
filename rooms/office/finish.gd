@@ -21,7 +21,7 @@ const PLAIN := {
 	"rubber": [Color("1b1a19"), 0.8, 0.0, 0.2, 0.3],
 	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
 	"cable_beige": [Color("b5aa90"), 0.5, 0.0, 0.3, 0.4],
-	"metal": [Color("b9b6af"), 0.3, 1.0, 0.3, 0.1, 0.1, 90.0],
+	"metal": [Color("c4c1ba"), 0.26, 1.0, 0.2, 0.05, 0.0, 90.0],
 	"ink": [Color("1c1b1a"), 0.6, 0.0, 0.0, 0.0],
 	"ink_grey": [Color("56524a"), 0.6, 0.0, 0.0, 0.0],
 	"sticker": [Color("1d3f78"), 0.3, 0.0, 0.2, 0.0],
@@ -31,7 +31,7 @@ const PLAIN := {
 	"glaze": [Color("e6dfcf"), 0.12, 0.0, 0.1, 0.0, 0.05],
 	"glaze_band": [Color("2f4a6b"), 0.14, 0.0, 0.1, 0.0, 0.05],
 	"tea": [Color("5a3216"), 0.06, 0.0, 0.0, 0.0, 0.0],
-	"gloss": [Color("dedad0"), 0.3, 0.0, 0.3, 0.35, 0.12, 12.0],
+	"gloss": [Color("e2ded3"), 0.24, 0.0, 0.1, 0.15, 0.05, 26.0],
 	"ceiling": [Color("d9d5ca"), 0.92, 0.0, 0.08, 0.0, 0.6, 12.0],
 	"gloss_dark": [Color("9c978c"), 0.6, 0.0, 0.2, 0.0],
 	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
@@ -58,11 +58,12 @@ const GLOWING := {
 ## to map from world space.
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
-	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
+	"carpet": ["carpet", Color(1.12, 1.14, 1.22), 1.6, 0.8, true],
 	# The picture covers 1.83 m, with the grain upright.
 	"desk_wood": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
+	"chair_cloth": ["chair_weave", Color(0.5, 0.62, 0.95), 4.0, 1.0, false],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
 ## Ground outside, drawn by ground.gdshader: texture set, tint, repeats per metre, normal strength,
@@ -196,6 +197,12 @@ static func photo(id: String) -> Material:
 	surface.uv1_triplanar = row[4]
 	surface.uv1_world_triplanar = row[4]
 	surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if id == "chair_cloth":
+		# The chair moves, so its cloth is mapped from the model instead of the room.
+		surface.uv1_triplanar = true
+		surface.rim_enabled = true
+		surface.rim = 0.25
+		surface.rim_tint = 0.8
 	if id == "curtain":
 		surface.cull_mode = BaseMaterial3D.CULL_DISABLED
 		surface.backlight_enabled = true

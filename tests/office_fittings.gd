@@ -133,6 +133,25 @@ func _garden() -> void:
 			_check(ground.get_shader_parameter(map) is Texture2D, "%s lacks its %s" % [id, map])
 
 
+## Flex must show its outside, stay in one piece round a corner and clear the skirting.
+func _leads() -> void:
+	var bend := PackedVector3Array([Vector3.ZERO, Vector3(0, 0, 0.2), Vector3(0.2, 0, 0.2)])
+	var arrays := OfficeLead.tube(bend).surface_get_arrays(0)
+	var at: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var order: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var inside_out := 0
+	for i in range(0, order.size(), 3):
+		var face := Plane(at[order[i]], at[order[i + 1]], at[order[i + 2]]).normal
+		inside_out += int(face.dot(arrays[Mesh.ARRAY_NORMAL][order[i]]) <= 0.0)
+	_check(inside_out == 0, "%d faces of a lead point inwards" % inside_out)
+	for device: String in room.get_node("Electrics").leads:
+		var lead: MeshInstance3D = room.get_node("Electrics").leads[device]
+		for point: Vector3 in lead.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			if point.y < 0.09 and point.x < -1.485:
+				_check(false, "The %s lead runs inside the skirting at %s" % [device, point])
+				break
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -159,6 +178,7 @@ func _run() -> void:
 	_bounce()
 	_plastics()
 	_garden()
+	_leads()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

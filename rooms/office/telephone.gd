@@ -79,7 +79,7 @@ func _ready() -> void:
 	timer.one_shot = true
 	timer.timeout.connect(_timed_out)
 	popup.finished.connect(_hang_up)
-	jack.attach(Vector3(-1.487, 0.007, 0.64))
+	jack.attach(Vector3(-1.478, 0.007, 0.64))
 	jack.moved.connect(_wire)
 	_wire()
 	_refresh()
@@ -162,7 +162,8 @@ func _wire() -> void:
 	var start := to_global(Vector3(-0.05, 0.0022, -0.3))
 	var points := PackedVector3Array([
 		start, Vector3(-1.47, 0.733, start.z), Vector3(-1.488, 0.716, start.z),
-		Vector3(-1.488, 0.035, start.z), Vector3(-1.488, 0.007, start.z + 0.04)])
+		Vector3(-1.488, 0.14, start.z), Vector3(-1.479, 0.11, start.z),
+		Vector3(-1.479, 0.005, start.z + 0.04)])
 	var end := jack.to_global(Vector3.BACK * 0.014)
 	points.append_array(OfficeLead.flex(jack.guide, end, jack.length))
 	lead.mesh = OfficeLead.tube(points, 0.002)

@@ -99,7 +99,7 @@ func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 		var end := TERMINALS[device]
 		var low := at.y < 0.5
 		var guide := (
-				Vector3(-1.49, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
+				Vector3(-1.474, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
 		)
 		plug.attach(guide)
 		plug.moved.connect(_wire.bind(device))
@@ -171,8 +171,8 @@ func _wire(device: String) -> void:
 	if device == "Extension":
 		points.append(Vector3(-1.44, 0.01, 0.801))
 	elif plug.guide.y < 0.5:
-		points.append(Vector3(-1.49, 0.07, end.z))
-		points.append(Vector3(-1.49, 0.75, end.z))
+		points.append(Vector3(-1.478, 0.07, end.z))
+		points.append(Vector3(-1.494, 0.75, end.z))
 	else:
 		points.append(Vector3(-1.47, end.y, end.z))
 	points.append(end)

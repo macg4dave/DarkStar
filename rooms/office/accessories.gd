@@ -91,9 +91,10 @@ func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
 	var points := OfficeLead.flex(start, plug.guide, plug.length)
 	var end := Vector3(-1.305, 1.155, -1.565) if i == 0 else Vector3(-1.254, 0.76, -0.84)
-	points.append(Vector3(-1.484, 0.012, 0.55))
-	points.append(Vector3(-1.484, 0.012, end.z))
-	points.append(Vector3(-1.484, end.y, end.z))
+	points.append(Vector3(-1.478, 0.006, 0.55))
+	points.append(Vector3(-1.478, 0.006, end.z))
+	points.append(Vector3(-1.478, 0.13, end.z))
+	points.append(Vector3(-1.494, end.y, end.z))
 	points.append(end)
 	wire.mesh = OfficeLead.tube(points, 0.0023)
 

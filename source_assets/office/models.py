@@ -460,17 +460,17 @@ def swivel():
     lathe("Lift", [(.056, .06), (.052, .115), (.033, .125), (.032, .3)], "ink")
     lathe("Piston", [(.022, .29), (.022, .42)], "metal")
     pad("Tray", .44, .42, .042, .07, "rubber", (0, 0, .39), .014)
-    pad("Seat", .47, .46, .085, .072, "mat_cloth", (0, 0, .43), .033)
+    pad("Seat", .47, .46, .085, .072, "chair_cloth", (0, 0, .43), .033)
     tube("Spine", [(0, 0, .41), (0, .23, .39), (0, .265, .45), (0, .27, .89)], .021, "ink")
     pad("Shell", .438, .48, .034, .085, "rubber", (0, .27, .82), .014, (84, 0, 0))
-    pad("Lumbar", .43, .47, .071, .08, "mat_cloth", (0, .24, .818), .029, (84, 0, 0))
+    pad("Lumbar", .43, .47, .071, .08, "chair_cloth", (0, .24, .818), .029, (84, 0, 0))
     tube("Lever", [(0, 0, .4), (.22, -.06, .36)], .006, "metal")
     box("Grip", (.08, .034, .02), (.221, -.06, .36), "rubber", .009)
     for side in (-1,1):
         for i in range(34):
             y = -.158+i*.0095
             box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"gloss_dark",.0002)
-            box("BackStitch",(.0014,.001,.006),(.182*side,.1685-y*.105,.825+y),"gloss_dark",.0002)
+            box("BackStitch",(.0014,.001,.006),(.182*side,.1685+y*.105,.825+y),"gloss_dark",.0002)
     for obj in bpy.context.scene.objects:
         if obj.name.startswith(("Seat","Lumbar","Shell","Stitch","BackStitch","Tray","Lever","Spine","Grip")):
             obj["group"] = "Swivel"
@@ -505,6 +505,8 @@ def waste():
 def pendant():
     lathe("Shade", [(.166, 0), (.17, .004), (.101, .2), (.097, .2), (.162, .004), (.166, 0)],
           "curtain", steps=80, caps=(False, False))
+    for low, r in ((-.002, .1675), (.192, .1025)):
+        lathe("Trim", [(r, low), (r+.0035, low+.001), (r+.002, low+.01), (r-.001, low+.01)], "paper", steps=80, caps=(False, False))
     lathe("Socket", [(.016, .13), (.02, .19), (.014, .21)], "gloss")
     lathe("Bulb", [(.004, .045), (.028, .062), (.031, .087), (.014, .132)], "glaze")
     lathe("Cord", [(.003, .21), (.003, .38), (.042, .39), (.043, .4)], "gloss")
@@ -631,9 +633,13 @@ def window():
         curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
         curtain["part"] = True
     # Panel radiator with pressed flutes.
-    count = 33
-    grid = [[((i / (count * 4) - 0.5), -0.098 + flute * 0.0045 * (1 - math.cos(TAU * i / 4)), z) for i in range(count * 4 + 1)]
-            for z, flute in ((0.13, 0), (0.16, 0), (0.185, 1), (0.6, 1), (0.625, 0), (0.655, 0))]
+    count, steps = 30, 12
+    def press(i):
+        """Flat ridges with a rounded channel between them, as rolled from sheet steel."""
+        t = min(1, max(0, (abs((i % steps) / steps - 0.5) * 2 - 0.45) / 0.4))
+        return 0.009 * (1 - t * t * (3 - 2 * t))
+    grid = [[((i / (count * steps) - 0.5), -0.098 + flute * press(i), z) for i in range(count * steps + 1)]
+            for z, flute in ((0.13, 0), (0.158, 0), (0.164, 0.15), (0.172, 0.6), (0.184, 1), (0.6, 1), (0.612, 0.6), (0.62, 0.15), (0.626, 0), (0.655, 0))]
     sheet("RadiatorFace", grid, "gloss", lambda i, j: (i, j), 70)
     box("RadiatorBody", (1.0, 0.055, 0.525), (0, -0.0605, 0.3925), "gloss", 0.006, segments=3)
     for i in range(48):
@@ -641,18 +647,16 @@ def window():
     for side in (-1, 1):
         tube(f"Pipe{side}", [(side * 0.5, -0.06, 0.16), (side * 0.545, -0.06, 0.16), (side * 0.552, -0.06, 0.14), (side * 0.552, -0.06, 0.0)], 0.0075, "gloss", 12)
     lathe("Valve", [(0.012, 0), (0.017, 0.006), (0.018, 0.04), (0.015, 0.05), (0.012, 0.052)], "gloss", (0.552, -0.06, 0.13), steps=24)
+    lathe("Thermostat", [(0.013, 0.05), (0.021, 0.054), (0.021, 0.09), (0.018, 0.098), (0.004, 0.1)], "gloss", (0.552, -0.06, 0.13), steps=32)
+    for i in range(16):
+        a = TAU * i / 16
+        box("Rib", (0.003, 0.0025, 0.03), (0.552 + 0.021 * math.cos(a), -0.06 + 0.021 * math.sin(a), 0.202), "gloss", 0.0008, (0, 0, math.degrees(a) + 90))
+    lathe("Collar", [(0.0105, 0.04), (0.0115, 0.042), (0.0115, 0.05), (0.0105, 0.052)], "metal", (0.552, -0.06, 0.08), steps=24)
 
 
 def trim():
     """Skirting for the whole room. Origin at the floor centre."""
     profile = [(0, 0), (0.016, 0), (0.016, 0.09), (0.013, 0.1), (0.008, 0.106), (0.007, 0.114), (0.003, 0.119), (0, 0.12)]
-    rng = random.Random(21)
-    for i in range(26):
-        x = -1.483 if i % 2 else 1.483
-        y = rng.uniform(-1.85, 1.9)
-        z = rng.uniform(.017,.079)
-        tube("Scuff", [(x,y,z),(x,y+.012,z+.002),(x,y+rng.uniform(.023,.057),z+.002)],
-             rng.uniform(.0004,.0013), "gloss_dark", 5, False)
     runs = [((-1.5, 2), (1.5, 2)), ((1.5, 2), (1.5, -2)), ((0.41, -2), (-1.5, -2)), ((-1.5, -2), (-1.5, 2)), ((1.5, -2), (1.29, -2))]
     for index, (a, b) in enumerate(runs):
         a, b = Vector((*a, 0)), Vector((*b, 0))

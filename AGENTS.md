@@ -12,3 +12,7 @@
 - For definitions, components or persistent identity, follow [Content](docs/content.md). Query with python tools/dev.py content find TERM. Keep demo definitions in tests/content/.
 - For live debugging use the [console](docs/console.md). Search help TERM, inspect individual fields and filter logs by cursor. Batch repeatable work into bounded scenarios with assertions. Avoid continuous polling, repeated unchanged checks and routine captures.
 - For gameplay changes trace the affected implementation and tests, reproduce the issue, identify the cause, fix it narrowly, run the cheapest relevant check and integrated scenario, add regression coverage and resolve failures. Continue independent work during long runs.
+
+## Interactive objects
+
+Follow [Interaction](docs/interaction.md) in order. Search existing behaviours, reuse a prefab or asset, then configure actions and requirements. Add behaviour only for unmet needs. Register capabilities in the catalogue, validate through programmatic input and add regression tests where needed. Reuse the common interaction system.

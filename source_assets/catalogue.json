@@ -158,7 +158,8 @@
     "author": "Kenney",
     "bones": 0,
     "capabilities": [
-      "hinge"
+      "hinge",
+      "interaction_state_motion"
     ],
     "category": "architecture",
     "changes": "Unmodified GLB. Scaled in scene.",
@@ -404,7 +405,8 @@
     "author": "Kenney",
     "bones": 0,
     "capabilities": [
-      "display"
+      "display",
+      "interaction_focus"
     ],
     "category": "electronics",
     "changes": "Unmodified GLB. Scaled in scene.",

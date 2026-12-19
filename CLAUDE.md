@@ -4,3 +4,7 @@ Use the shared [prefab workflow](docs/environments.md) before [external discover
 For typed variants, see the [content workflow](docs/content.md) and inspect the template with python tools/dev.py content --demo show beta.
 Use [console commands](docs/console.md) for targeted runtime queries. Prefer bounded waits, incremental filtered diagnostics and scenario assertions.
 Follow the [gameplay testing workflow](docs/testing.md) from reproduction through targeted regression checks. Run long checks alongside independent work.
+
+## Interactive objects
+
+Follow [Interaction](docs/interaction.md) in order. Search existing behaviours, reuse a prefab or asset, then configure actions and requirements. Add behaviour only for unmet needs. Register capabilities in the catalogue, validate through programmatic input and add regression tests where needed. Reuse the common interaction system.

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="InteractionAction" format=3]
+
+[ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"operate"
+category = &"interaction"
+tags = PackedStringArray("focus")
+label = "Use"
+mode = 4
+seconds = 0.0
+when = {"on":true}
+changes = {}
+requirements = {}
+feedback = ""

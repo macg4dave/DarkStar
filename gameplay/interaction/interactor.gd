@@ -1,0 +1,211 @@
+class_name Interactor
+extends Node
+
+signal lifecycle(entity: String, action: StringName, phase: String, reason: String)
+signal acquired(item: Interactable)
+
+@export var distance := 3.5
+@export_flags_3d_physics var mask := 1
+@onready var camera := get_parent() as Camera3D
+var probe := InteractionProbe.new()
+var policy: Callable
+var target: Interactable
+var active: InteractionAction
+var choices: Array[InteractionAction]
+var selected := 0
+var elapsed := 0.0
+var duration := 0.0
+var phase := "idle"
+var message := ""
+var entity := ""
+var point: StringName
+var cost_us := 0
+var previous_mouse: Input.MouseMode
+var saved_fov := 0.0
+var captured := false
+var down := {}
+var history: Array[Dictionary] = []
+var suspended := false
+var debug_draw := false
+
+func _ready() -> void:
+	add_to_group("interactor")
+	if not Performance.has_custom_monitor("interaction/us"):
+		Performance.add_custom_monitor("interaction/us", read_cost)
+
+func read_cost() -> int:
+	return cost_us
+
+func _exit_tree() -> void:
+	cancel("Scene exit")
+	if Performance.has_custom_monitor("interaction/us") and get_tree().get_first_node_in_group("interactor") == self:
+		Performance.remove_custom_monitor("interaction/us")
+
+func evaluate(item: Interactable, action: InteractionAction) -> Dictionary:
+	if policy.is_valid():
+		var decision: Dictionary = policy.call(item, action)
+		if not decision.get("reason") is String:
+			return {"reason":"Missing policy decision"}
+		return decision
+	return {"reason":"" if action.requirements.is_empty() else "Requirements unmet", "seconds":action.seconds}
+
+func _physics_process(delta: float) -> void:
+	var start := Time.get_ticks_usec()
+	_tick(delta)
+	cost_us = Time.get_ticks_usec() - start
+
+func _edge(key: String) -> bool:
+	var pressed := Input.is_action_pressed(key)
+	var fresh: bool = pressed and not down.get(key, false)
+	down[key] = pressed
+	return fresh
+
+func _tick(delta: float) -> void:
+	var use := _edge("interact")
+	var cycle := _edge("interaction_next")
+	var leave := _edge("interaction_cancel")
+	if suspended or not camera.current or get_viewport().gui_get_focus_owner() or (captured and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE):
+		cancel("Input lost")
+		return
+	var found := probe.scan(camera, target, distance, mask)
+	if found != target or point != probe.point or (entity != "" and not found):
+		cancel("Target lost")
+		target = found
+		point = probe.point
+		entity = found.entity_id if found else ""
+		selected = 0
+		acquired.emit(found)
+	choices.clear()
+	if target:
+		choices = target.available(point)
+	selected = clampi(selected, 0, maxi(0, choices.size() - 1))
+	if active:
+		if leave:
+			cancel("Cancelled")
+		elif not active in choices:
+			cancel("Unavailable")
+		else:
+			_update(delta, use)
+		return
+	if choices.is_empty():
+		if use:
+			_report(&"", "failed", probe.reason if not target else "Unavailable")
+		return
+	selected = (selected + int(cycle)) % choices.size()
+	if use and not leave:
+		_request(choices[selected])
+
+func _request(action: InteractionAction) -> void:
+	_report(action.id, "requested", "")
+	var decision := evaluate(target, action)
+	var reason: String = decision.get("reason", "")
+	if target.busy:
+		reason = "Busy"
+	if action.mode == InteractionAction.Mode.MOVE and not target.get_parent() is CharacterBody3D:
+		reason = "Requires a movable body"
+	if reason:
+		_report(action.id, "failed", reason)
+		return
+	active = action
+	target.busy = true
+	elapsed = 0
+	duration = maxf(0, decision.get("seconds", action.seconds))
+	if action.mode in [InteractionAction.Mode.FOCUS, InteractionAction.Mode.MODAL]:
+		captured = true
+		previous_mouse = Input.mouse_mode
+		saved_fov = camera.fov
+		if action.mode == InteractionAction.Mode.FOCUS:
+			camera.fov = minf(45, saved_fov)
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_report(action.id, "started", "")
+	if active:
+		target.activity.emit(action, "started", elapsed)
+	if active and action.mode == InteractionAction.Mode.INSTANT:
+		_finish(true, action.feedback, decision)
+
+func _update(delta: float, use: bool) -> void:
+	var decision := evaluate(target, active)
+	if decision.get("reason", ""):
+		cancel(decision.reason)
+		return
+	elapsed += delta
+	var done := use
+	match active.mode:
+		InteractionAction.Mode.TIMED:
+			done = elapsed >= duration
+		InteractionAction.Mode.HOLD:
+			done = not Input.is_action_pressed("interact")
+		InteractionAction.Mode.FOCUS:
+			done = decision.get("complete", false)
+		InteractionAction.Mode.MODAL:
+			done = use or decision.get("complete", false)
+		InteractionAction.Mode.MOVE:
+			var body := target.get_parent() as CharacterBody3D
+			var destination := camera.global_position - camera.global_basis.z * 1.2
+			body.move_and_collide((destination - body.global_position).limit_length(3 * delta))
+			if Input.is_action_pressed("interaction_rotate"):
+				var pose := body.global_transform.rotated_local(Vector3.UP, delta)
+				if not body.test_move(pose, Vector3.ZERO, null, 0.001, true):
+					body.global_transform = pose
+	target.activity.emit(active, "updated", elapsed)
+	if done and active:
+		_finish(true, active.feedback, decision)
+
+func cancel(reason := "Interrupted") -> void:
+	if active:
+		_finish(false, reason, {})
+
+func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
+	var action := active
+	active = null
+	if captured:
+		captured = false
+		Input.mouse_mode = previous_mouse
+		camera.fov = saved_fov
+	if is_instance_valid(target):
+		target.busy = false
+		if success:
+			target.commit(action, decision)
+		if is_instance_valid(target):
+			target.activity.emit(action, "completed" if success else "cancelled", elapsed)
+	if is_instance_valid(target):
+		choices = target.available(point)
+		selected = 0
+	_report(action.id, "completed" if success else "cancelled", feedback)
+
+func _report(id: StringName, stage: String, reason: String) -> void:
+	phase = stage
+	message = reason
+	history.append({"entity":entity,"action":id,"phase":phase,"reason":reason})
+	if history.size() > 6:
+		history.pop_front()
+	lifecycle.emit(entity, id, phase, reason)
+
+func _input(event: InputEvent) -> void:
+	if not captured:
+		return
+	get_viewport().set_input_as_handled()
+	if event.is_action_pressed("interaction_cancel"):
+		cancel("Cancelled")
+	elif is_instance_valid(target) and event is InputEventFromWindow:
+		var mapped := event.duplicate() as InputEvent
+		if mapped is InputEventMouse:
+			var ratio := target.surface_size / get_viewport().get_visible_rect().size
+			mapped.position = event.position * ratio
+			mapped.global_position = mapped.position
+			if mapped is InputEventMouseMotion:
+				mapped.relative = event.relative * ratio
+		target.routed.emit(mapped)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		cancel("Focus lost")
+
+func describe() -> Dictionary:
+	var rows := []
+	if is_instance_valid(target):
+		for action in target.available(point):
+			rows.append({"id":action.id,"mode":InteractionAction.Mode.keys()[action.mode],"requirements":action.requirements,"decision":evaluate(target, action)})
+	return {"target":entity,"point":point,"actions":rows,"selected":selected,"phase":phase,
+		"active":active.id if active else &"","owner":entity if captured else "player",
+		"reason":probe.reason,"message":message,"history":history,"elapsed":elapsed,"us":cost_us,"rays":probe.rays}

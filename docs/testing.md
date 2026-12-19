@@ -9,6 +9,7 @@ Run from the root after python tools/dev.py import on a clean checkout. See [ver
 | python tools/play.py list | Discover suites, scenario scenes and graphical requirements |
 | python tools/dev.py fast | Command and resource suites without game startup |
 | python tools/dev.py unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
+| python tools/play.py run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | python tools/play.py run input | Isolated input transitions. Other names include spatial and placement |
 | python tools/play.py run | All headless scenarios |
 | python tools/dev.py test | Full routine checks including integration |

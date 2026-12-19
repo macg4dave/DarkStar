@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCENES := {"lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+const SCENES := {"room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
 var world: DevWorld
 var tree: SceneTree
 var held := {}
@@ -11,8 +11,13 @@ var rng := RandomNumberGenerator.new()
 
 func _init(bus: DevCommands,source: DevWorld) -> void:
 	world = source
+	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
+	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
+	bus.register("aim","Face entity in room",[["entity","text"]],"entity","interaction",true,aim)
+	bus.register("item","Inspect interaction entity",[["entity","text"]],"state","interaction",false,item)
+	bus.register("rays","Toggle interaction diagnostics",[["visible","bool"]],"visible","interaction",true,rays)
 	tree = world.tree
-	bus.register("scene","Load registered scene",[["name","main|suite|lab|reload"]],"requested","runtime",true,change)
+	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|reload"]],"requested","runtime",true,change)
 	bus.register("status","Active scene and simulation",[],"state","runtime",false,status)
 	bus.register("pause","Set pause state",[["paused","bool","true"]],"paused","runtime",true,pause)
 	bus.register("step","Advance one physics tick",[],"requested","runtime",true,step,"paused only")
@@ -107,3 +112,43 @@ func capture() -> Variant:
 func stop() -> String:
 	tree.quit()
 	return "stopping"
+
+func interaction() -> Dictionary:
+	var actor := tree.get_first_node_in_group("interactor") as Interactor
+	return actor.describe() if actor else DevCommands.fail("No interactor")
+
+func rays(enabled: bool) -> Variant:
+	var actor := tree.get_first_node_in_group("interactor") as Interactor
+	if not actor:
+		return DevCommands.fail("No interactor")
+	actor.debug_draw = enabled
+	return enabled
+
+func lookup(id: String) -> Interactable:
+	for component: Interactable in tree.get_nodes_in_group("interactable"):
+		if component.entity_id == id:
+			return component
+	return null
+
+func item(id: String) -> Dictionary:
+	var component := lookup(id)
+	if not component:
+		return DevCommands.fail("Unknown entity")
+	var data := component.snapshot()
+	data.points = {}
+	for marker in component.points:
+		data.points[marker.name] = marker.global_position
+	data.reach = component.reach
+	return data
+
+func aim(id: String) -> Variant:
+	var component := lookup(id)
+	if scene != "room" or not component:
+		return DevCommands.fail("Expected room entity")
+	tree.root.get_camera_3d().look_at(component.global_position)
+	return id
+
+func fixture(key: String) -> Variant:
+	if scene != "room" or not tree.current_scene.has_method("fixture"):
+		return DevCommands.fail("Load room first")
+	return tree.current_scene.call("fixture", key)

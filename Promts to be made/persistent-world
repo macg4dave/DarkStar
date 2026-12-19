@@ -1,0 +1,645 @@
+
+# Objective
+
+Design and implement a comprehensive persistent world and versioned save-game architecture for our Godot 3D espionage RPG.
+
+The game will eventually contain interconnected physical environments, characters, inventories, electronic equipment, security systems and real virtualised computers.
+
+Changes made by the player must persist consistently throughout the game world. Returning to an environment should restore its relevant state rather than reset it to its original configuration.
+
+The architecture must support autonomous development through Codex and Claude Code, with programmatic inspection, automated verification and reliable debugging.
+
+Integrate with our existing data-driven architecture, interaction framework, prefab library, developer console and automated testing infrastructure.
+
+## 1. Review existing infrastructure
+
+Inspect the current repository and established architecture before implementing changes.
+
+Review:
+
+- Entity identifiers.
+- Content definitions and resource registries.
+- Interaction components.
+- Prefab instantiation.
+- Runtime state management.
+- Event communication.
+- Automated testing.
+- Developer console.
+- Existing persistence functionality.
+
+Investigate established open-source Godot persistence solutions and suitable Rust libraries where relevant.
+
+Reuse existing functionality wherever practical.
+
+Avoid introducing multiple competing persistence systems.
+
+## 2. Persistence principles
+
+Establish clear distinctions between:
+
+- Original content definitions.
+- Default environment state.
+- Shared immutable resources.
+- Individual entity state.
+- Global world state.
+- Session-only state.
+- Player-specific state.
+- External simulation state.
+
+Store meaningful changes relative to original content definitions where practical.
+
+Do not unnecessarily duplicate entire scenes, meshes, materials or configuration resources within save games.
+
+Every persistent object must have a clear method of reconstruction from its definition and saved state.
+
+The architecture should support tens of thousands of persistent entities without requiring all of them to remain loaded in memory.
+
+## 3. Stable entity identities
+
+Establish a reliable system of persistent entity identification.
+
+Support:
+
+- Objects placed in environments during development.
+- Dynamically spawned objects.
+- NPCs.
+- Inventory items.
+- Interactive equipment.
+- Mission-related entities.
+- Virtual computers.
+- Relationships between entities.
+
+Identifiers must remain stable across scene reloads, save operations and relevant content updates.
+
+Do not rely on node names, runtime instance IDs, scene-tree positions or file ordering as permanent identifiers.
+
+Detect duplicate, missing and invalid identities.
+
+Provide a clear distinction between entity identity and the content definition used to instantiate it.
+
+## 4. Component-based persistent state
+
+Allow individual components to define and manage their own serialisable state.
+
+A persistent object may contain independent state associated with:
+
+- Position and orientation.
+- Interaction status.
+- Physical condition.
+- Ownership.
+- Inventory contents.
+- Power state.
+- Security state.
+- Configuration.
+- Relationships.
+- Custom subsystem data.
+
+Avoid requiring every entity to maintain a single monolithic save structure containing unrelated information.
+
+Define consistent interfaces for:
+
+- Capturing persistent state.
+- Validating state.
+- Restoring state.
+- State versioning.
+- Migration.
+- Resolving entity references.
+- Handling missing or optional components.
+
+Persistent components should remain independently testable.
+
+## 5. World persistence
+
+Implement foundations for persistent physical environments.
+
+Support relevant changes such as:
+
+- Objects moved from their original positions.
+- Doors opened or closed.
+- Drawers containing modified contents.
+- Items collected or dropped.
+- Objects created or removed.
+- Equipment activated or disabled.
+- Environmental configuration changes.
+
+Preserve the distinction between an object that has been removed from the world and one that has simply not been loaded.
+
+Do not recreate collected or destroyed objects when a scene is reloaded unless explicitly required by gameplay rules.
+
+Maintain consistent ownership and location records for transferable objects.
+
+## 6. World regions and scene streaming
+
+Prepare persistence for environments that can load and unload independently.
+
+Support:
+
+- Region-specific state.
+- Global state.
+- Cross-region entity references.
+- Entities travelling between regions.
+- Incremental region loading.
+- Region unloading.
+- Restoration of previously visited environments.
+
+Avoid loading the entire game's persistent state into active Godot scenes.
+
+Establish clear lifecycle conventions for capturing state before unloading an environment and restoring it when reloaded.
+
+Future simulation systems should be able to update relevant unloaded-world state without requiring complete scene instantiation.
+
+Do not implement an unnecessarily complex open-world streaming engine before the game requires one.
+
+## 7. Global game state
+
+Provide a consistent foundation for storing game-wide information.
+
+Future persistent information may include:
+
+- Player progression.
+- Character attributes.
+- World time.
+- Mission progression.
+- Organisation relationships.
+- NPC knowledge.
+- Security events.
+- Global environment conditions.
+- Significant player decisions.
+
+Give individual subsystems ownership of their own persistent data.
+
+Avoid a universal global state object that becomes an unstructured collection of unrelated properties.
+
+Provide clearly defined interfaces for accessing persistent information.
+
+Do not invent actual RPG progression, mission rules or narrative content.
+
+## 8. Inventory and ownership consistency
+
+Prepare persistence conventions for transferable objects.
+
+An object should maintain its identity when moved between:
+
+- Physical environments.
+- Player inventories.
+- NPC inventories.
+- Containers.
+- Equipment slots.
+- Other supported ownership locations.
+
+Prevent the same persistent item from existing in multiple locations simultaneously unless the content definition explicitly represents separate instances.
+
+Define how references, ownership changes and transfers are validated.
+
+Ensure interrupted save operations cannot result in duplicated or lost items.
+
+Do not develop the complete inventory gameplay system as part of this task.
+
+## 9. Save-game format
+
+Select an appropriate versioned save-game format.
+
+Evaluate suitable options, including:
+
+- Typed Godot data.
+- Structured binary serialisation.
+- JSON for diagnostic or human-readable data.
+- SQLite or other embedded storage where justified.
+- Existing Rust serialisation libraries for external services.
+
+Choose formats according to their actual requirements rather than imposing a single format on every subsystem.
+
+Consider:
+
+- Reliability.
+- Versioning.
+- Incremental updates.
+- Loading performance.
+- Storage overhead.
+- Inspection and debugging.
+- Transactional consistency.
+- Cross-platform compatibility.
+
+Save data must be considered untrusted input.
+
+Do not use unrestricted object deserialisation or allow saved data to execute arbitrary code.
+
+## 10. Save structure and manifests
+
+Establish a clear save structure with an authoritative manifest.
+
+The manifest should record relevant information such as:
+
+- Save identifier.
+- Save format version.
+- Game version and build.
+- Creation and modification times.
+- World or campaign identifier.
+- Required content versions.
+- Subsystem state versions.
+- Region state references.
+- External simulation state references.
+- Relevant integrity information.
+
+Store large external resources separately from compact gameplay state where appropriate.
+
+Avoid duplicating unchanged files between saves.
+
+Ensure all files referenced by a save remain available for as long as that save requires them.
+
+## 11. Versioning and migrations
+
+Implement a systematic approach to save compatibility.
+
+Distinguish between:
+
+- Game version.
+- Overall save format version.
+- Individual subsystem schema versions.
+- Content definition versions.
+- Virtual machine image and snapshot versions.
+
+Provide explicit migration procedures for supported older formats.
+
+Migrations must be:
+
+- Deterministic where practical.
+- Testable.
+- Repeatable.
+- Validated.
+- Non-destructive to the original save.
+
+Support changes such as:
+
+- Renamed fields.
+- New default values.
+- Modified resource identifiers.
+- Added or removed components.
+- Changed data structures.
+- Relocated content.
+- Replaced content definitions.
+
+Do not silently discard incompatible data.
+
+If compatibility cannot be maintained safely, report the specific reason and retain the original save.
+
+Do not promise indefinite compatibility with every historical development build. Establish a clear compatibility policy.
+
+## 12. Transactional saving and crash recovery
+
+Design saving to tolerate interruptions, application crashes and incomplete writes.
+
+Evaluate appropriate mechanisms such as:
+
+- Temporary files.
+- Atomic replacement where supported.
+- Transactional storage.
+- Generation-based saves.
+- Commit manifests.
+- Integrity verification.
+- Recovery journals.
+- Previous-save backups.
+
+Do not overwrite the last known-good save until the replacement has been successfully committed.
+
+A failed save must not invalidate previously completed saves.
+
+Provide meaningful recovery diagnostics when incomplete or corrupted data is encountered.
+
+Consider platform-specific filesystem behaviour and verify that the chosen implementation actually provides the required guarantees.
+
+## 13. Asynchronous saving
+
+Where appropriate, separate state capture from expensive storage operations.
+
+Respect Godot's scene-tree and threading requirements.
+
+Capture a consistent representation of game state before serialising it through suitable background operations.
+
+Avoid reading or modifying unsafe live Godot objects from background threads.
+
+Measure:
+
+- State capture time.
+- Main-thread interruption.
+- Serialisation time.
+- Storage write time.
+- Total save completion time.
+- Memory overhead.
+
+Avoid noticeable gameplay stalls wherever practical.
+
+Do not sacrifice state consistency merely to make saving asynchronous.
+
+## 14. Save management
+
+Provide foundations supporting:
+
+- Manual saves.
+- Quicksaves.
+- Autosaves.
+- Multiple save slots.
+- Save metadata.
+- Save listing.
+- Save deletion.
+- Save validation.
+- Save backups.
+- Recovery from incomplete saves.
+
+Keep save operation policies configurable for future gameplay requirements.
+
+Ensure retention and cleanup procedures cannot remove data still referenced by another save.
+
+Do not generate screenshot thumbnails by default during automated tests or AI development operations.
+
+If player-facing save thumbnails are eventually required, treat them as optional presentation data rather than part of save integrity.
+
+## 15. Virtual computer persistence
+
+A defining feature of the game is that its computers will run real virtualised operating systems.
+
+The persistence architecture must accommodate game-owned virtual computers as first-class persistent entities.
+
+Each virtual computer should eventually maintain relevant information such as:
+
+- Stable computer identity.
+- Operating system definition.
+- Immutable base image identifier and version.
+- Individual writable storage.
+- Hardware configuration.
+- Power state.
+- Network identity.
+- Attached virtual devices.
+- Virtual machine lifecycle state.
+- Optional memory and device snapshots where supported.
+
+A computer's files, installed software, configuration and other player-made changes must persist.
+
+Restoring a game save should restore the corresponding computer storage state rather than silently exposing changes made during a later gameplay session.
+
+Do not treat virtual computer state as an unrelated external folder that is never included in the save lifecycle.
+
+## 16. Virtual machine storage architecture
+
+Investigate suitable storage and snapshot mechanisms for the planned Rust virtual machine management service and QEMU integration.
+
+Prefer shared immutable base images and independent writable overlays where practical.
+
+Support a future distinction between:
+
+- Original operating system images.
+- Shared operating system templates.
+- Computer-specific writable state.
+- Save-specific immutable checkpoints.
+- Active writable generations.
+- Optional memory-state snapshots.
+
+Avoid storing a separate complete operating system image for every computer or every save.
+
+Preserve image dependency information and verify that required backing images remain available.
+
+Ensure restoring an older save cannot modify checkpoints belonging to newer saves.
+
+Account for independent save branches, concurrent references and copy-on-write storage behaviour.
+
+Do not continuously deepen backing-image chains without evaluating their performance and maintenance implications.
+
+## 17. Coordinated game and virtual machine checkpoints
+
+Design an explicit checkpoint coordination protocol between Godot and the future virtual machine management service.
+
+A save may involve both physical world state and one or more virtual computers.
+
+For example:
+
+- A virtual workstation changes the state of an in-game door.
+- A player modifies a file on an in-game computer.
+- A security system generates a relevant game event.
+- The player saves while those systems are operating.
+
+Restoring that save must not produce contradictory physical and digital states.
+
+Establish conventions for:
+
+1. Initiating a coordinated checkpoint.
+2. Temporarily quiescing relevant state changes.
+3. Capturing consistent gameplay state.
+4. Capturing or referencing corresponding virtual machine storage checkpoints.
+5. Validating the checkpoint data.
+6. Committing the authoritative save manifest.
+7. Resuming normal operation.
+8. Recovering from partial failures.
+
+Do not claim atomic consistency between separate processes without implementing and testing a coordination mechanism.
+
+Distinguish guest filesystem consistency from the consistency of virtual disk storage itself.
+
+Where guest-assisted quiescing is unavailable, explicitly identify checkpoints that provide only crash-consistent recovery.
+
+## 18. Virtual machine memory-state policy
+
+Do not assume every game save requires saving the complete RAM of every virtual machine.
+
+Design support for different restoration policies.
+
+Potential policies include:
+
+- Restore persistent storage and leave the computer powered off.
+- Restore persistent storage and boot the computer.
+- Restore a suspended virtual machine from a compatible memory and device snapshot.
+- Retain complete runtime state only for selected active computers.
+
+Evaluate storage overhead, save duration, portability, engine compatibility and gameplay implications.
+
+Memory snapshots may depend on the hypervisor version, virtual machine configuration and host capabilities.
+
+Record these dependencies and provide explicit handling of incompatible snapshots.
+
+Never silently substitute a cold boot for restored live state when the gameplay consequences would be materially different.
+
+Do not implement a full memory snapshot system until the actual virtualisation backend and requirements are established.
+
+## 19. Storage retention and garbage collection
+
+Prepare a safe lifecycle for save-related storage.
+
+Track references to:
+
+- World state generations.
+- Region data.
+- Base operating system images.
+- Virtual disk overlays.
+- Immutable checkpoints.
+- Optional memory snapshots.
+- Shared content resources.
+
+When a save is deleted, only remove data that is no longer referenced by another save, active session or required checkpoint.
+
+Provide diagnostic tools for identifying unused data and estimating storage costs.
+
+Use conservative cleanup procedures.
+
+Do not automatically delete potentially recoverable data following an interrupted save operation.
+
+## 20. Security and isolation
+
+Treat save files, imported state and guest operating systems as untrusted.
+
+Ensure persistence operations cannot:
+
+- Access arbitrary host file paths.
+- Escape approved storage directories.
+- Execute arbitrary host commands.
+- Modify another game instance's data.
+- Expose personal host files to virtual computers.
+- Restore unintended external network access.
+
+Virtual machine networking and host integration must remain restricted to the intended game environment.
+
+Save restoration must not weaken isolation guarantees.
+
+Validate resource paths, file sizes, identifiers and references.
+
+Where appropriate, apply resource limits to prevent malformed saves from exhausting system storage or memory.
+
+## 21. Developer console integration
+
+Integrate with our existing developer console and programmatic debugging interface.
+
+Allow AI agents to:
+
+- List saves.
+- Create test saves.
+- Load test saves.
+- Inspect save metadata.
+- Inspect persistent entities.
+- Compare entity state between saves.
+- Identify changed components.
+- Validate save manifests.
+- Inspect migration requirements.
+- Run migrations on disposable copies.
+- Detect missing references.
+- Inspect estimated storage consumption.
+- Investigate virtual machine checkpoint references.
+
+Provide concise, structured results.
+
+Do not require the AI to manually open large binary files or dump entire save contents into context.
+
+Clearly distinguish development operations from production save management.
+
+## 22. Automated testing
+
+Implement comprehensive tests using the existing testing infrastructure.
+
+Cover:
+
+- Entity identity stability.
+- Independent component state.
+- Save and restore correctness.
+- Dynamic object creation.
+- Object deletion persistence.
+- Object transfer between locations.
+- Region unloading and reloading.
+- Cross-region references.
+- Missing content.
+- Duplicate identities.
+- Invalid data.
+- Save format migrations.
+- Interrupted writes.
+- Corrupted manifests.
+- Recovery procedures.
+- Save generation retention.
+- Independent save branches.
+- Asynchronous save consistency.
+
+Where virtualisation infrastructure is not yet available, use a test checkpoint provider to verify the coordination contract.
+
+Once real virtual machines are implemented, add integration tests verifying actual virtual disk restoration, checkpoint isolation and coordinated physical-world state.
+
+Do not mistake passing mock-based tests for verification of the real hypervisor integration.
+
+## 23. Performance and scalability
+
+Integrate persistence measurements with our automated profiling infrastructure.
+
+Measure:
+
+- Save duration.
+- Load duration.
+- Main-thread interruption.
+- Peak memory consumption.
+- Save size.
+- Incremental storage growth.
+- State restoration costs.
+- Entity and region scalability.
+- External checkpoint duration.
+
+Create repeatable scenarios with increasing amounts of persistent state.
+
+Identify bottlenecks using measurements rather than performing speculative optimisation.
+
+Avoid serialising every object during routine gameplay when only a subset has changed and a reliable incremental approach is available.
+
+## 24. AI documentation
+
+Update `AGENTS.md`, `CLAUDE.md` and the relevant shared subsystem documentation.
+
+Document:
+
+- Persistent identity conventions.
+- Component state interfaces.
+- Save format ownership.
+- Migration requirements.
+- Save and restore commands.
+- External checkpoint coordination.
+- Virtual machine persistence expectations.
+- Test and benchmark procedures.
+
+Require future gameplay features to explicitly consider whether their state is persistent, transient or derived.
+
+Avoid unnecessary documentation duplication.
+
+Make relevant instructions discoverable without requiring AI agents to load the entire persistence architecture into context.
+
+## 25. Initial demonstration
+
+Create an isolated demonstration environment containing several generic persistent entities.
+
+Demonstrate:
+
+- Moving an object.
+- Changing an interactive object's state.
+- Creating and removing an entity.
+- Transferring an object between containers or locations.
+- Saving the environment.
+- Making additional changes.
+- Restoring the earlier save.
+- Verifying the restored state.
+- Maintaining independent save branches.
+- Migrating an older test save.
+- Recovering from an intentionally interrupted save.
+
+Use a temporary external checkpoint provider to verify coordination between Godot and an external state-owning service.
+
+Clearly identify which parts have been verified using real infrastructure and which currently use test implementations.
+
+## 26. Working instructions
+
+Work autonomously and integrate with the existing repository.
+
+Prioritise reliability, consistency, maintainability and practical source implementation.
+
+Use established open-source solutions and native Godot functionality wherever appropriate.
+
+Do not introduce speculative frameworks or unnecessary dependencies.
+
+Do not invent production gameplay rules or implement unrelated game systems.
+
+Do not implement the entire virtualisation backend as part of this task.
+
+Continue until the persistence foundations, versioned save architecture, external checkpoint interfaces and meaningful automated tests are implemented and verified.
+
+Provide a concise summary of the architecture, development commands, compatibility policy, verified capabilities and genuine limitations.
+
+The finished system must provide a reliable foundation for a persistent game world in which physical and digital actions remain consistent across save and load operations.

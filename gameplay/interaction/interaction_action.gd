@@ -1,0 +1,20 @@
+class_name InteractionAction
+extends ContentDefinition
+
+enum Mode { INSTANT, HOLD, TIMED, MOVE, FOCUS, MODAL }
+@export var label: String
+@export var mode: Mode
+@export var seconds := 0.0
+@export var when: Dictionary = {}
+@export var requirements: Dictionary = {}
+@export var changes: Dictionary = {}
+@export var feedback: String
+@export var point: StringName
+
+func validate() -> PackedStringArray:
+	var errors := super.validate()
+	if label.strip_edges().is_empty() or mode < 0 or mode >= Mode.size():
+		errors.append("Invalid action")
+	if not is_finite(seconds) or seconds < 0 or (mode == Mode.TIMED and seconds == 0):
+		errors.append("Invalid duration")
+	return errors

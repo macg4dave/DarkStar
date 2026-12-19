@@ -75,7 +75,7 @@ func inspect_node(id: String, field: String) -> Dictionary:
 			var resource: Variant = n.get(prop.name)
 			if resource is Resource:
 				row.resources[prop.name] = resource.resource_path
-		if field == prop.name and prop.type in [TYPE_BOOL,TYPE_INT,TYPE_FLOAT,TYPE_VECTOR3,TYPE_STRING_NAME,TYPE_STRING,TYPE_TRANSFORM3D]:
+		if field == prop.name and prop.type in [TYPE_BOOL,TYPE_INT,TYPE_FLOAT,TYPE_VECTOR2,TYPE_VECTOR3,TYPE_STRING_NAME,TYPE_STRING,TYPE_TRANSFORM3D]:
 			return {field:n.get(field)}
 	if field=="summary":
 		return row

@@ -1,0 +1,499 @@
+
+# Objective
+
+Implement a comprehensive performance monitoring, profiling and regression testing system for our existing Godot 3D game.
+
+The infrastructure must be designed for autonomous AI development through Codex and Claude Code, allowing agents to identify, investigate and resolve performance problems independently.
+
+Performance should be continuously measurable throughout development rather than addressed retrospectively once the game becomes large and complex.
+
+Integrate with our existing development console, programmatic debugging interface, automated testing framework, asset catalogue and data-driven architecture.
+
+## 1. Review existing infrastructure
+
+Inspect the repository, engine configuration and development tooling before implementing new functionality.
+
+Investigate:
+
+- Godot's native profiler.
+- Built-in performance monitors.
+- Rendering diagnostics.
+- Physics diagnostics.
+- Memory reporting.
+- Existing open-source profiling tools.
+- Current automated testing infrastructure.
+- Current asset processing and optimisation tools.
+
+Reuse existing functionality wherever practical.
+
+Do not build custom equivalents of reliable engine features without a demonstrated need.
+
+## 2. Central performance monitoring
+
+Establish a centralised method of collecting relevant performance measurements during development.
+
+Collect available metrics covering:
+
+- Frame rate and frame times.
+- CPU and GPU processing times.
+- Physics processing.
+- Script execution.
+- Rendering statistics.
+- Draw calls.
+- Rendered primitives.
+- Active lights and shadows.
+- Memory consumption.
+- Video memory consumption where reliably available.
+- Node and object counts.
+- Resource counts.
+- Animation processing.
+- Navigation processing.
+- Scene loading times.
+- Asset loading times.
+
+Expose relevant metrics through our existing developer console and programmatic interface.
+
+Clearly distinguish between directly measured values, estimated values and unavailable measurements.
+
+Do not fabricate unsupported metrics.
+
+## 3. Frame pacing and responsiveness
+
+Do not evaluate performance solely through average FPS.
+
+Measure relevant frame-time statistics, including:
+
+- Average frame time.
+- Median frame time.
+- 95th and 99th percentile frame times.
+- Frame-time variance.
+- Slow frames.
+- Significant stalls.
+- Stutter frequency.
+
+Identify whether frame-time problems originate from CPU processing, rendering, physics, resource loading or other measurable causes.
+
+Where practical, correlate stalls with relevant game events and subsystem activity.
+
+## 4. Resource budgets
+
+Create a configurable, version-controlled resource budget system.
+
+Support budgets for:
+
+- Frame time.
+- CPU processing.
+- GPU processing where measurable.
+- System memory.
+- Video memory.
+- Texture memory.
+- Mesh complexity.
+- Draw calls.
+- Active physics objects.
+- Active simulation entities.
+- Dynamic lights.
+- Shadow-casting lights.
+- Scene complexity.
+- Resource loading time.
+- Storage usage.
+
+Distinguish between advisory targets, warning thresholds and critical limits.
+
+Establish baseline measurements before assigning numerical budgets.
+
+Do not impose arbitrary hard limits without understanding their relevance to actual gameplay and target hardware.
+
+Budgets should be configurable for different hardware profiles, environments and rendering quality settings.
+
+## 5. Subsystem profiling
+
+Provide a reusable mechanism for measuring the resource consumption and execution time of individual game subsystems.
+
+Future subsystems may include:
+
+- Player processing.
+- Inventory.
+- NPC simulation.
+- Navigation.
+- Combat.
+- Interaction.
+- Mission processing.
+- Computer virtualisation.
+- Electrical simulation.
+- Networking.
+- World persistence.
+
+Allow subsystems to register appropriate performance measurements without modifying a central monolithic profiler.
+
+Use lightweight instrumentation with configurable sampling.
+
+Instrumentation must not itself become a significant source of performance overhead.
+
+## 6. Asset performance validation
+
+Integrate performance checks into the existing asset import and prefab pipeline.
+
+Inspect relevant characteristics, including:
+
+- Polygon and vertex counts.
+- Mesh surface counts.
+- Material complexity.
+- Texture dimensions and formats.
+- Texture duplication.
+- Resource duplication.
+- Collision mesh complexity.
+- Animation complexity.
+- Available levels of detail.
+- Estimated storage and memory costs.
+
+Flag assets that appear unnecessarily expensive relative to their purpose.
+
+For example, a small decorative object should not ordinarily consume more rendering resources than a major architectural component.
+
+Provide actionable reports rather than automatically rejecting assets based on isolated numerical thresholds.
+
+Use the existing asset catalogue to retain relevant performance metadata.
+
+## 7. Scene and environment performance
+
+Implement tools for inspecting the complexity of individual scenes and complete environments.
+
+Identify potential problems such as:
+
+- Excessive draw calls.
+- Repeated geometry that could share resources.
+- Duplicated materials.
+- Oversized textures.
+- Unnecessary collision shapes.
+- Excessive dynamic lighting.
+- Unnecessary shadow casting.
+- Excessive active nodes.
+- Decorative objects running scripts unnecessarily.
+- Objects processing outside the relevant gameplay area.
+- Inefficient visibility and culling arrangements.
+
+Use actual profiling to establish which issues materially affect performance.
+
+Do not automatically rewrite scenes or assets merely because an optimisation opportunity has been detected.
+
+## 8. Resource lifetime and memory management
+
+Establish automated diagnostics for resource ownership and lifetime issues.
+
+Investigate and detect where practical:
+
+- Orphaned nodes.
+- Resources retained after scene transitions.
+- Unnecessary duplicate resource instances.
+- Unbounded caches.
+- Growing collections.
+- Temporary entities that are never removed.
+- Abandoned background tasks.
+- Increasing memory usage during repeated operations.
+
+Provide repeatable tests that load and unload scenes, spawn and remove entities, and repeat common operations while monitoring memory.
+
+Distinguish legitimate caching, delayed cleanup and normal allocator behaviour from actual memory leaks.
+
+## 9. Scalability testing
+
+Develop repeatable benchmark scenarios that allow workloads to increase progressively.
+
+Measure how performance changes with increasing:
+
+- Scene complexity.
+- Number of interactive objects.
+- Number of NPCs.
+- Active physics bodies.
+- Lighting complexity.
+- Concurrent animations.
+- Navigation requests.
+- Simulation entities.
+- Virtual computers.
+
+Generate representative workload levels using reusable prefabs and generic test entities.
+
+Identify bottlenecks, practical limits and non-linear increases in resource consumption.
+
+Do not implement speculative gameplay systems solely to create benchmarks.
+
+## 10. Virtual computer resource management
+
+Our game will eventually contain real virtualised computer systems.
+
+Prepare profiling and resource-budget extension points specifically for these systems.
+
+Future measurements should include:
+
+- Number of active and suspended virtual machines.
+- CPU utilisation.
+- Memory allocation and consumption.
+- Disk image sizes.
+- Disk activity.
+- Display processing.
+- Network activity within the isolated game environment.
+- Startup and resume times.
+- Virtual machine lifecycle overhead.
+
+Measure game-owned external processes separately from the Godot process, while allowing their combined resource consumption to be reported.
+
+Support future evaluation of techniques such as:
+
+- On-demand activation.
+- Idle suspension.
+- Shared immutable base images.
+- Copy-on-write storage.
+- Configurable resource limits.
+- Prioritisation of actively used computers.
+
+Do not implement the virtualisation system itself until its requirements are provided.
+
+## 11. Benchmark framework
+
+Integrate repeatable performance scenarios into our automated testing infrastructure.
+
+Each benchmark should define:
+
+- Scene or workload.
+- Initial conditions.
+- Rendering configuration.
+- Resolution where applicable.
+- Warm-up period.
+- Measurement period.
+- Random seed where applicable.
+- Relevant resource budgets.
+- Required measurements.
+- Expected cleanup.
+
+Account for shader compilation, asset loading and other warm-up effects.
+
+Report cold-start and steady-state performance separately wherever relevant.
+
+Use fixed workloads and consistent measurement procedures to make comparisons meaningful.
+
+## 12. Performance baselines
+
+Maintain versioned baseline results for representative development workloads.
+
+Record relevant environmental metadata, including:
+
+- Engine version.
+- Game build or commit.
+- CPU and GPU.
+- Available memory.
+- Operating system.
+- Graphics driver where available.
+- Rendering backend.
+- Resolution.
+- Quality settings.
+- Relevant virtualisation configuration.
+
+Do not directly compare incompatible workloads or hardware configurations without clearly identifying their differences.
+
+Support multiple reference hardware profiles.
+
+Require an explicit, traceable reason when accepting a meaningful performance regression as a new baseline.
+
+## 13. Regression detection
+
+Implement automated detection of meaningful performance regressions.
+
+Compare benchmark results against compatible baselines and configured resource budgets.
+
+Detect:
+
+- Increased frame times.
+- Worsened frame pacing.
+- Increased memory consumption.
+- Increased rendering complexity.
+- Slower scene loading.
+- Increased subsystem processing costs.
+- Reduced scalability.
+- Abnormal resource accumulation.
+
+Use sensible statistical methods and tolerances to account for normal measurement variability.
+
+Avoid producing false alarms from minor fluctuations.
+
+Where practical, investigate suspicious measurements through repeated or longer targeted benchmarks.
+
+Reports must identify what changed, by how much and under which conditions.
+
+## 14. Optimisation workflow
+
+Establish a consistent workflow for investigating performance problems.
+
+AI agents should:
+
+1. Identify a measurable performance issue.
+2. Reproduce it using an appropriate benchmark.
+3. Locate the responsible subsystem or resource.
+4. Inspect the relevant execution flow.
+5. Identify the root cause.
+6. Implement a targeted improvement.
+7. Verify functionality through appropriate tests.
+8. Repeat the benchmark.
+9. Compare the results against the original measurements.
+10. Record the meaningful outcome.
+
+Do not perform speculative optimisation without evidence.
+
+Do not sacrifice gameplay behaviour, visual quality or maintainability merely to improve an isolated metric.
+
+Ensure performance improvements do not introduce regressions elsewhere.
+
+## 15. Performance-conscious development standards
+
+Establish practical architectural conventions for future source work.
+
+Prefer:
+
+- Shared immutable resources.
+- Event-driven processing where appropriate.
+- Efficient spatial queries.
+- Selective simulation.
+- Appropriate caching.
+- Resource reuse.
+- Incremental loading.
+- Efficient data structures.
+- Existing engine optimisations.
+
+Investigate opportunities to reduce work performed by inactive or distant entities.
+
+Avoid unnecessary per-frame polling, excessive allocations, redundant calculations and duplicated resource loading.
+
+Do not apply these principles dogmatically. Choose implementations based on actual requirements and measured behaviour.
+
+## 16. AI-accessible profiling tools
+
+Expose profiling tools through concise command-line operations and the existing programmatic debugging interface.
+
+AI agents should be able to:
+
+- List available performance measurements.
+- Query selected metrics.
+- Start and stop profiling sessions.
+- Profile a specific subsystem.
+- Run a named benchmark.
+- Inspect scene and asset complexity.
+- Compare results with a baseline.
+- Inspect significant regressions.
+- Reproduce a failing performance test.
+
+Return compact, structured results.
+
+Do not require the AI to inspect graphical profiler windows or screenshots for information available programmatically.
+
+Support detailed diagnostic output on demand rather than dumping all measurements into context.
+
+## 17. Monitoring overhead
+
+The profiling infrastructure itself must be efficient.
+
+Support configurable measurement frequency and profiling detail.
+
+Distinguish between:
+
+- Lightweight continuous development monitoring.
+- Targeted diagnostic profiling.
+- Detailed benchmark instrumentation.
+
+Expensive profiling should be activated only when required.
+
+Compare instrumented and uninstrumented runs where necessary to establish the overhead introduced by development tooling.
+
+Disable or exclude development-only instrumentation from production builds where appropriate.
+
+## 18. Continuous integration
+
+Integrate performance testing into the existing automated build pipeline.
+
+Distinguish between:
+
+- Fast performance-related validation.
+- Targeted subsystem benchmarks.
+- Full benchmark suites.
+- Extended stability tests.
+- Hardware-specific graphical benchmarks.
+
+Do not use inconsistent shared CI hardware as an authoritative reference for GPU performance.
+
+Use CI for comparable measurements and structural resource validation where appropriate.
+
+Allow hardware-dependent benchmarks to run on suitable reference machines.
+
+Run long benchmarks asynchronously where practical so AI agents can continue unrelated development work.
+
+## 19. Test the profiling infrastructure
+
+Verify that the profiling and regression detection systems themselves behave correctly.
+
+Create controlled scenarios containing known performance problems, such as:
+
+- Unnecessary processing.
+- Deliberately duplicated resources.
+- Excessive entity counts.
+- Artificial resource accumulation.
+- Controlled frame-time delays.
+
+Confirm that the monitoring system detects the expected problems.
+
+Verify that removing the problem produces a measurable improvement.
+
+Ensure tests account for normal measurement variation.
+
+A passing benchmark report must not be accepted as evidence unless the measurement and comparison logic are valid.
+
+## 20. AI documentation
+
+Update `AGENTS.md`, `CLAUDE.md` and the relevant shared subsystem documentation.
+
+Document:
+
+- Available profiling commands.
+- Measurement capabilities and limitations.
+- Resource budget locations.
+- Benchmark discovery.
+- Baseline management.
+- Regression reproduction.
+- Optimisation workflow.
+- Asset performance requirements.
+
+Keep documentation concise and discoverable.
+
+Do not duplicate extensive metric definitions or benchmark results across multiple instruction files.
+
+## 21. Initial demonstration
+
+Create isolated benchmark scenes using existing reusable assets and generic test entities.
+
+Demonstrate:
+
+- Basic frame-time measurement.
+- Scene complexity inspection.
+- Asset performance validation.
+- Increasing workload measurements.
+- Memory monitoring during repeated scene transitions.
+- Identification of an intentionally introduced performance regression.
+- Verification of improvement after resolving the issue.
+- Automated comparison against a baseline.
+
+Keep demonstration content separate from production content.
+
+## 22. Working instructions
+
+Work autonomously and prioritise practical source implementation.
+
+Use native Godot functionality and suitable open-source tooling wherever possible.
+
+Avoid unnecessary dependencies, speculative optimisation frameworks and excessive documentation.
+
+Do not implement the game's actual mechanics before their requirements are provided.
+
+Do not claim performance improvements without comparable measurements.
+
+Continue until the profiling, resource budget and regression testing infrastructure has been implemented, integrated and meaningfully verified.
+
+Provide a concise summary of available tools, established baselines, supported measurements and genuine limitations.
+
+The finished system should allow AI agents to identify performance problems early and continuously maintain the game's efficiency throughout development.

@@ -268,12 +268,6 @@ dusk = NodePath("../Lighting/Dusk")
 script = ExtResource("clutter")
 bin = NodePath("../Layout/Cabinet/Bin")
 
-[node name="Sound" type="Node3D" parent="." node_paths=PackedStringArray("player", "pc", "clock")]
-script = ExtResource("sound")
-player = NodePath("../Player")
-pc = NodePath("../Computer")
-clock = NodePath("../Layout/Walls/Clock")
-
 [node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "tower", "machine")]
 script = ExtResource("drives")
 machine = NodePath("../Computer/Machine")
@@ -281,6 +275,13 @@ player = NodePath("../Player")
 tower = NodePath("../Corner/Tower")
 discs = Array[NodePath]([NodePath("../Clutter/Disc"), NodePath("../Clutter/SpareDisc")])
 floppies = Array[NodePath]([NodePath("../Clutter/FloppyDisk"), NodePath("../Clutter/SpareFloppy")])
+
+[node name="Sound" type="Node3D" parent="." node_paths=PackedStringArray("player", "pc", "clock", "drives")]
+script = ExtResource("sound")
+player = NodePath("../Player")
+pc = NodePath("../Computer")
+clock = NodePath("../Layout/Walls/Clock")
+drives = NodePath("../Drives")
 
 [node name="RoomSave" type="Node" parent="." node_paths=PackedStringArray("menu", "computer", "lamp", "player", "electrics")]
 script = ExtResource("room_save")

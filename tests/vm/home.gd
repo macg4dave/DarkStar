@@ -43,9 +43,11 @@ func _initialize() -> void:
 		await create_timer(3).timeout
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
-			# Check the actual desktop folder the operator opens, including its link target.
-			await type_text("grep -q cd2 Desktop/Rem*/CD-ROM/ID.TXT && "
-					+ "grep -q floppy2 Desktop/Rem*/Floppy/ID.TXT && "
+			# The images must be mounted as file systems, with plain files in them.
+			await type_text("grep -q 'sr0 /media/CD-ROM iso9660' /proc/mounts && "
+					+ "grep -q 'fd0 /media/Floppy vfat' /proc/mounts && "
+					+ "test ! -L /media/CD-ROM/ID.TXT && grep -q cd2 /media/CD-ROM/ID.TXT && "
+					+ "grep -q floppy2 /media/Floppy/ID.TXT && "
 					+ "test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")
@@ -63,19 +65,30 @@ func _initialize() -> void:
 
 
 func check_media() -> bool:
+	var counted := 0
 	for drive: String in ["cd", "floppy"]:
 		for number in [1, 2]:
 			var expected := drive + str(number)
 			print("STAGE read ", expected)
+			var before := counted
 			machine.set_media(drive, number)
 			var read := func() -> bool: return heard.get("mounted") == expected
 			if not await reach(read, 15, expected):
 				return false
+			# The sounds of the drives follow these.
+			var active := func() -> bool:
+				return machine.floppy_motor if drive == "floppy" else machine.cd_reads > before
+			if not await reach(active, 3, "activity of " + expected):
+				return false
+			counted = machine.cd_reads
 			heard.erase("removed")
 			machine.set_media(drive, 0)
 			var empty := func() -> bool: return heard.get("removed") == "no_" + drive
 			if not await reach(empty, 8, "remove " + expected):
 				return false
+	# The motor must stop again, or the drive would grind for ever.
+	if not await reach(func() -> bool: return not machine.floppy_motor, 10, "floppy motor stop"):
+		return false
 	return true
 
 

@@ -120,7 +120,7 @@ func _seek(reach: float) -> AudioStreamWAV:
 			var tick := sin(TAU * 3400 * ring * t) * exp(-t * 900) * 0.4
 			var grit := _random.randf_range(-1, 1) * exp(-t * 700) * 0.3
 			samples[i] += (body + arm + tick + grit) * knock[1] * 0.55
-	return _wave(samples)
+	return wave(samples)
 
 
 ## The spindle at 5400 turns a minute, with its bearing whine, moving between two speeds.
@@ -137,16 +137,16 @@ func _spin(seconds: float, from: float, to: float) -> AudioStreamWAV:
 		var edge := minf(1.0, minf(i, samples.size() - i) / 200.0) if from == to else 1.0
 		samples[i] = speed * edge * (0.3 * sin(TAU * turn) + 0.12 * sin(TAU * turn * 4) \
 				+ 0.07 * sin(TAU * turn * 12) + 0.35 * air)
-	return _wave(samples)
+	return wave(samples)
 
 
-func _wave(samples: PackedFloat32Array) -> AudioStreamWAV:
+static func wave(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()
 	data.resize(samples.size() * 2)
 	for i in samples.size():
 		data.encode_s16(i * 2, roundi(clampf(samples[i], -1, 1) * 32000))
-	var wave := AudioStreamWAV.new()
-	wave.format = AudioStreamWAV.FORMAT_16_BITS
-	wave.mix_rate = RATE
-	wave.data = data
-	return wave
+	var sound := AudioStreamWAV.new()
+	sound.format = AudioStreamWAV.FORMAT_16_BITS
+	sound.mix_rate = RATE
+	sound.data = data
+	return sound

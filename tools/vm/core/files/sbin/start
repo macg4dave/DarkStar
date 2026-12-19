@@ -23,23 +23,8 @@ udevd --daemon
 udevadm trigger
 udevadm settle
 # COM2 carries fixed drive changes. No paths or shell commands come from the line.
-# PCManFM watches the directory inode. Mounting over it leaves an open window
-# watching the empty directory. Keep both desktop folders and publish links to
-# the read-only media so every insertion and removal generates directory events.
-mkdir -p /mnt/Disks/CD-ROM /mnt/Disks/Floppy /run/media/CD-ROM /run/media/Floppy
-publish_disk() {
-  for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
-    [ -f "$entry" ] || [ -d "$entry" ] || continue
-    ln -s "$entry" "$view/" || return 1
-  done
-  [ -r "$view/ID.TXT" ]
-}
-clear_disk() {
-  for link in "$view"/* "$view"/.[!.]* "$view"/..?*; do
-    [ -L "$link" ] || continue
-    unlink "$link" || return 1
-  done
-}
+# The file manager shows mounts below /media as drives, and reloads a folder that is mounted over.
+mkdir -p /media/CD-ROM /media/Floppy
 stty -F /dev/ttyS1 -echo
 (
   say media_ready
@@ -50,9 +35,7 @@ stty -F /dev/ttyS1 -echo
       floppy|no_floppy) drive=Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
       *) continue ;;
     esac
-    dir=/run/media/$drive
-    view=/mnt/Disks/$drive
-    clear_disk || { say cleanup_failed "$change"; continue; }
+    dir=/media/$drive
     umount -l "$dir" 2>/dev/null
     case "$change" in no_*) say removed "$change"; continue ;; esac
     # On a quick swap the floppy driver can reject the first open on disk change.
@@ -65,12 +48,11 @@ stty -F /dev/ttyS1 -echo
         continue
       fi
     fi
-    if publish_disk; then
-      say mounted "$(head -c 16 "$view/ID.TXT" | head -n 1)"
+    if [ -r "$dir/ID.TXT" ]; then
+      say mounted "$(head -c 16 "$dir/ID.TXT" | head -n 1)"
     else
-      clear_disk
       umount -l "$dir"
-      say publish_failed "$change"
+      say mount_failed "$change"
     fi
   done
 ) </dev/ttyS1 &

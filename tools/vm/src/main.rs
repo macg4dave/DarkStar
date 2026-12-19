@@ -120,7 +120,7 @@ fn run() -> Result<()> {
     let mut serial = String::new();
     let mut frames = 0u64;
     let mut bytes = 0u64;
-    let mut disk = 0u64;
+    let mut used = machine::Operations::default();
     loop {
         if let Some(exit) = vm.process.try_wait()? {
             ensure!(exit.success(), "QEMU exited {exit}");
@@ -150,10 +150,10 @@ fn run() -> Result<()> {
             if serial.len() > 1024 {
                 serial.clear()
             }
-            let used = vm.disk_operations()?;
-            if used != disk {
-                println!("{{\"disk\":{used}}}");
-                disk = used;
+            let now = vm.operations()?;
+            if now != used {
+                println!("{}", json!(now));
+                used = now;
             }
             poll = Instant::now() + Duration::from_millis(200);
         }

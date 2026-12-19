@@ -43,8 +43,12 @@ const BUTTONS := {
 
 var state := State.OFF
 var texture: ImageTexture
-## Disk reads and writes so far.
+## Hard disk reads and writes so far.
 var disk := 0
+## CD reads so far.
+var cd_reads := 0
+## Whether the guest runs the floppy motor, as it does for every access.
+var floppy_motor := false
 ## Pictures received since the start.
 var frames := 0
 ## Shortest time between pictures, in milliseconds. Negative stops them.
@@ -94,6 +98,8 @@ func start() -> void:
 		return
 	_error = ""
 	disk = 0
+	cd_reads = 0
+	floppy_motor = false
 	frames = 0
 	_buttons = 0
 	_waiting = false
@@ -164,7 +170,7 @@ func release() -> void:
 func describe() -> Dictionary:
 	return {
 		"state": State.find_key(state), "station": station, "frames": frames, "disk": disk,
-		"error": _error,
+		"cd_reads": cd_reads, "floppy_motor": floppy_motor, "error": _error,
 	}
 
 
@@ -204,6 +210,10 @@ func _report(packet: Dictionary) -> void:
 		_error = str(packet.error)
 	if packet.has("disk") and packet.disk is float:
 		disk = int(packet.disk)
+	if packet.get("cd") is float:
+		cd_reads = int(packet.cd)
+	if packet.get("floppy") is bool:
+		floppy_motor = packet.floppy
 	if packet.has("pid") and state == State.STARTING:
 		_enter(State.RUNNING)
 		for drive: String in _media:

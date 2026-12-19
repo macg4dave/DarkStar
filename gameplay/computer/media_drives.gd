@@ -1,5 +1,11 @@
+class_name MediaDrives
 extends Node3D
 ## Physical drives on the beige desktop tower. Each medium has a single location.
+
+## The CD tray started to open or close.
+signal tray_moved(opening: bool)
+## A floppy started to enter or leave its slot.
+signal floppy_moved(inserting: bool)
 
 const Inventory := preload("res://gameplay/inventory/inventory.gd")
 const Picker := preload("res://gameplay/inventory/picker.gd")
@@ -7,6 +13,8 @@ const Bar := preload("res://gameplay/inventory/bar.gd")
 const CD := "CD"
 const FLOPPY := "Floppy"
 const TRAVEL := 0.139
+## Seconds the tray takes to open or close.
+const TRAY_TIME := 0.45
 
 @export var machine: VirtualMachine
 @export var player: Player
@@ -170,9 +178,10 @@ func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
 	if eject.state.open:
 		machine.set_media("cd", 0)
 	tray_shape.disabled = true
+	tray_moved.emit(eject.state.open)
 	var start := 0.0 if eject.state.open else TRAVEL
 	motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	motion.tween_method(_slide, start, TRAVEL - start, 0.45)
+	motion.tween_method(_slide, start, TRAVEL - start, TRAY_TIME)
 	motion.finished.connect(refresh)
 
 
@@ -221,6 +230,7 @@ func _feed(item: Interactable, inserting: bool) -> void:
 	body.global_basis = global_basis
 	body.global_position = outside if inserting else inside
 	body.show()
+	floppy_moved.emit(inserting)
 	motion = create_tween().set_trans(Tween.TRANS_SINE)
 	motion.tween_property(body, "global_position", inside if inserting else outside, 0.25)
 	motion.tween_callback(func() -> void:

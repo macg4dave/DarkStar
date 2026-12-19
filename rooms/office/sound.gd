@@ -22,6 +22,7 @@ const SOFT := preload("res://assets/office/office_impact_soft_medium_002.ogg")
 @export var player: Player
 @export var pc: DeskComputer
 @export var clock: Node3D
+@export var drives: MediaDrives
 var fan: AudioStreamPlayer3D
 var previous: Vector3
 var walked := 0.0
@@ -45,6 +46,10 @@ func _ready() -> void:
 	disk.machine = pc.machine
 	disk.position = pc.tower.global_position
 	add_child(disk)
+	var media := MediaSound.new()
+	media.name = "Media"
+	media.drives = drives
+	add_child(media)
 	pc.machine.changed.connect(_power)
 	_power()
 	_source(_hum(50, 0.08), Vector3(0, 2, 0), -41).play()
@@ -78,7 +83,9 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 	var at := item.global_position
 	var id := String(body.name)
 	if "removable_media" in action.tags:
-		_once(LATCH, at, -19)
+		# The drives make their own sounds. Only the button clicks.
+		if item == drives.eject:
+			_once(CLICK, at, -24, 1.3)
 	elif action.id == &"press_stapler":
 		_once(LATCH, at, -14, 1.4)
 	elif body is LooseProp:

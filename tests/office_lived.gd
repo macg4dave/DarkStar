@@ -274,8 +274,45 @@ func _run() -> void:
 	pc.machine.state = VirtualMachine.State.OFF
 	pc.machine.changed.emit()
 	_check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])
+	print("STAGE drive sounds")
+	var media := room.get_node("Sound/Media") as MediaSound
+	var moves: Array[String] = []
+	drives.tray_moved.connect(func(opening: bool) -> void: moves.append("tray %s" % opening))
+	drives.floppy_moved.connect(func(inside: bool) -> void: moves.append("floppy %s" % inside))
+	if not drives.eject.state.open:
+		_use("Drives/Eject")
+		await create_timer(0.7).timeout
+	pc.machine.cd_reads = 4
+	pc.machine.floppy_motor = true
+	await create_timer(0.1).timeout
+	_check(media.cd_reads == 0 and media.floppy_reads == 0, "A dead drive made reading sounds")
+	pc.machine.floppy_motor = false
+	pc.machine.state = VirtualMachine.State.RUNNING
+	pc.machine.changed.emit()
+	moves.clear()
+	_check(drives.insert(disc, "CD"), "Tray refused the disc")
+	await create_timer(0.7).timeout
+	_check(media.turning and media.cd_reads == 0, "A new disc did not spin up quietly")
+	var knocks := disk.seeks
+	pc.machine.cd_reads += 9
+	await create_timer(0.1).timeout
+	_check(media.cd_reads == 1 and media.floppy_reads == 0, "Reading the CD made no sound")
+	pc.machine.floppy_motor = true
+	await create_timer(0.1).timeout
+	_check(media.floppy_reads == 1 and media.cd_reads == 1, "Reading the floppy made no sound")
+	pc.machine.floppy_motor = false
+	_check(disk.seeks == knocks, "A removable drive moved the hard disk")
+	_use("Drives/Eject")
+	await create_timer(0.1).timeout
+	_check(not media.turning, "The disc still turns in an open tray")
+	await create_timer(0.7).timeout
+	_use("Drives/Floppy")
+	await create_timer(0.4).timeout
+	_check(moves == ["tray false", "tray true", "floppy false"], "Drive movements: %s" % [moves])
+	pc.machine.state = VirtualMachine.State.OFF
+	pc.machine.changed.emit()
 	room.queue_free()
-	await process_frame
-	await process_frame
+	# The audio server lets go of playing sounds a little later.
+	await create_timer(0.3).timeout
 	print("FAILED" if failed else "LIVED OFFICE OK")
 	quit(int(failed))

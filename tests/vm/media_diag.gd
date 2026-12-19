@@ -17,7 +17,7 @@ func _initialize() -> void:
 		return
 	await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
 	await create_timer(2).timeout
-	await type_text("pcmanfm /mnt/Disks/CD-ROM")
+	await type_text("pcmanfm /media/CD-ROM")
 	await create_timer(2).timeout
 	await shot("initial")
 	machine.set_media("cd", 1)

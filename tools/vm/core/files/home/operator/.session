@@ -1,6 +1,4 @@
 # Started as the operator once the display is up.
-# Use a directory link so the desktop opens it directly in its existing file manager.
-ln -sfn /mnt/Disks "$HOME/Desktop/Removable disks"
 pcmanfm --desktop --profile default &
 [ -s /etc/notice ] && xmessage -center -title Notice -buttons Accept -default Accept -file /etc/notice &
 exec jwm

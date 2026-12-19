@@ -24,6 +24,9 @@ func _initialize() -> void:
 			% [computer.describe(), player.interactor.describe()])
 	computer.machine.cut_power()
 	await until(func() -> bool: return not computer.machine.is_on(), 5)
+	room.queue_free()
+	# The audio server lets go of playing sounds a little later.
+	await create_timer(0.3).timeout
 	quit(int(not passed))
 
 

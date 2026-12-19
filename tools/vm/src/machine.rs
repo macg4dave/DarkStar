@@ -1,6 +1,7 @@
 use crate::storage::{Profile, BIN};
 use crate::Hardware;
 use anyhow::{bail, ensure, Result};
+use serde::Serialize;
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
@@ -16,6 +17,28 @@ pub struct Machine {
     pub process: Child,
     replies: Receiver<Value>,
     pub media: Option<TcpStream>,
+}
+/// What the drives have done. The CD is told apart by its device name. QEMU does not count
+/// floppy requests, so that drive reports whether its motor runs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+pub struct Operations {
+    disk: u64,
+    cd: u64,
+    floppy: bool,
+}
+impl Operations {
+    fn count(drives: &Value) -> Self {
+        let mut total = Self::default();
+        for drive in drives.as_array().into_iter().flatten() {
+            let count = |key: &str| drive["stats"][key].as_u64().unwrap_or(0);
+            let used = match drive["qdev"].as_str() {
+                Some("cd") => &mut total.cd,
+                _ => &mut total.disk,
+            };
+            *used += count("rd_operations") + count("wr_operations");
+        }
+        total
+    }
 }
 impl Drop for Machine {
     fn drop(&mut self) {
@@ -171,16 +194,17 @@ impl Machine {
         }
         false
     }
-    /// Reads and writes so far, for the disk light.
-    pub fn disk_operations(&mut self) -> Result<u64> {
+    /// Reads and writes so far, for the disk light and the sounds of each drive.
+    pub fn operations(&mut self) -> Result<Operations> {
         let drives = self.call("query-blockstats", json!({}))?;
-        let count = |drive: &Value, key: &str| drive["stats"][key].as_u64().unwrap_or(0);
-        Ok(drives
-            .as_array()
-            .into_iter()
-            .flatten()
-            .map(|drive| count(drive, "rd_operations") + count(drive, "wr_operations"))
-            .sum())
+        let mut used = Operations::count(&drives);
+        if self.media.is_some() {
+            // The digital output register of the floppy controller. Reading it changes nothing.
+            let command = json!({"command-line":"i /1xb 0x3f2"});
+            let reply = self.call("human-monitor-command", command)?;
+            used.floppy = motor(reply.as_str().unwrap_or_default());
+        }
+        Ok(used)
     }
     pub fn call(&mut self, name: &str, args: Value) -> Result<Value> {
         writeln!(
@@ -193,5 +217,30 @@ impl Machine {
             bail!("{error}")
         }
         Ok(reply["return"].clone())
+    }
+}
+/// Whether the first floppy motor is on, from a monitor reply such as "portb[0x03f2] = 0x1c".
+fn motor(reply: &str) -> bool {
+    let value = reply.rsplit("0x").next().unwrap_or_default().trim();
+    u8::from_str_radix(value, 16).is_ok_and(|bits| bits & 0x10 != 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn drives_are_counted_apart() {
+        let drive = |name: &str, reads: u64, writes: u64| json!({"qdev":name,"stats":{"rd_operations":reads,"wr_operations":writes}});
+        let disk = "/machine/peripheral-anon/device[0]/virtio-backend";
+        let used = Operations::count(&json!([drive(disk, 5, 2), drive("cd", 3, 0),]));
+        assert_eq!(json!(used), json!({"disk":7,"cd":3,"floppy":false}));
+    }
+
+    #[test]
+    fn floppy_motor_is_one_bit() {
+        assert!(motor("portb[0x03f2] = 0x1c\r\n"));
+        assert!(!motor("portb[0x03f2] = 0x0c\r\n"));
+        assert!(!motor("unknown command"));
     }
 }

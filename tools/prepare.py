@@ -1,4 +1,4 @@
-"""Blender background adapter for reviewed static, self-contained GLB props."""
+"""Blender background adapter for reviewed static props."""
 import argparse
 import math
 from pathlib import Path
@@ -20,8 +20,10 @@ if not (0 < args.ratio <= 1 and 0 < args.scale < math.inf and math.isfinite(args
 if args.output.exists() or args.output.suffix != ".glb":
     parser.error("choose a new GLB output")
 bpy.ops.wm.read_factory_settings(use_empty=True)
-if "FINISHED" not in bpy.ops.import_scene.gltf(filepath=str(args.source.resolve())):
-    raise RuntimeError("GLB import failed")
+importer = {".glb": bpy.ops.import_scene.gltf, ".gltf": bpy.ops.import_scene.gltf,
+            ".obj": bpy.ops.wm.obj_import, ".fbx": bpy.ops.import_scene.fbx}.get(args.source.suffix.lower())
+if importer is None or "FINISHED" not in importer(filepath=str(args.source.resolve())):
+    raise RuntimeError("Expected GLB, glTF, OBJ or FBX")
 meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 if not meshes or bpy.data.armatures or bpy.data.actions or bpy.data.shape_keys:
     raise ValueError("Expected static geometry. Preserve animated assets through the native pipeline.")

@@ -1,0 +1,441 @@
+[
+  {
+    "category": "objects",
+    "dependencies": [
+      "desk"
+    ],
+    "dimensions": [
+      1.4395718574523926,
+      0.7534388303756714,
+      0.7689080238342285
+    ],
+    "id": "object_desk",
+    "path": "prefabs/demo/objects/desk.tscn",
+    "tags": [
+      "table",
+      "workstation",
+      "surface"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "chair"
+    ],
+    "dimensions": [
+      0.552667498588562,
+      1.0025399923324585,
+      0.518593430519104
+    ],
+    "id": "object_chair",
+    "path": "prefabs/demo/objects/chair.tscn",
+    "tags": [
+      "seating",
+      "office"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "visitor"
+    ],
+    "dimensions": [
+      0.4000000059604645,
+      0.9200000166893004,
+      0.4000000059604645
+    ],
+    "id": "object_visitor",
+    "path": "prefabs/demo/objects/visitor.tscn",
+    "tags": [
+      "seating",
+      "guest"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "monitor"
+    ],
+    "dimensions": [
+      0.589031994342804,
+      0.4414278268814087,
+      0.15600599348545074
+    ],
+    "id": "object_monitor",
+    "path": "prefabs/demo/objects/monitor.tscn",
+    "tags": [
+      "display",
+      "screen",
+      "computer"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "laptop"
+    ],
+    "dimensions": [
+      0.3959999978542328,
+      0.24271410703659055,
+      0.360097736120224
+    ],
+    "id": "object_laptop",
+    "path": "prefabs/demo/objects/laptop.tscn",
+    "tags": [
+      "computer",
+      "portable"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "keyboard"
+    ],
+    "dimensions": [
+      0.4374099969863891,
+      0.04271179810166359,
+      0.18319758772850037
+    ],
+    "id": "object_keyboard",
+    "path": "prefabs/demo/objects/keyboard.tscn",
+    "tags": [
+      "computer",
+      "typing"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "mouse"
+    ],
+    "dimensions": [
+      0.07206500321626663,
+      0.03417940065264702,
+      0.1234005093574524
+    ],
+    "id": "object_mouse",
+    "path": "prefabs/demo/objects/mouse.tscn",
+    "tags": [
+      "computer",
+      "input"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "lamp"
+    ],
+    "dimensions": [
+      0.2280000001192093,
+      0.4370000064373016,
+      0.2280000001192093
+    ],
+    "id": "object_lamp",
+    "path": "prefabs/demo/objects/lamp.tscn",
+    "tags": [
+      "lighting",
+      "pendant"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "rack"
+    ],
+    "dimensions": [
+      1.3174834251403809,
+      2.0092098712921143,
+      0.6725313067436218
+    ],
+    "id": "object_rack",
+    "path": "prefabs/demo/objects/rack.tscn",
+    "tags": [
+      "rack",
+      "network",
+      "server"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "sofa"
+    ],
+    "dimensions": [
+      1.959999918937683,
+      0.9200000166893004,
+      0.8200000524520874
+    ],
+    "id": "object_sofa",
+    "path": "prefabs/demo/objects/sofa.tscn",
+    "tags": [
+      "seating",
+      "reception"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "plant"
+    ],
+    "dimensions": [
+      0.4241185486316681,
+      1.3080335855484009,
+      0.4829238951206207
+    ],
+    "id": "object_plant",
+    "path": "prefabs/demo/objects/plant.tscn",
+    "tags": [
+      "plant",
+      "greenery"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "coffee"
+    ],
+    "dimensions": [
+      1.1897928714752195,
+      0.414000004529953,
+      0.7199999690055847
+    ],
+    "id": "object_coffee",
+    "path": "prefabs/demo/objects/coffee.tscn",
+    "tags": [
+      "table",
+      "reception"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "door"
+    ],
+    "dimensions": [
+      1.1906999349594116,
+      2.4733529090881348,
+      0.27782997488975525
+    ],
+    "id": "object_door",
+    "path": "prefabs/demo/objects/door.tscn",
+    "tags": [
+      "leaf",
+      "hinge"
+    ]
+  },
+  {
+    "category": "objects",
+    "dependencies": [
+      "frame"
+    ],
+    "dimensions": [
+      1.1906999349594116,
+      2.4733529090881348,
+      0.21829499304294583
+    ],
+    "id": "object_frame",
+    "path": "prefabs/demo/objects/frame.tscn",
+    "tags": [
+      "door",
+      "opening"
+    ]
+  },
+  {
+    "category": "functional",
+    "dependencies": [
+      "door"
+    ],
+    "dimensions": [
+      1.2,
+      2.47,
+      1.2
+    ],
+    "id": "open_door",
+    "path": "prefabs/demo/functional/open_door.tscn",
+    "tags": [
+      "door",
+      "passage",
+      "hinge"
+    ]
+  },
+  {
+    "capabilities": [
+      "Interact",
+      "Network",
+      "Power"
+    ],
+    "category": "functional",
+    "dependencies": [
+      "laptop"
+    ],
+    "dimensions": [
+      0.396,
+      0.243,
+      0.36
+    ],
+    "id": "terminal",
+    "path": "prefabs/demo/functional/terminal.tscn",
+    "tags": [
+      "computer",
+      "laptop",
+      "network"
+    ]
+  },
+  {
+    "capabilities": [
+      "Network",
+      "Power",
+      "Service"
+    ],
+    "category": "functional",
+    "dependencies": [
+      "rack"
+    ],
+    "dimensions": [
+      0.673,
+      2.009,
+      1.317
+    ],
+    "id": "server",
+    "path": "prefabs/demo/functional/server.tscn",
+    "tags": [
+      "server",
+      "rack",
+      "equipment"
+    ]
+  },
+  {
+    "capabilities": [
+      "Use"
+    ],
+    "category": "assemblies",
+    "dependencies": [
+      "chair",
+      "desk",
+      "keyboard",
+      "monitor",
+      "mouse",
+      "terminal"
+    ],
+    "dimensions": [
+      1.44,
+      1.195,
+      1.454
+    ],
+    "id": "workstation",
+    "path": "prefabs/demo/assemblies/workstation.tscn",
+    "tags": [
+      "office",
+      "desk",
+      "computer",
+      "workstation"
+    ]
+  },
+  {
+    "capabilities": [],
+    "category": "assemblies",
+    "dependencies": [
+      "coffee",
+      "sofa"
+    ],
+    "dimensions": [
+      1.96,
+      0.92,
+      1.92
+    ],
+    "id": "waiting",
+    "path": "prefabs/demo/assemblies/waiting.tscn",
+    "tags": [
+      "reception",
+      "sofa",
+      "lounge"
+    ]
+  },
+  {
+    "capabilities": [],
+    "category": "modules",
+    "dependencies": [
+      "lamp",
+      "open_door",
+      "plant",
+      "workstation"
+    ],
+    "dimensions": [
+      10.0,
+      3.2,
+      8.0
+    ],
+    "id": "office",
+    "path": "prefabs/demo/modules/office.tscn",
+    "tags": [
+      "office",
+      "six",
+      "workstations"
+    ]
+  },
+  {
+    "capabilities": [],
+    "category": "modules",
+    "dependencies": [
+      "desk",
+      "lamp",
+      "open_door",
+      "plant",
+      "terminal",
+      "visitor",
+      "waiting"
+    ],
+    "dimensions": [
+      6.0,
+      3.2,
+      8.0
+    ],
+    "id": "reception",
+    "path": "prefabs/demo/modules/reception.tscn",
+    "tags": [
+      "reception",
+      "waiting"
+    ]
+  },
+  {
+    "capabilities": [],
+    "category": "modules",
+    "dependencies": [
+      "server"
+    ],
+    "dimensions": [
+      5.0,
+      3.2,
+      8.0
+    ],
+    "id": "server_room",
+    "path": "prefabs/demo/modules/server_room.tscn",
+    "tags": [
+      "IT",
+      "server",
+      "equipment"
+    ]
+  },
+  {
+    "capabilities": [],
+    "category": "environments",
+    "dependencies": [
+      "office",
+      "reception",
+      "server_room"
+    ],
+    "dimensions": [
+      21.0,
+      3.2,
+      8.0
+    ],
+    "id": "suite",
+    "path": "prefabs/demo/environments/suite.tscn",
+    "tags": [
+      "office",
+      "demo",
+      "reception",
+      "server"
+    ]
+  }
+]

@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/demo/plant.glb" id="1"]
+
+[sub_resource type="BoxShape3D" id="Body"]
+size = Vector3(0.424119, 1.308034, 0.482924)
+
+[node name="plant" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+position = Vector3(0.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(2.000000, 2.000000, 2.000000)
+
+[node name="Body" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 0.654017, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+shape = SubResource("Body")

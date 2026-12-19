@@ -3,6 +3,7 @@
 | Task | Read | Entry |
 | --- | --- | --- |
 | Startup, project settings, packaging | [Application](application.md) | project.godot |
+| Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json |
 | Asset discovery, licensing, import or export | [Assets](assets.md) | tools/assets.py |
 | Tests, MCP, debugging, profiling or CI | [Verification](verification.md) | tools/dev.py |
 

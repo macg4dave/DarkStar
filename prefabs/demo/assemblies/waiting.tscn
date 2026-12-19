@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/coffee.tscn" id="2"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/sofa.tscn" id="1"]
+
+[node name="waiting" type="Node3D"]
+
+[node name="Couch" parent="." instance=ExtResource("1")]
+position = Vector3(0.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Table" parent="." instance=ExtResource("2")]
+position = Vector3(0.000000, 0.000000, 1.150000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)

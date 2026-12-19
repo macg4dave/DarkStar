@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://assets/demo/door.glb" id="1"]
+
+[node name="door" type="Node3D"]
+
+[node name="Model" parent="." instance=ExtResource("1")]
+position = Vector3(-0.595350, 0.000000, 0.109147)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(2.450000, 2.450000, 2.450000)

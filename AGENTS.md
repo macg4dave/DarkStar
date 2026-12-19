@@ -1,6 +1,6 @@
 # DarkStar
 
-- Follow [asset reuse](docs/assets.md) in order. Search the project, find suitable free open assets, adapt existing work, then create only if necessary. Verify rights and catalogue before use. Reuse modular pieces and preserve visual consistency.
+- For environments run `python tools/dev.py layout find TERM` first. Search [prefabs](docs/environments.md), search local assets, assemble or adapt components, then [discover and register](docs/assets.md) compatible open assets with verified rights. Create originals only as a last resort. Inspect transforms, bounds, routes and metrics before images.
 - Prefer free open-source tools. Before building a major system, compare native features and established open implementations for compatibility, maintenance, licensing, performance and code quality. Record significant decisions in the owning note.
 
 - Work autonomously within scope. Check Git status, preserve unrelated changes and ask only for missing decisions or access. Do not publish without approval.

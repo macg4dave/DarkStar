@@ -25,8 +25,11 @@ def check(label, *args, marker=""):
     print(label, "OK", flush=True)
 
 mode = sys.argv[1] if len(sys.argv)>1 else "test"
-if mode not in ("test","runtime","visual","editor","run","import","profile","fixture"):
-    raise SystemExit("Expected test, runtime, visual, editor, run, import, profile or fixture")
+manifest = "tools/layout/Cargo.toml"
+if mode == "layout":
+    sys.exit(subprocess.call(["cargo", "run", "--locked", "-q", "--manifest-path", manifest, "--", *sys.argv[2:]]))
+if mode not in ("test","runtime","visual","editor","run","import","profile","fixture","sync","demo"):
+    raise SystemExit("Expected test, runtime, visual, editor, run, import, profile, sync, demo or fixture")
 if mode in ("runtime","visual","fixture"):
     Path("tests/generated").mkdir(exist_ok=True)
     check("blender", blender, "-b", "--factory-startup", "--python-exit-code", "1",
@@ -34,7 +37,22 @@ if mode in ("runtime","visual","fixture"):
 check("catalogue", sys.executable, "tools/assets.py", "check", marker="Catalogue OK")
 if mode == "test":
     check("asset_tests", sys.executable, "tools/test_assets.py", marker="OK")
+    check("placement", "cargo", "test", "--locked", "--manifest-path", manifest, marker="test result: ok")
+    check("layout", "cargo", "run", "--locked", "-q", "--manifest-path", manifest,
+          "--", "check", "source_assets/suite.json", marker="files in prefabs/demo")
 check("import",engine,"--headless","--import")
+if mode in ("sync", "test"):
+    import json
+    check("measure", engine, "--headless", "--script", "tools/measure.gd", "--quit-after", "1", marker="MEASURED")
+    catalogue = Path("source_assets/catalogue.json")
+    measured = Path(".local/measured.json").read_bytes()
+    if mode == "sync":
+        catalogue.write_bytes(measured)
+        sys.exit(0)
+    if json.loads(measured) != json.loads(catalogue.read_bytes()):
+        raise SystemExit("Asset measurements changed. Review .local/measured.json then run python tools/dev.py sync")
+if mode == "demo":
+    sys.exit(subprocess.call([engine, "prefabs/demo/environments/suite.tscn"]))
 if mode in ("run","editor","profile"):
     options = {"editor":["--editor"],"profile":["--print-fps","--profiling"],"run":[]}
     sys.exit(subprocess.call([engine,*options[mode]]))

@@ -1,0 +1,51 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/modules/office.tscn" id="1"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/modules/reception.tscn" id="2"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/modules/server_room.tscn" id="3"]
+
+[sub_resource type="Environment" id="sky"]
+background_mode = 1
+background_color = Color(0.065,0.092,0.14,1)
+ambient_light_source = 2
+ambient_light_color = Color(0.83,0.9,1,1)
+ambient_light_energy = 0.36
+ssao_enabled = true
+ssao_radius = 0.65
+ssao_intensity = 3.0
+tonemap_mode = 2
+
+[node name="suite" type="Node3D"]
+
+[node name="Office" parent="." instance=ExtResource("1")]
+position = Vector3(0.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Reception" parent="." instance=ExtResource("2")]
+position = Vector3(-8.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="IT" parent="." instance=ExtResource("3")]
+position = Vector3(7.500000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Ambient" type="WorldEnvironment" parent="."]
+environment = SubResource("sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-1.15,-0.52,0)
+light_energy = 0.48
+shadow_enabled = true
+
+[node name="Overview" type="Camera3D" parent="."]
+cull_mask = 1048573
+projection = 1
+position = Vector3(-0.500000, 22.000000, 13.000000)
+rotation = Vector3(-1.0370881351556351,0,0)
+size = 13.5
+current = true

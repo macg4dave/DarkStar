@@ -1,1 +1,697 @@
-[]
+[
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "seat"
+    ],
+    "category": "furniture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney chairDesk / seating office",
+    "dimensions": [
+      0.552667498588562,
+      1.0025399923324585,
+      0.518593430519104
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "chair",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metalMedium",
+      "carpet"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/chairDesk.glb",
+    "name": "Chair",
+    "offset": [
+      -0.276333749294281,
+      0.0,
+      0.259296715259552
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "46406619186034cbe92b19b79a5f1a8e3f442a17a70a7524ef2c0ad0f35095c6",
+    "path": "assets/demo/chair.glb",
+    "scale": 1.65,
+    "sha256": "46406619186034cbe92b19b79a5f1a8e3f442a17a70a7524ef2c0ad0f35095c6",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "seating",
+      "office"
+    ],
+    "triangles": 588,
+    "variants": [
+      "visitor"
+    ],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "surface"
+    ],
+    "category": "furniture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney tableCoffee / table reception",
+    "dimensions": [
+      1.1897928714752197,
+      0.414000004529953,
+      0.7199999690055847
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "coffee",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "wood"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/tableCoffee.glb",
+    "name": "Coffee",
+    "offset": [
+      0.2348964810371399,
+      6.497202750209961e-16,
+      0.18000000715255737
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+    "path": "assets/demo/coffee.glb",
+    "scale": 1.8,
+    "sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "table",
+      "reception"
+    ],
+    "triangles": 124,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "surface"
+    ],
+    "category": "furniture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney desk / table workstation surface",
+    "dimensions": [
+      1.4395718574523926,
+      0.7534388303756714,
+      0.7689080238342285
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "desk",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "wood",
+      "metal"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/desk.glb",
+    "name": "Desk",
+    "offset": [
+      -0.7001859545707703,
+      0.0,
+      0.3603459894657135
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "0164fe828f028b321730fb8c74502e353583f751be74da1682d42fff7d3c5a42",
+    "path": "assets/demo/desk.glb",
+    "scale": 1.96,
+    "sha256": "0164fe828f028b321730fb8c74502e353583f751be74da1682d42fff7d3c5a42",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "table",
+      "workstation",
+      "surface"
+    ],
+    "triangles": 198,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "hinge"
+    ],
+    "category": "architecture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney doorway / leaf hinge",
+    "dimensions": [
+      1.1906999349594116,
+      2.4733529090881348,
+      0.27782997488975525
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "door",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "wood",
+      "metal"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/doorway.glb",
+    "name": "Door",
+    "offset": [
+      -0.5953499674797058,
+      0.0,
+      0.10914749652147293
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "08983e299822140d580eb55d4b4e4e4552c37bb6e88571e41d2b7b5d2eef987e",
+    "path": "assets/demo/door.glb",
+    "scale": 2.45,
+    "sha256": "08983e299822140d580eb55d4b4e4e4552c37bb6e88571e41d2b7b5d2eef987e",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "leaf",
+      "hinge"
+    ],
+    "triangles": 188,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [],
+    "category": "architecture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney doorwayOpen / door opening",
+    "dimensions": [
+      1.1906999349594116,
+      2.4733529090881348,
+      0.21829499304294586
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "frame",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "wood"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/doorwayOpen.glb",
+    "name": "Frame",
+    "offset": [
+      -0.5953499674797058,
+      0.0,
+      0.10914749652147293
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "cf05e165ea26dbbeaab4dc6296c143ef5f5a001e2ab5af9cd4fd65739408317e",
+    "path": "assets/demo/frame.glb",
+    "scale": 2.45,
+    "sha256": "cf05e165ea26dbbeaab4dc6296c143ef5f5a001e2ab5af9cd4fd65739408317e",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "door",
+      "opening"
+    ],
+    "triangles": 28,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [],
+    "category": "electronics",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney computerKeyboard / computer typing",
+    "dimensions": [
+      0.43740999698638916,
+      0.04271179810166359,
+      0.18319758772850037
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "keyboard",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metalDark",
+      "metalMedium"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/computerKeyboard.glb",
+    "name": "Keyboard",
+    "offset": [
+      -0.21870499849319458,
+      -2.4845960948556467e-31,
+      0.09159879386425018
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "9d9135789de2120e9f41ce3f0a56dd1b15f40adcc7888739bb842a2d820da322",
+    "path": "assets/demo/keyboard.glb",
+    "scale": 1.55,
+    "sha256": "9d9135789de2120e9f41ce3f0a56dd1b15f40adcc7888739bb842a2d820da322",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "computer",
+      "typing"
+    ],
+    "triangles": 32,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "ceiling"
+    ],
+    "category": "fixtures",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney lampSquareCeiling / lighting pendant",
+    "dimensions": [
+      0.2280000001192093,
+      0.43700000643730164,
+      0.2280000001192093
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "lamp",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "lamp",
+      "metal"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/lampSquareCeiling.glb",
+    "name": "Lamp",
+    "offset": [
+      -0.11400000005960464,
+      0.0,
+      0.11400000005960464
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "57066be51583d83ae60071e8179af275189cb2911ecb9fc24953bb930c8bf118",
+    "path": "assets/demo/lamp.glb",
+    "scale": 1.9,
+    "sha256": "57066be51583d83ae60071e8179af275189cb2911ecb9fc24953bb930c8bf118",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "lighting",
+      "pendant"
+    ],
+    "triangles": 60,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "computer"
+    ],
+    "category": "electronics",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney laptop / computer portable",
+    "dimensions": [
+      0.3959999978542328,
+      0.24271410703659058,
+      0.360097736120224
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "laptop",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metalDark",
+      "metal",
+      "metalMedium"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/laptop.glb",
+    "name": "Laptop",
+    "offset": [
+      -0.1979999989271164,
+      0.0,
+      0.180048868060112
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "5fa8a1f4a71ab8d82ef64da77a6973ffd350c6d4557516069a4ffd4bb8d808af",
+    "path": "assets/demo/laptop.glb",
+    "scale": 1.5,
+    "sha256": "5fa8a1f4a71ab8d82ef64da77a6973ffd350c6d4557516069a4ffd4bb8d808af",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "computer",
+      "portable"
+    ],
+    "triangles": 68,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "display"
+    ],
+    "category": "electronics",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney computerScreen / display screen computer",
+    "dimensions": [
+      0.589031994342804,
+      0.4414278268814087,
+      0.15600599348545074
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "monitor",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metalDark",
+      "metal"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/computerScreen.glb",
+    "name": "Monitor",
+    "offset": [
+      -0.294515997171402,
+      1.2022240344150706e-31,
+      0.07800299674272537
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "5942cbad29a2d2b956619569926e81d50a4174403d592fece6556e57632dc643",
+    "path": "assets/demo/monitor.glb",
+    "scale": 1.5,
+    "sha256": "5942cbad29a2d2b956619569926e81d50a4174403d592fece6556e57632dc643",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "display",
+      "screen",
+      "computer"
+    ],
+    "triangles": 72,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [],
+    "category": "electronics",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney computerMouse / computer input",
+    "dimensions": [
+      0.07206500321626663,
+      0.03417940065264702,
+      0.12340050935745239
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "mouse",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metalDark"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/computerMouse.glb",
+    "name": "Mouse",
+    "offset": [
+      0.0,
+      0.0,
+      0.061700254678726196
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "d3ad1a923f0f7707ef367bb969eb94c9076e211c98c830ba52e133fadc5cdfc0",
+    "path": "assets/demo/mouse.glb",
+    "scale": 1.45,
+    "sha256": "d3ad1a923f0f7707ef367bb969eb94c9076e211c98c830ba52e133fadc5cdfc0",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "computer",
+      "input"
+    ],
+    "triangles": 71,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [],
+    "category": "decor",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney pottedPlant / plant greenery",
+    "dimensions": [
+      0.4241185486316681,
+      1.3080335855484009,
+      0.4829238951206207
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "plant",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "wood",
+      "woodDark",
+      "plant"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/pottedPlant.glb",
+    "name": "Plant",
+    "offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "5b760eda2766f75fda36b2c5df652a1662f82981ef64cd8fa7fe7bcd386b3a15",
+    "path": "assets/demo/plant.glb",
+    "scale": 2.0,
+    "sha256": "5b760eda2766f75fda36b2c5df652a1662f82981ef64cd8fa7fe7bcd386b3a15",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "plant",
+      "greenery"
+    ],
+    "triangles": 60,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "attribution": "server rack by Jeremy Eyring, https://poly.pizza/m/6ijQclm8jxw\nCreative Commons Attribution 3.0 Unported https://creativecommons.org/licenses/by/3.0/\nSource listing Licence: CC-BY 3.0. Original GLB. Rotated and rescaled in scene.",
+    "author": "Jeremy Eyring",
+    "bones": 0,
+    "capabilities": [
+      "equipment"
+    ],
+    "category": "electronics",
+    "changes": "Rotated and rescaled in scene",
+    "dependencies": [],
+    "description": "Server rack with maintenance terminal",
+    "dimensions": [
+      1.3174834251403809,
+      2.0092098712921143,
+      0.6725313067436218
+    ],
+    "evidence_sha256": "af739505377a5d2a703f2bc2e36b13dc646e17794c397d87885f2dda5a8b5b44",
+    "fit": "Low-poly equipment with console, isolated IT room",
+    "id": "rack",
+    "license": "CC-BY-3.0",
+    "license_url": "https://creativecommons.org/licenses/by/3.0/",
+    "materials": [
+      "console_auv",
+      "Cube1_auv",
+      "Cube12_auv"
+    ],
+    "max_texture": 1024,
+    "name": "Rack",
+    "offset": [
+      -0.26874175667762756,
+      -0.0010013699065893888,
+      0.007996256463229656
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "95f6f779dcbf40c05ee29670545634deff2f04c64829e7bb90303304dbf93d78",
+    "path": "assets/demo/rack.glb",
+    "scale": 0.39,
+    "sha256": "95f6f779dcbf40c05ee29670545634deff2f04c64829e7bb90303304dbf93d78",
+    "source": "https://poly.pizza/m/6ijQclm8jxw",
+    "status": "imported",
+    "tags": [
+      "rack",
+      "network",
+      "server"
+    ],
+    "triangles": 1104,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [],
+    "category": "furniture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney loungeSofa / seating reception",
+    "dimensions": [
+      1.959999918937683,
+      0.9200000166893005,
+      0.8200000524520874
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "sofa",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "carpet",
+      "wood"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/loungeSofa.glb",
+    "name": "Sofa",
+    "offset": [
+      -0.9799999594688416,
+      0.0,
+      0.4100000262260437
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+    "path": "assets/demo/sofa.glb",
+    "scale": 2.0,
+    "sha256": "1886b811c0d3ad0d8525a4fd43adf4112c497c8e0ed906f06877ca3517f4c7dd",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "seating",
+      "reception"
+    ],
+    "triangles": 128,
+    "variants": [],
+    "verified": true
+  },
+  {
+    "animations": [],
+    "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+    "attribution": "none",
+    "author": "Kenney",
+    "bones": 0,
+    "capabilities": [
+      "seat"
+    ],
+    "category": "furniture",
+    "changes": "Unmodified GLB. Scaled in scene.",
+    "dependencies": [],
+    "description": "Kenney chairModernCushion / seating guest",
+    "dimensions": [
+      0.4000000059604645,
+      0.9200000166893005,
+      0.4000000059604645
+    ],
+    "evidence_sha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+    "fit": "Furniture Kit 2.0 low-poly office demo",
+    "id": "visitor",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "materials": [
+      "metal",
+      "carpetBlue"
+    ],
+    "max_texture": 0,
+    "member": "Models/GLTF format/chairModernCushion.glb",
+    "name": "Visitor",
+    "offset": [
+      -0.20000000298023224,
+      2.2327156523635366e-17,
+      0.20000000298023224
+    ],
+    "optimisation": "Godot import LOD",
+    "original_sha256": "245132697e633e907e2b48c86d56f6c8543604a3440a055d1c71c06ce11d2858",
+    "path": "assets/demo/visitor.glb",
+    "scale": 2.0,
+    "sha256": "245132697e633e907e2b48c86d56f6c8543604a3440a055d1c71c06ce11d2858",
+    "source": "https://kenney.nl/assets/furniture-kit",
+    "status": "imported",
+    "tags": [
+      "seating",
+      "guest"
+    ],
+    "triangles": 92,
+    "variants": [
+      "chair"
+    ],
+    "verified": true
+  }
+]

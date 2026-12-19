@@ -1,0 +1,175 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/assemblies/waiting.tscn" id="5"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/functional/open_door.tscn" id="1"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/functional/terminal.tscn" id="3"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/desk.tscn" id="2"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/lamp.tscn" id="7"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/plant.tscn" id="6"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/visitor.tscn" id="4"]
+
+[sub_resource type="StandardMaterial3D" id="floor"]
+albedo_color = Color(0.32,0.39,0.43,1)
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.78,0.81,0.82,1)
+
+[sub_resource type="BoxShape3D" id="Floor"]
+size = Vector3(6.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxMesh" id="Floor_mesh"]
+material = SubResource("floor")
+size = Vector3(6.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxShape3D" id="north_0"]
+size = Vector3(6.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="north_0_mesh"]
+material = SubResource("wall")
+size = Vector3(6.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="south_0"]
+size = Vector3(2.400000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="south_0_mesh"]
+material = SubResource("wall")
+size = Vector3(2.400000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="Lintel_south_0"]
+size = Vector3(1.200000, 0.730000, 0.140000)
+
+[sub_resource type="BoxMesh" id="Lintel_south_0_mesh"]
+material = SubResource("wall")
+size = Vector3(1.200000, 0.730000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="south_1"]
+size = Vector3(2.400000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="south_1_mesh"]
+material = SubResource("wall")
+size = Vector3(2.400000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="west_0"]
+size = Vector3(0.140000, 3.200000, 8.000000)
+
+[sub_resource type="BoxMesh" id="west_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 8.000000)
+
+[node name="reception" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, -0.060000, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Floor")
+
+[node name="Surface" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Floor_mesh")
+
+[node name="north_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 1.600000, -4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="north_0"]
+shape = SubResource("north_0")
+
+[node name="Surface" type="MeshInstance3D" parent="north_0"]
+mesh = SubResource("north_0_mesh")
+
+[node name="south_0" type="StaticBody3D" parent="."]
+position = Vector3(-1.800000, 1.600000, 4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="south_0"]
+shape = SubResource("south_0")
+
+[node name="Surface" type="MeshInstance3D" parent="south_0"]
+mesh = SubResource("south_0_mesh")
+layers = 2
+
+[node name="Lintel_south_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 2.835000, 4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Lintel_south_0"]
+shape = SubResource("Lintel_south_0")
+
+[node name="Surface" type="MeshInstance3D" parent="Lintel_south_0"]
+mesh = SubResource("Lintel_south_0_mesh")
+layers = 2
+
+[node name="Socket_south_0" type="Marker3D" parent="."]
+position = Vector3(0.000000, 0.000000, 4.000000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+
+[node name="south_1" type="StaticBody3D" parent="."]
+position = Vector3(1.800000, 1.600000, 4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="south_1"]
+shape = SubResource("south_1")
+
+[node name="Surface" type="MeshInstance3D" parent="south_1"]
+mesh = SubResource("south_1_mesh")
+layers = 2
+
+[node name="west_0" type="StaticBody3D" parent="."]
+position = Vector3(-3.000000, 1.600000, -0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="west_0"]
+shape = SubResource("west_0")
+
+[node name="Surface" type="MeshInstance3D" parent="west_0"]
+mesh = SubResource("west_0_mesh")
+
+[node name="Door_south_0" parent="." instance=ExtResource("1")]
+position = Vector3(0.000000, 0.000000, 4.000000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Counter" parent="." instance=ExtResource("2")]
+position = Vector3(0.000000, 0.000000, -1.350000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="CheckIn" parent="." instance=ExtResource("3")]
+position = Vector3(0.000000, 0.753439, -1.350000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Seat" parent="." instance=ExtResource("4")]
+position = Vector3(0.000000, 0.000000, -2.300000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Lounge" parent="." instance=ExtResource("5")]
+position = Vector3(-2.465000, 0.000000, 1.550000)
+rotation = Vector3(0.000000, 1.570796, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Fern" parent="." instance=ExtResource("6")]
+position = Vector3(2.350000, 0.000000, -3.350000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Pendant" parent="." instance=ExtResource("7")]
+position = Vector3(0.000000, 2.763000, -1.350000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Light0" type="OmniLight3D" parent="."]
+position = Vector3(0.000000, 2.650000, -1.350000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 1.1
+omni_range = 5.2
+omni_attenuation = 0.65
+
+[node name="Light1" type="OmniLight3D" parent="."]
+position = Vector3(-1.000000, 2.600000, 2.300000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.75
+omni_range = 5.2
+omni_attenuation = 0.65

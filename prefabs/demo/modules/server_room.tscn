@@ -1,0 +1,130 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/functional/server.tscn" id="1"]
+
+[sub_resource type="StandardMaterial3D" id="floor"]
+albedo_color = Color(0.32,0.39,0.43,1)
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.78,0.81,0.82,1)
+
+[sub_resource type="BoxShape3D" id="Floor"]
+size = Vector3(5.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxMesh" id="Floor_mesh"]
+material = SubResource("floor")
+size = Vector3(5.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxShape3D" id="east_0"]
+size = Vector3(0.140000, 3.200000, 8.000000)
+
+[sub_resource type="BoxMesh" id="east_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 8.000000)
+
+[sub_resource type="BoxShape3D" id="north_0"]
+size = Vector3(5.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="north_0_mesh"]
+material = SubResource("wall")
+size = Vector3(5.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="south_0"]
+size = Vector3(5.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="south_0_mesh"]
+material = SubResource("wall")
+size = Vector3(5.000000, 3.200000, 0.140000)
+
+[node name="server_room" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, -0.060000, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Floor")
+
+[node name="Surface" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Floor_mesh")
+
+[node name="east_0" type="StaticBody3D" parent="."]
+position = Vector3(2.500000, 1.600000, -0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="east_0"]
+shape = SubResource("east_0")
+
+[node name="Surface" type="MeshInstance3D" parent="east_0"]
+mesh = SubResource("east_0_mesh")
+
+[node name="north_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 1.600000, -4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="north_0"]
+shape = SubResource("north_0")
+
+[node name="Surface" type="MeshInstance3D" parent="north_0"]
+mesh = SubResource("north_0_mesh")
+
+[node name="south_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 1.600000, 4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="south_0"]
+shape = SubResource("south_0")
+
+[node name="Surface" type="MeshInstance3D" parent="south_0"]
+mesh = SubResource("south_0_mesh")
+layers = 2
+
+[node name="RackA1" parent="." instance=ExtResource("1")]
+position = Vector3(-1.350000, 0.000000, -2.450000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackA2" parent="." instance=ExtResource("1")]
+position = Vector3(-0.450000, 0.000000, -2.450000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackA3" parent="." instance=ExtResource("1")]
+position = Vector3(0.450000, 0.000000, -2.450000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackA4" parent="." instance=ExtResource("1")]
+position = Vector3(1.350000, 0.000000, -2.450000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackB1" parent="." instance=ExtResource("1")]
+position = Vector3(-1.350000, 0.000000, 2.450000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackB2" parent="." instance=ExtResource("1")]
+position = Vector3(-0.450000, 0.000000, 2.450000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackB3" parent="." instance=ExtResource("1")]
+position = Vector3(0.450000, 0.000000, 2.450000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="RackB4" parent="." instance=ExtResource("1")]
+position = Vector3(1.350000, 0.000000, 2.450000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Light0" type="OmniLight3D" parent="."]
+position = Vector3(0.000000, 2.600000, -1.000000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.9
+omni_range = 5.2
+omni_attenuation = 0.65
+
+[node name="Light1" type="OmniLight3D" parent="."]
+position = Vector3(0.000000, 2.600000, 1.000000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.9
+omni_range = 5.2
+omni_attenuation = 0.65

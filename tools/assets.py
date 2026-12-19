@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import sys
+import zipfile
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -15,7 +16,7 @@ from discover import AGENT, SOURCES, search
 
 CAT = Path("source_assets/catalogue.json")
 FORMATS = {".glb", ".png", ".jpg", ".webp", ".exr", ".hdr", ".ogg", ".wav", ".mp3"}
-LICENSES = {"CC0-1.0", "CC-BY-4.0", "MIT", "BSD-2-Clause", "BSD-3-Clause"}
+LICENSES = {"CC0-1.0", "CC-BY-3.0", "CC-BY-4.0", "MIT", "BSD-2-Clause", "BSD-3-Clause"}
 
 
 def require(ok, reason):
@@ -80,11 +81,21 @@ def validate(rows):
         require(key not in ids and path not in paths, "duplicate id or path")
         ids.add(key)
         paths.add(path)
+        require(isinstance(row["scale"], (int, float)) and row["scale"] > 0, "bad scale")
+        for field in ("dependencies", "variants", "capabilities", "materials"):
+            require(isinstance(row[field], list) and all(isinstance(x, str) for x in row[field]), field)
         folder = CAT.parent / "originals" / key
         for file, field in ((path, "sha256"), (folder/"license.txt", "evidence_sha256"),
                             (folder/"original", "original_sha256")):
             require(file.is_file() and file.stat().st_size and digest(file) == row[field],
                     f"missing or changed: {file}")
+    pending = {r["id"]: set(r["dependencies"]) for r in rows}
+    for row in rows:
+        require(set(row["variants"]) <= ids, f"unknown variant: {row['id']}")
+    while pending:
+        ready = {key for key, deps in pending.items() if not deps}
+        require(ready, f"missing or cyclic dependencies: {list(pending)[:5]}")
+        pending = {k: deps - ready for k, deps in pending.items() if k not in ready}
     for file in Path("assets").rglob("*"):
         if file.is_file() and file.name != ".gitkeep" and file.suffix not in (".import", ".uid", ".md"):
             require(file in paths, f"uncatalogued: {file}")
@@ -102,6 +113,10 @@ def add(rows, row, original, evidence, prepared=None):
     payload = prepared or original
     require(payload.stat().st_size and original.stat().st_size, "empty asset")
     row.update(sha256=digest(payload), evidence_sha256=digest(evidence))
+    for field, default in dict(name=key.replace("_", " ").title(), description=row["fit"],
+            category="uncategorised", dimensions=[], scale=1.0, variants=[], materials=[],
+            capabilities=[], dependencies=[], optimisation="unreviewed", status="registered").items():
+        row.setdefault(field, default)
     folder.mkdir(parents=True)
     created = False
     try:
@@ -125,6 +140,15 @@ def add(rows, row, original, evidence, prepared=None):
     print("Registered", target)
 
 
+def extract(archive, member, output):
+    """Extract one exact reviewed member. Never trust archive paths."""
+    with zipfile.ZipFile(archive) as pack:
+        info = pack.getinfo(member)
+        require(not info.is_dir() and 0 < info.file_size <= 512 * 1024**2, "invalid member size")
+        with pack.open(info) as source, output.open("xb") as dest:
+            shutil.copyfileobj(source, dest)
+
+
 def main():
     parser = argparse.ArgumentParser()
     sub = parser.add_subparsers(dest="action", required=True)
@@ -134,6 +158,10 @@ def main():
     fetch = sub.add_parser("fetch")
     fetch.add_argument("url")
     fetch.add_argument("sha256")
+    unpack = sub.add_parser("extract")
+    unpack.add_argument("archive", type=Path)
+    unpack.add_argument("member")
+    unpack.add_argument("output", type=Path)
     register = sub.add_parser("add")
     for arg in ("manifest", "original", "evidence"):
         register.add_argument(arg, type=Path)
@@ -141,12 +169,14 @@ def main():
     sub.add_parser("check")
     sub.add_parser("credits")
     args = parser.parse_args()
+    if args.action == "extract":
+        return extract(args.archive, args.member, args.output)
+    if args.action == "fetch":
+        return download(args.url, args.sha256)
     rows = json.loads(CAT.read_bytes())
     if args.action == "search":
         for hit in islice(search(args.query, args.source, rows), 10):
             print(*hit, sep=" | ")
-    elif args.action == "fetch":
-        download(args.url, args.sha256)
     elif args.action == "add":
         add(rows, json.loads(args.manifest.read_bytes()), args.original, args.evidence, args.prepared)
     else:

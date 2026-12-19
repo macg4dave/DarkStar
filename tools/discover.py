@@ -41,6 +41,8 @@ def search(query, provider, catalogue):
             "OpenGameArt": f"https://opengameart.org/art-search-advanced?keys={q}",
             "Sketchfab": f"https://sketchfab.com/search?type=models&features=downloadable&q={q}",
             "Freesound": f"https://freesound.org/search/?q={q}",
+            "Blend Swap": f"https://www.google.com/search?q=site%3Ablendswap.com%2Fblend+{q}",
+            "Poly Pizza": f"https://poly.pizza/search/{quote_plus(query).replace('+', '%20')}",
         }.items():
             yield name, "check item", url
     elif provider == "polyhaven":

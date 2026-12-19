@@ -1,0 +1,256 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/assemblies/workstation.tscn" id="2"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/functional/open_door.tscn" id="1"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/lamp.tscn" id="4"]
+
+[ext_resource type="PackedScene" path="res://prefabs/demo/objects/plant.tscn" id="3"]
+
+[sub_resource type="StandardMaterial3D" id="floor"]
+albedo_color = Color(0.32,0.39,0.43,1)
+
+[sub_resource type="StandardMaterial3D" id="wall"]
+albedo_color = Color(0.78,0.81,0.82,1)
+
+[sub_resource type="BoxShape3D" id="Floor"]
+size = Vector3(10.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxMesh" id="Floor_mesh"]
+material = SubResource("floor")
+size = Vector3(10.000000, 0.120000, 8.000000)
+
+[sub_resource type="BoxShape3D" id="east_0"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="east_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxShape3D" id="Lintel_east_0"]
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxMesh" id="Lintel_east_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxShape3D" id="east_1"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="east_1_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxShape3D" id="north_0"]
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="north_0_mesh"]
+material = SubResource("wall")
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="south_0"]
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="south_0_mesh"]
+material = SubResource("wall")
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="west_0"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="west_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxShape3D" id="Lintel_west_0"]
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxMesh" id="Lintel_west_0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxShape3D" id="west_1"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="west_1_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[node name="office" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, -0.060000, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("Floor")
+
+[node name="Surface" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("Floor_mesh")
+
+[node name="east_0" type="StaticBody3D" parent="."]
+position = Vector3(5.000000, 1.600000, -2.300000)
+
+[node name="Shape" type="CollisionShape3D" parent="east_0"]
+shape = SubResource("east_0")
+
+[node name="Surface" type="MeshInstance3D" parent="east_0"]
+mesh = SubResource("east_0_mesh")
+
+[node name="Lintel_east_0" type="StaticBody3D" parent="."]
+position = Vector3(5.000000, 2.835000, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Lintel_east_0"]
+shape = SubResource("Lintel_east_0")
+
+[node name="Surface" type="MeshInstance3D" parent="Lintel_east_0"]
+mesh = SubResource("Lintel_east_0_mesh")
+
+[node name="Socket_east_0" type="Marker3D" parent="."]
+position = Vector3(5.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, -1.570796, 0.000000)
+
+[node name="east_1" type="StaticBody3D" parent="."]
+position = Vector3(5.000000, 1.600000, 2.300000)
+
+[node name="Shape" type="CollisionShape3D" parent="east_1"]
+shape = SubResource("east_1")
+
+[node name="Surface" type="MeshInstance3D" parent="east_1"]
+mesh = SubResource("east_1_mesh")
+
+[node name="north_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 1.600000, -4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="north_0"]
+shape = SubResource("north_0")
+
+[node name="Surface" type="MeshInstance3D" parent="north_0"]
+mesh = SubResource("north_0_mesh")
+
+[node name="south_0" type="StaticBody3D" parent="."]
+position = Vector3(0.000000, 1.600000, 4.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="south_0"]
+shape = SubResource("south_0")
+
+[node name="Surface" type="MeshInstance3D" parent="south_0"]
+mesh = SubResource("south_0_mesh")
+layers = 2
+
+[node name="west_0" type="StaticBody3D" parent="."]
+position = Vector3(-5.000000, 1.600000, -2.300000)
+
+[node name="Shape" type="CollisionShape3D" parent="west_0"]
+shape = SubResource("west_0")
+
+[node name="Surface" type="MeshInstance3D" parent="west_0"]
+mesh = SubResource("west_0_mesh")
+
+[node name="Lintel_west_0" type="StaticBody3D" parent="."]
+position = Vector3(-5.000000, 2.835000, 0.000000)
+
+[node name="Shape" type="CollisionShape3D" parent="Lintel_west_0"]
+shape = SubResource("Lintel_west_0")
+
+[node name="Surface" type="MeshInstance3D" parent="Lintel_west_0"]
+mesh = SubResource("Lintel_west_0_mesh")
+
+[node name="Socket_west_0" type="Marker3D" parent="."]
+position = Vector3(-5.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 1.570796, 0.000000)
+
+[node name="west_1" type="StaticBody3D" parent="."]
+position = Vector3(-5.000000, 1.600000, 2.300000)
+
+[node name="Shape" type="CollisionShape3D" parent="west_1"]
+shape = SubResource("west_1")
+
+[node name="Surface" type="MeshInstance3D" parent="west_1"]
+mesh = SubResource("west_1_mesh")
+
+[node name="Door_east_0" parent="." instance=ExtResource("1")]
+position = Vector3(5.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, -1.570796, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Door_west_0" parent="." instance=ExtResource("1")]
+position = Vector3(-5.000000, 0.000000, 0.000000)
+rotation = Vector3(0.000000, 1.570796, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="North1" parent="." instance=ExtResource("2")]
+position = Vector3(-2.600000, 0.000000, -2.650000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="North2" parent="." instance=ExtResource("2")]
+position = Vector3(0.000000, 0.000000, -2.650000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="North3" parent="." instance=ExtResource("2")]
+position = Vector3(2.600000, 0.000000, -2.650000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="South1" parent="." instance=ExtResource("2")]
+position = Vector3(-2.600000, 0.000000, 2.650000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="South2" parent="." instance=ExtResource("2")]
+position = Vector3(0.000000, 0.000000, 2.650000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="South3" parent="." instance=ExtResource("2")]
+position = Vector3(2.600000, 0.000000, 2.650000)
+rotation = Vector3(0.000000, 3.141593, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Plant1" parent="." instance=ExtResource("3")]
+position = Vector3(-4.503538, 0.000000, -3.200000)
+rotation = Vector3(0.000000, 1.570796, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Plant2" parent="." instance=ExtResource("3")]
+position = Vector3(-4.503538, 0.000000, 3.200000)
+rotation = Vector3(0.000000, 1.570796, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Pendant1" parent="." instance=ExtResource("4")]
+position = Vector3(-2.600000, 2.763000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Pendant2" parent="." instance=ExtResource("4")]
+position = Vector3(0.000000, 2.763000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Pendant3" parent="." instance=ExtResource("4")]
+position = Vector3(2.600000, 2.763000, 0.000000)
+rotation = Vector3(0.000000, 0.000000, 0.000000)
+scale = Vector3(1.000000, 1.000000, 1.000000)
+
+[node name="Light0" type="OmniLight3D" parent="."]
+position = Vector3(-2.600000, 2.680000, 0.000000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.8
+omni_range = 5.2
+omni_attenuation = 0.65
+
+[node name="Light1" type="OmniLight3D" parent="."]
+position = Vector3(0.000000, 2.680000, 0.000000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.8
+omni_range = 5.2
+omni_attenuation = 0.65
+
+[node name="Light2" type="OmniLight3D" parent="."]
+position = Vector3(2.600000, 2.680000, 0.000000)
+light_color = Color(1,0.95,0.88,1)
+light_energy = 0.8
+omni_range = 5.2
+omni_attenuation = 0.65

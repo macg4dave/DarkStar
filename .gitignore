@@ -8,3 +8,4 @@ build/
 *.tmp
 export_credentials.cfg
 tests/generated/
+/tools/layout/target/

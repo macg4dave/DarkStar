@@ -4,7 +4,7 @@
 
 ## Author and inspect
 
-Run python tools/dev.py import on a fresh checkout. Use python tools/dev.py content followed by one of these commands.
+Run cargo dev import on a fresh checkout. Use cargo dev content followed by one of these commands.
 
 | Arguments | Result |
 | --- | --- |
@@ -13,7 +13,7 @@ Run python tools/dev.py import on a fresh checkout. Use python tools/dev.py cont
 | check [ID] | Validate the set and optionally require a specific definition |
 | --demo probe beta | Instantiate off-tree and print a snapshot |
 
-Use --demo before any command to select tests/content/ instead of resources/definitions/. Copy beta.tres alongside it, change id and initial, then check and probe the new ID. Run python tools/dev.py test for both sets and tests/test_content.gd. CLI output includes JSON records and completion lines. Full logs live under .local/.
+Use --demo before any command to select tests/content/ instead of resources/definitions/. Copy beta.tres alongside it, change id and initial, then check and probe the new ID. Run cargo dev test for both sets and tests/test_content.gd. CLI output includes JSON records and completion lines. Full logs live under .local/.
 
 - Registration is recursive for .tres and .res in the selected directory. Reserve it for definitions. Give each a permanent unique ASCII identifier and category. Use dependencies for required IDs in the same set. Cycles are invalid. Keep ordinary associations separate.
 - For a real feature, put its typed ContentDefinition subclass in gameplay/<feature>/, override validate() starting with super.validate(), and check required fields and ranges even with Inspector hints. Copy a compatible resource for each variant. Keep test scripts out of production references.

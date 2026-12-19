@@ -516,7 +516,7 @@
       "npc_body"
     ],
     "category": "characters",
-    "changes": "tools/trim.py --drop Knife_Offhand 1H_Crossbow 2H_Crossbow Knife Throwable Rogue_Cape --keep Idle Walking_A Sit_Chair_Down Sit_Chair_Idle Sit_Chair_StandUp Interact Use_Item PickUp",
+    "changes": "cargo dev trim --drop Knife_Offhand 1H_Crossbow 2H_Crossbow Knife Throwable Rogue_Cape --keep Idle Walking_A Sit_Chair_Down Sit_Chair_Idle Sit_Chair_StandUp Interact Use_Item PickUp",
     "dependencies": [],
     "description": "Rigged low-poly adult stand-in with idle, walk, sit and interact clips",
     "dimensions": [

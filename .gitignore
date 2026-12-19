@@ -10,3 +10,4 @@ export_credentials.cfg
 tests/generated/
 /tools/layout/target/
 /tools/vm/target/
+/tools/dev/target/

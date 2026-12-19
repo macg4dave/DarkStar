@@ -1,6 +1,6 @@
 # Assets
 
-**Owner** — tools/assets.py manages [the catalogue](../source_assets/catalogue.json), source_assets/originals/ and runtime files under assets/. Run from the root with Python 3.11+. Start with [prefab search](environments.md). Demo art lives in assets/demo.
+**Owner** — cargo dev assets manages [the catalogue](../source_assets/catalogue.json), source_assets/originals/ and runtime files under assets/. Run from the root. Start with [prefab search](environments.md). Demo art lives in assets/demo.
 
 ## Decide before building
 
@@ -12,12 +12,12 @@
 ## Discover
 
 ```sh
-python tools/assets.py search chair
-python tools/assets.py search chair --source polyhaven
-python tools/assets.py search wood --source ambientcg
-python tools/assets.py search "furniture cc0" --source github
-python tools/assets.py search dialogue --source godot
-python tools/assets.py search chair --source links
+cargo dev assets search chair
+cargo dev assets search chair --source polyhaven
+cargo dev assets search wood --source ambientcg
+cargo dev assets search "furniture cc0" --source github
+cargo dev assets search dialogue --source godot
+cargo dev assets search chair --source links
 ```
 
 Local search matches all terms in IDs, paths and tags. Remote requests are explicit, limited to ten displayed candidates and cached seven days under .local/discovery/. Results are leads only. Refine the query if needed.
@@ -39,7 +39,7 @@ Check explicit permission for modification, commercial use and redistribution of
 
 Save the item's licence statement, creator, scope and required notices as UTF-8 text in .local/license.txt. Keep full licence and copyright text when required. Set verified to true only after checking the actual terms. The agent is responsible for this judgment. The CLI checks the record and hashes.
 
-Use `python tools/assets.py fetch HTTPS_URL EXPECTED_SHA256` for direct downloads with a known digest. The result is cached in .local/downloads/ by hash. Otherwise stage an authorised file outside import paths and compute Get-FileHash -Algorithm SHA256. Use lowercase hex. Inspect archive contents before extracting selected files. Preserve the upstream archive as original if adapting a pack.
+Use `cargo dev assets fetch HTTPS_URL EXPECTED_SHA256` for direct downloads with a known digest. The result is cached in .local/downloads/ by hash. Otherwise stage an authorised file outside import paths and compute Get-FileHash -Algorithm SHA256. Use lowercase hex. Inspect archive contents before extracting selected files. Preserve the upstream archive as original if adapting a pack.
 
 Create .local/item.json from this template. Record the exact version, file within a pack and reproducible changes where applicable.
 
@@ -66,11 +66,11 @@ Create .local/item.json from this template. Record the exact version, file withi
 Use none for attribution only when no credit is required. Record the actual credit line otherwise. Use lowercase snake_case. Supply --prepared for a derived file, omit for unchanged payloads. Supported runtime types are embedded GLB, PNG, JPG, WebP, EXR, HDR, OGG, WAV and MP3.
 
 ```sh
-python tools/assets.py extract PACK.zip "Models/item.glb" .local/item.glb
-python tools/assets.py add .local/item.json ORIGINAL .local/license.txt --prepared .local/ready.glb
-python tools/dev.py sync
-python tools/dev.py test
-python tools/assets.py credits
+cargo dev assets extract PACK.zip "Models/item.glb" .local/item.glb
+cargo dev assets add .local/item.json ORIGINAL .local/license.txt --prepared .local/ready.glb
+cargo dev sync
+cargo dev test
+cargo dev assets credits
 ```
 
 Registration preserves original bytes and evidence, rejects overwrites and stores derived hashes. Keep .import sidecars. Review credits and bundle required notices with releases. Before reusing a changed file, review provenance and update the corresponding record and hashes together. Never refresh hashes just to silence a failure.
@@ -90,4 +90,4 @@ The adapter bakes world transforms into static geometry. Use the native pipeline
 
 ## Verification
 
-tools/dev.py test checks catalogue coverage and file integrity before Godot import, runs tools/test_assets.py offline and validates scene loading. The isolated cube confirmed scaling and convex collision. Open work: no art direction is set, and complex materials, animations and production packs still need per-asset validation.
+cargo dev test checks catalogue coverage and file integrity before Godot import, runs the tool tests offline and validates scene loading. The isolated cube confirmed scaling and convex collision. Open work: no art direction is set, and complex materials, animations and production packs still need per-asset validation.

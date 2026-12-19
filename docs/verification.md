@@ -1,13 +1,15 @@
 # Verification
 
-- Purpose and entry — tools/dev.py orchestrates validation from the root with Python 3.11+, Rust stable with Cargo and Godot 4.8 (GODOT_PATH or PATH). Pull Git LFS files first. The layout CLI uses locked Serde dependencies.
-- Contract — python tools/dev.py MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
+- Purpose and entry — cargo dev runs [tools/dev](../tools/dev/src/main.rs), which orchestrates validation from the root. It needs Rust stable with Cargo and Godot 4.8 (GODOT_PATH or PATH). Pull Git LFS files first. .cargo/config.toml defines the alias. The first run compiles the tool.
+- Contract — cargo dev MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
 - Status and open work — .github/workflows/check.yml runs test without local integrations. Manual Linux builds await a Linux preset. See [testing](testing.md) for focused suites and CI lanes.
+- Decision — command-line tools are Rust and in-engine tools are GDScript, so the project needs no Python. The exceptions are tools/export.py and tools/prepare.py, because Blender only offers a Python API.
 - Checks and decisions — choose one sufficient mode. Fixture, runtime and visual run every unit suite but not the scenarios, placement or measurement checks in test. Runtime and visual include fixture.
 
 | Mode | Coverage |
 | --- | --- |
-| docs | Agent instruction pairs and size, note links, named paths, index coverage and open work. No engine needed |
+| lint | rustfmt and Clippy for every Rust crate, with warnings denied |
+| docs | Lint and offline tool tests, then agent instruction pairs and size, note links, named paths, index coverage and open work. No engine needed |
 | unit NAME | Named suites only, e.g. unit simulation. Needs an earlier import |
 | fast | Docs plus the command and content suites |
 | import | Headless resource import |
@@ -17,7 +19,7 @@
 | runtime | GoPeak tree before and after Space, log markers and metrics. No images |
 | visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |
 
-For an unchanged imported fixture, python tools/probe.py runs just the MCP step. For actual feature checks target the affected scene instead. Use run-project, inspect-runtime-tree, node properties, inject-action or inject-key (press and release), then verify changed state and get-debug-output. Always stop-project. Run one game at a time.
+For an unchanged imported fixture, cargo dev probe runs just the MCP step. For actual feature checks target the affected scene instead. Use run-project, inspect-runtime-tree, node properties, inject-action or inject-key (press and release), then verify changed state and get-debug-output. Always stop-project. Run one game at a time.
 
 Use editor for LSP 6005 and DAP 6006 with VS Code F5, run for interactive execution and profile for FPS and script profiling. Compare get-runtime-metrics under equivalent conditions. Use --gpu-profile for rendering bottlenecks.
 

@@ -2,25 +2,25 @@
 
 **Workflow** — trace the changed feature and nearby tests, reproduce before editing, establish the cause and fix narrowly. Run focused checks followed by relevant integrated scenarios. Add a regression for uncovered behaviour and confirm it catches the defect. Investigate failures before rerunning. Keep useful source work moving during extended runs.
 
-Run from the root after python tools/dev.py import on a clean checkout. See [verification](verification.md) for prerequisites. Exit zero means success. Prefer the smallest relevant scope.
+Run from the root after cargo dev import on a clean checkout. See [verification](verification.md) for prerequisites. Exit zero means success. Prefer the smallest relevant scope.
 
 | Command | Coverage |
 | --- | --- |
-| python tools/play.py list | Discover suites, scenario scenes and graphical requirements |
-| python tools/dev.py fast | Docs, command and resource checks without game startup |
-| python tools/dev.py unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
-| python tools/play.py run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
-| python tools/play.py run input | Isolated input transitions. Other names include spatial and placement |
-| python tools/play.py run | All headless scenarios |
-| python tools/dev.py test | Full routine checks including integration |
-| python tools/play.py replay | Execute the last saved failing plan |
-| python tools/play.py random --seed 111 --count 20 | Generate bounded rotations, placements and input sequences |
-| python tools/play.py baseline | Record a known-good local spatial run before changes |
-| python tools/play.py perf | Compare against that baseline on the same machine, engine and display |
-| python tools/play.py soak --count 300 --seconds 600 | Reload scenes and compare retained resources and timings |
-| python tools/play.py run render --window | Check active camera and draw calls with a real renderer |
+| cargo dev play list | Discover suites, scenario scenes and graphical requirements |
+| cargo dev fast | Docs, command and resource checks without game startup |
+| cargo dev unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
+| cargo dev play run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
+| cargo dev play run input | Isolated input transitions. Other names include spatial and placement |
+| cargo dev play run | All headless scenarios |
+| cargo dev test | Full routine checks including integration |
+| cargo dev play replay | Execute the last saved failing plan |
+| cargo dev play random --seed 111 --count 20 | Generate bounded rotations, placements and input sequences |
+| cargo dev play baseline | Record a known-good local spatial run before changes |
+| cargo dev play perf | Compare against that baseline on the same machine, engine and display |
+| cargo dev play soak --count 300 --seconds 600 | Reload scenes and compare retained resources and timings |
+| cargo dev play run render --window | Check active camera and draw calls with a real renderer |
 
-**Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/play.py owns process lifetime and reporting. tools/debug.py executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and Python unittest already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
+**Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/dev/src/play.rs owns process lifetime and reporting. tools/dev/src/debug.rs executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and cargo test already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
 
 **Status and open work** — unit suites, scenarios, random exploration, replay, baseline comparison and soak all run. Open: no versioned resource budgets, and the full [computer check](computers.md#build-and-check) runs only on a local machine with images.
 

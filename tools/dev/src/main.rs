@@ -1,0 +1,286 @@
+//! DarkStar development tools. Run from the repository root with cargo dev.
+mod assets;
+mod debug;
+mod discover;
+mod docs;
+mod guard;
+mod play;
+mod probe;
+mod process;
+mod trim;
+
+use anyhow::{bail, Result};
+use clap::{Parser, Subcommand};
+use process::{blender, cargo, check, godot, interactive, this, LOCAL};
+use serde_json::Value;
+use std::{
+    env, fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+const DEV: &str = "tools/dev/Cargo.toml";
+const LAYOUT: &str = "tools/layout/Cargo.toml";
+const VM: &str = "tools/vm/Cargo.toml";
+
+/// DarkStar development tools. See docs/verification.md
+#[derive(Parser)]
+#[command(name = "cargo dev")]
+struct Cli {
+    #[command(subcommand)]
+    mode: Option<Mode>,
+}
+
+#[derive(Subcommand)]
+enum Mode {
+    /// Tool tests, then instruction and note checks
+    Docs,
+    /// Docs plus the command and content suites
+    Fast,
+    /// Named unit suites
+    Unit {
+        #[arg(required = true)]
+        names: Vec<String>,
+    },
+    /// Query and check definitions
+    Content {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Search prefabs and build scenes from a plan
+    Layout {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        args: Vec<String>,
+    },
+    /// Headless resource import
+    Import,
+    /// Every routine check (default)
+    Test,
+    /// Build the computer service and boot a guest
+    Vm,
+    /// Import, then accept new asset measurements
+    Sync,
+    /// Blender fixture and its headless check
+    Fixture,
+    /// Fixture plus the MCP probe
+    Runtime,
+    /// Runtime with a window and one screenshot
+    Visual,
+    /// Run the game
+    Run,
+    /// Open the editor
+    Editor,
+    /// Run the game with profiling
+    Profile,
+    /// Open the demo suite
+    Demo,
+    /// Control a live development session
+    Debug {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+        words: Vec<String>,
+    },
+    /// Gameplay scenarios, replay, performance and soak
+    Play(play::Args),
+    /// Search, register and check assets
+    Assets {
+        #[command(subcommand)]
+        action: assets::Action,
+    },
+    /// Derive a smaller GLB
+    Trim(trim::Args),
+    /// Exercise the runtime fixture over MCP
+    Probe {
+        #[arg(long)]
+        visual: bool,
+    },
+    /// Check that a release export refuses the developer console
+    ReleaseGuard { template: PathBuf },
+}
+
+fn main() {
+    let mode = Cli::parse().mode.unwrap_or(Mode::Test);
+    if let Err(error) = run(mode) {
+        eprintln!("Error: {error:#}");
+        std::process::exit(1);
+    }
+}
+
+fn run(mode: Mode) -> Result<()> {
+    if !Path::new("project.godot").is_file() {
+        bail!("run from the repository root");
+    }
+    fs::create_dir_all(LOCAL)?;
+    match mode {
+        Mode::Docs => docs_stage(),
+        Mode::Fast => {
+            docs_stage()?;
+            unit(&["commands".into(), "content".into()])
+        }
+        Mode::Unit { names } => unit(&names),
+        Mode::Content { args } => content(&args),
+        Mode::Layout { args } => {
+            interactive(cargo("run", LAYOUT, &["--quiet", "--"]).args(args))
+        }
+        Mode::Import => {
+            catalogue()?;
+            import()
+        }
+        Mode::Test => test(),
+        Mode::Vm => vm(),
+        Mode::Sync => {
+            catalogue()?;
+            import()?;
+            measure()?;
+            fs::copy(".local/measured.json", assets::CATALOGUE)?;
+            Ok(())
+        }
+        Mode::Fixture => fixture(),
+        Mode::Runtime => {
+            fixture()?;
+            check("mcp", &mut this(["probe"])?, "MCP_OK")
+        }
+        Mode::Visual => {
+            fixture()?;
+            check("mcp", &mut this(["probe", "--visual"])?, "MCP_OK")?;
+            println!("Inspect .local/probe.png");
+            Ok(())
+        }
+        Mode::Run => project(&[]),
+        Mode::Editor => project(&["--editor"]),
+        Mode::Profile => project(&["--print-fps", "--profiling"]),
+        Mode::Demo => project(&["prefabs/demo/environments/suite.tscn"]),
+        Mode::Debug { words } => debug::main(&words),
+        Mode::Play(args) => play::main(&args),
+        Mode::Assets { action } => assets::main(action),
+        Mode::Trim(args) => trim::main(&args),
+        Mode::Probe { visual } => probe::main(visual),
+        Mode::ReleaseGuard { template } => guard::main(&template),
+    }
+}
+
+fn docs_stage() -> Result<()> {
+    check("tool_tests", &mut cargo("test", DEV, &[]), "test result: ok")?;
+    println!("docs OK ({} notes)", docs::main()?);
+    Ok(())
+}
+
+fn catalogue() -> Result<()> {
+    println!("catalogue OK ({})", assets::check(Path::new("."))?);
+    Ok(())
+}
+
+fn import() -> Result<()> {
+    check("import", &mut godot(["--headless", "--import"]), "")
+}
+
+/// Open the project in the foreground.
+fn project(options: &[&str]) -> Result<()> {
+    catalogue()?;
+    import()?;
+    interactive(&mut godot(options))
+}
+
+fn unit(names: &[String]) -> Result<()> {
+    let mut command = godot(["--headless", "--script", "tests/run.gd", "--"]);
+    check("unit", command.args(names), "CHECKS_COMPLETE failures=0")
+}
+
+fn all_units() -> Result<()> {
+    let args = ["--headless", "--script", "tests/run.gd"];
+    check("tests", &mut godot(args), "CHECKS_COMPLETE failures=0")
+}
+
+fn smoke() -> Result<()> {
+    check("smoke", &mut godot(["--headless", "--quit-after", "30"]), "")
+}
+
+fn measure() -> Result<()> {
+    let args = ["--headless", "--script", "tools/measure.gd", "--quit-after", "1"];
+    check("measure", &mut godot(args), "MEASURED")
+}
+
+fn service_tests() -> Result<()> {
+    check("vm_unit", &mut cargo("test", VM, &[]), "test result: ok")
+}
+
+fn content(args: &[String]) -> Result<()> {
+    let options = ["--headless", "--script", "tools/content.gd", "--quit-after", "1", "--"];
+    check("content", godot(options).args(args), "CONTENT_OK ")?;
+    for line in process::read_lossy(Path::new(".local/content.log"))?.lines() {
+        if line.starts_with('{') || line.starts_with("CONTENT_OK ") {
+            println!("{line}");
+        }
+    }
+    Ok(())
+}
+
+fn fixture() -> Result<()> {
+    fs::create_dir_all("tests/generated")?;
+    let mut command = Command::new(blender());
+    command.args(["-b", "--factory-startup", "--python-exit-code", "1"]);
+    command.args(["-P", "tools/export.py", "--", "tests/generated/cube.glb", "--fixture"]);
+    check("blender", &mut command, "")?;
+    catalogue()?;
+    import()?;
+    all_units()?;
+    smoke()?;
+    let args = ["--headless", "tests/probe.tscn", "--quit-after", "5"];
+    check("fixture", &mut godot(args), "IMPORT_OK")
+}
+
+fn test() -> Result<()> {
+    docs_stage()?;
+    catalogue()?;
+    if cfg!(windows) {
+        service_tests()?;
+    }
+    check("placement", &mut cargo("test", LAYOUT, &[]), "test result: ok")?;
+    let args = ["--quiet", "--", "check", "source_assets/suite.json"];
+    check("layout", &mut cargo("run", LAYOUT, &args), "files in prefabs/demo")?;
+    import()?;
+    measure()?;
+    let read = |path: &str| -> Result<Value> { Ok(serde_json::from_slice(&fs::read(path)?)?) };
+    if !debug::same(&read(".local/measured.json")?, &read(assets::CATALOGUE)?) {
+        bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
+    }
+    all_units()?;
+    if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
+        let mut command = this(["release-guard"])?;
+        check("release_guard", command.arg(template), "RELEASE_DISABLED")?;
+    }
+    let session = ["--", "--ignored", "live_session"];
+    check("debug_checks", &mut cargo("test", DEV, &session), "test result: ok. 1 passed")?;
+    check("scenarios", &mut this(["play", "run"])?, "\"ok\":true")?;
+    smoke()
+}
+
+fn vm() -> Result<()> {
+    if !cfg!(windows) {
+        bail!("Virtual computers need a Windows host");
+    }
+    const FILES: [&str; 4] = ["kernel", "initrd", "base.qcow2", "images.sha256"];
+    let images = Path::new(".local/vm");
+    let missing: Vec<_> = FILES
+        .into_iter()
+        .filter(|name| !images.join(name).exists())
+        .collect();
+    if !missing.is_empty() {
+        let names = missing.join(", ");
+        bail!("Missing {names} in {}. See docs/computers.md", images.display());
+    }
+    service_tests()?;
+    check("vm_build", &mut cargo("build", VM, &["--release"]), "Finished")?;
+    // Disposable overlays keep the developer's own disks and saves unchanged.
+    let home = std::path::absolute(".local/vm_test")?;
+    if home.exists() {
+        fs::remove_dir_all(&home)?;
+    }
+    fs::create_dir(&home)?;
+    for name in FILES {
+        fs::hard_link(images.join(name), home.join(name))?;
+    }
+    let args = ["--headless", "--path", ".", "res://tests/vm/office.tscn", "--", "--vm-test"];
+    check("vm", godot(args).env("DARKVM_HOME", &home), "VM_READY")?;
+    fs::remove_dir_all(&home)?;
+    Ok(())
+}

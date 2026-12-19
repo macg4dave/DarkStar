@@ -1,6 +1,6 @@
 # Developer console
 
-**Entry** — run cargo dev import once after checkout. From the root, prefix these commands with cargo dev debug. Start is headless by default. Use start --window for F10, Tab completion and arrow history. Commands use space-separated arguments, lowercase booleans and comma-separated vectors. The window remains responsive during pause.
+**Entry** — run cargo dev import once after checkout. From the root, prefix these commands with cargo dev debug. Start is headless by default. Use start --window, a [small window](verification.md#starting-the-game), for F10, Tab completion and arrow history. Commands use space-separated arguments, lowercase booleans and comma-separated vectors. The window remains responsive during pause.
 
 | Command | Purpose |
 | --- | --- |

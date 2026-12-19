@@ -4,16 +4,17 @@ Last updated 2026-12-19.
 
 ## Now
 
-- Stage: 2, look test. Built and waiting for the user's review. The user approved stage 1 on 2026-12-19.
-- Next task: adjust the desk corner from the review. Start stage 3, the working computer, only when the user approves.
+- Stage: 3, computer. On 2026-12-19 the user asked to leave graphics for a while and concentrate on interactions.
+- Next task: interactions the user chooses. Still open for stage 3: measure the frame rate with the computer running, then review.
 
 ## What exists
 
-- office.tscn is the room. Open it with cargo dev office. WASD walks, the mouse looks, Ctrl crouches, Escape frees the mouse.
+- office.tscn is the room. Open it with cargo dev office, or cargo dev office --small in an AI session. WASD walks, the mouse looks, Ctrl crouches, E uses things and Escape opens the settings menu.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn holds the walls and the remaining plain boxes. Boxes under finished models are hidden and only collide.
-- The screen shows stand_in.png, a drawn picture, until stage 3. Nothing can be used yet.
+- The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. See [computers](../../docs/computers.md).
+- controls.cfg is the key map and view settings, edited in the menu. See [settings](../../docs/interaction.md#settings-and-keys).
 - Still plain boxes for stage 4: chair, shelf and contents, printer, cabinet, bin, storage boxes, clock, pictures, door and light shade.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd.
@@ -21,6 +22,8 @@ Last updated 2026-12-19.
 ## Measured
 
 On the RTX 5060 at 1920 x 1080 every view holds 60 frames per second and takes 6 to 9 ms of graphics time, without the virtual machine. Measure again in stage 3. The developer console session reports lower rates and is not a benchmark.
+
+On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. There the room takes 23 to 30 ms, about 33 to 43 frames per second. Drawing the 3D view at 67% with FSR 1 takes 11 to 15 ms and 60 is reached. Not adopted: the user decides. All without the virtual machine.
 
 ## Choices
 
@@ -62,6 +65,5 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 - The phone lead and some cables end on the desk instead of reaching the wall.
 - Curtain weave shimmers slightly at a distance.
-- Text on the screen is hard to read from the chair. Check it with the real display in stage 3.
 - The ceiling is a little too blue.
 - The street is bare: no cars, garden detail or lit lamp in view.

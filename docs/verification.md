@@ -23,6 +23,17 @@ For an unchanged imported fixture, cargo dev probe runs just the MCP step. For a
 
 Use editor for LSP 6005 and DAP 6006 with VS Code F5, run for interactive execution and profile for FPS and script profiling. Compare get-runtime-metrics under equivalent conditions. Use --gpu-profile for rendering bottlenecks.
 
+## Starting the game
+
+| Who | Command | Window |
+| --- | --- | --- |
+| The user | cargo dev office | Full screen at the full resolution of the monitor |
+| AI, to look only | cargo dev office --small | 960 x 540 |
+| AI, to control and capture | cargo dev debug start --window | 960 x 540 |
+| AI, own script | godot --path . --windowed --resolution 960x540 --script FILE -- --small | 960 x 540 |
+
+A small screenshot costs about a quarter of the tokens of a full one. Prefer runtime data to any picture, and headless runs when no picture is needed. Both parts of the last command matter: without --small the saved full screen setting wins. Never change full screen in controls.cfg for an AI session, because that file belongs to the user. Use 1920x1080 only for performance measurements and for detail that the small picture cannot show, then crop the picture before reading it.
+
 ## Hangs and crashes
 
 A time limit says that something is slow, not why. Make work observable before starting it, then act on evidence.

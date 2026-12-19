@@ -76,12 +76,18 @@ fn strings<S: AsRef<str>>(words: &[S]) -> Vec<&str> {
     words.iter().map(AsRef::as_ref).collect()
 }
 
+/// A small window for AI sessions, so that screenshots cost few tokens. The last argument tells the
+/// game to ignore the saved full screen setting.
+pub const SMALL: [&str; 5] = ["--windowed", "--resolution", "960x540", "--", "--small"];
+
 pub fn launch(graphical: bool, log: &Path) -> Result<(Child, Session)> {
     let mut secret = [0u8; 32];
     getrandom::fill(&mut secret).map_err(|error| anyhow!("no random source: {error}"))?;
     let token: String = secret.iter().map(|byte| format!("{byte:02x}")).collect();
     let mut command = process::godot(["--max-fps", "120", "--script", "tests/dev/launch.gd"]);
-    if !graphical {
+    if graphical {
+        command.args(SMALL);
+    } else {
         command.arg("--headless");
     }
     let output = File::create(log)?;

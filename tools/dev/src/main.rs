@@ -74,8 +74,12 @@ enum Mode {
     Editor,
     /// Run the game with profiling
     Profile,
-    /// Walk around the office room
-    Office,
+    /// Walk around the office room, full screen unless the menu says otherwise
+    Office {
+        /// Use a small window, for AI sessions
+        #[arg(long)]
+        small: bool,
+    },
     /// Open the demo suite
     Demo,
     /// Control a live development session
@@ -153,7 +157,13 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Editor => project(&["--editor"]),
         Mode::Profile => project(&["--print-fps", "--profiling"]),
         Mode::Demo => project(&["prefabs/demo/environments/suite.tscn"]),
-        Mode::Office => project(&["rooms/office/office.tscn"]),
+        Mode::Office { small } => {
+            let mut options = vec!["rooms/office/office.tscn"];
+            if small {
+                options.extend(debug::SMALL);
+            }
+            project(&options)
+        }
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),
         Mode::Assets { action } => assets::main(action),
@@ -300,6 +310,11 @@ fn test() -> Result<()> {
         bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
     }
     all_units()?;
+    check(
+        "menu",
+        &mut godot(["--headless", "--path", ".", "--script", "tests/ui/menu.gd"]),
+        "MENU_READY",
+    )?;
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;

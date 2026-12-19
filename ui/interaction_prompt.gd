@@ -13,9 +13,8 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	queue_redraw()
 
-func binding(key: String) -> String:
-	var events := InputMap.action_get_events(key)
-	return events[0].as_text().trim_suffix(" - Physical").trim_suffix(" (Physical)") if events else key
+func binding(key: StringName) -> String:
+	return GameSettings.label(key)
 
 func _draw() -> void:
 	var center := size / 2

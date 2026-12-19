@@ -24,6 +24,7 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 - Reserve cargo dev test for broad changes and integration. Continue independent work during long runs.
 - Never wait blindly on a command. Run long work in the background with a log and stage markers, watch for progress, and diagnose a stall from evidence. A time limit is only the last safety net. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).
 - Capture screenshots only for visual defects, significant appearance changes or questions code and runtime data cannot resolve.
+- Start the game small: cargo dev office --small, or cargo dev debug start --window to control it. Full screen is for the user. See [starting the game](docs/verification.md#starting-the-game).
 
 ## Before you start on
 

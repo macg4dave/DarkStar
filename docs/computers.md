@@ -1,13 +1,14 @@
 # Virtual computers
 
-- Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. [Station](../tests/vm/station.gd) connects it to a monitor and [office](../tests/vm/office.gd) is the two-computer demonstration.
-- Status — Windows proof of concept in test scenes. No production prefab. Linux hosts are unsupported.
+- Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
+- Status — Works on Windows in the office room and the test scenes. Linux hosts are unsupported.
 
 ## Ownership
 
 | Layer | Owns |
 | --- | --- |
-| Godot station | Process start and stop, screen texture, focus and input routing |
+| gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |
+| gameplay/computer/desk_computer.gd | Power buttons, lights, live glass, leaning in and the fault screen |
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
 | tools/vm/src/machine.rs | QEMU arguments, QMP and VNC connection |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
@@ -16,7 +17,7 @@
 
 ## Contract
 
-Godot starts darkvm with a station ID, east or west, and the project root as working directory. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard and boot text. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
 The guest can affect the game only through the exact serial line ATRIUM_OPEN. It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
@@ -24,7 +25,7 @@ Hardware comes from tools/vm/hardware.json, is compiled into the service and is 
 
 ## Storage
 
-.local/vm holds the ignored kernel, initrd, base.qcow2 and images.sha256. The base is shared and each station writes to its own qcow2 overlay. darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
+.local/vm_home holds the home office computer, with one station called home. .local/vm holds the ignored kernel, initrd, base.qcow2 and images.sha256. The base is shared and each station writes to its own qcow2 overlay. darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
 
 ## Isolation
 
@@ -37,8 +38,8 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with apt, dpkg, e2fspr
 | Command | Purpose |
 | --- | --- |
 | cargo build --release --locked --manifest-path tools/vm/Cargo.toml | Build the service |
-| bash tools/vm/build.sh (inside WSL) | Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
-| cargo dev vm | Run the Rust tests, build the service, then boot east headlessly, check desktop and isolation, open the door, save and load. Needs the images |
+| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs both image folders |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 
@@ -48,5 +49,6 @@ In the [console](console.md), load scene office, then use vm east status. Other 
 
 - CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
 - tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.
-- Station IDs, the QEMU path and the overlay naming are fixed in code.
+- The QEMU path and the overlay naming are fixed in code.
+- Quitting the game cuts the power to a running computer. Shut it down first.
 - There is no shared guest network or file-change check across save and restore.

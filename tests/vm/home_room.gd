@@ -23,6 +23,9 @@ func _initialize() -> void:
 
 func play() -> bool:
 	player.position = Vector3(-0.25, 0, -1.3)
+	# Let the body settle on the floor and clear of the chair before aiming from it.
+	for i in 30:
+		await physics_frame
 	print("STAGE off")
 	await keep("off")
 	if not await use(computer.tower_item) or not computer.machine.is_on():
@@ -65,7 +68,7 @@ func play() -> bool:
 	Input.action_release("interaction_cancel")
 	if not await until(func() -> bool: return player._place == null, 3) or player.interactor.captured:
 		return failed("cannot leave")
-	if absf(player.eyes.position.y - 1.62) > 0.01 or absf(player.eyes.fov - 70) > 0.1:
+	if absf(player.eyes.position.y - 1.62) > 0.01 or absf(player.eyes.fov - (room.get_node("Menu") as SettingsMenu).settings.fov) > 0.1:
 		return failed("the view did not return")
 	if not await use(computer.monitor_item) or not await until(func() -> bool: return computer._warmth == 0.0, 2):
 		return failed("the monitor did not switch off")

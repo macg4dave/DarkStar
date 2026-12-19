@@ -13,6 +13,7 @@ const LEAN := 0.45
 @export var crouch_speed := 0.8
 @export var acceleration := 10.0
 @export var sensitivity := 0.002
+@export var invert := false
 @onready var eyes: Camera3D = $Eyes
 @onready var collider: CollisionShape3D = $Shape
 @onready var capsule: CapsuleShape3D = collider.shape
@@ -35,13 +36,12 @@ func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("interaction_cancel"):
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif event is InputEventMouseButton and event.pressed:
+	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _place:
 		rotation.y -= event.relative.x * sensitivity
-		eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * sensitivity, -1.5, 1.5)
+		var tilt: float = event.relative.y * sensitivity * (-1 if invert else 1)
+		eyes.rotation.x = clampf(eyes.rotation.x - tilt, -1.5, 1.5)
 
 func _process(delta: float) -> void:
 	if not _place:
@@ -67,6 +67,12 @@ func lean(place: Camera3D) -> void:
 		_rest_fov = eyes.fov
 		_aim = interactor.probe.hit_position
 	_place = place
+
+## Change the normal field of view, also while leaning in.
+func set_fov(degrees: float) -> void:
+	_rest_fov = degrees
+	if not _place:
+		eyes.fov = degrees
 
 func _physics_process(delta: float) -> void:
 	if _place:

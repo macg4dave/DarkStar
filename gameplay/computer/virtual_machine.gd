@@ -15,7 +15,7 @@ enum State { OFF, STARTING, RUNNING, STOPPING, FAILED }
 const SERVICE := "res://tools/vm/target/release/darkvm.exe"
 const SPECIAL := {
 	KEY_SHIFT: 0xffe1, KEY_CTRL: 0xffe3, KEY_ALT: 0xffe9, KEY_CAPSLOCK: 0xffe5,
-	KEY_TAB: 0xff09, KEY_ENTER: 0xff0d, KEY_KP_ENTER: 0xff0d, KEY_BACKSPACE: 0xff08,
+	KEY_ESCAPE: 0xff1b, KEY_TAB: 0xff09, KEY_ENTER: 0xff0d, KEY_KP_ENTER: 0xff0d, KEY_BACKSPACE: 0xff08,
 	KEY_INSERT: 0xff63, KEY_DELETE: 0xffff, KEY_HOME: 0xff50, KEY_END: 0xff57,
 	KEY_PAGEUP: 0xff55, KEY_PAGEDOWN: 0xff56,
 	KEY_LEFT: 0xff51, KEY_UP: 0xff52, KEY_RIGHT: 0xff53, KEY_DOWN: 0xff54,

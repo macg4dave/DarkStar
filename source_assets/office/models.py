@@ -697,6 +697,7 @@ def street():
         for side in (-1, 1):
             x = cx + side * 3.0
             height = random.uniform(0.75, 1.15)
+            # The dark inside of a hedge. foliage.py makes the leaves and corner.tscn places them.
             loft(f"Hedge{n}{side}", [lying(2.7, 0.7, 0.2, z * height, 0.15, x) for z in (0, 0.5, 0.95, 1.05)], "hedge")
             box(f"Wall{n}{side}", (2.9, 0.2, 0.55), (x, -0.45, 0.27), "brick", 0)
             box(f"Coping{n}{side}", (3.0, 0.28, 0.06), (x, -0.45, 0.57), "concrete", 0.01)
@@ -724,18 +725,6 @@ def street():
         for y in (-1.4, -0.4):
             wire = [(a + (b - a) * i / 20, y, 7.2 - 2.4 * (i / 20) * (1 - i / 20)) for i in range(21)]
             tube("Wire", wire, 0.016, "cable", 5, False)
-    for x in (-4.1, -1.25, 1.6, 4.5):
-        lathe("Trunk", [(.17,0),(.095,2.8)], "bark",(x,2.8,0),steps=10)
-        for i in range(12):
-            a = i*2.4
-            r = random.uniform(.22, .74)
-            pos = (x+r*math.cos(a), 2.8+r*math.sin(a), 3.7-r*1.9+random.uniform(-.35,.35))
-            tube("Twig",[(x,2.8,1.4),pos],.042,"bark",5,False)
-            bm = bmesh.new()
-            bmesh.ops.create_icosphere(bm,subdivisions=2,radius=random.uniform(.44,.78))
-            for v in bm.verts:
-                v.co *= random.uniform(.73,1.25)
-            finish("Crown",bm,"hedge" if i%3 else "lawn",pos,smooth=35)
 
 
 def calendar():

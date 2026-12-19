@@ -114,6 +114,17 @@ func _plastics() -> void:
 	_check(ages[0] > ages[1], "The monitor is no yellower than the phone")
 
 
+## Plants across the street belong to the street's lights, not the room's.
+func _garden() -> void:
+	var plants := room.get_node("Corner/Garden").get_children()
+	_check(plants.size() == 17, "Expected 12 hedges and 5 trees")
+	for plant: Node in plants:
+		var meshes := plant.find_children("*", "MeshInstance3D", true, false)
+		_check(not meshes.is_empty(), "%s has no model" % plant.name)
+		for mesh: MeshInstance3D in meshes:
+			_check(mesh.layers == 4, "The room lights %s" % plant.name)
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -139,6 +150,7 @@ func _run() -> void:
 	_aim("Layout/Door/Handle", Vector3(0.85, 1.62, 1.6))
 	_bounce()
 	_plastics()
+	_garden()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

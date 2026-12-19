@@ -715,6 +715,75 @@
     "verified": true
   },
   {
+    "id": "garden_hedge",
+    "name": "Garden hedge",
+    "description": "Clipped hedge leaves made from sprigs of Shrub 04, Poly Haven 1k textured model",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [
+      "surface"
+    ],
+    "source": "https://polyhaven.com/a/shrub_04",
+    "author": "Rico Cilliers",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "0ee0820128588a7de5025ad382f867bdbc45d04fb5b1df5627fc36c43c646c3d",
+    "changes": "Reduced sprigs scattered over a 2.7 m hedge by source_assets/office/foliage.py hedge",
+    "fit": "Gardens across the street, seen from the office window",
+    "path": "assets/office/garden_hedge.glb",
+    "tags": [
+      "office",
+      "street",
+      "garden",
+      "hedge",
+      "shrub"
+    ],
+    "sha256": "ec46bb539032cdb3fa03ac34cf3c4fce3c7746e627720292574148d48b520dc0",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
+    "id": "garden_tree",
+    "name": "Garden tree",
+    "description": "Tree Small 02, Poly Haven 1k textured model, thinned for distance",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [
+      "surface"
+    ],
+    "source": "https://polyhaven.com/a/tree_small_02",
+    "author": "Rico Cilliers",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "daa8637af4865fa9463a2f4cc1aea7dc97e30af63193d3b887c09a037d73ef27",
+    "changes": "Reduced to 148552 triangles with larger leaves by source_assets/office/foliage.py tree",
+    "fit": "Gardens across the street, seen from the office window",
+    "path": "assets/office/garden_tree.glb",
+    "tags": [
+      "office",
+      "street",
+      "garden",
+      "tree"
+    ],
+    "sha256": "81b7f2a69f9023941e1d2a86c3bc7463d0cd579c8c1cc9a540118ee8338eb6e5",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "attribution": "Courtesy of ambientCG",
     "author": "ambientCG",
     "capabilities": [],

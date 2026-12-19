@@ -14,6 +14,8 @@
 [ext_resource type="PackedScene" path="res://rooms/office/models/window.glb" id="window"]
 [ext_resource type="PackedScene" path="res://rooms/office/models/trim.glb" id="trim"]
 [ext_resource type="PackedScene" path="res://rooms/office/models/street.glb" id="street"]
+[ext_resource type="PackedScene" path="res://assets/office/garden_hedge.glb" id="garden_hedge"]
+[ext_resource type="PackedScene" path="res://assets/office/garden_tree.glb" id="garden_tree"]
 [ext_resource type="PackedScene" path="res://assets/office/desk_lamp.glb" id="desk_lamp"]
 [ext_resource type="PackedScene" path="res://assets/office/stationery.glb" id="stationery"]
 [ext_resource type="PackedScene" path="res://assets/office/notepads.glb" id="notepads"]
@@ -245,3 +247,124 @@ script = ExtResource("prop")
 layers = 4
 model = ExtResource("street")
 
+[node name="Garden" type="Node3D" parent="."]
+position = Vector3(0, -2.8, -14)
+
+[node name="Hedge0" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9976, 0, 0, 0, 1, -31.61, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge1" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.024, 0, 0, 0, 1, -25.61, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge2" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.039, 0, 0, 0, 1, -20.02, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge3" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.8997, 0, 0, 0, 1, -14.02, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge4" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.8095, 0, 0, 0, 1, -8.454, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge5" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.156, 0, 0, 0, 1, -2.454, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge6" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.861, 0, 0, 0, 1, 2.459, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge7" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9411, 0, 0, 0, 1, 8.459, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge8" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9543, 0, 0, 0, 1, 14.29, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge9" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.014, 0, 0, 0, 1, 20.29, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge10" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.201, 0, 0, 0, 1, 25.66, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Hedge11" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.175, 0, 0, 0, 1, 31.66, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_hedge")
+
+[node name="Tree0" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.8927, 0, -0.3249, 0, 0.95, 0, 0.3249, 0, -0.8927, -14.6, 0, -3)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_tree")
+
+[node name="Tree1" type="Node3D" parent="Garden"]
+transform = Transform3D(0.8645, 0, 0.3147, 0, 0.92, 0, -0.3147, 0, 0.8645, -4.3, 0, -2.8)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_tree")
+
+[node name="Tree2" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.766, 0, 0.6428, 0, 1, 0, -0.6428, 0, -0.766, 1.5, 0, -3.1)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_tree")
+
+[node name="Tree3" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.07147, 0, -0.8169, 0, 0.82, 0, 0.8169, 0, -0.07147, 4.9, 0, -2.6)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_tree")
+
+[node name="Tree4" type="Node3D" parent="Garden"]
+transform = Transform3D(0.1823, 0, 1.034, 0, 1.05, 0, -1.034, 0, 0.1823, 15.6, 0, -2.8)
+script = ExtResource("prop")
+layers = 4
+finished = false
+model = ExtResource("garden_tree")

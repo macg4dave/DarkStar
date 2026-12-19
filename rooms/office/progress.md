@@ -35,7 +35,7 @@ Last updated 2026-12-19.
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
-After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms. With the new plastics and bounce bake the 1080 range is 8.9–12.0 ms, and 12.5 ms close to the keyboard.
+After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms. With the new plastics and bounce bake the 1080 range is 8.9–12.0 ms, and 12.5 ms close to the keyboard. The trees and hedges then added 0.8–1.1 ms to the Window view.
 
 Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
 
@@ -58,6 +58,7 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
 - All wooden furniture uses Poly Haven oak_veneer_01, chosen on 2026-12-19 from their veneers and ambientCG's wood. It is smooth furniture veneer 1.83 m wide, so it hardly repeats. The earlier Wood049 looked weathered and is no longer used by any finish. Plain boxes such as the shelf have no useful UVs, so the veneer finish maps them by size and the along parameter sets the grain.
 - Moulded plastic uses ambientCG Plastic004 for the pebbled texture and Plastic010 for finger marks, chosen on 2026-12-19. Their Plastic013A and Plastic018A are brushed stripes, and Poly Haven had no plastic that fitted.
+- The trees and hedges outside are Poly Haven tree_small_02 and sprigs of shrub_04, chosen on 2026-12-19 from their trees and shrubs and ambientCG's leaf sets. The other trees were foreign species or many times heavier. source_assets/office/foliage.py thins them and enlarges the leaves that remain. The hedge leaves cover plain blocks in street.glb, so match the heights in corner.tscn if the street changes.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
 - Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.
@@ -100,4 +101,4 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 - Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds up to 30 blank sheets and does not print from the guest.
 - The wall picture and shelf are fixed. The encyclopedia volumes still repeat.
 - Curtain weave shimmers slightly at a distance.
-- The street has no people or moving traffic, and its hedges and trees are plain shapes.
+- The street has no people or moving traffic.

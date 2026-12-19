@@ -38,3 +38,5 @@ Timing is in seconds except fields ending in ms. Load round trips include consol
 Push and PR jobs run fast and full checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
 
 See [Persistence](persistence.md#choices-and-checks) for disposable save commands, room scenarios and SAVE_PROFILE measurements.
+
+See [simulation checks](simulation.md#inspection-and-verification) for scheduled work, event chains and SIM_PROFILE.

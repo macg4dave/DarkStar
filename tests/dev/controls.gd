@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SCENES := {"room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+var simulation := preload("simulation.gd").new()
 var saves: RefCounted
 var world: DevWorld
 var tree: SceneTree
@@ -12,6 +13,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init(bus: DevCommands,source: DevWorld) -> void:
 	world = source
+	simulation.register(bus)
 	saves = preload("save_commands.gd").new(bus,source.tree)
 	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
 	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
@@ -94,6 +96,7 @@ func metrics() -> Dictionary:
 		"objects":Performance.get_monitor(Performance.OBJECT_COUNT),
 		"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		"resources":Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)}
+	data.merge(simulation.scope.metrics())
 	if frame_ms>0:
 		data.frame_interval_ms = frame_ms
 	if DisplayServer.get_name()!="headless":

@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | Definitions, components, identity and lookup | [Content](content.md) | core/content_registry.gd |
 | First-person actions, targeting and input ownership | [Interaction](interaction.md) | gameplay/interaction/interactor.gd |
+| Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd |
 | Startup, project settings, packaging | [Application](application.md) | project.godot |
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json |

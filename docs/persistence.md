@@ -41,3 +41,5 @@ Run python tools/dev.py unit persistence interaction. Filter SAVE_PROFILE in .lo
 Run python tools/play.py run persistence for real door input and two branches. The unit fixture covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. No hypervisor integration has been tested.
 
 In the [console](console.md) use scene room then saves create alpha, saved list, saved info alpha, saved validate alpha, saved entity alpha door, saves create beta, saved diff alpha door beta, saves load alpha, saves migrate alpha door copy, saved storage and saves retire beta. The placeholder door in migrate is ignored. A full generation may replace a source slot. List returns the latest 20. Commands use only user://dev_saves/interaction and live load requires a matching room composition.
+
+See [simulation time and saves](simulation.md#time-and-saves) for durable deadlines and the dispatch fence.

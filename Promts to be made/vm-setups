@@ -1,0 +1,661 @@
+
+# Objective
+
+Design and implement a working proof of concept for real virtual computers inside our Godot 3D espionage RPG.
+
+The computers must run genuine Linux operating systems inside QEMU virtual machines, rather than presenting simulated operating system interfaces or scripted terminal animations.
+
+Players should be able to approach a computer in the 3D world, interact with its monitor, use its keyboard and mouse, operate real applications and make persistent changes to its virtual operating system.
+
+Use a dedicated Rust virtual machine management service to integrate QEMU with Godot.
+
+This is a defining feature of the game. Establish a reliable, secure, performant and extensible foundation before expanding its gameplay capabilities.
+
+## 1. Review existing infrastructure
+
+Inspect the existing repository before implementing anything.
+
+Review:
+
+- Godot project architecture.
+- Universal interaction system.
+- Prefab and asset library.
+- Persistent world and save architecture.
+- Event-driven simulation.
+- Developer console.
+- Automated gameplay testing.
+- Performance monitoring and resource budgets.
+- Existing Rust tooling.
+- AI development instructions.
+
+Integrate with existing components rather than introducing competing systems.
+
+Investigate established open-source QEMU management libraries, display protocols, Rust implementations and Godot integration options before writing custom equivalents.
+
+## 2. Architecture
+
+Separate the implementation into clearly defined layers.
+
+**Godot game**
+
+Responsible for:
+
+- Physical computer objects.
+- Monitor rendering.
+- Player interaction.
+- Input routing.
+- Gameplay state.
+- Relationships with other game systems.
+
+**Rust management service**
+
+Responsible for:
+
+- Virtual machine lifecycle.
+- Image management.
+- Resource allocation.
+- Display connections.
+- Input delivery.
+- Virtual machine state.
+- Checkpoints.
+- Diagnostics.
+- Secure communication with Godot.
+
+**QEMU**
+
+Responsible for:
+
+- Virtual hardware.
+- CPU and memory virtualisation.
+- Guest operating system execution.
+- Virtual storage.
+- Virtual display.
+- Virtual networking.
+
+**Guest operating systems**
+
+Responsible for running real applications, files, services and internal computer functionality.
+
+Do not embed hypervisor management logic throughout Godot gameplay scripts.
+
+Keep the Rust service independently testable and accessible through a concise programmatic interface.
+
+## 3. Host platform support
+
+Initially prioritise the current development platform while keeping the architecture portable.
+
+Investigate appropriate support for:
+
+- Windows using available hardware virtualisation facilities.
+- Linux using KVM.
+- Other QEMU-supported acceleration mechanisms where relevant.
+- Software emulation as a fallback when practical.
+
+Detect host capabilities automatically.
+
+Validate:
+
+- QEMU installation.
+- CPU architecture.
+- Hardware virtualisation availability.
+- Available acceleration mechanisms.
+- Permissions.
+- Available memory and storage.
+
+Report meaningful diagnostics when an acceleration mechanism is unavailable.
+
+Do not silently fall back to software emulation when the resulting performance would be unsuitable.
+
+Do not automatically modify host security, firmware or hypervisor settings without approval.
+
+## 4. Operating system images
+
+Create a reproducible process for building lightweight Linux guest images.
+
+Initially investigate a minimal Debian-based image with an appropriate lightweight desktop environment.
+
+Prefer official distribution repositories, openly licensed software and reproducible image builds.
+
+The initial guest should support:
+
+- A real graphical desktop.
+- File management.
+- Text editing.
+- A terminal.
+- Browser functionality within the isolated game network.
+- Persistent user accounts and files.
+
+Keep the guest image small and resource-efficient.
+
+Do not include unnecessary packages, background services or graphical effects.
+
+Separate image generation from normal game builds.
+
+Record image versions, checksums, build configuration and relevant software licences.
+
+All images must contain fictional game data rather than personal or real organisational information.
+
+## 5. Virtual hardware definitions
+
+Create data-driven virtual computer definitions.
+
+Definitions should support:
+
+- Computer model or type.
+- Guest architecture.
+- Virtual CPU allocation.
+- Memory allocation.
+- Base operating system image.
+- Storage configuration.
+- Display resolution.
+- Virtual network identity.
+- Available virtual devices.
+- Initial power state.
+- Relevant resource limits.
+
+Separate reusable hardware definitions from individual computer identities and mutable state.
+
+Multiple computers should be capable of sharing a hardware definition and base image while maintaining independent storage and configuration.
+
+Do not hardcode a separate QEMU launcher for every computer type.
+
+## 6. Rust virtual machine management service
+
+Implement a modular Rust service responsible for managing game-owned virtual machines.
+
+Support appropriate lifecycle operations, including:
+
+- Register computer.
+- Initialise storage.
+- Power on.
+- Power off.
+- Graceful shutdown.
+- Restart.
+- Pause.
+- Resume.
+- Query status.
+- Create checkpoint.
+- Restore checkpoint.
+- Release resources.
+
+Use QEMU Machine Protocol or other appropriate supported management interfaces.
+
+Implement explicit state transitions and handle asynchronous operations safely.
+
+Detect failed, stalled or unexpectedly terminated virtual machines.
+
+Do not perform long-running virtual machine operations on Godot's main thread.
+
+Use well-maintained Rust libraries where appropriate.
+
+Avoid shell command construction using untrusted input. Build validated process arguments through appropriate Rust APIs.
+
+## 7. Local Godot communication
+
+Provide a secure, lightweight communication interface between Godot and the management service.
+
+Evaluate appropriate local IPC mechanisms based on the host platform.
+
+Support:
+
+- Structured requests.
+- Structured responses.
+- Asynchronous status updates.
+- Timeouts.
+- Error reporting.
+- Connection recovery.
+- Capability discovery.
+- Protocol versioning.
+
+Restrict communication to authorised local game processes.
+
+Expose only the functionality required to manage game-owned computer instances.
+
+Do not expose an unrestricted QEMU administration interface to the player or guest operating systems.
+
+Provide a lightweight Rust command-line client for development and automated testing.
+
+## 8. Live monitor rendering
+
+Implement real-time display of the guest operating system inside the Godot 3D environment.
+
+Investigate existing display technologies, including:
+
+- QEMU VNC.
+- SPICE.
+- Other suitable QEMU-supported display interfaces.
+
+Select the approach providing the best practical combination of reliability, performance, implementation complexity and cross-platform support.
+
+Reuse established protocol implementations before attempting to implement a display protocol from scratch.
+
+Convert received display frames into appropriate Godot textures.
+
+Apply those textures directly to the surfaces of physical monitor models.
+
+Support:
+
+- Correct aspect ratio.
+- Configurable resolution.
+- Efficient texture updates.
+- Display reconnects.
+- Blank or powered-off screens.
+- Appropriate handling of boot and shutdown sequences.
+- More than one registered monitor.
+
+Avoid writing intermediate screenshots to disk as the primary display mechanism.
+
+## 9. Display optimisation
+
+The guest display system must not unnecessarily consume CPU, GPU or memory resources.
+
+Investigate:
+
+- Dirty-region updates.
+- Reduced copying between buffers.
+- Configurable refresh rates.
+- Updating textures only when necessary.
+- Reduced refresh rates for distant monitors.
+- Pausing display transfers when monitors are not visible.
+- Efficient texture formats.
+- Bounded frame queues.
+
+Separate display capture frequency from the game's rendering frame rate.
+
+A static desktop should not require continuous expensive full-frame transfers.
+
+Measure the actual resource costs of the chosen display transport.
+
+## 10. Keyboard and mouse input
+
+Integrate with the established universal interaction system.
+
+When the player operates a computer, route relevant input to the selected guest.
+
+Support:
+
+- Keyboard input.
+- Mouse position and movement.
+- Mouse buttons.
+- Scrolling.
+- Modifier keys.
+- Appropriate keyboard layouts.
+- Input capture and release.
+- Focus loss.
+- Clean restoration of player controls.
+
+Convert interaction coordinates on the 3D monitor surface into guest display coordinates.
+
+Handle screen resolution changes and aspect-ratio differences correctly.
+
+Prevent keys or mouse buttons from remaining logically pressed when focus changes.
+
+The player must always have an appropriate method of exiting computer interaction mode.
+
+Disable host clipboard synchronisation, host file transfer and unrelated device redirection by default.
+
+## 11. Physical computer prefab
+
+Create a reusable functional computer assembly using the existing prefab and asset systems.
+
+Reuse freely licensed models wherever appropriate.
+
+The assembly should contain:
+
+- Computer case.
+- Monitor.
+- Keyboard.
+- Mouse.
+- Power button or equivalent interaction point.
+- Configurable computer identity.
+- Optional status indicators.
+
+Connect the physical object to the Rust-managed virtual computer.
+
+The physical computer's state and virtual computer's lifecycle must remain consistent.
+
+For example, switching off a monitor should not necessarily shut down the computer itself.
+
+Keep models and presentation independent of virtual machine management.
+
+## 12. Isolated virtual networking
+
+Create a game-owned virtual networking environment for communication between virtual computers and fictional services.
+
+Support foundations for:
+
+- Independent virtual network identities.
+- Network segments.
+- Internal addressing.
+- Game-owned DNS.
+- Fictional web services.
+- Fictional email services.
+- Communication between authorised guest instances.
+
+Use an explicitly isolated network design.
+
+Guest systems must not have access to the player's actual LAN, host management services, public internet or unrelated virtual machines.
+
+Do not use physical network bridging or automatic external NAT as the default.
+
+Block unintended host and external-network access for both IPv4 and IPv6.
+
+Do not grant guest systems arbitrary access to the Rust management interface.
+
+Validate isolation through automated connectivity tests rather than relying exclusively on configuration assumptions.
+
+## 13. Fictional network services
+
+Create a minimal demonstration of genuine networked applications within the isolated environment.
+
+For example:
+
+- An internal fictional website.
+- A simple fictional employee document service.
+- A local email service containing synthetic messages.
+
+Use established open-source server software where practical.
+
+All services, credentials, accounts and documents must be fictional and belong exclusively to the game.
+
+The guest browser should access the game-owned services using normal networking and real applications.
+
+Do not turn the first prototype into a complete cyber range or populate it with unnecessary vulnerable software.
+
+## 14. Persistent virtual storage
+
+Implement efficient per-computer persistent storage.
+
+Investigate QEMU's supported copy-on-write image formats and backing-image management.
+
+Prefer:
+
+- Shared immutable base images.
+- Independent writable overlays.
+- Versioned storage definitions.
+- Explicit image dependency tracking.
+- Efficient checkpoint creation.
+- Safe cleanup of unused storage.
+
+Changes in one computer must not affect another computer unless sharing is deliberately implemented through the game network.
+
+Do not copy an entire operating system installation for every virtual computer.
+
+Use appropriate filesystem permissions and platform isolation so guest storage cannot be redirected towards unrelated host files.
+
+## 15. Save-game integration
+
+Integrate virtual computer persistence with the existing versioned save-game architecture.
+
+Implement coordinated storage checkpoints associated with specific game saves.
+
+Support:
+
+- Capturing guest storage state.
+- Restoring previous storage checkpoints.
+- Independent save branches.
+- Validating image dependencies.
+- Recovering from interrupted checkpoint operations.
+- Preserving previous completed saves.
+
+Investigate guest-assisted filesystem quiescing for consistent checkpoints.
+
+Distinguish crash-consistent disk checkpoints from guest-consistent snapshots.
+
+Treat complete memory and device snapshots as an optional extension where supported and justified.
+
+Do not save the complete RAM of every virtual computer by default.
+
+Ensure loading an older game save cannot modify virtual machine state belonging to a newer save.
+
+## 16. Game-world integration
+
+Connect virtual computers to the existing event-driven simulation through explicit, validated interfaces.
+
+Provide a demonstration of a fictional in-game service influencing a physical object.
+
+For example, a browser application running inside a virtual computer could submit an authorised request to operate a demonstration door.
+
+The request should pass through:
+
+- A game-owned network service.
+- A validated game command adapter.
+- The relevant authoritative gameplay component.
+- The existing event system.
+
+The virtual machine must never receive unrestricted access to the Godot scene tree, host filesystem or development console.
+
+Keep gameplay permissions separate from hypervisor administration.
+
+Verify the complete interaction and its persistence through automated tests.
+
+## 17. Virtual machine resource management
+
+The finished game must eventually support environments containing many computer objects without running hundreds of full operating systems simultaneously.
+
+Implement resource-management foundations supporting:
+
+- On-demand startup.
+- Configurable memory and CPU allocation.
+- Active-instance limits.
+- Prioritisation of interacted-with computers.
+- Idle-state detection.
+- Graceful shutdown where appropriate.
+- Suspension and resumption where supported.
+- Resource release when no longer required.
+
+Distinguish between a paused virtual machine that still consumes memory and a suspended or stopped instance whose allocated resources have actually been released.
+
+Do not assume invisible monitors imply that their computers have no active gameplay responsibilities.
+
+Future network services and world simulation may require certain computers to remain operational.
+
+Use configurable lifecycle policies rather than hardcoded behaviour.
+
+## 18. Safety and host isolation
+
+Treat all guest operating systems, disk images, network traffic and guest-originated requests as untrusted.
+
+Establish defence-in-depth appropriate to the host platform.
+
+Ensure:
+
+- No host filesystem sharing by default.
+- No raw host disk access.
+- No host USB or PCI device passthrough.
+- No host credential access.
+- No unrestricted host command execution.
+- No external network access.
+- No unnecessary virtual devices.
+- No publicly exposed management or display listeners.
+- Validated storage paths.
+- Restricted process privileges.
+- Bounded CPU, memory and storage consumption.
+
+Use supported QEMU versions and existing security mechanisms.
+
+Document the isolation boundary and its limitations accurately. Do not claim that virtualisation guarantees complete protection against hypervisor vulnerabilities.
+
+Fail closed when essential isolation requirements cannot be verified.
+
+Do not weaken host security controls to make the prototype easier to run.
+
+## 19. Lifecycle recovery and cleanup
+
+Handle unexpected failures reliably.
+
+Support recovery from:
+
+- QEMU process termination.
+- Management service termination.
+- Game crashes.
+- Lost display connections.
+- Interrupted startup.
+- Interrupted shutdown.
+- Incomplete checkpoints.
+- Invalid or missing images.
+
+Identify and manage only processes owned by the current game instance or explicitly registered game services.
+
+Do not indiscriminately terminate unrelated QEMU processes or modify unrelated virtual machines.
+
+Use bounded shutdown procedures and clean up temporary resources safely.
+
+Retain recoverable persistent data after failures.
+
+## 20. Developer console integration
+
+Integrate the virtualisation subsystem into the existing developer tools.
+
+Allow AI agents to:
+
+- List registered computers.
+- Inspect lifecycle state.
+- Inspect virtual hardware definitions.
+- Start and stop test instances.
+- Inspect image dependencies.
+- Query display status.
+- Inspect input routing.
+- Measure resource consumption.
+- Validate network isolation.
+- Create and restore disposable test checkpoints.
+- Retrieve relevant errors.
+- Diagnose failed operations.
+
+Return concise, structured results.
+
+Use programmatic inspection as the primary debugging method.
+
+Do not repeatedly capture guest desktop screenshots to determine whether virtual machines are operational.
+
+## 21. Performance profiling
+
+Integrate virtual machine measurements with the existing performance infrastructure.
+
+Measure:
+
+- QEMU startup time.
+- Guest boot time.
+- CPU consumption.
+- Resident and allocated memory.
+- Storage allocation and growth.
+- Display transfer rate.
+- Texture update costs.
+- Input latency where measurable.
+- Checkpoint creation time.
+- Checkpoint restoration time.
+- Combined Godot and QEMU resource usage.
+
+Separate host process measurements from guest-reported measurements.
+
+Benchmark a single virtual desktop before scaling to multiple active instances.
+
+Use measured results to establish appropriate resource budgets rather than imposing arbitrary limits.
+
+## 22. Automated verification
+
+Implement meaningful tests covering:
+
+- Hardware definition validation.
+- Image dependency validation.
+- Virtual machine lifecycle transitions.
+- Process management.
+- IPC request validation.
+- Independent writable storage.
+- Checkpoint creation and restoration.
+- Display connection.
+- Input delivery and release.
+- Guest isolation.
+- Internal network connectivity.
+- Resource cleanup.
+- Recovery from unexpected termination.
+- Gameplay event integration.
+
+Use mocked or test providers for fast unit tests where appropriate.
+
+Use real QEMU processes for integration tests.
+
+Do not claim the system works merely because mocked virtual machines pass tests.
+
+Keep tests isolated from personal host files, real services and unrelated virtualisation infrastructure.
+
+## 23. Proof-of-concept environment
+
+Create a small demonstration office using existing assets and prefabs.
+
+Include:
+
+- Two physical workstations.
+- Two independent Linux virtual computers.
+- A fictional internal network.
+- A fictional web or document service.
+- One demonstration door.
+- Appropriate computer interaction controls.
+
+Demonstrate that the player can:
+
+1. Approach the first computer.
+2. Activate and use its real Linux desktop.
+3. Create or modify a file.
+4. Access a game-owned internal service.
+5. Interact with the demonstration door through the fictional control application.
+6. Exit computer interaction and return to normal movement.
+7. Operate the second computer independently.
+8. Save the game.
+9. Make additional changes.
+10. Restore the earlier physical and computer state.
+
+Verify that independent computer storage remains independent and external network access remains blocked.
+
+Measure performance while the game and virtual computers are operating together.
+
+Keep the demonstration separate from production game content.
+
+## 24. AI documentation and workflow
+
+Update `AGENTS.md`, `CLAUDE.md` and the relevant subsystem documentation.
+
+Document:
+
+- Rust service architecture.
+- Virtual machine definitions.
+- Image build procedure.
+- Lifecycle commands.
+- Display and input integration.
+- Isolation boundaries.
+- Storage and checkpoint conventions.
+- Development commands.
+- Automated tests.
+- Performance measurements.
+- Known limitations.
+
+Keep documentation concise and discoverable through our established project index.
+
+Use Rust source work, automated tests, QEMU management data and structured runtime diagnostics as the primary development workflow.
+
+Minimise screenshot analysis and unnecessary graphical editor operations.
+
+## 25. Working instructions
+
+Work autonomously and inspect the existing project before changing it.
+
+Prioritise:
+
+1. Existing project infrastructure.
+2. Native Godot and QEMU functionality.
+3. Established open-source libraries.
+4. Custom implementation where genuinely required.
+
+Avoid unnecessary dependencies, proprietary services and speculative features.
+
+Use reproducible image builds and maintain appropriate licence information.
+
+Do not implement the broader game narrative, missions, RPG progression or combat mechanics.
+
+If a technical limitation prevents a proposed implementation from working reliably, investigate alternatives and verify them rather than building superficial simulations of the required behaviour.
+
+Continue until the real virtual computer proof of concept is functioning and meaningfully tested.
+
+Provide a concise report covering the implemented architecture, resource consumption, verified isolation, persistent storage behaviour, development commands and genuine limitations.
+
+The defining requirement is that the computers in our game are real, functioning virtual computers that remain securely isolated within the game environment.

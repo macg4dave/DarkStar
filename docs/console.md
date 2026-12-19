@@ -33,3 +33,5 @@
 **Boundary** — only the dedicated launcher creates this listener. Keep tests and override.cfg out of exports. A random port and per-session secret in ignored .local/debug.json authorize a single local client at a time. Keep that file private. This assumes a trusted local account. Requests are token-prefixed JSON string arrays limited to 4 KiB and 1.5 seconds for receipt. Responses are bounded to 48 KiB. No eval, arbitrary file paths or save commands. The optional local MCP autoload has separate settings. Normal startup has no console. Run python tools/dev.py test for coverage and see [release verification](verification.md).
 
 See [Persistence](persistence.md#choices-and-checks) for disposable save commands, room scenarios and SAVE_PROFILE measurements.
+
+Use help sim for the isolated [simulation and chain filters](simulation.md#inspection-and-verification).

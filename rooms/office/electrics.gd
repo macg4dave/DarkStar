@@ -82,7 +82,7 @@ func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 	add_child(face)
 	for device: String in [first, second]:
 		var offset := at + Vector3.BACK * (0.035 if device == first else -0.035)
-		_switch(device + "Outlet", device + " outlet",
+		_switch(device + "Outlet", OfficeControl.words(device + "Outlet"),
 				offset + Vector3(0.005 * side, 0.021, 0), face.rotation.y, true)
 		if not TERMINALS.has(device):
 			continue

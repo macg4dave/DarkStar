@@ -12,12 +12,13 @@ mod trim;
 
 use anyhow::{bail, Result};
 use clap::{Parser, Subcommand};
-use process::{blender, cargo, check, godot, interactive, this, LOCAL};
+use process::{blender, cargo, check, check_within, godot, interactive, this, LOCAL};
 use serde_json::Value;
 use std::{
     env, fs,
     path::{Path, PathBuf},
     process::Command,
+    time::Duration,
 };
 
 const DEV: &str = "tools/dev/Cargo.toml";
@@ -218,7 +219,9 @@ fn catalogue() -> Result<()> {
 }
 
 fn import() -> Result<()> {
-    check("import", &mut godot(["--headless", "--import"]), "")
+    // A fresh checkout compresses the pictures of every model, which is slow on a small machine.
+    let limit = Duration::from_secs(600);
+    check_within(limit, "import", &mut godot(["--headless", "--import"]), "")
 }
 
 /// Open the project in the foreground.
@@ -352,6 +355,17 @@ fn test() -> Result<()> {
         ]),
         "HANDLING_READY",
     )?;
+    for (label, script, marker) in [
+        (
+            "office_fittings",
+            "tests/office_fittings.gd",
+            "OFFICE FITTINGS OK",
+        ),
+        ("office_lived", "tests/office_lived.gd", "LIVED OFFICE OK"),
+    ] {
+        let args = ["--headless", "--path", ".", "--script", script];
+        check(label, &mut godot(args), marker)?;
+    }
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;

@@ -208,6 +208,8 @@ func _finish() -> void:
 func _report(packet: Dictionary) -> void:
 	if packet.has("error"):
 		_error = str(packet.error)
+	if packet.has("unreadable"):
+		push_warning("Computer %s cannot read %s" % [station, packet.unreadable])
 	if packet.has("disk") and packet.disk is float:
 		disk = int(packet.disk)
 	if packet.get("cd") is float:

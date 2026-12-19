@@ -91,6 +91,16 @@ func _run() -> void:
 	_check(printer.tray.collision_layer != 0, "Paper did not emerge")
 	_use("Electrics/Inkjet/OutputSheet")
 	_check(printer.pages.size() == 1, "Output not movable")
+	var sound := room.get_node("Sound")
+	var voices := sound.get_child_count()
+	_use("Electrics/Inkjet/Sheet0")
+	_check(sound.get_child_count() == voices + 1, "A printed sheet makes no sound")
+	_check(not printer.feed.available(&"").is_empty(), "The printer stopped after one sheet")
+	printer.set_sheet_count(OfficePrinter.MOST)
+	printer.supply(true)
+	_check(printer.feed.available(&"").is_empty(), "An empty printer offers another sheet")
+	printer.set_sheet_count(1)
+	printer.supply(true)
 	print("STAGE drives")
 	var drives := save.drives
 	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
@@ -271,6 +281,15 @@ func _run() -> void:
 		pc.machine.disk += operations
 		await create_timer(0.4).timeout
 		made.append(disk.seeks - sofar)
+	var rising := disk._idle
+	Engine.time_scale = 20
+	paused = true
+	await create_timer(DiskSound.SPIN_UP * 1.5).timeout
+	_check(disk._idle == rising, "The disk reached full speed in a paused game")
+	paused = false
+	await create_timer(DiskSound.SPIN_UP * 1.5).timeout
+	_check(disk._idle != rising, "The disk never reached full speed")
+	Engine.time_scale = 1
 	pc.machine.state = VirtualMachine.State.OFF
 	pc.machine.changed.emit()
 	_check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])

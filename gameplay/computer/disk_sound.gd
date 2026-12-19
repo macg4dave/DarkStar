@@ -96,7 +96,9 @@ func _power() -> void:
 	_idle = _voices.play_stream(_up if on else _park, 0, IDLE_DB)
 	if on:
 		_starts += 1
-		get_tree().create_timer(SPIN_UP - 0.03).timeout.connect(_settle.bind(_starts))
+		# The spin-up sound stops while the game is paused, so this has to wait as well.
+		var timer := get_tree().create_timer(SPIN_UP - 0.03, false)
+		timer.timeout.connect(_settle.bind(_starts))
 	else:
 		_voices.play_stream(_short[-1], 0, SEEK_DB + 4.0, 0.7)
 

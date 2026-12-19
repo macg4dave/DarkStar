@@ -129,6 +129,7 @@ The adapter bakes world transforms into static geometry. Use the native pipeline
 
 - Preserve originals and generator scripts in source_assets (excluded from import). Use Blender 5.3.1 in background mode. From the root run `blender -b source_assets/NAME.blend --python-exit-code 1 -P tools/export.py -- assets/NAME.glb`. Use .gltf for separate buffers and textures. Run generators with -P before export. Keep relative texture paths and pack source dependencies.
 - Use Principled BSDF, sRGB base color, non-color roughness, metallic and tangent normals. Check meter scale, transforms, armature weights, rest pose and action names. Use Godot -colonly or -convcolonly suffixes on separate collision proxies. Keep simplification modifiers on derived copies. Review Godot import LODs, compression, triangle counts and animation playback before accepting. Track large binary formats via Git LFS and check git lfs status.
+- New models store their pictures as BPTC through tools/pack_textures.gd, set under importer_defaults in project.godot. The compact Basis Universal format of Godot is converted at every start. Both use the same graphics memory, but BPTC takes about 5 MB more disk for each set of three 2048 x 2048 maps.
 
 ## Verification
 

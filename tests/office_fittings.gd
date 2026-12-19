@@ -83,6 +83,13 @@ func _run() -> void:
 	root.add_child(room)
 	for i in 5:
 		await physics_frame
+	print("STAGE names")
+	var joined := RegEx.create_from_string("[a-z][A-Z0-9]")
+	for item: Interactable in room.find_children("*", "Interactable", true, false):
+		_check(not joined.search(item.title), "The player reads " + item.title)
+	for id: String in ["Battery0", "Scrap3"]:
+		var title := (room.get_node("Clutter/%s/Interactable" % id) as Interactable).title
+		_check(title == id.left(-1), "The player reads " + title)
 	print("STAGE circuits")
 	for device: String in ["Tower", "Monitor", "Lamp", "Printer"]:
 		var low := device in ["Tower", "Monitor"]

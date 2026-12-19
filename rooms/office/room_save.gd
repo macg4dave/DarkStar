@@ -139,7 +139,7 @@ func load_room() -> Dictionary:
 			occupied.append(kind)
 	var paper: Dictionary = records[printer.feed.entity_id].parts.interaction.data
 	var count := int(paper.get("count", -1))
-	if count < 0 or count > 30 or count != paper.count:
+	if count < 0 or count > OfficePrinter.MOST or count != paper.count:
 		return mismatch
 	if records.size() != items.size() - printer.pages.size() + count:
 		return mismatch

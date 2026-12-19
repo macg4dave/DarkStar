@@ -11,7 +11,7 @@ Run from the root after cargo dev import on a clean checkout. See [verification]
 | cargo dev unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
 | cargo dev play run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | cargo dev play run input | Isolated input transitions. Other names include spatial and placement |
-| cargo dev play run | All headless scenarios |
+| cargo dev play run | All headless scenarios. Add --window to run every scenario in a small window |
 | cargo dev test | Full routine checks including integration |
 | cargo dev play replay | Execute the last saved failing plan |
 | cargo dev play random --seed 111 --count 20 | Generate bounded rotations, placements and input sequences |

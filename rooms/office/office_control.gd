@@ -2,6 +2,12 @@ class_name OfficeControl
 extends RefCounted
 
 
+## Node names tell similar things apart. The player reads plain words without the number.
+static func words(id: String) -> String:
+	var text := id.rstrip("0123456789").capitalize()
+	return text.left(1) + text.substr(1).to_lower()
+
+
 static func press(body: PhysicsBody3D, title: String, label: String) -> Interactable:
 	var item := make(body, title, label, label, false)
 	item.actions.resize(1)

@@ -19,6 +19,13 @@ impl Drive {
         }
     }
 
+    fn file(self, number: u8) -> String {
+        match self {
+            Self::Cd => format!("cd{number}.iso"),
+            Self::Floppy => format!("floppy{number}.img"),
+        }
+    }
+
     fn notify(self, vm: &mut Machine, loaded: bool) -> Result<()> {
         let prefix = if loaded { "" } else { "no_" };
         let data = format!("{prefix}{}\n", self.id());
@@ -47,21 +54,30 @@ impl Drives {
         Ok(())
     }
 
-    pub fn change(&mut self, vm: &mut Machine, drive: Drive, number: u8) -> Result<()> {
+    /// Returns why a disk cannot be read. As in a real drive, the computer then goes on without it.
+    pub fn change(
+        &mut self,
+        vm: &mut Machine,
+        drive: Drive,
+        mut number: u8,
+    ) -> Result<Option<String>> {
+        let id = drive.id();
+        let file = drive.file(number);
+        let mut unreadable = None;
+        if number != 0 {
+            let manifest = std::fs::read_to_string("images.sha256")?;
+            if let Err(reason) = storage::verify_file(&file, &manifest) {
+                unreadable = Some(format!("{file}: {reason:#}"));
+                number = 0;
+            }
+        }
         let current = &mut self.loaded[drive as usize];
         if *current == number {
-            return Ok(());
+            return Ok(unreadable);
         }
-        let id = drive.id();
         if number == 0 {
             vm.call("eject", json!({"id":id,"force":true}))?;
         } else {
-            let ext = match drive {
-                Drive::Cd => "iso",
-                Drive::Floppy => "img",
-            };
-            let file = format!("{id}{number}.{ext}");
-            storage::verify_file(&file, &std::fs::read_to_string("images.sha256")?)?;
             vm.call(
                 "blockdev-change-medium",
                 json!({
@@ -74,6 +90,6 @@ impl Drives {
         if self.listening {
             drive.notify(vm, number != 0)?;
         }
-        Ok(())
+        Ok(unreadable)
     }
 }

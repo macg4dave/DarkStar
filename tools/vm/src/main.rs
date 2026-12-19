@@ -257,7 +257,9 @@ fn serve(
             Request::Frame {} => want = true,
             Request::Media { drive, number } => {
                 ensure!(profile.stations == ["home"], "no removable drives");
-                drives.change(vm, drive, number)?;
+                if let Some(reason) = drives.change(vm, drive, number)? {
+                    println!("{}", json!({"unreadable":reason}));
+                }
             }
             Request::Release {} => {
                 for k in held.drain() {

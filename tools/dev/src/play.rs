@@ -213,7 +213,8 @@ fn select(args: &Args, replay: Option<&Value>) -> Result<Vec<String>> {
         (Mode::Run, None) => {
             let mut names = Vec::new();
             for name in scenarios()? {
-                if graphical(&read_plan(&name)?) == args.window {
+                // A window can run every scenario, a headless session only some.
+                if args.window || !graphical(&read_plan(&name)?) {
                     names.push(name);
                 }
             }

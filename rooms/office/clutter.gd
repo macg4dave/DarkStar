@@ -169,7 +169,7 @@ func _fitted(model: PackedScene, size: Vector3, angle := Vector3.ZERO) -> Node3D
 func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float) -> void:
 	var body := LooseProp.new()
 	body.name = id
-	body.title = id.capitalize()
+	body.title = OfficeControl.words(id)
 	body.mass = weight
 	body.position = at
 	body.rotation_degrees.y = angle

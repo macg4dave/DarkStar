@@ -2,6 +2,9 @@ class_name OfficePrinter
 extends Node3D
 ## Local feed test. No print service or new communication channel into the guest.
 
+## Sheets in the printer. Each stays in the room once taken.
+const MOST := 30
+
 var lid: MeshInstance3D
 var cover: Interactable
 var feed: Interactable
@@ -61,7 +64,7 @@ func supply(live: bool) -> void:
 
 func _refresh() -> void:
 	var running: bool = powered and not cover.state.on
-	feed.state.disabled = not running or page.visible
+	feed.state.disabled = not running or page.visible or pages.size() >= MOST
 	if carriage and carriage.is_valid():
 		if running:
 			carriage.play()
@@ -84,7 +87,7 @@ func _position_lid() -> void:
 
 
 func _feed(_action: InteractionAction, _decision: Dictionary) -> void:
-	if feed.state.disabled or pages.size() >= 30:
+	if feed.state.disabled:
 		return
 	feed.state.output = true
 	page.visible = true

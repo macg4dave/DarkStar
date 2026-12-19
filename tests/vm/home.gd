@@ -86,6 +86,15 @@ func check_media() -> bool:
 			var empty := func() -> bool: return heard.get("removed") == "no_" + drive
 			if not await reach(empty, 8, "remove " + expected):
 				return false
+	print("STAGE unreadable disc")
+	machine.set_media("cd", 99)
+	machine.set_media("floppy", 1)
+	# Requests are handled in order, so a working floppy shows that the computer survived the disc.
+	if not await reach(
+			func() -> bool: return heard.get("mounted") == "floppy1", 15, "floppy after a bad disc"):
+		return false
+	machine.set_media("cd", 0)
+	machine.set_media("floppy", 0)
 	# The motor must stop again, or the drive would grind for ever.
 	if not await reach(func() -> bool: return not machine.floppy_motor, 10, "floppy motor stop"):
 		return false

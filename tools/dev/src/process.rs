@@ -103,9 +103,18 @@ pub fn read_lossy(path: &Path) -> Result<String> {
 
 /// Run one stage. A failed exit, an engine error or a missing marker fails it.
 pub fn check(label: &str, command: &mut Command, marker: &str) -> Result<()> {
+    check_within(CHECK_LIMIT, label, command, marker)
+}
+
+/// The same for a stage that can take longer than most.
+pub fn check_within(
+    limit: Duration,
+    label: &str,
+    command: &mut Command,
+    marker: &str,
+) -> Result<()> {
     let log = Path::new(LOCAL).join(format!("{label}.log"));
-    let (status, text) =
-        logged(command, &log, CHECK_LIMIT).with_context(|| format!("{label} failed"))?;
+    let (status, text) = logged(command, &log, limit).with_context(|| format!("{label} failed"))?;
     if !passed(status, &text, marker) {
         for line in diagnostics(&text) {
             println!("{line}");

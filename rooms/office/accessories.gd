@@ -28,7 +28,8 @@ func setup(corner: Node3D) -> void:
 		rocker.model = preload("models/rocker.glb")
 		rocker.scale.x = 0.72
 		button.add_child(rocker)
-		var control := OfficeControl.make(button, id, "Switch on", "Switch off", i < 2)
+		var control := OfficeControl.make(button, OfficeControl.words(id),
+				"Switch on", "Switch off", i < 2)
 		switches.append(control)
 		_listen(control)
 		if i < 2:

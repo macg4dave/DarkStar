@@ -47,7 +47,7 @@ darkvm seal and darkvm restore KEY branch both stations together and require bot
 
 The guest mounts the real ISO or FAT12 image at /media/CD-ROM or /media/Floppy. While mounted, the drive is an icon on the guest desktop and in the side pane of the file manager, through its own show_mounts setting. The files in it are the files on the image, not links. Both are read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
 
-The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
+The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. A missing or changed image is never attached: the drive stays empty, the computer runs on and an unreadable reply becomes a warning in the log. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
 
 ### Authoring
 

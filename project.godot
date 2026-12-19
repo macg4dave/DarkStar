@@ -29,7 +29,8 @@ window/stretch/aspect="expand"
 [importer_defaults]
 
 scene={
-"gltf/embedded_image_handling": 2
+"gltf/embedded_image_handling": 3,
+"import_script/path": "res://tools/pack_textures.gd"
 }
 
 [input]

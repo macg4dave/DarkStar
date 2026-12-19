@@ -26,13 +26,15 @@ Last updated 2026-12-19.
 - The hard disk spins up, hums, chatters and parks through gameplay/computer/disk_sound.gd. Its head sounds follow the same 200 ms count of real guest reads and writes as the light: a lone request knocks once, a burst rattles. The sounds are generated, because two searches on 2026-12-19 found no CC0 hard disk recording.
 - The CD and floppy drives sound through gameplay/computer/media_sound.gd. The tray motor lasts as long as the tray moves. A disc spins up when the tray closes on it or the guest reads it, steps its laser during reads, and stops after 12 idle seconds, on opening or at power-off. The floppy clacks in and out and grinds while the guest runs its motor, which is a few seconds for each access. The floppy sounds are CC0 [Amiga 600 recordings](https://opengameart.org/content/amiga-600-floppy-drive-sounds). The CD sounds are generated: OpenGameArt, Freesound and BigSoundBank searches on 2026-12-19 gave only a hand-pushed DVD tray in CC0.
 - telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. The phone rings 20 seconds after the room opens. Lifting the receiver answers and opens a [text pop-up](../../docs/dialogue.md), and the receiver goes back when the conversation ends or on Escape. An unplugged phone stays silent. A missed call stops after 30 seconds and is tried again 20 seconds later. The conversation is placeholder text in resources/definitions/office_phone_call.tres. Other events can call ring(dialogue). Calls are not saved.
-- Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk.
+- Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk. cargo dev test runs both.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd.
 
 ## Measured
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
+
+Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
 
 Book colours, worn wood, separate shelf items and the fuller street added at most 0.3 ms to any of the five fixed views on 2026-12-19.
 
@@ -81,7 +83,7 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 ## Worst problems
 
 - The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
-- Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds blank sheets and does not print from the guest.
+- Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds up to 30 blank sheets and does not print from the guest.
 - The wall picture and shelf are fixed. The encyclopedia volumes still repeat.
 - Curtain weave shimmers slightly at a distance.
 - The street has no people or moving traffic, and its hedges and trees are plain shapes.

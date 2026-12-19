@@ -33,9 +33,9 @@ var random := RandomNumberGenerator.new()
 func _ready() -> void:
 	previous = player.position
 	for item: Interactable in get_tree().get_nodes_in_group("interactable"):
-		if not get_parent().is_ancestor_of(item):
-			continue
-		item.changed.connect(_changed.bind(item))
+		_listen(item)
+	# Printed sheets arrive later.
+	get_tree().node_added.connect(_listen)
 	var ticks := Timer.new()
 	add_child(ticks)
 	ticks.timeout.connect(_tick)
@@ -54,6 +54,12 @@ func _ready() -> void:
 	_power()
 	_source(_hum(50, 0.08), Vector3(0, 2, 0), -41).play()
 	_source(_hum(33, 0.015), Vector3(0, 1.6, -2.2), -28).play()
+
+
+func _listen(node: Node) -> void:
+	var item := node as Interactable
+	if item and get_parent().is_ancestor_of(item) and not item.changed.is_connected(_changed):
+		item.changed.connect(_changed.bind(item))
 
 
 func _physics_process(_delta: float) -> void:
@@ -94,7 +100,7 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 			sound = CERAMIC
 		elif id.begins_with("Book"):
 			sound = BOOK
-		elif id in ["Envelope", "Sums", "Guide", "Pad", "Notebook"]:
+		elif id.begins_with("Sheet") or id in ["Envelope", "Sums", "Guide", "Pad", "Notebook"]:
 			sound = PAGE
 		elif action.point:
 			sound = KEY

@@ -19,16 +19,17 @@ func register(kind: String, handler: Callable) -> Error:
 	_handlers[kind] = handler
 	return OK
 
-func _sort() -> void:
-	_jobs.sort_custom(func(a: Dictionary,b: Dictionary) -> bool:
-		return a.id < b.id if a.at == b.at else a.at < b.at)
+static func _before(a: Dictionary, b: Dictionary) -> bool:
+	return a.id < b.id if a.at == b.at else a.at < b.at
+
+func _insert(job: Dictionary) -> void:
+	_jobs.insert(_jobs.bsearch_custom(job,_before),job)
 
 func schedule(kind: String, target: String, delay: int, cause := 0) -> int:
 	if not _handlers.has(kind) or not _handlers[kind].is_valid() or not World.valid(target) or delay <= 0 or delay > MAX_TICK-tick or _jobs.size() >= LIMIT or _serial >= MAX_TICK or cause < 0 or cause > MAX_TICK:
 		return 0
 	_serial += 1
-	_jobs.append({"id":_serial,"at":tick+delay,"kind":kind,"target":target,"cause":cause})
-	_sort()
+	_insert({"id":_serial,"at":tick+delay,"kind":kind,"target":target,"cause":cause})
 	return _serial
 
 func cancel(id: int) -> bool:
@@ -43,8 +44,9 @@ func reschedule(id: int, delay: int) -> bool:
 		return false
 	for job: Dictionary in _jobs:
 		if job.id == id:
+			_jobs.erase(job)
 			job.at = tick+delay
-			_sort()
+			_insert(job)
 			return true
 	return false
 
@@ -116,7 +118,7 @@ func load_state(world: World) -> bool:
 	for job: Dictionary in _jobs:
 		for key in ["at","cause","id"]:
 			job[key] = int(job[key])
-	_sort()
+	_jobs.sort_custom(_before)
 	return true
 
 func inspect() -> Dictionary:

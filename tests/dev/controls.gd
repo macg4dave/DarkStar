@@ -1,8 +1,9 @@
 extends RefCounted
 
-const SCENES := {"office":"res://tests/vm/office.tscn","room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+const SCENES := {"npcs":"res://tests/npc/office.tscn","office":"res://tests/vm/office.tscn","room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
 var simulation := preload("simulation.gd").new()
 var saves: RefCounted
+var npcs: RefCounted
 var world: DevWorld
 var tree: SceneTree
 var held := {}
@@ -15,6 +16,7 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	world = source
 	simulation.register(bus)
 	saves = preload("save_commands.gd").new(bus,source.tree)
+	npcs = preload("npc.gd").new(bus,source.tree)
 	bus.register("vm","Office desktop and paired checkpoints",[["station","east|west"],["operation","status|start|pause|resume|restart|release|shutdown|off|save|load"]],"snapshot","vm",true,vm)
 	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
 	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
@@ -22,7 +24,7 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	bus.register("item","Inspect interaction entity",[["entity","text"]],"state","interaction",false,item)
 	bus.register("rays","Toggle interaction diagnostics",[["visible","bool"]],"visible","interaction",true,rays)
 	tree = world.tree
-	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|office|reload"]],"requested","runtime",true,change)
+	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|office|npcs|reload"]],"requested","runtime",true,change)
 	bus.register("status","Active scene and simulation",[],"state","runtime",false,status)
 	bus.register("pause","Set pause state",[["paused","bool","true"]],"paused","runtime",true,pause)
 	bus.register("step","Advance one physics tick",[],"requested","runtime",true,step,"paused only")

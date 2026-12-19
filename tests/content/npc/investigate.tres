@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="NpcActivity" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_activity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"investigate"
+category = &"npc_activity"
+tags = PackedStringArray("security")
+dependencies = PackedStringArray()
+label = "Investigate a disturbance"
+goal = "security"
+priority = 2.0
+at_subject = true
+steps = PackedStringArray("travel", "perform", "inspect")
+minutes = Vector2(1, 3)
+needs = {"responsibility": "security"}
+trigger = {"property": "disturbance", "value": "noise"}
+urgent = true
+resumable = false

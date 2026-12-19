@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NpcArchetype" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_archetype.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"technician"
+category = &"npc_archetype"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray("be_home", "break_time", "desk_work", "fetch_tools", "repair", "return_tools", "standup", "stretch")
+activities = PackedStringArray("desk_work", "break_time", "stretch", "standup", "be_home", "fetch_tools", "repair", "return_tools")
+schedule = Array[Dictionary]([{"id": "morning", "from": "08:45", "to": "12:30", "activity": "desk_work", "days": [1, 2, 3, 4, 5]},
+{"id": "tea", "from": "10:30", "to": "10:45", "activity": "break_time", "days": [1, 2, 3, 4, 5], "priority": 0.7},
+{"id": "standup", "from": "11:00", "to": "11:25", "activity": "standup", "days": [1, 2, 3, 4, 5], "priority": 0.9, "group": "demo_standup"},
+{"id": "lunch", "from": "12:30", "to": "13:15", "activity": "break_time", "days": [1, 2, 3, 4, 5], "priority": 0.7},
+{"id": "afternoon", "from": "13:15", "to": "17:00", "activity": "desk_work", "days": [1, 2, 3, 4, 5]}])
+traits = {"diligence": 0.6, "sociable": 0.4}
+responsibilities = PackedStringArray("equipment")
+permissions = PackedStringArray("demo_staff", "demo_equipment")

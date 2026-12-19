@@ -28,13 +28,20 @@ func available(point: StringName) -> Array[InteractionAction]:
 	for action in actions:
 		if action.point and action.point != point:
 			continue
-		var matches := true
-		for key: String in action.when:
-			if state.get(key) != action.when[key]:
-				matches = false
-		if matches:
+		if action.matches(state):
 			result.append(action)
 	return result
+
+# Every user, player or NPC, wraps an action in begin and end.
+func begin(action: InteractionAction) -> void:
+	busy = true
+	activity.emit(action, "started", 0.0)
+
+func end(action: InteractionAction, success: bool, decision: Dictionary, elapsed: float) -> void:
+	busy = false
+	if success:
+		commit(action, decision)
+	activity.emit(action, "completed" if success else "cancelled", elapsed)
 
 func commit(action: InteractionAction, decision: Dictionary) -> void:
 	state.merge(action.changes.duplicate(true), true)

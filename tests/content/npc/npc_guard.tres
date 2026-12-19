@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NpcDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"npc_guard"
+category = &"npc"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray("demo_badge", "demo_company", "look_dark", "security")
+display_name = "Guard"
+age = 52
+archetype = "security"
+appearance = "look_dark"
+organisation = "demo_company"
+role = "guard"
+home = "district"
+workplace = "office"
+traits = {"diligence": 0.8}
+skills = {}
+permissions = PackedStringArray()
+relationships = {"npc_coordinator": {"kinds": ["colleague"], "familiarity": 0.3, "trust": 0.5}}
+possessions = {"badge_five": "demo_badge"}
+knowledge = Array[Dictionary]([{"subject": "npc_technician", "property": "handles", "value": "equipment"}])
+account = {"user": "guard", "mail": "guard@demo.internal", "workstation": ""}
+spots = PackedStringArray()
+schedule = Array[Dictionary]([])

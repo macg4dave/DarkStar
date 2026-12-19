@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="NpcAppearance" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_appearance.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/demo/person.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"look_blue"
+category = &"npc_appearance"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray()
+scene = ExtResource("2")
+proportions = Vector3(0.78, 0.78, 0.78)
+tints = {"Rogue_Body": Color(0.55, 0.7, 1.0, 1), "Rogue_ArmLeft": Color(0.55, 0.7, 1.0, 1), "Rogue_ArmRight": Color(0.55, 0.7, 1.0, 1)}
+hidden = PackedStringArray()
+clips = {"idle": "Idle", "walk": "Walking_A", "sit": "Sit_Chair_Idle", "use": "Interact"}

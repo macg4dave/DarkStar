@@ -17,6 +17,21 @@ const PLAIN := {
 	"key_dark": [Color("aba08a"), 0.45, 0.0, 0.45, 0.1, 0.0, 80.0],
 	"phone": [Color("d8cfb2"), 0.36, 0.0, 0.3, 0.25, 0.0, 60.0],
 	"phone_dark": [Color("b8ad95"), 0.45, 0.0, 0.3, 0.1, 0.0],
+	"casing": [Color("cfcdc4"), 0.42, 0.0, 0.2, 0.2, 0.0, 130.0],
+	"casing_dark": [Color("5c5f63"), 0.5, 0.0, 0.2, 0.25, 0.0, 130.0],
+	"smoke": [Color("17191c"), 0.1, 0.0, 0.15, 0.1, 0.0],
+	"cover_red": [Color("8c2a24"), 0.42, 0.0, 0.3, 0.2, 0.05],
+	"cover_navy": [Color("22365a"), 0.4, 0.0, 0.3, 0.2, 0.05],
+	"cover_green": [Color("2f5a3c"), 0.45, 0.0, 0.3, 0.2, 0.05],
+	"cover_teal": [Color("2b6a72"), 0.4, 0.0, 0.3, 0.2, 0.05],
+	"cover_black": [Color("1d1d20"), 0.38, 0.0, 0.25, 0.25, 0.05],
+	"cover_white": [Color("ddd8cb"), 0.4, 0.0, 0.4, 0.2, 0.05],
+	"cover_cream": [Color("cbb98f"), 0.5, 0.0, 0.4, 0.2, 0.05],
+	"cover_yellow": [Color("d3a52c"), 0.42, 0.0, 0.35, 0.2, 0.05],
+	"cover_orange": [Color("b9592a"), 0.42, 0.0, 0.35, 0.2, 0.05],
+	"pages": [Color("cdbf9d"), 0.9, 0.0, 0.3, 0.3, 0.4, 70.0],
+	"print_white": [Color("e8e4d8"), 0.45, 0.0, 0.1, 0.0, 0.0],
+	"print_gold": [Color("cfa95a"), 0.38, 0.75, 0.1, 0.0, 0.0],
 	"void": [Color("0b0a09"), 0.9, 0.0, 0.0, 0.0],
 	"rubber": [Color("1b1a19"), 0.8, 0.0, 0.2, 0.3],
 	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
@@ -43,8 +58,10 @@ const PLAIN := {
 ## Moulded plastics and the depth of their pebbled finish. Worn keys are nearly smooth.
 const MOULDED := {
 	"beige": 1.3, "beige_dark": 1.2, "key": 0.8, "worn_key": 0.15, "key_dark": 0.8, "phone": 0.8,
-	"phone_dark": 0.8,
+	"phone_dark": 0.8, "casing": 0.9, "casing_dark": 1.0,
 }
+## Framed pictures.
+const PRINTS: Array[String] = ["print_landscape", "print_flowers"]
 ## Surfaces that give off light: colour and strength.
 const GLOWING := {
 	"led_green": [Color("5dff6a"), 2.5],
@@ -64,6 +81,7 @@ const PHOTO := {
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"chair_cloth": ["chair_weave", Color(0.5, 0.62, 0.95), 4.0, 1.0, false],
+	"cork": ["cork", Color(0.84, 0.87, 0.86), 2.4, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
 ## Ground outside, drawn by ground.gdshader: texture set, tint, repeats per metre, normal strength,
@@ -90,6 +108,13 @@ static func build(id: String) -> Material:
 		return worn(id)
 	if PHOTO.has(id):
 		return photo(id)
+	if id in PRINTS:
+		var art := StandardMaterial3D.new()
+		art.albedo_texture = load("res://assets/office/%s.jpg" % id)
+		art.roughness = 0.6
+		art.cull_mode = BaseMaterial3D.CULL_DISABLED
+		art.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		return art
 	if GROUND.has(id):
 		return ground(id)
 	if GLOWING.has(id):

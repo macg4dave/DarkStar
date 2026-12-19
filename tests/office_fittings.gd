@@ -152,6 +152,21 @@ func _leads() -> void:
 				break
 
 
+## Every book on the shelf is its own, and every binder says what it holds.
+func _books() -> void:
+	var seen := {}
+	var labels := {}
+	for body: LooseProp in room.find_children("Book*", "LooseProp", true, false):
+		var mesh := (body.get_child(0) as MeshInstance3D).mesh
+		if body.title == "Ring binder":
+			labels[((body.get_node("Label") as MeshInstance3D).mesh as TextMesh).text] = true
+			continue
+		_check(not seen.has(mesh), "%s repeats another book" % body.name)
+		seen[mesh] = true
+	_check(labels.size() == 11, "Expected 11 different binder labels, found %d" % labels.size())
+	_check(seen.size() == 37, "Expected 37 different books, found %d" % seen.size())
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -179,6 +194,7 @@ func _run() -> void:
 	_plastics()
 	_garden()
 	_leads()
+	_books()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

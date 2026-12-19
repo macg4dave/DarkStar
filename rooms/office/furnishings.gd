@@ -3,14 +3,20 @@ extends Node3D
 
 const BOOKS := preload("res://assets/office/book_encyclopedia_set_01.glb")
 const BINDER := preload("res://assets/office/office_office_binder.glb")
-const PAPERBACK := preload("res://assets/office/office_worn_paperback_book.glb")
+const VOLUMES := preload("models/volumes.glb")
 const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
-## Cloth colours of the paperbacks.
-const CLOTHS: Array[Color] = [Color("24504b"), Color("7a2b22"), Color("2c3a5e"), Color("b08a3c"),
-		Color("4a3350"), Color("5d6b3a"), Color("8c8674")]
+## Board colours of the ring binders.
+const BOARDS: Array[Color] = [Color("1b4a7d"), Color("1c1c1e"), Color("7d231f"), Color("27523a"),
+		Color("6f7276")]
+## Label and colour of each ring binder, from the left.
+const BINDERS := [["HOUSE", 0], ["BANK", 0], ["TAX 2000", 1], ["TAX 2001", 1], ["INSURANCE", 2],
+		["CAR", 0], ["COMPUTER", 3], ["WARRANTIES", 4], ["RECEIPTS", 4], ["TELEPHONE", 0],
+		["RECIPES", 2]]
+## Depth and height of every encyclopedia volume.
+const SET_SIZE := Vector2(0.19, 0.258)
 ## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
 const SAG := 0.007
 ## Shelves bowed by books, with the height of their upper face.
@@ -192,55 +198,100 @@ func _shelf() -> void:
 		board.mesh.set_instance_shader_parameter("along", Vector3.UP if upright else Vector3.BACK)
 		board.mesh.set_instance_shader_parameter("variation", board.get_index() * 0.37)
 	_bow()
-	var set_model := BOOKS.instantiate()
-	var index := 0
-	var cloths := _cloths()
-	var lent := 0
+	var encyclopedia := BOOKS.instantiate()
+	var titled := VOLUMES.instantiate()
+	var leather := _leather(encyclopedia)
+	var boards := _boards()
 	for block: LayoutBlock in layout.get_node("Contents").get_children():
 		if not block.name.begins_with("Book"):
 			continue
-		var name_in_set := "book_encyclopedia_set_01_book%02d" % (1 + index % 20)
-		var source := set_model.find_child(name_in_set, true, false) as MeshInstance3D
+		var place := str(block.name).trim_prefix("Book").split("_")
+		var index := int(place[1])
 		var book := _loose(block, "Book", 0.48)
-		if block.name.begins_with("Book1_") and index % 4 != 3:
-			_variant(book, BINDER, block.size, "Ring binder")
-			index += 1
-			continue
-		var lower := not block.name.begins_with("Book4_")
-		if index % 5 in [0, 2] or (lower and index % 3 == 1):
-			_variant(book, PAPERBACK, block.size, "Paperback")
-			(book.get_child(0) as MeshInstance3D).material_override = cloths[lent * 3
-					% cloths.size()]
-			lent += 1
-			index += 1
-			continue
-		var mesh := MeshInstance3D.new()
-		mesh.mesh = source.mesh
-		var bounds := mesh.get_aabb()
-		mesh.rotation.y = -QUARTER
-		mesh.scale = Vector3(block.size.z - 0.001, block.size.y, block.size.x) / bounds.size
-		mesh.position = mesh.basis * -Vector3(bounds.get_center().x, bounds.position.y,
-				bounds.get_center().z)
-		book.add_child(mesh)
-		add_child(book)
-		index += 1
-	set_model.free()
+		match place[0]:
+			"1":
+				_binder(book, block.size, index, boards)
+			"3":
+				_encyclopedia(book, block.size, encyclopedia, index, leather)
+			var row:
+				var number := index if row == "4" else 10 + index
+				_variant(book, titled.find_child("Volume%02d" % number, true, false), block.size)
+				Finish.dress(book)
+	encyclopedia.free()
+	titled.free()
 
 
-## One material for each colour, shared by the books that use it.
-func _cloths() -> Array[ShaderMaterial]:
-	var model := PAPERBACK.instantiate()
+## The set stands in order, all one height and depth, with the spines in line.
+func _encyclopedia(book: LooseProp, size: Vector3, source: Node, index: int,
+		leather: Material) -> void:
+	var volume := source.find_child("book_encyclopedia_set_01_book%02d" % (index + 1), true,
+			false) as MeshInstance3D
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = volume.mesh
+	for i in mesh.mesh.get_surface_count():
+		if mesh.mesh.surface_get_material(i).resource_name.ends_with("cover"):
+			mesh.set_surface_override_material(i, leather)
+	book.position.x += (SET_SIZE.x - size.x) / 2
+	var bounds := mesh.get_aabb()
+	mesh.rotation.y = -QUARTER
+	mesh.scale = Vector3(size.z - 0.001, SET_SIZE.y, SET_SIZE.x) / bounds.size
+	mesh.position = mesh.basis * -Vector3(bounds.get_center().x, bounds.position.y,
+			bounds.get_center().z)
+	book.add_child(mesh)
+	add_child(book)
+
+
+## The model came with small pictures. These make the spines readable.
+func _leather(source: Node) -> Material:
+	var volume := source.find_child("book_encyclopedia_set_01_book01", true, false) as MeshInstance3D
+	for i in volume.mesh.get_surface_count():
+		var old := volume.mesh.surface_get_material(i) as BaseMaterial3D
+		if not old.resource_name.ends_with("cover"):
+			continue
+		var sharp := old.duplicate() as BaseMaterial3D
+		sharp.albedo_texture = preload("res://assets/office/encyclopedia_cover_color.jpg")
+		sharp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		return sharp
+	return null
+
+
+func _binder(book: LooseProp, size: Vector3, index: int, boards: Array[ShaderMaterial]) -> void:
+	var source := BINDER.instantiate()
+	_variant(book, source.find_children("*", "MeshInstance3D", true, false)[0], size)
+	source.free()
+	book.title = "Ring binder"
+	(book.get_child(0) as MeshInstance3D).material_override = boards[BINDERS[index][1]]
+	var words := TextMesh.new()
+	words.text = BINDERS[index][0]
+	words.font_size = 64
+	words.pixel_size = 0.00028
+	words.depth = 0.0
+	var label := MeshInstance3D.new()
+	label.name = "Label"
+	label.mesh = words
+	label.material_override = Finish.named("ink")
+	label.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	# The words run down the spine.
+	label.basis = Basis(Vector3.DOWN, Vector3.BACK, Vector3.LEFT)
+	label.scale = Vector3.ONE * minf(1.0, 0.112 / words.get_aabb().size.x)
+	label.position = Vector3(-size.x / 2 - 0.0006, size.y * 0.61, 0)
+	book.add_child(label)
+
+
+## One material for each colour of binder.
+func _boards() -> Array[ShaderMaterial]:
+	var model := BINDER.instantiate()
 	var part := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
 	var source := part.mesh.surface_get_material(0) as BaseMaterial3D
 	var made: Array[ShaderMaterial] = []
-	for color in CLOTHS:
-		var cloth := ShaderMaterial.new()
-		cloth.shader = preload("cover.gdshader")
-		cloth.set_shader_parameter("color_map", source.albedo_texture)
-		cloth.set_shader_parameter("normal_map", source.normal_texture)
-		cloth.set_shader_parameter("rough_map", source.roughness_texture)
-		cloth.set_shader_parameter("tint", color)
-		made.append(cloth)
+	for color in BOARDS:
+		var board := ShaderMaterial.new()
+		board.shader = preload("cover.gdshader")
+		board.set_shader_parameter("color_map", source.albedo_texture)
+		board.set_shader_parameter("normal_map", source.normal_texture)
+		board.set_shader_parameter("rough_map", source.roughness_texture)
+		board.set_shader_parameter("tint", color)
+		made.append(board)
 	model.free()
 	return made
 
@@ -268,18 +319,15 @@ func _bow() -> void:
 	tired.rotation_degrees.x = -12
 
 
-func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String) -> void:
-	var source := model.instantiate()
-	var part := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+## Fit a copy of the part to its place on the shelf.
+func _variant(body: LooseProp, part: MeshInstance3D, size: Vector3) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = part.mesh
-	source.free()
 	var bounds := mesh.get_aabb()
 	size.z -= 0.001
 	mesh.scale = size / bounds.size
 	mesh.position = mesh.basis * -bounds.get_center()
 	mesh.position.y = -bounds.position.y * mesh.scale.y
-	body.title = title
 	body.add_child(mesh)
 	add_child(body)
 
@@ -352,9 +400,8 @@ func _decor() -> void:
 	frame.position = Vector3(1.4383, 1.5416, -0.95)
 	frame.rotation_degrees.z = -12
 	var picture := OfficeProp.new()
-	picture.model = preload("models/frame.glb")
+	picture.model = preload("models/photo_frame.glb")
 	picture.rotation.y = -QUARTER
-	picture.scale = Vector3(0.3, 0.5, 1)
 	frame.add_child(picture)
 	add_child(frame)
 	var clock := _block("Walls/Clock")

@@ -16,6 +16,7 @@ Last updated 2026-12-19.
 - Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal. Computer, printer and phone plastic also has a fine moulded texture, finger shine and yellowing. Each prop sets its own age, so the monitor is the yellowest and the printer looks new.
 - Outside, ground.gdshader draws the road, paving and lawns with uneven colour and damp patches. foliage.gdshader moves the trees and hedges in a light breeze, and their shadows follow. Set sways on an OfficeProp to use it.
 - Leads are one smooth skin from lead.gd, which rounds every corner. Keep their guide points at least 22 mm off the wall below 12 cm, because the skirting stands 16 mm out.
+- The shelf holds 21 titled books from volumes() in models.py, 16 encyclopedia volumes in order and 11 labelled ring binders. Titles and labels are general household subjects and real geometry, so they stay sharp close up. Change binder labels in furnishings.gd.
 - Disc cases, software boxes and the shelf picture are separate loose things. Fourteen discs stand on edge, because the physics cannot hold up a pile of eighteen.
 - Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
 - Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
@@ -63,6 +64,9 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - The trees and hedges outside are Poly Haven tree_small_02 and sprigs of shrub_04, chosen on 2026-12-19 from their trees and shrubs and ambientCG's leaf sets. The other trees were foreign species or many times heavier. source_assets/office/foliage.py thins them and enlarges the leaves that remain. The hedge leaves cover plain blocks in street.glb, so match the heights in corner.tscn if the street changes.
 - The ground outside uses ambientCG Road013C and Grass004 and Poly Haven concrete_pavement, chosen on 2026-12-19 from about 190 road, paving and grass surfaces on both sites. Most ambientCG roads have foreign yellow lines. Lawn shine stays near zero, or the grass mirrors the sky and looks like gravel.
 - The chair cushions use ambientCG Fabric030, a coarse office weave tinted navy, chosen on 2026-12-19 from about 130 fabrics on ambientCG and Poly Haven. The other blues were denim, velvet or too fine.
+- The notice board is our own frame and notes with ambientCG Cork004, because the adopted board had an orange weave and shadows painted round blank sheets. That board and the worn paperback are no longer used in the room.
+- The framed prints are Constable's Branch Hill Pond, Hampstead and Verelst's Flowers in a Vase, CC0 from the Cleveland Museum of Art, chosen on 2026-12-19. The Met's API has closed and the Art Institute of Chicago refuses automated downloads.
+- The encyclopedia spines use the 4K cover picture from the same Poly Haven set. The 1K one was unreadable.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
 - Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.
@@ -103,6 +107,6 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 - The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
 - Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds up to 30 blank sheets and does not print from the guest.
-- The wall picture and shelf are fixed. The encyclopedia volumes still repeat.
+- The wall picture and shelf are fixed.
 - Curtain weave shimmers slightly at a distance.
 - The street has no people or moving traffic.

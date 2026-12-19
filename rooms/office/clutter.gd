@@ -1,7 +1,6 @@
 extends Node3D
 ## Placement uses metres from the bottom of each item. Each loose item owns its collision.
 
-const BOARD := preload("res://assets/office/office_cork_bulletin_board.glb")
 const CAR := preload("res://assets/office/office_1990s_family_sedan.glb")
 const TRAYS := preload("res://assets/office/office_letter_tray_stack.glb")
 const HEADSET := preload("res://assets/office/office_studio_headphones.glb")
@@ -28,11 +27,11 @@ func _ready() -> void:
 
 
 func _walls() -> void:
-	var board := _fitted(BOARD, Vector3(0.82, 0.52, 0.065))
+	var board := _original(preload("models/noticeboard.glb"))
 	board.rotation.y = PI / 2
-	board.position = Vector3(-1.463, 1.325, -1.16)
+	board.position = Vector3(-1.499, 1.325, -1.16)
 	var notes := _original(preload("models/pinned.glb"))
-	notes.position.z = -0.0055
+	notes.position.z = 0.0122
 	board.add_child(notes)
 	add_child(board)
 	var planner := OfficeProp.new()

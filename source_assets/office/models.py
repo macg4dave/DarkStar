@@ -150,13 +150,13 @@ def sheet(name, grid, mat, uvs, smooth=180):
     return finish(name, bm, mat, smooth=smooth)
 
 
-def text(name, words, size, at, turn, mat, align="CENTER"):
+def text(name, words, size, at, turn, mat, align="CENTER", steps=2):
     curve = bpy.data.curves.new(name, "FONT")
     curve.body = words
     curve.size = size
     curve.align_x = align
     curve.align_y = "CENTER"
-    curve.resolution_u = 2
+    curve.resolution_u = steps
     source = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(source)
     bpy.context.view_layer.update()
@@ -477,21 +477,53 @@ def swivel():
 
 
 def inkjet():
-    pad("Base", .43, .32, .072, .028, "beige_dark", (0, 0, 0), .012)
-    pad("Housing", .424, .288, .114, .03, "beige", (0, .014, .065), .023)
-    pad("Lid", .31, .22, .027, .023, "key", (0, -.016, .17), .009)["part"] = True
-    box("Bay", (.28,.134,.004), (0,-.016,.178), "rubber")
+    pad("Base", .43, .32, .058, .022, "casing_dark", (0, 0, .002), .005)
+    pad("Groove", .416, .28, .006, .018, "void", (0, .014, .058), .0005)
+    pad("Housing", .424, .288, .116, .024, "casing", (0, .014, .063), .008)
+    for x in (-.17, .17):
+        for y in (-.12, .12):
+            lathe("Foot", [(.012, 0), (.012, .004)], "rubber", (x, y, 0), steps=20)
+    lid = [pad("Lid", .31, .22, .026, .012, "casing", (0, -.016, .17), .004),
+           box("LidWindow", (.23, .062, .0016), (0, -.066, .1962), "smoke", .0006),
+           box("LidSeam", (.262, .0012, .0008), (0, -.012, .1961), "void", 0),
+           text("Badge", "COLOUR INKJET", .0115, (-.128, .052, .1964), (0, 0, 0), "ink_grey", "LEFT")]
+    for i in range(5):
+        lid.append(box("Grip", (.06, .0014, .0012), (0, -.102 + i * .003, .1962), "casing_dark", .0004))
+    for obj in lid:
+        if obj:
+            obj["group"] = "Lid"
+    box("Bay", (.28, .134, .004), (0, -.016, .178), "rubber")
+    tube("Rail", [(-.135, .02, .185), (.135, .02, .185)], .003, "metal", 12, False)
     for i in range(2):
-        box("Cartridge",(.052,.073,.012),(-.083+i*.056,-.025,.184),"ink")
-        box("Seal",(.04,.042,.002),(-.083+i*.056,-.025,.191),"sticker" if i else "gloss_dark")
-    box("Opening", (.267, .009, .054), (0, -.13, .099), "void")
-    box("Tray", (.261, .103, .011), (0, -.173, .074), "beige_dark")
-    box("Feed", (.244, .014, .18), (0, .136, .235), "key_dark", .006, (-6, 0, 0))
-    box("Paper", (.21, .012, .208), (0, .122, .248), "paper", .001, (-6, 0, 0))
+        box("Cartridge", (.052, .073, .012), (-.083+i*.056, -.025, .184), "ink")
+        box("Seal", (.04, .042, .002), (-.083+i*.056, -.025, .191), "sticker" if i else "gloss_dark")
+    # The mouth, with the rollers that push the sheet out.
+    box("Opening", (.267, .009, .054), (0, -.1285, .099), "void")
+    for x, z, w, h in ((0, .1275, .275, .003), (0, .0705, .275, .003), (-.136, .099, .003, .06), (.136, .099, .003, .06)):
+        box("Lip", (w, .006, h), (x, -.131, z), "casing_dark", .001)
+    for x in (-.09, -.03, .03, .09):
+        lathe("Roller", [(.0075, -.011), (.0075, .011)], "rubber", (x, -.133, .094), (0, 90, 0), 20)
+    tube("Axle", [(-.132, -.133, .094), (.132, -.133, .094)], .002, "metal", 8, False)
+    box("Tray", (.261, .103, .009), (0, -.173, .073), "casing_dark", .002)
+    for i in range(7):
+        box("Rib", (.0025, .094, .002), (-.105 + i * .035, -.174, .0782), "casing_dark", .0006)
+    for x in (-.127, .127):
+        box("Guide", (.005, .1, .007), (x, -.173, .0795), "casing_dark", .0015)
+    box("Pull", (.06, .006, .005), (0, -.2235, .0735), "casing", .0015)
+    # Paper support at the back, with a sliding edge guide.
+    box("Feed", (.25, .012, .18), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
+    box("Extension", (.15, .006, .07), (0, .124, .345), "casing_dark", .002, (-6, 0, 0))
+    box("Paper", (.21, .01, .232), (0, .1235, .26), "paper", .0006, (-6, 0, 0))
+    box("EdgeGuide", (.008, .022, .075), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
+    pad("Panel", .036, .112, .0016, .006, "casing_dark", (.176, -.045, .1785), .0005)
     for i in range(3):
-        lathe("Key", [(.009, 0), (.009, .006), (.007, .008)], "glaze_band" if i else "key_dark", (.175, -.08+i*.031, .179))
-    for i in range(16):
-        box("Vent", (.022, .002, .002), (-.177, -.13, .085+i*.004), "ink_grey")
+        lathe("Key", [(.0082, 0), (.0082, .0035), (.0074, .0045)], "key_dark" if i == 0 else "casing", (.175, -.08+i*.031, .179))
+    for i, name in enumerate(("POWER", "FEED", "INK")):
+        text("Label", name, .0046, (.175, -.0925+i*.031, .1803), (0, 0, 0), "paper")
+    for side in (-1, 1):
+        for i in range(14):
+            box("Vent", (.0012, .05, .0018), (side*.2118, .05, .09+i*.0048), "ink_grey", 0)
+    box("SideSeam", (.4248, .0008, .1), (0, -.06, .118), "ink_grey", 0)
 
 
 def waste():
@@ -561,17 +593,42 @@ def plug():
     lathe("Boot", [(.004, -.036), (.006, -.022)], "cable", (0, -.012, 0))
 
 
+def moulding(name, width, height, profile, mat, base=0.0):
+    """Four mitred lengths round a rectangle. The profile gives distance inwards and depth."""
+    corners = [(-1, 0), (1, 0), (1, 1), (-1, 1)]
+    for a, b in zip(corners, corners[1:] + corners[:1]):
+        bm = bmesh.new()
+        rings = [[bm.verts.new((sx * (width / 2 - inward), y, base + (height - inward if top else inward)))
+                  for inward, y in profile] for sx, top in (a, b)]
+        count = len(profile)
+        for i in range(count):
+            bm.faces.new((rings[0][i], rings[0][(i + 1) % count], rings[1][(i + 1) % count], rings[1][i]))
+        for ring_ in rings:
+            bm.faces.new(ring_)
+        project(bm, a[0] * .31 + a[1] * .17)
+        finish(name, bm, mat, smooth=25)
+
+
+def hung(width, height, print_name, rail, border):
+    """A print under glass. Origin at the centre of the base, back against the wall."""
+    moulding("Rail", width, height, [(0, .006), (0, -.009), (.003, -.0125), (rail * .55, -.013), (rail * .8, -.0095),
+                                     (rail, -.008), (rail, .006)], "desk_wood")
+    box("Back", (width - .004, .003, height - .004), (0, .0045, height / 2), "desk_wood", 0)
+    inner = rail - .002
+    w, h = width - 2 * inner, height - 2 * inner
+    if border:
+        moulding("Mat", w, h, [(0, .001), (0, -.004), (border - .0016, -.004), (border, -.0022), (border, .001)], "paper", inner)
+    half, low = w / 2 - max(0, border - .001), inner + max(0, border - .001)
+    sheet("Print", [[(x, -.002, z) for x in (-half, half)] for z in (low, height - low)], print_name, lambda i, j: (i, j))
+    box("Pane", (w, .0012, h), (0, -.0062, height / 2), "glass", 0)
+
+
 def frame():
-    box("Backing", (.5, .014, .4), (0, 0, .2), "desk_wood")
-    box("Mat", (.464, .002, .364), (0, -.008, .2), "paper")
-    box("Sky", (.4, .001, .3), (0, -.01, .2), "glaze_band")
-    lathe("Sun", [(.042, 0), (.042, .001)], "beige", (.08, -.011, .253), FRONT)
-    for i, (x, z, mat) in enumerate([(-.09, .174, "gloss_dark"), (.063,.146,"ink_grey"), (-.04,.116,"door_paint")]):
-        y = -.013 - .001*i
-        grid = [[(u, y, h) for u in [-.2, x, .2]] for h in [.05, .083]]
-        grid[1][1] = (x,y,z)
-        sheet("Ridge", grid, mat, lambda a,b: (a,b))
-    box("Lake", (.4,.002,.044), (0,-.017,.072), "mat_cloth")
+    hung(.5, .4, "print_landscape", .022, .03)
+
+
+def photo_frame():
+    hung(.15, .2, "print_flowers", .013, 0)
 
 
 def media():
@@ -734,7 +791,7 @@ def street():
 def calendar():
     import calendar as dates
     box("Board", (.32, .006, .448), (0, 0, .224), "paper")
-    box("Band", (.32, .001, .071), (0, -.0035, .409), "glaze_band")
+    box("Band", (.32, .001, .071), (0, -.0035, .409), "cover_navy")
     text("Year", "2002", .057, (-.143, -.0045, .409), FRONT, "paper", "LEFT")
     text("YearTitle", "YEAR PLANNER", .014, (.074, -.0045, .394), FRONT, "paper")
     for m in range(12):
@@ -893,7 +950,9 @@ def pinned():
     notes = [(-.27, .33, .105, .148, -4, "paper", ["TO DO", "PHONE BILL", "PRINTER INK", "BACK UP FILES"]),
              (-.09, .36, .076, .076, 5, "ochre", ["RETURN", "LIBRARY", "BOOKS"]),
              (.08, .30, .148, .105, 2, "paper", ["DIAL-UP", "OFF-PEAK AFTER 6 PM", "WEEKENDS ALL DAY"]),
-             (.28, .35, .076, .076, -7, "ochre", ["BUY", "BLANK", "DISCS"])]
+             (.28, .35, .076, .076, -7, "ochre", ["BUY", "BLANK", "DISCS"]),
+             (-.2, .147, .15, .18, -2, "paper", ["SPARE KEYS", "TOP DRAWER", "", "FUSES", "UNDER THE STAIRS"]),
+             (.17, .135, .165, .17, 3, "paper", ["RECYCLING", "EVERY OTHER TUESDAY", "", "PAPER AND GLASS", "OUT BY 7 AM"])]
     for n, (x, z, w, h, tilt, mat, lines) in enumerate(notes):
         turn = Matrix.Rotation(math.radians(tilt), 3, "Y")
         centre = Vector((x, -.002 - n * .0002, z))
@@ -908,18 +967,80 @@ def pinned():
             grid.append(row)
         sheet("Note", grid, mat, lambda i, j: (i / 8, j / 8)).modifiers.new("Paper", "SOLIDIFY").thickness = .0002
         for i, line in enumerate(lines):
+            if not line:
+                continue
             at = centre + turn @ Vector((0, -.0011, h * .27 - i * .0125))
             text("Writing", line, .0085 if i else .0105, at, (90, tilt, 0), "ink")
         pin = centre + turn @ Vector((0, -.0003, h * .43))
         lathe("Pin", [(.0048, 0), (.0046, .0016), (.0026, .0024), (.0024, .006), (.0042, .0072), (.004, .0084)],
               ("ink_red", "glaze_band", "door_paint")[n % 3], pin, FRONT, 20)
-    # The board model brings two blank sheets that lean out from the cork by ten degrees.
-    for x, lines in ((-.2, ("SPARE KEYS", "TOP DRAWER", "", "FUSES", "UNDER THE STAIRS")),
-                     (.19, ("RECYCLING", "EVERY OTHER TUESDAY", "", "PAPER AND GLASS", "OUT BY 7 AM"))):
-        for i, line in enumerate(lines):
-            z = .196 - i * .019
-            if line:
-                text("Writing", line, .0095 if i else .012, (x, -.0046 - (.2 - z) * .178, z), (80, 0, 0), "sticker")
+
+
+def noticeboard():
+    """Cork in a wooden frame. Origin at the centre of the base, back against the wall."""
+    moulding("Rail", .82, .52, [(0, 0), (0, -.018), (.003, -.021), (.023, -.021), (.027, -.018), (.027, 0)], "desk_wood")
+    box("Cork", (.775, .008, .475), (0, -.008, .26), "cork", 0)
+
+
+# Title, depth, height, thickness, cover, lettering, design. The sizes match the places in layout.tscn,
+# first the upper row from the left, then the lower.
+VOLUMES = [
+    ("CROSSWORDS", .175, .218, .0217, "cover_cream", "ink", 0), ("FIRST AID", .202, .215, .0313, "cover_white", "ink_red", 1),
+    ("WORLD ATLAS", .162, .268, .0395, "cover_navy", "print_gold", 2), ("HOME WIRING", .178, .237, .0275, "cover_yellow", "ink", 1),
+    ("DICTIONARY", .155, .193, .0462, "cover_red", "print_gold", 2), ("GARDENING", .164, .248, .0436, "cover_green", "print_white", 3),
+    ("BIRDS", .150, .269, .0383, "cover_teal", "print_white", 1), ("COOKERY", .163, .260, .0346, "cover_orange", "print_white", 3),
+    ("PHOTOGRAPHY", .155, .278, .0391, "cover_black", "print_white", 0), ("CHESS", .165, .234, .0260, "cover_cream", "ink", 2),
+    ("SPREADSHEETS", .189, .218, .0399, "cover_green", "print_white", 1), ("DATABASES", .208, .218, .0473, "cover_red", "print_white", 1),
+    ("ROAD ATLAS", .140, .257, .0442, "cover_yellow", "ink", 3), ("TYPING", .189, .222, .0202, "cover_white", "ink", 0),
+    ("NETWORKING", .190, .212, .0420, "cover_teal", "print_white", 1), ("ELECTRONICS", .196, .241, .0387, "cover_black", "cover_yellow", 3),
+    ("PROGRAMMING", .182, .224, .0427, "cover_navy", "print_white", 1), ("THESAURUS", .183, .209, .0336, "cover_red", "print_gold", 2),
+    ("DECORATING", .175, .204, .0500, "cover_orange", "ink", 3), ("ASTRONOMY", .181, .258, .0493, "cover_navy", "print_white", 0),
+    ("HOME REPAIRS", .214, .221, .0489, "cover_cream", "ink_red", 1),
+]
+
+
+def volumes():
+    """Titled books, each standing with its spine towards -X. Title reads downwards, as in Britain."""
+    down = [math.degrees(a) for a in Matrix(((0, 0, -1), (0, -1, 0), (-1, 0, 0))).to_euler()]
+    for n, (title, d, h, t, cover, ink, design) in enumerate(VOLUMES):
+        hard = design in (2, 3)
+        round_ = .0035 if hard else .0008
+        board = .0024 if hard else .0007
+        reach = .0025 if hard else 0
+        front = -d / 2 + round_
+
+        def spine(name, low, high, mat, out=0.0):
+            """A strip of the spine, standing out from the cover by a hair where it is printed."""
+            arc = [(front - (round_ + out) * (1 - (2 * k / 10 - 1) ** 2) - (out if out else 0), (k / 10 - .5) * t) for k in range(11)]
+            back = [(front + .0016, t / 2), (front + .0016, -t / 2)]
+            return loft(name, [[(x, y, z) for x, y in arc + back] for z in (low, high)], mat, smooth=50)
+
+        parts = [spine("Spine", 0, h, cover),
+                 box("Pages", (d - round_ - reach - .001, t - 2 * board, h - 2 * reach), ((round_ - reach) / 2, 0, h / 2), "pages", 0)]
+        for side in (-1, 1):
+            parts.append(box("Board", (d - round_, board, h), (round_ / 2, side * (t / 2 - board / 2), h / 2), cover, min(.0006, board / 3)))
+        reading = h * .56
+        middle = h * .56
+        if design == 0:
+            parts.append(spine("Foot", h * .06, h * .065, ink, .00015))
+            parts.append(spine("Head", h * .935, h * .94, ink, .00015))
+        elif design == 1:
+            parts.append(spine("Block", h * .02, h * .16, "cover_black" if cover != "cover_black" else "cover_red", .00015))
+        elif design == 2:
+            for z in (.07, .085, .19, .84, .915, .93):
+                parts.append(spine("Rule", h * z, h * z + .0012, ink, .00015))
+            reading, middle = h * .54, h * .515
+        else:
+            parts.append(spine("Panel", h * .86, h * .97, "cover_cream" if cover != "cover_cream" else "cover_navy", .00015))
+            reading, middle = h * .58, h * .52
+        words = text("Title", title, t * (.5 if hard else .58), (-d / 2 - .0006, 0, middle), down, ink, steps=6)
+        bpy.context.view_layer.update()
+        long = max(v.co.x for v in words.data.vertices) - min(v.co.x for v in words.data.vertices)
+        shrink = min(1, reading / long)
+        words.scale = (shrink, min(1, shrink * 1.15), 1)
+        parts.append(words)
+        for obj in parts:
+            obj["group"] = f"Volume{n:02d}"
 
 
 def magazine():
@@ -1009,7 +1130,7 @@ def save(name):
 
 MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street,
           calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
-          band, address_book, paperwork, pinned, magazine, board, strike)}
+          band, address_book, paperwork, pinned, noticeboard, photo_frame, volumes, magazine, board, strike)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

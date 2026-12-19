@@ -1,6 +1,0 @@
-[gd_scene format=3]
-
-[ext_resource type="Script" path="res://tests/npc/office.gd" id="1"]
-
-[node name="NpcOffice" type="Node3D"]
-script = ExtResource("1")

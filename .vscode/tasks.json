@@ -1,0 +1,89 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Godot test",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "test"
+      ],
+      "problemMatcher": [],
+      "group": {
+        "kind": "test",
+        "isDefault": true
+      }
+    },
+    {
+      "label": "Godot fixture",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "fixture"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot runtime",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "runtime"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot visual",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "visual"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot editor",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "editor"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot run",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "run"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot import",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "import"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Godot profile",
+      "type": "process",
+      "command": "python",
+      "args": [
+        "tools/dev.py",
+        "profile"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+# Verification
+
+- Purpose and entry — tools/dev.py orchestrates validation from the root with Python 3.11+ and Godot 4.8 (GODOT_PATH or PATH).
+- Contract — python tools/dev.py MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
+- Status and open work — .github/workflows/check.yml runs test without local integrations. Manual Linux builds await a Linux preset. No gameplay suites yet.
+- Checks and decisions — choose one sufficient mode. Each row through visual includes the preceding checks except that visual uses a rendered runtime in place of headless MCP.
+
+| Mode | Coverage |
+| --- | --- |
+| import | Headless resource import |
+| test | tests/run.gd loads resources, instantiates scenes and executes suites, then dev.py smoke-tests startup |
+| fixture | Blender GLB generation and headless tests/probe.tscn bounds check |
+| runtime | GoPeak tree before and after Space, log markers and metrics. No images |
+| visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |
+
+For an unchanged imported fixture, python tools/probe.py runs just the MCP step. For actual feature checks target the affected scene instead. Use run-project, inspect-runtime-tree, node properties, inject-action or inject-key (press and release), then verify changed state and get-debug-output. Always stop-project. Run one game at a time.
+
+Use editor for LSP 6005 and DAP 6006 with VS Code F5, run for interactive execution and profile for FPS and script profiling. Compare get-runtime-metrics under equivalent conditions. Use --gpu-profile for rendering bottlenecks.
+
+## Local MCP
+
+Codex and Claude Code use darkstar_godot ([GoPeak 2.4.1](https://github.com/HaD0Yun/Doyunha-Gopeak/releases/tag/v2.4.1), Bun running build/cli.js with GODOT_PATH). Claude uses compact discovery and bridge 16506. Enable runtime/testing via manage-tool-groups when needed. Codex uses 6505. The standalone probe uses 16505 and the Windows DarkStarTools installation or the Codex stdio configuration. Keep machine paths outside Git.
+
+Copy build/addon/godot_mcp_runtime/mcp_runtime_autoload.gd to .local/runtime.gd and set MCPRuntime="*res://.local/runtime.gd" under [autoload] in ignored override.cfg for loopback port 7777. Remove this entry to disable. Never ship this listener.

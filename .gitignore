@@ -1,0 +1,10 @@
+.godot/
+.local/
+override.cfg
+.vscode/settings.json
+*.blend[0-9]*
+__pycache__/
+build/
+*.tmp
+export_credentials.cfg
+tests/generated/

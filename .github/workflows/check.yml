@@ -1,0 +1,44 @@
+name: Godot checks
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - name: Install Godot standard
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=Godot_v4.8-stable_linux.x86_64
+          curl -fsSLO "https://github.com/godotengine/godot/releases/download/4.8-stable/$file.zip"
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  $file.zip" | sha512sum -c
+          unzip "$file.zip"
+          chmod +x "$file"
+          echo "GODOT_PATH=$PWD/$file" >> "$GITHUB_ENV"
+      - run: python3 tools/dev.py test
+      - name: Build Linux when a Linux preset exists
+        if: github.event_name == 'workflow_dispatch' && hashFiles('export_presets.cfg') != ''
+        run: |
+          file=Godot_v4.8-stable_export_templates.tpz
+          base=https://github.com/godotengine/godot/releases/download/4.8-stable
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "$base/$file"
+          curl -fsSL "$base/SHA512-SUMS.txt" | grep -F "  $file" | sha512sum -c
+          dest="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$dest"
+          unzip -j "$file" 'templates/linux_release.x86_64' -d "$dest"
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p build
+          "$GODOT_PATH" --headless --export-release Linux build/DarkStar.x86_64
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: checks-and-build
+          include-hidden-files: true
+          path: |
+            .local/*.log
+            build/

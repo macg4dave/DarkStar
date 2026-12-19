@@ -53,11 +53,80 @@ func _initialize() -> void:
 	check(not menu.visible, "Escape must cancel an action before opening the menu")
 	player.interactor.active = null
 	send(KEY_ESCAPE, false)
+	await check_pointer()
+	await check_lean()
 	DirAccess.remove_absolute(FILE)
 	room.queue_free()
 	await process_frame
 	print("MENU_READY" if failures == 0 else "MENU_FAILED")
 	quit(int(failures > 0))
+
+## Holding the pointer key keeps the view still, and the menu takes the mouse away from it.
+func check_pointer() -> void:
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var yaw := player.rotation.y
+	move_mouse()
+	check(not captured or player.rotation.y != yaw, "The mouse does not turn the view")
+	send(KEY_ALT, true)
+	await physics_frame
+	await physics_frame
+	check(player.interactor.pointing, "The pointer key does not free the pointer")
+	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CONFINED, "The pointer is not shown")
+	yaw = player.rotation.y
+	move_mouse()
+	check(player.rotation.y == yaw, "The view turned with the pointer free")
+	check(player.interactor.pointer == Vector2(300, 200), "The pointer did not move")
+	menu.open()
+	check(not player.interactor.pointing, "The menu must end pointing")
+	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "The menu needs the mouse")
+	send(KEY_ALT, false)
+	menu.close()
+	await physics_frame
+	await physics_frame
+	check(not player.interactor.pointing, "Pointing outlasted its key")
+	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Looking did not return")
+
+func move_mouse() -> void:
+	var event := InputEventMouseMotion.new()
+	event.position = Vector2(300, 200)
+	event.relative = Vector2(50, 0)
+	root.push_input(event, true)
+
+## Open the computer screen with a click to one side of the view. No guest is needed.
+func check_lean() -> void:
+	var item := (root.find_children("*", "DeskComputer", true, false)[0] as DeskComputer).screen_item
+	var glass := item.get_parent_node_3d().global_position
+	var front := item.get_parent_node_3d().global_basis.z.normalized()
+	var actor := player.interactor
+	player.global_position = Vector3(glass.x, player.global_position.y, glass.z) + front * 1.0
+	player.look_at(Vector3(glass.x, player.global_position.y, glass.z))
+	player.rotation.y += 0.35
+	player.eyes.rotation.x = 0
+	item.state.lit = true
+	send(KEY_ALT, true)
+	await physics_frame
+	await physics_frame
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = player.eyes.unproject_position(glass)
+	for down: bool in [true, false]:
+		click.pressed = down
+		root.push_input(click, true)
+	var before := -player.eyes.global_basis.z
+	await physics_frame
+	await physics_frame
+	check(actor.captured, "The click did not open the screen: %s" % actor.describe())
+	await process_frame
+	var turned := before.angle_to(-player.eyes.global_basis.z)
+	check(turned < 0.15, "The view jumped by %.2f" % turned)
+	send(KEY_ALT, false)
+	for i in 90:
+		await physics_frame
+	check(actor.captured, "Leaning in lost the screen: %s" % actor.message)
+	actor.cancel("Checked")
+	for i in 90:
+		await physics_frame
+	check(not player._place and not actor.pointing, "The player did not lean back")
 
 func send(key: Key, down: bool) -> void:
 	var event := InputEventKey.new()

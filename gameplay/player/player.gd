@@ -66,6 +66,10 @@ func lean(place: Camera3D) -> void:
 		_rest = eyes.transform
 		_rest_fov = eyes.fov
 		_aim = interactor.probe.hit_position
+		if interactor.gripped:
+			# Picked with the pointer, perhaps off to one side, so start from the present view.
+			var reach := eyes.global_position.distance_to(_aim)
+			_aim = eyes.global_position - eyes.global_basis.z * reach
 	_place = place
 
 ## Change the normal field of view, also while leaning in.

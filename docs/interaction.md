@@ -1,6 +1,6 @@
 # First-person interaction
 
-**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use cargo dev debug start --window followed by cargo dev debug scene room. Right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Release E to finish a hold. E finishes reading. Escape leaves a screen. Standard keys live in Project Settings and a room can change them through [settings](#settings-and-keys).
+**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use cargo dev debug start --window followed by cargo dev debug scene room. Right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Hold Alt for the [free pointer](#free-pointer). Release E to finish a hold. E finishes reading. Escape leaves a screen. Standard keys live in Project Settings and a room can change them through [settings](#settings-and-keys).
 
 ## Authoring contract
 
@@ -21,6 +21,17 @@ Listen to acquired and lifecycle for targeting and request results. Interactable
 
 Focus and modal own viewport events and restore mouse mode and FOV. Set in_place on an item that is used where it stands, such as the office computer. Its owner then moves the camera and the window pointer is hidden. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The room uses an event readout and a camera zoom. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
 
+## Free pointer
+
+Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
+
+- Left click uses or places, and holding it holds a HOLD action. Right click cancels, the wheel changes the choice. The interact key also works.
+- A carried item follows the pointer. Letting go of the key keeps it in hand, in front of the view.
+- An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
+- Opening a screen, the menu or another window ends pointing and returns the mouse mode.
+- Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
+- Choice, 2026-12-19: a web search found no addon that frees the pointer on a held key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
+
 ## Settings and keys
 
 gameplay/settings/game_settings.gd stores the key map and view settings in a readable .cfg file, and ui/settings_menu.tscn is the Escape menu that edits it. The office keeps its file in rooms/office/controls.cfg. To reuse the same keys elsewhere, add the menu to a room, set its player and point path at that file.
@@ -36,7 +47,7 @@ gameplay/settings/game_settings.gd stores the key map and view settings in a rea
 
 Prefix runtime commands with cargo dev debug. Use find interactable, aim drawer, item drawer, interaction, input interact press, input interact release, input interaction_cancel press and release, rays true and metrics. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
 
-Run cargo dev unit interaction, cargo dev play run interaction and cargo dev play run interaction_limits. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
+Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console hold input interaction_pointer press, then use pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
 
 **Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. The production player in gameplay/player carries the Interactor and uses the computer in the office. Open: no inventory, skill or access system supplies a policy.
 

@@ -7,12 +7,14 @@ var hit_position: Vector3
 var rays := 0
 var exclude: Array[RID] = []
 
-func scan(camera: Camera3D, previous: Interactable, distance: float, mask: int) -> Interactable:
+## Look along forward, a unit vector, for the nearest usable item.
+func scan(
+	camera: Camera3D, forward: Vector3, previous: Interactable, distance: float, mask: int
+) -> Interactable:
 	rays = 0
 	point = &""
 	reason = "No hit"
 	var start := camera.global_position
-	var forward := -camera.global_basis.z
 	hit_position = start + forward * distance
 	var space := camera.get_world_3d().direct_space_state
 	var best: Interactable

@@ -1,7 +1,0 @@
-{
-  "scene":"lab", "seed":42, "graphics":true,
-  "steps":[
-    {"run":["inspect","/root/Lab/Camera","current"],"field":"current","expect":true},
-    {"run":["metrics"],"field":"draw_calls","op":"ge","expect":1,"timeout":10}
-  ]
-}

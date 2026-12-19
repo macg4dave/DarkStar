@@ -21,6 +21,7 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
 	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
 	bus.register("aim","Face entity in room",[["entity","text"]],"entity","interaction",true,aim)
+	bus.register("pointer","Use the free pointer on an entity. Hold interaction_pointer first",[["entity","text"],["mode","move|press|release|cancel|next"]],"position","interaction",true,pointer)
 	bus.register("item","Inspect interaction entity",[["entity","text"]],"state","interaction",false,item)
 	bus.register("rays","Toggle interaction diagnostics",[["visible","bool"]],"visible","interaction",true,rays)
 	tree = world.tree
@@ -163,6 +164,27 @@ func aim(id: String) -> Variant:
 		return DevCommands.fail("Expected room entity")
 	tree.root.get_camera_3d().look_at(component.global_position)
 	return id
+
+func pointer(id: String, mode: String) -> Variant:
+	var actor := tree.get_first_node_in_group("interactor") as Interactor
+	var component := lookup(id)
+	if not actor or not actor.pointing or not component:
+		return DevCommands.fail("Expected a held pointer and an entity")
+	if actor.camera.is_position_behind(component.global_position):
+		return DevCommands.fail("Entity is behind the view")
+	var event: InputEventMouse = InputEventMouseMotion.new()
+	if mode != "move":
+		var button := InputEventMouseButton.new()
+		button.pressed = mode != "release"
+		button.button_index = MOUSE_BUTTON_LEFT
+		if mode == "cancel":
+			button.button_index = MOUSE_BUTTON_RIGHT
+		elif mode == "next":
+			button.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		event = button
+	event.position = actor.camera.unproject_position(component.global_position)
+	tree.root.push_input(event, true)
+	return event.position
 
 func fixture(key: String) -> Variant:
 	if scene != "room" or not tree.current_scene.has_method("fixture"):

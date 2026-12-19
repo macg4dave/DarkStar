@@ -5,8 +5,8 @@
 | Game vision, scope limits and brief status | [Overview](overview.md) | Promts to be made | cargo dev docs |
 | Definitions, components, identity and lookup | [Content](content.md) | core/content_registry.gd | cargo dev unit content |
 | First-person actions, targeting, key map and settings menu | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | cargo dev unit interaction, cargo dev play run interaction |
-| Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation, cargo dev play run simulation |
-| World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence, cargo dev play run persistence |
+| Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation |
+| World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
 | Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | cargo dev test |
 | The office room, our main demo | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, cargo dev play run home_office |

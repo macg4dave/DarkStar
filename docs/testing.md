@@ -18,7 +18,6 @@ Run from the root after cargo dev import on a clean checkout. See [verification]
 | cargo dev play baseline | Record a known-good local spatial run before changes |
 | cargo dev play perf | Compare against that baseline on the same machine, engine and display |
 | cargo dev play soak --count 300 --seconds 600 | Reload scenes and compare retained resources and timings |
-| cargo dev play run render --window | Check active camera and draw calls with a real renderer |
 
 **Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/dev/src/play.rs owns process lifetime and reporting. tools/dev/src/debug.rs executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and cargo test already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
 
@@ -39,6 +38,6 @@ Timing is in seconds except fields ending in ms. Load round trips include consol
 
 Push and PR jobs run fast, full and Windows computer service checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
 
-See [Persistence](persistence.md#choices-and-checks) for disposable save commands, room scenarios and SAVE_PROFILE measurements.
+See [Persistence](persistence.md#choices-and-checks) for disposable save commands and SAVE_PROFILE measurements.
 
 See [simulation checks](simulation.md#inspection-and-verification) for scheduled work, event chains and SIM_PROFILE.

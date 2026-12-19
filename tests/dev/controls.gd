@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SCENES := {"room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+var saves: RefCounted
 var world: DevWorld
 var tree: SceneTree
 var held := {}
@@ -11,6 +12,7 @@ var rng := RandomNumberGenerator.new()
 
 func _init(bus: DevCommands,source: DevWorld) -> void:
 	world = source
+	saves = preload("save_commands.gd").new(bus,source.tree)
 	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
 	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
 	bus.register("aim","Face entity in room",[["entity","text"]],"entity","interaction",true,aim)

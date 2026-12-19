@@ -62,6 +62,22 @@ func roots(region: String) -> Array:
 		var row: Dictionary = records[id]
 		return row.region == region and not row.removed and row.owner == "")
 
+# Factory returns an off-tree body with a configured Interactable child.
+# Attach the completed region only after all children have restored successfully.
+func rebuild(region: String, factory: Callable) -> Node3D:
+	var group := Node3D.new()
+	for id: String in roots(region):
+		var body: Node3D = factory.call(id,records[id].definition)
+		if not body:
+			group.free()
+			return null
+		group.add_child(body)
+		var item := body.get_node_or_null("Interactable") as Interactable
+		if not item or item.entity_id != id or not restore(item):
+			group.free()
+			return null
+	return group
+
 func capture(item: Interactable, region: String) -> bool:
 	if item.busy:
 		return false

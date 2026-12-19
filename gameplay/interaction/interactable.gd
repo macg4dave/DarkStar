@@ -3,6 +3,7 @@ extends Node3D
 
 signal changed(action: InteractionAction, decision: Dictionary)
 signal routed(event: InputEvent)
+signal restored
 signal activity(action: InteractionAction, phase: String, elapsed: float)
 
 @export var entity_id: String
@@ -60,4 +61,5 @@ func restore(data: Dictionary) -> bool:
 	state = data.state.duplicate(true)
 	get_parent_node_3d().position = Vector3(data.position[0], data.position[1], data.position[2])
 	get_parent_node_3d().rotation = Vector3(data.rotation[0], data.rotation[1], data.rotation[2])
+	restored.emit()
 	return true

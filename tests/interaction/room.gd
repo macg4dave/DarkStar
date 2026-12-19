@@ -51,6 +51,7 @@ func _ready() -> void:
 	lamp.visible = false
 	add_child(lamp)
 	button.changed.connect(func(_a: InteractionAction, _d: Dictionary) -> void: lamp.visible = button.state.on)
+	button.restored.connect(func() -> void: lamp.visible = button.state.on)
 	make("parcel", Vector3(1.3, 0.17, 1), Vector3.ONE * 0.34, ["carry","examine"], {})
 	make("document", Vector3(0, 0.8, 1.6), Vector3(0.3, 0.42, 0.02), ["read","examine"], {"read":false,"text":"Test note • Drawer 01"})
 	var desk := preload("res://prefabs/demo/objects/desk.tscn").instantiate() as Node3D

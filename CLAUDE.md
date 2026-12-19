@@ -8,3 +8,5 @@ Follow the [gameplay testing workflow](docs/testing.md) from reproduction throug
 ## Interactive objects
 
 Follow [Interaction](docs/interaction.md) in order. Search existing behaviours, reuse a prefab or asset, then configure actions and requirements. Add behaviour only for unmet needs. Register capabilities in the catalogue, validate through programmatic input and add regression tests where needed. Reuse the common interaction system.
+
+Classify new gameplay state as persistent, transient or derived. Follow [Persistence](docs/persistence.md) for identities, schema migrations, checkpoints and restore tests.

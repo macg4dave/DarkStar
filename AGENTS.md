@@ -1,5 +1,9 @@
 # DarkStar
 
+First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a persistent, event-driven world. Read the [overview](docs/overview.md) for vision, scope limits and brief status before starting a feature. Do not invent story, characters, organisations or missions.
+
+To work on a file from "Promts to be made", use the [implement-brief skill](.agents/skills/implement-brief/SKILL.md). Treat briefs as user-owned and do not edit them unless asked.
+
 - For environments run `python tools/dev.py layout find TERM` first. Search [prefabs](docs/environments.md), search local assets, assemble or adapt components, then [discover and register](docs/assets.md) compatible open assets with verified rights. Create originals only as a last resort. Inspect transforms, bounds, routes and metrics before images.
 - Prefer free open-source tools. Before building a major system, compare native features and established open implementations for compatibility, maintenance, licensing, performance and code quality. Record significant decisions in the owning note.
 
@@ -20,3 +24,5 @@ Follow [Interaction](docs/interaction.md) in order. Search existing behaviours, 
 Classify new gameplay state as persistent, transient or derived. Follow [Persistence](docs/persistence.md) for identities, schema migrations, checkpoints and restore tests.
 
 Before simulation changes identify the authoritative owner and existing commands, queries and signals in [Simulation](docs/simulation.md). Reuse those interfaces, update the index and test rejection, correlated outcomes and restore.
+
+For virtual computers follow [Computers](docs/computers.md). Treat every guest as untrusted and preserve its isolation.

@@ -1,6 +1,3 @@
-| cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
-| cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
-| cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
 # Virtual computers
 
 - Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
@@ -100,7 +97,10 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 | Command | Purpose |
 | --- | --- |
 | cargo build --release --locked --manifest-path tools/vm/Cargo.toml | Build the service |
-| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the home or atrium image| Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
+| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the home or atrium image. Replaces the base, so existing overlays and saves stop matching |
+| cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
+| cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
+| cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
 | cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.

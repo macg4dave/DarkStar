@@ -101,8 +101,10 @@ func _has_picture() -> bool:
 
 
 func supply(tower_live: bool, monitor_live: bool) -> void:
-	if tower_supply and not tower_live and machine.is_on():
+	if tower_supply and not tower_live:
 		machine.cut_power()
+		# Without power a broken computer is simply off.
+		machine.clear()
 	tower_supply = tower_live
 	monitor_supply = monitor_live
 	_refresh()

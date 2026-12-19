@@ -2,7 +2,7 @@ mod host;
 mod machine;
 mod media;
 mod storage;
-use anyhow::{ensure, Result};
+use anyhow::{bail, ensure, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::io::Write;
@@ -100,6 +100,39 @@ fn run() -> Result<()> {
         "{}",
         json!({"version":1,"id":id,"pid":vm.process.id(),"hardware":hw,"disk":file,"startup_ms":start.elapsed().as_millis(),"format":format!("{:?}",display.format())})
     );
+    let outcome = serve(&mut vm, &mut display, &hw, &profile, start);
+    if settle(outcome, || vm.switched_off())? == End::SwitchedOff {
+        println!("{{\"stopped\":true}}");
+        return Ok(());
+    }
+    vm.call("quit", json!({}))?;
+    Ok(())
+}
+
+/// Why a computer stopped without a fault.
+#[derive(Debug, PartialEq, Eq)]
+enum End {
+    /// The guest switched itself off.
+    SwitchedOff,
+    /// The game asked for it, or went away.
+    Asked,
+}
+
+/// Any request can fail because the guest switched itself off a moment earlier. That is no fault.
+fn settle(outcome: Result<End>, switched_off: impl FnOnce() -> bool) -> Result<End> {
+    match outcome {
+        Err(_) if switched_off() => Ok(End::SwitchedOff),
+        other => other,
+    }
+}
+
+fn serve(
+    vm: &mut machine::Machine,
+    display: &mut vnc::Client,
+    hw: &Hardware,
+    profile: &storage::Profile,
+    start: Instant,
+) -> Result<End> {
     let (tx, rx) = mpsc::sync_channel(128);
     thread::spawn(move || {
         for line in io::stdin().lock().lines().map_while(Result::ok) {
@@ -124,20 +157,15 @@ fn run() -> Result<()> {
     loop {
         if let Some(exit) = vm.process.try_wait()? {
             ensure!(exit.success(), "QEMU exited {exit}");
-            // The guest switched itself off.
-            println!("{{\"stopped\":true}}");
-            return Ok(());
+            return Ok(End::SwitchedOff);
         }
         if Instant::now() >= poll {
-            let chunk = match vm.call("ringbuf-read", json!({"device":"events","size":8192})) {
-                Err(_) if vm.switched_off() => continue,
-                reply => reply?,
-            };
+            let chunk = vm.call("ringbuf-read", json!({"device":"events","size":8192}))?;
             serial.push_str(chunk.as_str().unwrap_or_default());
             while let Some(end) = serial.find('\n') {
                 let line = serial[..end].trim();
                 if line == "ATRIUM_TEST media_ready" && profile.stations == ["home"] {
-                    drives.ready(&mut vm)?;
+                    drives.ready(vm)?;
                 }
                 if line == "ATRIUM_OPEN" {
                     println!("{{\"door\":true}}")
@@ -165,11 +193,7 @@ fn run() -> Result<()> {
                     pixels.clear();
                     dirty = false
                 }
-                Event::Disconnected(e) => {
-                    ensure!(vm.switched_off(), "VNC lost {e:?}");
-                    println!("{{\"stopped\":true}}");
-                    return Ok(());
-                }
+                Event::Disconnected(e) => bail!("VNC lost {e:?}"),
                 Event::PutPixels(r, data) => {
                     pixels.resize(w as usize * h as usize * 3, 0);
                     ensure!(
@@ -223,7 +247,7 @@ fn run() -> Result<()> {
         let line = match rx.recv_timeout(Duration::from_millis(2)) {
             Ok(v) => v,
             Err(mpsc::RecvTimeoutError::Timeout) => continue,
-            Err(_) => break,
+            Err(_) => return Ok(End::Asked),
         };
         let Ok(cmd) = serde_json::from_str::<Request>(&line) else {
             println!("{{\"error\":\"invalid request\"}}");
@@ -233,7 +257,7 @@ fn run() -> Result<()> {
             Request::Frame {} => want = true,
             Request::Media { drive, number } => {
                 ensure!(profile.stations == ["home"], "no removable drives");
-                drives.change(&mut vm, drive, number)?;
+                drives.change(vm, drive, number)?;
             }
             Request::Release {} => {
                 for k in held.drain() {
@@ -254,7 +278,7 @@ fn run() -> Result<()> {
                 pointer = (x.min(w - 1), y.min(h - 1));
                 display.send_pointer_event(buttons & 31, pointer.0, pointer.1)?
             }
-            Request::Off {} => break,
+            Request::Off {} => return Ok(End::Asked),
             _ => {
                 let name = match cmd {
                     Request::Pause {} => "stop",
@@ -271,8 +295,6 @@ fn run() -> Result<()> {
             }
         }
     }
-    vm.call("quit", json!({}))?;
-    Ok(())
 }
 
 #[cfg(test)]
@@ -298,6 +320,13 @@ mod tests {
             json!(["VGA", "virtio-tablet-pci", "e1000"])
         ));
         assert!(!accepts("network", json!("user")));
+    }
+    #[test]
+    fn switching_off_is_not_a_fault() {
+        let lost = || Err(anyhow::anyhow!("channel closed"));
+        assert_eq!(settle(lost(), || true).unwrap(), End::SwitchedOff);
+        assert!(settle(lost(), || false).is_err());
+        assert_eq!(settle(Ok(End::Asked), || true).unwrap(), End::Asked);
     }
     #[test]
     fn requests_are_strict() {

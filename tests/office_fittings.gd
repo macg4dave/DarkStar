@@ -138,6 +138,15 @@ func _run() -> void:
 	pc.machine.state = VirtualMachine.State.OFF
 	pc.machine.changed.emit()
 	_check(pc.tower_item.available(&"").is_empty(), "Disconnected tower can start")
+	_use("Electrics/TowerOutlet")
+	pc.machine.state = VirtualMachine.State.FAILED
+	pc.machine.changed.emit()
+	_check(pc.tower_item.state.on, "A failed computer keeps its lights on")
+	_use("Electrics/TowerOutlet")
+	_check(pc.machine.state == VirtualMachine.State.OFF, "A failure survived losing power")
+	_use("Electrics/TowerOutlet")
+	_check(not pc.tower_item.state.on, "A failed computer came back on by itself")
+	_use("Electrics/TowerOutlet")
 	print("STAGE telephone and chair")
 	var audio := room.get_node("Telephone").find_children(
 			"*", "AudioStreamPlayer3D", false, false)[0] as AudioStreamPlayer3D

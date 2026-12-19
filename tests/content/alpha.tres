@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="SampleDefinition" format=3]
+
+[ext_resource type="Script" path="res://tests/content/sample_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://tests/content/sample.tscn" id="2"]
+
+[resource]
+script = ExtResource("1")
+id = &"alpha"
+category = &"sample"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray()
+initial = 5
+scene = ExtResource("2")

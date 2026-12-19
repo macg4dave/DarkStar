@@ -8,7 +8,7 @@
 | Mode | Coverage |
 | --- | --- |
 | import | Headless resource import |
-| test | Checks catalogue, Rust placement and deterministic demo files, then imports, compares measurements, runs tests/run.gd and smoke-tests startup |
+| test | Checks catalogue, Rust placement and deterministic demo files, then imports, compares measurements, runs tests/run.gd including [content validation](content.md) and smoke-tests startup |
 | fixture | Blender GLB generation and headless tests/probe.tscn bounds check |
 | runtime | GoPeak tree before and after Space, log markers and metrics. No images |
 | visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |
@@ -22,3 +22,7 @@ Use editor for LSP 6005 and DAP 6006 with VS Code F5, run for interactive execut
 Codex and Claude Code use darkstar_godot ([GoPeak 2.4.1](https://github.com/HaD0Yun/Doyunha-Gopeak/releases/tag/v2.4.1), Bun running build/cli.js with GODOT_PATH). Claude uses compact discovery and bridge 16506. Enable runtime/testing via manage-tool-groups when needed. Codex uses 6505. The standalone probe uses 16505 and the Windows DarkStarTools installation or the Codex stdio configuration. Keep machine paths outside Git.
 
 Copy build/addon/godot_mcp_runtime/mcp_runtime_autoload.gd to .local/runtime.gd and set MCPRuntime="*res://.local/runtime.gd" under [autoload] in ignored override.cfg for loopback port 7777. Remove this entry to disable. Never ship this listener.
+
+## Developer console
+
+See [console](console.md). Test launches an isolated headless session, checks the CLI and stops it. Set GODOT_RELEASE_TEMPLATE to an x86_64 release template executable for the additional isolated release guard export.

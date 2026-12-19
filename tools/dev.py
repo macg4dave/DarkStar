@@ -26,6 +26,20 @@ def check(label, *args, marker=""):
 
 mode = sys.argv[1] if len(sys.argv)>1 else "test"
 manifest = "tools/layout/Cargo.toml"
+if mode in ("fast", "unit"):
+    names = ["commands", "content"] if mode == "fast" else sys.argv[2:]
+    if not names:
+        raise SystemExit("Expected suite name")
+    check("unit", engine, "--headless", "--script", "tests/run.gd", "--", *names,
+          marker="CHECKS_COMPLETE failures=0")
+    sys.exit(0)
+if mode == "content":
+    check("content", engine, "--headless", "--script", "tools/content.gd", "--quit-after", "1",
+          "--", *sys.argv[2:], marker="CONTENT_OK ")
+    for line in Path(".local/content.log").read_text(encoding="utf8").splitlines():
+        if line.startswith(("{", "CONTENT_OK ")):
+            print(line)
+    sys.exit(0)
 if mode == "layout":
     sys.exit(subprocess.call(["cargo", "run", "--locked", "-q", "--manifest-path", manifest, "--", *sys.argv[2:]]))
 if mode not in ("test","runtime","visual","editor","run","import","profile","fixture","sync","demo"):
@@ -58,6 +72,12 @@ if mode in ("run","editor","profile"):
     sys.exit(subprocess.call([engine,*options[mode]]))
 if mode != "import":
     check("tests",engine,"--headless","--script","tests/run.gd",marker="CHECKS_COMPLETE failures=0")
+    if mode == "test":
+        if os.getenv("GODOT_RELEASE_TEMPLATE"):
+            check("release_guard", sys.executable, "tools/check_debug_release.py", engine,
+                  os.environ["GODOT_RELEASE_TEMPLATE"], marker="RELEASE_DISABLED")
+        check("debug_checks", sys.executable, "tools/test_debug.py", marker="OK")
+        check("scenarios", sys.executable, "tools/play.py", "run", marker='"ok": true')
     check("smoke",engine,"--headless","--quit-after","30")
 if mode in ("runtime","visual","fixture"):
     check("fixture",engine,"--headless","tests/probe.tscn","--quit-after","5",marker="IMPORT_OK")

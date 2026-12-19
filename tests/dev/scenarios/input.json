@@ -1,0 +1,18 @@
+{
+  "scene":"lab", "seed":27, "timeout":10,
+  "steps":[
+    {"run":["inspect","/root/Lab","presses"],"field":"presses","expect":0},
+    {"run":["pause"]},
+    {"run":["input","ui_accept","press"]},
+    {"run":["inspect","/root/Lab","accepting"],"field":"accepting","expect":false},
+    {"run":["step"]},
+    {"run":["inspect","/root/Lab","accepting"],"field":"accepting","expect":true},
+    {"run":["step"]},
+    {"run":["inspect","/root/Lab","presses"],"field":"presses","expect":1},
+    {"run":["input","ui_accept","release"]},
+    {"run":["pause","false"]},
+    {"run":["inspect","/root/Lab","accepting"],"field":"accepting","expect":false,"timeout":2},
+    {"run":["input","ui_accept","press"]},
+    {"run":["inspect","/root/Lab","presses"],"field":"presses","expect":2,"timeout":2}
+  ]
+}

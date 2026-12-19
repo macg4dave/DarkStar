@@ -9,3 +9,5 @@
 - Verify the intended outcome and likely regressions with the cheapest decisive check. Run python tools/dev.py test for project changes. Use focused logs, debugger, MCP trees, properties, input assertions and metrics for runtime questions. Filter failures and avoid repeating equivalent checks.
 - Capture and inspect screenshots only for visual defects, significant appearance changes or questions code and runtime data cannot resolve.
 - Update affected notes for meaningful changes to behavior, interfaces or decisions. Keep summaries short. Omit session histories and routine narration.
+- For definitions, components or persistent identity, follow [Content](docs/content.md). Query with python tools/dev.py content find TERM. Keep demo definitions in tests/content/.
+- For live debugging use the [console](docs/console.md). Search help TERM, inspect individual fields and filter logs by cursor. Batch repeatable work into bounded scenarios with assertions. Avoid continuous polling, repeated unchanged checks and routine captures.

@@ -36,6 +36,18 @@ func scan(folder: String) -> void:
 func _initialize() -> void:
 	check(is_source("a.b.tres") and is_source("scene.tscn"), "Missed native resources")
 	check(not is_source("scene.tscn.tmp") and not is_source("a.glb.import"), "Scanned metadata")
+	var selected := OS.get_cmdline_user_args()
+	if not selected.is_empty():
+		for name in selected:
+			var path := "res://tests/test_%s.gd" % name
+			if not name.is_valid_ascii_identifier() or not ResourceLoader.exists(path):
+				check(false, "Unknown suite " + name)
+				continue
+			var suite: RefCounted = load(path).new()
+			suite.call("run", check)
+		print("CHECKS_COMPLETE failures=", failures)
+		quit(int(failures > 0))
+		return
 	scan("res://")
 	var scene := load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene
 	var main := scene.instantiate()

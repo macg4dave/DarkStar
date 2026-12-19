@@ -1,11 +1,24 @@
 name: Godot checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      graphics:
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 3 * * 0"
 permissions:
   contents: read
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        lane: ${{ fromJSON(github.event_name == 'schedule' && '["integration","stability","performance"]' || inputs.graphics && '["integration","graphics"]' || '["integration","fast"]') }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,9 +32,27 @@ jobs:
           unzip "$file.zip"
           chmod +x "$file"
           echo "GODOT_PATH=$PWD/$file" >> "$GITHUB_ENV"
-      - run: python3 tools/dev.py test
+      - if: matrix.lane != 'integration'
+        run: python3 tools/dev.py import
+      - if: matrix.lane == 'fast'
+        run: python3 tools/dev.py fast
+      - if: matrix.lane == 'integration'
+        run: python3 tools/dev.py test
+      - if: matrix.lane == 'graphics'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-vulkan-drivers
+          xvfb-run -a python3 tools/play.py run --window
+      - if: matrix.lane == 'stability'
+        run: |
+          python3 tools/play.py random --count 50 --seed 100
+          python3 tools/play.py soak --count 300 --seconds 600
+      - if: matrix.lane == 'performance'
+        run: |
+          python3 tools/play.py baseline
+          python3 tools/play.py perf
       - name: Build Linux when a Linux preset exists
-        if: github.event_name == 'workflow_dispatch' && hashFiles('export_presets.cfg') != ''
+        if: matrix.lane == 'integration' && github.event_name == 'workflow_dispatch' && hashFiles('export_presets.cfg') != ''
         run: |
           file=Godot_v4.8-stable_export_templates.tpz
           base=https://github.com/godotengine/godot/releases/download/4.8-stable
@@ -37,8 +68,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: checks-and-build
+          name: checks-and-build-${{ matrix.lane }}
           include-hidden-files: true
           path: |
             .local/*.log
+            .local/play.json
+            .local/failure.json
+            .local/baseline.json
+            .local/progress.json
             build/

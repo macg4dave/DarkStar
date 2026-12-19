@@ -1,0 +1,18 @@
+{
+  "scene":"lab", "seed":42,
+  "steps":[
+    {"run":["find","StaticBody3D"],"field":"0.path","expect":"/root/Lab/Block"},
+    {"run":["distance","/root/Lab/Block","/root/Lab/Other"],"op":"near","expect":3,"tolerance":0.001},
+    {"run":["overlap","1.5,0,0","0.6,1.9,0.6"],"field":"clear","expect":true},
+    {"run":["spawn","box","barrier"]},
+    {"run":["transform","barrier","position","1.5,0,0"]},
+    {"run":["inspect","barrier","position"],"field":"position","op":"near","expect":[1.5,0,0],"tolerance":0.001},
+    {"run":["ray","1.5,0,2","1.5,0,-2"],"field":"hit","expect":"/root/Lab/barrier"},
+    {"run":["overlap","1.5,0,0","0.6,1.9,0.6"],"field":"blockers","op":"contains","expect":"/root/Lab/barrier"},
+    {"run":["remove","barrier"]},
+    {"run":["find","barrier"],"expect":[]},
+    {"run":["ray","1.5,0,2","1.5,0,-2"],"field":"clear","expect":true},
+    {"run":["spawn","monitor","device"]},
+    {"run":["inspect","/root/Lab/device/Model","scene_file_path"],"field":"scene_file_path","expect":"res://assets/demo/monitor.glb"}
+  ]
+}

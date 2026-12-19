@@ -1,0 +1,10 @@
+[gd_scene format=3]
+
+[sub_resource type="BoxShape3D" id="shape"]
+[sub_resource type="BoxMesh" id="mesh"]
+
+[node name="Box" type="StaticBody3D"]
+[node name="Shape" type="CollisionShape3D" parent="."]
+shape = SubResource("shape")
+[node name="Mesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("mesh")

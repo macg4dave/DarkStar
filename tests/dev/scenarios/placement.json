@@ -1,0 +1,19 @@
+{
+  "scene": "lab",
+  "seed": 17,
+  "steps": [
+    {"run":["status"],"field":"scene","expect":"res://tests/dev/lab.tscn","timeout":3},
+    {"run":["spawn","box","probe"]},
+    {"run":["transform","probe","position","1,2,0"]},
+    {"run":["inspect","probe","position"],"field":"position","expect":"(1.0, 2.0, 0.0)"},
+    {"run":["overlap","1,2,0"],"field":"blockers","expect":["/root/Lab/probe"],"timeout":2},
+    {"run":["set","probe","visible","false"]},
+    {"run":["inspect","probe","visible"],"field":"visible","expect":false},
+    {"run":["input","ui_accept","press"]},
+    {"run":["input","ui_accept","read"],"expect":true},
+    {"run":["input","ui_accept","release"]},
+    {"run":["input","ui_accept","read"],"expect":false},
+    {"run":["remove","probe"]},
+    {"run":["overlap","1,2,0"],"field":"clear","expect":true,"timeout":2}
+  ]
+}

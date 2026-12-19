@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="InteractionAction" format=3]
+
+[ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"pick_up"
+category = &"interaction"
+tags = PackedStringArray("move")
+label = "Pick up"
+mode = 3

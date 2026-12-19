@@ -270,15 +270,6 @@ size = Vector3(0.11, 0.2, 0.09)
 color = Color(0.8, 0.8, 0.76, 1)
 shown = false
 
-[node name="Lamp" type="Node3D" parent="."]
-
-[node name="Stem" type="StaticBody3D" parent="Lamp"]
-position = Vector3(-1.36, 0.73, -0.4)
-script = ExtResource("1")
-size = Vector3(0.02, 0.42, 0.02)
-color = Color(0.2, 0.2, 0.2, 1)
-shown = false
-
 [node name="Phone" type="Node3D" parent="."]
 
 [node name="Body" type="StaticBody3D" parent="Phone"]
@@ -293,22 +284,6 @@ position = Vector3(-1.08, 0.79, -0.56)
 script = ExtResource("1")
 size = Vector3(0.05, 0.04, 0.21)
 color = Color(0.72, 0.69, 0.6, 1)
-shown = false
-
-[node name="Paper" type="Node3D" parent="."]
-
-[node name="Mug" type="StaticBody3D" parent="Paper"]
-position = Vector3(-0.93, 0.73, -1.66)
-script = ExtResource("1")
-size = Vector3(0.08, 0.095, 0.08)
-color = Color(0.6, 0.25, 0.18, 1)
-shown = false
-
-[node name="Pens" type="StaticBody3D" parent="Paper"]
-position = Vector3(-1.38, 0.73, -0.75)
-script = ExtResource("1")
-size = Vector3(0.075, 0.1, 0.075)
-color = Color(0.2, 0.2, 0.25, 1)
 shown = false
 
 [node name="Chair" type="Node3D" parent="."]

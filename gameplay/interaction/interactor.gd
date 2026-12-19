@@ -6,6 +6,10 @@ signal acquired(item: Interactable)
 
 ## Metres from the eyes to a carried item.
 const CARRY_DISTANCE := 1.2
+## A click held this long drags, and letting go of the button puts the item down.
+const DRAG_SECONDS := 0.25
+## Metres that one step of the wheel moves a held item away.
+const WHEEL_STEP := 0.05
 
 @export var distance := 3.5
 @export_flags_3d_physics var mask := 1
@@ -43,6 +47,10 @@ var _scrolled := 0
 ## An action begun with the pointer stays on the spot it took hold of, wherever the mouse goes.
 var gripped := false
 var _grip := Vector3.ZERO
+## Answers for the item in hand. Such an item is never lost from sight.
+var _handle: MoveHandle
+var _reach := 0.0
+var _dragging := false
 
 func _ready() -> void:
 	add_to_group("interactor")
@@ -82,6 +90,7 @@ func _set_pointing(on: bool) -> void:
 		return
 	pointing = on
 	_clicked = false
+	_dragging = false
 	_pressed = false
 	_dismissed = false
 	_scrolled = 0
@@ -137,13 +146,15 @@ func _tick(delta: float) -> void:
 	var leave := _edge("interaction_cancel") or _dismissed
 	_clicked = false
 	_dismissed = false
+	var scroll := _scrolled
 	_scrolled = 0
 	if suspended or not camera.current or get_viewport().gui_get_focus_owner() or (captured and Input.mouse_mode != used_mouse):
 		_set_pointing(false)
 		cancel("Input lost")
 		return
 	_set_pointing(not captured and Input.is_action_pressed("interaction_pointer"))
-	var found := probe.scan(camera, _direction(), target, distance, mask)
+	var held := is_instance_valid(_handle) and is_instance_valid(target)
+	var found := target if held else probe.scan(camera, _direction(), target, distance, mask)
 	if found != target or (not gripped and point != probe.point) or (entity != "" and not found):
 		cancel("Target lost")
 		target = found
@@ -161,6 +172,7 @@ func _tick(delta: float) -> void:
 		elif not active in choices:
 			cancel("Unavailable")
 		else:
+			_reach = clampf(_reach - scroll * WHEEL_STEP, 0.3, distance)
 			_update(delta, use)
 		return
 	if choices.is_empty():
@@ -177,7 +189,9 @@ func _request(action: InteractionAction) -> void:
 	var reason: String = decision.get("reason", "")
 	if target.busy:
 		reason = "Busy"
-	if action.mode == InteractionAction.Mode.MOVE and not target.get_parent() is CharacterBody3D:
+	var handle := target.get_node_or_null("../Handle") as MoveHandle
+	var moves := action.mode == InteractionAction.Mode.MOVE
+	if moves and not handle and not target.get_parent() is CharacterBody3D:
 		reason = "Requires a movable body"
 	if reason:
 		_report(action.id, "failed", reason)
@@ -185,6 +199,11 @@ func _request(action: InteractionAction) -> void:
 	active = action
 	if pointing:
 		_take_grip()
+	if moves and handle:
+		_handle = handle
+		_reach = camera.global_position.distance_to(probe.hit_position)
+		_dragging = _pressed
+		handle.take(probe.hit_position)
 	target.busy = true
 	elapsed = 0
 	duration = maxf(0, decision.get("seconds", action.seconds))
@@ -222,16 +241,37 @@ func _update(delta: float, use: bool) -> void:
 		InteractionAction.Mode.MODAL:
 			done = use or decision.get("complete", false)
 		InteractionAction.Mode.MOVE:
-			var body := target.get_parent() as CharacterBody3D
-			var destination := camera.global_position + _ahead() * CARRY_DISTANCE
-			body.move_and_collide((destination - body.global_position).limit_length(3 * delta))
-			if Input.is_action_pressed("interaction_rotate"):
-				var pose := body.global_transform.rotated_local(Vector3.UP, delta)
-				if not body.test_move(pose, Vector3.ZERO, null, 0.001, true):
-					body.global_transform = pose
+			if _handle:
+				done = _move(delta) or use
+				if not active:
+					return
+			else:
+				var body := target.get_parent() as CharacterBody3D
+				var destination := camera.global_position + _ahead() * CARRY_DISTANCE
+				body.move_and_collide((destination - body.global_position).limit_length(3 * delta))
+				if Input.is_action_pressed("interaction_rotate"):
+					var pose := body.global_transform.rotated_local(Vector3.UP, delta)
+					if not body.test_move(pose, Vector3.ZERO, null, 0.001, true):
+						body.global_transform = pose
 	target.activity.emit(active, "updated", elapsed)
 	if done and active:
 		_finish(true, active.feedback, decision)
+
+## Move the item in hand. Returns true when a drag ends.
+func _move(delta: float) -> bool:
+	if Input.is_action_pressed("interaction_rotate"):
+		_handle.turn(delta * 2)
+	if not _handle.follow(camera.global_position, _ahead(), _reach, delta):
+		cancel("Out of reach")
+		return false
+	if not _dragging or _pressed:
+		return false
+	_dragging = false
+	return elapsed > DRAG_SECONDS
+
+## Whether the turn key does anything to the item in hand.
+func turns() -> bool:
+	return not _handle or _handle.turns
 
 func cancel(reason := "Interrupted") -> void:
 	if active:
@@ -241,6 +281,9 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	var action := active
 	active = null
 	gripped = false
+	if is_instance_valid(_handle):
+		_handle.let_go()
+	_handle = null
 	if captured:
 		captured = false
 		Input.mouse_mode = previous_mouse

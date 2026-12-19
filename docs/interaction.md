@@ -7,7 +7,7 @@
 1. Search rg --files gameplay/interaction and cargo dev content --demo find interaction. Search production definitions without --demo.
 2. Run cargo dev layout find TERM. Attach a visual prefab and CollisionShape3D to a PhysicsBody3D. Keep the imported model unchanged.
 3. Add a Node3D named Interactable with interactable.gd directly under the body. Supply a durable unique entity_id, definition_id for the owning template, title, reach, plain initial state and ordered InteractionAction resources. Use the [content workflow](content.md). For example open.tres requires open and locked both false. Missing fields do not match. Marker3D entries select the nearest named point to the visible hit. Empty action.point matches all points. Use separate bodies for independently obstructed parts.
-4. Reuse StateMotion on a sibling Node for a relative pivot rotation, slide or dial. Configure the field, travel, pivot and radians. Use CarryBody with a centered convex collider for small props. Optional socket_group names compatible static Marker3D anchors within snap_radius. Only add new behaviour for missing functionality.
+4. Reuse StateMotion on a sibling Node for a relative pivot rotation, slide or dial. Configure the field, travel, pivot and radians. For things to pick up, give a RigidBody3D a [Handle](#moving-things). CarryBody with a centered convex collider is the older way, for props that snap to sockets. Optional socket_group names compatible static Marker3D anchors within snap_radius. Only add new behaviour for missing functionality.
 5. Register behaviour capabilities in source_assets/catalogue.json and tag definitions. Run cargo dev assets check and confirm discovery.
 6. Validate with the [console](console.md) and add regression coverage for new behaviour and failures. See [testing](testing.md).
 
@@ -25,12 +25,24 @@ Focus and modal own viewport events and restore mouse mode and FOV. Set in_place
 
 Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
 
-- Left click uses or places, and holding it holds a HOLD action. Right click cancels, the wheel changes the choice. The interact key also works.
+- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. The interact key also works.
 - A carried item follows the pointer. Letting go of the key keeps it in hand, in front of the view.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
 - Opening a screen, the menu or another window ends pointing and returns the mouse mode.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
 - Choice, 2026-12-19: a web search found no addon that frees the pointer on a held key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
+
+## Moving things
+
+A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
+
+- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up, slips lets pens leave a cup.
+- Fixed things are on physics layer 1, loose things on layer 2. The player walks through loose things and can target both.
+- rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
+- The prompt stands in the bottom right corner.
+- A body made of many shapes needs contact_monitor on. Without it Jolt merges their contacts and a cup with a handle stands at a slant.
+- Check: tests/ui/handling.gd, which cargo dev test runs. Add --keep-pictures in a small window to see it.
+- Choice, 2026-12-19: Jolt, which is built into Godot 4.8, replaces the older default engine. No add-on is needed. [First person prop pickup](https://github.com/cptfurball/basic-first-person-prop-pickup) (CC0) is for Godot 3. Its source was read and only the idea of steering by velocity is used. [Cogito](https://cogito.readthedocs.io/) (MIT) is a whole template and was judged from its documents only.
 
 ## Settings and keys
 
@@ -51,4 +63,4 @@ Run cargo dev unit interaction, then cargo dev play run with interaction, intera
 
 **Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. The production player in gameplay/player carries the Interactor and uses the computer in the office. Open: no inventory, skill or access system supplies a policy.
 
-**Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without stacking simulation or moving attachment parents. The test room uses simple collider proxies and development controls.
+**Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without moving attachment parents. The test room uses simple collider proxies and development controls.

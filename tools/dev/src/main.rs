@@ -315,6 +315,19 @@ fn test() -> Result<()> {
         &mut godot(["--headless", "--path", ".", "--script", "tests/ui/menu.gd"]),
         "MENU_READY",
     )?;
+    check(
+        "handling",
+        &mut godot([
+            "--headless",
+            "--fixed-fps",
+            "60",
+            "--path",
+            ".",
+            "--script",
+            "tests/ui/handling.gd",
+        ]),
+        "HANDLING_READY",
+    )?;
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;

@@ -348,7 +348,9 @@
     "attribution": "Courtesy of Kuutti Siitonen and Yann Kervran, Poly Haven",
     "author": "Kuutti Siitonen and Yann Kervran, Poly Haven",
     "bones": 0,
-    "capabilities": [],
+    "capabilities": [
+      "interaction_move"
+    ],
     "category": "lighting",
     "changes": "2K glTF with textures. Transforms baked and packed to GLB by tools/prepare.py.",
     "dependencies": [],

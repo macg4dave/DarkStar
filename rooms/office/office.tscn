@@ -7,6 +7,11 @@
 [ext_resource type="VoxelGIData" path="res://rooms/office/bounce.res" id="5"]
 [ext_resource type="PackedScene" path="res://gameplay/computer/desk_computer.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://ui/settings_menu.tscn" id="7"]
+[ext_resource type="Script" path="res://rooms/office/desk_lamp.gd" id="8"]
+[ext_resource type="Script" path="res://rooms/office/lamp_handle.gd" id="9"]
+[ext_resource type="Script" path="res://gameplay/interaction/interactable.gd" id="10"]
+[ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="11"]
+[ext_resource type="Resource" path="res://gameplay/interaction/adjust.tres" id="12"]
 
 [sub_resource type="PanoramaSkyMaterial" id="dusk"]
 panorama = ExtResource("4")
@@ -44,6 +49,22 @@ glow_hdr_threshold = 1.2
 monitor = NodePath("../Corner/Monitor")
 tower = NodePath("../Corner/Tower")
 glow = NodePath("../Lighting/Glow")
+
+[node name="DeskLamp" type="AnimatableBody3D" parent="." node_paths=PackedStringArray("model", "lights")]
+script = ExtResource("8")
+model = NodePath("../Corner/Lamp")
+lights = [NodePath("../Lighting/Lamp"), NodePath("../Lighting/Bulb")]
+
+[node name="Interactable" type="Node3D" parent="DeskLamp"]
+script = ExtResource("10")
+entity_id = "office_desk_lamp"
+definition_id = "office_desk_lamp"
+title = "Desk lamp"
+actions = Array[ExtResource("11")]([ExtResource("12")])
+
+[node name="Handle" type="Node" parent="DeskLamp"]
+script = ExtResource("9")
+turns = false
 
 [node name="Player" parent="." instance=ExtResource("2")]
 position = Vector3(0.85, 0, 1.6)
@@ -90,7 +111,7 @@ omni_range = 5.0
 shadow_enabled = true
 
 [node name="Lamp" type="SpotLight3D" parent="Lighting"]
-position = Vector3(-1.27, 1.425, -0.513)
+position = Vector3(-1.11, 1.425, -0.513)
 rotation_degrees = Vector3(-64, -40, 0)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 2.2
@@ -103,7 +124,7 @@ shadow_caster_mask = 4294967293
 shadow_bias = 0.03
 
 [node name="Bulb" type="OmniLight3D" parent="Lighting"]
-position = Vector3(-1.27, 1.425, -0.513)
+position = Vector3(-1.11, 1.425, -0.513)
 light_color = Color(1, 0.72, 0.42, 1)
 light_energy = 0.5
 light_bake_mode = 0

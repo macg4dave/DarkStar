@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://rooms/office/prop.gd" id="prop"]
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="loose"]
 [ext_resource type="PackedScene" path="res://rooms/office/models/monitor.glb" id="monitor"]
 [ext_resource type="PackedScene" path="res://rooms/office/models/tower.glb" id="tower"]
 [ext_resource type="PackedScene" path="res://rooms/office/models/keyboard.glb" id="keyboard"]
@@ -73,87 +74,146 @@ rotation_degrees = Vector3(0, 78, 0)
 script = ExtResource("prop")
 model = ExtResource("phone")
 
-[node name="Mug" type="Node3D" parent="."]
+[node name="Mug" type="RigidBody3D" parent="."]
 position = Vector3(-0.93, 0.73, -1.66)
 rotation_degrees = Vector3(0, -20, 0)
+mass = 0.35
+script = ExtResource("loose")
+title = "Mug"
+hollow = 0.0411
+upright = true
+
+[node name="Model" type="Node3D" parent="Mug"]
 script = ExtResource("prop")
 model = ExtResource("mug")
 
 [node name="Lamp" type="Node3D" parent="."]
-position = Vector3(-1.36, 0.73, -0.36)
+position = Vector3(-1.2, 0.73, -0.36)
 rotation_degrees = Vector3(0, -32, 0)
 script = ExtResource("prop")
 finished = false
 layers = 2
 model = ExtResource("desk_lamp")
 
-[node name="PenCup" type="Node3D" parent="."]
+[node name="PenCup" type="RigidBody3D" parent="."]
 position = Vector3(-1.36, 0.73, -0.72)
 rotation_degrees = Vector3(0, 25, 0)
+mass = 0.2
+script = ExtResource("loose")
+title = "Pen cup"
+hollow = 0.0418
+upright = true
+
+[node name="Model" type="Node3D" parent="PenCup"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pencilcup"
 model = ExtResource("stationery")
 
-[node name="Pencil1" type="Node3D" parent="."]
-position = Vector3(-1.372, 0.82, -0.722)
-rotation_degrees = Vector3(0, 20, 77)
+[node name="Pencil1" type="RigidBody3D" parent="."]
+position = Vector3(-1.3497, 0.8079, -0.7337)
+rotation_degrees = Vector3(-0.70, 23.51, 52.57)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pencil"
+slips = true
+
+[node name="Model" type="Node3D" parent="Pencil1"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pencil_new_a"
 model = ExtResource("stationery")
 
-[node name="Pencil2" type="Node3D" parent="."]
-position = Vector3(-1.35, 0.812, -0.712)
-rotation_degrees = Vector3(0, -70, 100)
+[node name="Pencil2" type="RigidBody3D" parent="."]
+position = Vector3(-1.3430, 0.7917, -0.7269)
+rotation_degrees = Vector3(-15.57, -68.12, 117.86)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pencil"
+slips = true
+
+[node name="Model" type="Node3D" parent="Pencil2"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pencil_used"
 model = ExtResource("stationery")
 
-[node name="Pen1" type="Node3D" parent="."]
-position = Vector3(-1.352, 0.81, -0.734)
-rotation_degrees = Vector3(0, 130, 76)
+[node name="Pen1" type="RigidBody3D" parent="."]
+position = Vector3(-1.3618, 0.8027, -0.7485)
+rotation_degrees = Vector3(-0.66, 128.40, 59.70)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pen"
+slips = true
+
+[node name="Model" type="Node3D" parent="Pen1"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pen_blue"
 model = ExtResource("stationery")
 
-[node name="Pen2" type="Node3D" parent="."]
-position = Vector3(-1.365, 0.806, -0.703)
-rotation_degrees = Vector3(0, -120, 79)
+[node name="Pen2" type="RigidBody3D" parent="."]
+position = Vector3(-1.3744, 0.8009, -0.6930)
+rotation_degrees = Vector3(0.34, -125.16, 67.63)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pen"
+slips = true
+
+[node name="Model" type="Node3D" parent="Pen2"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pen_red"
 model = ExtResource("stationery")
 
-[node name="Eraser" type="Node3D" parent="."]
+[node name="Eraser" type="RigidBody3D" parent="."]
 position = Vector3(-0.9, 0.73, -0.4)
 rotation_degrees = Vector3(0, 35, 0)
+mass = 0.03
+script = ExtResource("loose")
+title = "Eraser"
+
+[node name="Model" type="Node3D" parent="Eraser"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_eraser"
 model = ExtResource("stationery")
 
-[node name="Pad" type="Node3D" parent="."]
+[node name="Pad" type="RigidBody3D" parent="."]
 position = Vector3(-0.82, 0.73, -0.71)
 rotation_degrees = Vector3(0, 97, 0)
+mass = 0.25
+script = ExtResource("loose")
+title = "Notepad"
+
+[node name="Model" type="Node3D" parent="Pad"]
 script = ExtResource("prop")
 finished = false
 part = "office_notepads_yellow_pad"
 model = ExtResource("notepads")
 
-[node name="Biro" type="Node3D" parent="."]
+[node name="Biro" type="RigidBody3D" parent="."]
 position = Vector3(-0.8, 0.7395, -0.7)
 rotation_degrees = Vector3(0, 48, 0)
+mass = 0.03
+script = ExtResource("loose")
+title = "Pen"
+slips = true
+
+[node name="Model" type="Node3D" parent="Biro"]
 script = ExtResource("prop")
 finished = false
 part = "stationery_supplies_pen_fancy"
 model = ExtResource("stationery")
 
-[node name="Sticky" type="Node3D" parent="."]
+[node name="Sticky" type="RigidBody3D" parent="."]
 position = Vector3(-1.0, 0.73, -0.4)
 rotation_degrees = Vector3(0, 80, 0)
+mass = 0.06
+script = ExtResource("loose")
+title = "Sticky notes"
+
+[node name="Model" type="Node3D" parent="Sticky"]
 script = ExtResource("prop")
 finished = false
 part = "office_notepads_sticky_stack"

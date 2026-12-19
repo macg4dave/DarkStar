@@ -13,6 +13,8 @@ Last updated 2026-12-19.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn holds the walls and the remaining plain boxes. Boxes under finished models are hidden and only collide.
+- Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
+- The desk lamp bends by its shade and the light follows. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
 - The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. See [computers](../../docs/computers.md).
 - controls.cfg is the key map and view settings, edited in the menu. See [settings](../../docs/interaction.md#settings-and-keys).
 - Still plain boxes for stage 4: chair, shelf and contents, printer, cabinet, bin, storage boxes, clock, pictures, door and light shade.

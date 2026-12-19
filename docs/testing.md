@@ -7,7 +7,7 @@ Run from the root after python tools/dev.py import on a clean checkout. See [ver
 | Command | Coverage |
 | --- | --- |
 | python tools/play.py list | Discover suites, scenario scenes and graphical requirements |
-| python tools/dev.py fast | Command and resource suites without game startup |
+| python tools/dev.py fast | Docs, command and resource checks without game startup |
 | python tools/dev.py unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
 | python tools/play.py run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | python tools/play.py run input | Isolated input transitions. Other names include spatial and placement |
@@ -21,6 +21,8 @@ Run from the root after python tools/dev.py import on a clean checkout. See [ver
 | python tools/play.py run render --window | Check active camera and draw calls with a real renderer |
 
 **Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/play.py owns process lifetime and reporting. tools/debug.py executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and Python unittest already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
+
+**Status and open work** — unit suites, scenarios, random exploration, replay, baseline comparison and soak all run. Open: no versioned resource budgets, and virtual computers have only a manual smoke check.
 
 ## Author a regression
 

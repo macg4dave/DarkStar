@@ -2,6 +2,8 @@
 
 The campaign owner constructs preload("res://core/save_store.gd").new("campaign_id") and keeps it alive through finish(). One writer owns a campaign directory. Use a different trusted campaign ID for each independent instance. Startup remains empty.
 
+**Status and open work** — generations, branches, migrations and checkpoint providers work in tests. Open: no production campaign or autosave schedule, no reclamation of retired saves, and every save encodes all records.
+
 ## Authoring and lifecycle
 
 - Keep shared Resources immutable. Register a validated ContentRegistry with world.register_content(registry, revision) or supply per-definition revisions in world.definitions. Definition IDs select trusted factories. Store no paths. Give placed objects explicit permanent ASCII identifiers up to 64 characters. Generate dynamic IDs once, e.g. "e" + Crypto.new().generate_random_bytes(16).hex_encode(). Never reuse a tombstone.
@@ -38,7 +40,7 @@ Native Godot JSON, FileAccess and Thread keep the 4.8 build portable and inspect
 
 Run python tools/dev.py unit persistence interaction. Filter SAVE_PROFILE in .local/unit.log for 100, 1000 and 10000 records. Timings are microseconds. Peak bytes is the engine process high-water mark. Encoding and write counters cover region work. One Windows headless 10k run measured 38 ms main, 198 ms total, 105 ms load and 1.08 MB logical size. All records currently stay in memory and are validated and encoded each save. Only changed blobs consume additional region storage. Profile dirty-region capture before frequent autosaves.
 
-Run python tools/play.py run persistence for real door input and two branches. The unit fixture covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. No hypervisor integration has been tested.
+Run python tools/play.py run persistence for real door input and two branches. The unit fixture covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. Pairing with real guest disks is covered only by the manual [computer check](computers.md#build-and-check).
 
 In the [console](console.md) use scene room then saves create alpha, saved list, saved info alpha, saved validate alpha, saved entity alpha door, saves create beta, saved diff alpha door beta, saves load alpha, saves migrate alpha door copy, saved storage and saves retire beta. The placeholder door in migrate is ignored. A full generation may replace a source slot. List returns the latest 20. Commands use only user://dev_saves/interaction and live load requires a matching room composition.
 

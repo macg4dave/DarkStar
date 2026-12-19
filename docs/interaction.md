@@ -19,12 +19,14 @@ Assign Interactor.policy a pure callable taking the item and action. Return a Di
 
 Listen to acquired and lifecycle for targeting and request results. Interactable.activity supplies start, updates and end for presentation. changed receives committed action and decision for effects, audio and downstream events. Only completion merges changes. Physical motion persists on release or cancellation. Use snapshot and restore on the owning body before entering the tree. Resolve IDs and validate the template with the spawning owner. Use [Persistence](persistence.md) for region capture and restoration.
 
-Focus and modal own viewport events and restore mouse mode and FOV. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The room uses an event readout and a camera zoom. Replace the overlay with a guest display adapter when available. F10 remains reserved for development.
+Focus and modal own viewport events and restore mouse mode and FOV. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The room uses an event readout and a camera zoom. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
 
 ## Verification
 
 Prefix runtime commands with python tools/debug.py. Use find interactable, aim drawer, item drawer, interaction, input interact press, input interact release, input interaction_cancel press and release, rays true and metrics. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
 
 Run python tools/dev.py unit interaction, python tools/play.py run interaction and python tools/play.py run interaction_limits. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
+
+**Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. Open: no production player or scene uses them, and no inventory, skill or access system supplies a policy.
 
 **Decisions and limits** — [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without stacking simulation or moving attachment parents. The test room uses simple collider proxies and development controls.

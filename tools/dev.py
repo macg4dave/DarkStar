@@ -24,8 +24,17 @@ def check(label, *args, marker=""):
         raise SystemExit(f"{label} failed ({result.returncode})")
     print(label, "OK", flush=True)
 
+MODES = ("docs", "fast", "unit", "content", "layout", "import", "test", "sync", "fixture",
+         "runtime", "visual", "run", "editor", "profile", "demo")
 mode = sys.argv[1] if len(sys.argv)>1 else "test"
+if mode not in MODES:
+    raise SystemExit(f"Expected {', '.join(MODES)}. See docs/verification.md")
 manifest = "tools/layout/Cargo.toml"
+if mode in ("docs", "fast", "test"):
+    check("docs_tests", sys.executable, "tools/test_docs.py", marker="OK")
+    check("docs", sys.executable, "tools/check_docs.py", marker="DOCS_OK")
+    if mode == "docs":
+        sys.exit(0)
 if mode in ("fast", "unit"):
     names = ["commands", "content"] if mode == "fast" else sys.argv[2:]
     if not names:
@@ -42,8 +51,6 @@ if mode == "content":
     sys.exit(0)
 if mode == "layout":
     sys.exit(subprocess.call(["cargo", "run", "--locked", "-q", "--manifest-path", manifest, "--", *sys.argv[2:]]))
-if mode not in ("test","runtime","visual","editor","run","import","profile","fixture","sync","demo"):
-    raise SystemExit("Expected test, runtime, visual, editor, run, import, profile, sync, demo or fixture")
 if mode in ("runtime","visual","fixture"):
     Path("tests/generated").mkdir(exist_ok=True)
     check("blender", blender, "-b", "--factory-startup", "--python-exit-code", "1",

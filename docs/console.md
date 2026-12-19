@@ -6,7 +6,7 @@
 | --- | --- |
 | start | Launch dedicated debug process at Main |
 | help space / help overlap | Search descriptions or get one schema. ? aliases help |
-| scene lab / status | Switch to the fixture or query active scene. Other choices are main, suite, [room](interaction.md) and reload |
+| scene lab / status | Switch to the fixture or query active scene. Other choices are main, suite, home, [room](interaction.md) and reload |
 | find Mesh 0 | Search path, ID, class, script and groups, 16 rows from offset. ls aliases find |
 | spawn box probe | Create a temporary entity. See help spawn for allowed prefabs |
 | transform probe position 0,2,0 | Change local position. Rotation uses degrees |
@@ -24,7 +24,7 @@
 
 **Workflow** — narrow help by subsystem before querying. Use paths from find or stable entity_id metadata. Avoid complete trees. Inspect selected fields and new errors after changes. Logs retain 256 entries, coalesce adjacent duplicates and return up to 32 per page. Compare oldest with your cursor for gaps. Use capture only for a visual question in a graphical session. It replaces .local/debug.png. For script timing use [the profiler](verification.md). Frame interval is wall time between process callbacks. Rendering monitors are omitted headlessly.
 
-**Scenarios** — See [testing](testing.md) for isolated execution and failure replay. copy tests/dev/scenarios/placement.json. Use run arrays of strings with optional field and JSON expect. Add timeout in seconds to repeat a read-only check up to 30 seconds. CLI wait paused true 2 status uses the same check. Prefer one scenario to repeated polling. Sessions must have no held actions or temporary entities before scenario execution. Scene changes discard current runtime state. Cleanup runs on assertion failures too. Seed controls the dedicated scenario RNG. Input.action_press exercises action polling, without generating physical input events. Use mapped actions for gameplay tests and transform or look only for setup. No player exists yet.
+**Scenarios** — See [testing](testing.md) for isolated execution and failure replay. copy tests/dev/scenarios/placement.json. Use run arrays of strings with optional field and JSON expect. Add timeout in seconds to repeat a read-only check up to 30 seconds. CLI wait paused true 2 status uses the same check. Prefer one scenario to repeated polling. Sessions must have no held actions or temporary entities before scenario execution. Scene changes discard current runtime state. Cleanup runs on assertion failures too. Seed controls the dedicated scenario RNG. Input.action_press exercises action polling, without generating physical input events. Use mapped actions for gameplay tests and transform or look only for setup. The home scene has the [player](interaction.md). view NAME switches to one of its fixed review cameras and view Eyes returns.
 
 **Status and open work** — console, CLI and scenarios share one registry covered by the live_session test in tools/dev/src/debug.rs and tests/test_commands.gd. Open: commands exist only for systems already built, so add a provider with each new subsystem.
 

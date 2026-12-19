@@ -1,0 +1,557 @@
+"""Original models for the office room. Writes one GLB each to rooms/office/models.
+
+blender -b --factory-startup --python-exit-code 1 -P source_assets/office/models.py -- [NAME ...]
+Metres, Z up, front towards -Y, origin at the centre of the base. Materials are only
+names here. rooms/office/finish.gd gives each name its real material.
+"""
+import math
+from pathlib import Path
+import random
+import sys
+
+import bpy
+import bmesh
+from mathutils import Matrix, Vector
+
+OUT = Path("rooms/office/models").resolve()
+TAU = math.tau
+FRONT = (90, 0, 0)  # Turns flat shapes and text to stand up and face -Y.
+
+
+def material(name):
+    return bpy.data.materials.get(name) or bpy.data.materials.new(name)
+
+
+def finish(name, bm, mat, at=(0, 0, 0), turn=(0, 0, 0), smooth=40):
+    """Turn a bmesh into an object, shaded smooth below the given angle."""
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    mesh.materials.append(material(mat))
+    mesh.shade_smooth()
+    mesh.set_sharp_from_angle(angle=math.radians(smooth))
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = at
+    obj.rotation_euler = [math.radians(a) for a in turn]
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def project(bm, offset=0.0):
+    """Box-map in metres with U along the longest side, so wood grain follows it."""
+    layer = bm.loops.layers.uv.verify()
+    span = [max(v.co[i] for v in bm.verts) - min(v.co[i] for v in bm.verts) for i in range(3)]
+    bm.normal_update()
+    for face in bm.faces:
+        skip = max(range(3), key=lambda i: abs(face.normal[i]))
+        u, v = sorted((i for i in range(3) if i != skip), key=lambda i: -span[i])
+        for loop in face.loops:
+            loop[layer].uv = (loop.vert.co[u] + offset, loop.vert.co[v] + offset * 0.37)
+
+
+def box(name, size, at, mat, bevel=0.002, turn=(0, 0, 0), segments=2):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Diagonal((*size, 1)))
+    if bevel:
+        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=min(bevel, min(size) * 0.45),
+                        segments=segments, profile=0.5, affect="EDGES")
+    project(bm, sum(at) * 1.7)
+    return finish(name, bm, mat, at, turn, 50)
+
+
+def ring(width, height, radius, corner=5):
+    """Rounded rectangle as 2D points, always 4 * (corner + 1) of them."""
+    radius = min(radius, width / 2 - 1e-5, height / 2 - 1e-5)
+    points = []
+    for i, (sx, sy) in enumerate([(1, 1), (-1, 1), (-1, -1), (1, -1)]):
+        for j in range(corner + 1):
+            angle = TAU / 4 * (i + j / corner)
+            points.append((sx * (width / 2 - radius) + radius * math.cos(angle),
+                           sy * (height / 2 - radius) + radius * math.sin(angle)))
+    return points
+
+
+def loft(name, rings, mat, caps=(True, True), at=(0, 0, 0), turn=(0, 0, 0), smooth=40):
+    """Skin a list of equal-length 3D point loops."""
+    bm = bmesh.new()
+    loops = [[bm.verts.new(p) for p in points] for points in rings]
+    count = len(loops[0])
+    for a, b in zip(loops, loops[1:]):
+        for i in range(count):
+            bm.faces.new((a[i], a[(i + 1) % count], b[(i + 1) % count], b[i]))
+    if caps[0]:
+        bm.faces.new(loops[0])
+    if caps[1]:
+        bm.faces.new(loops[-1])
+    return finish(name, bm, mat, at, turn, smooth)
+
+
+def facing(width, height, radius, y, z=0.0, x=0.0, corner=5):
+    """A rounded rectangle standing up, seen from the front."""
+    return [(x + a, y, z + b) for a, b in ring(width, height, radius, corner)]
+
+
+def lying(width, depth, radius, z, y=0.0, x=0.0, corner=5):
+    """A rounded rectangle lying flat."""
+    return [(x + a, y + b, z) for a, b in ring(width, depth, radius, corner)]
+
+
+def pad(name, width, depth, height, radius, mat, at, soft=0.003, turn=(0, 0, 0), corner=5):
+    """A flat rounded block with softened top and bottom edges."""
+    r = min(soft, height * 0.45)
+    levels = [(0, r), (r * 0.3, r * 0.3), (r, 0), (height - r, 0), (height - r * 0.3, r * 0.3), (height, r)]
+    return loft(name, [lying(width - 2 * i, depth - 2 * i, max(radius - i, 0.0004), z, corner=corner)
+                       for z, i in levels], mat, at=at, turn=turn)
+
+
+def lathe(name, profile, mat, at=(0, 0, 0), turn=(0, 0, 0), steps=40, caps=(True, True), smooth=35):
+    rings = [[(r * math.cos(TAU * i / steps), r * math.sin(TAU * i / steps), z) for i in range(steps)]
+             for r, z in profile]
+    return loft(name, rings, mat, caps, at, turn, smooth)
+
+
+def tube(name, points, radius, mat, sides=8, curved=True):
+    """Sweep a circle along a path, rounding the path with Catmull-Rom."""
+    path = [Vector(p) for p in points]
+    if curved:
+        ends = [path[0] * 2 - path[1], *path, path[-1] * 2 - path[-2]]
+        path = []
+        for a, b, c, d in zip(ends, ends[1:], ends[2:], ends[3:]):
+            for i in range(8):
+                t = i / 8
+                path.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t
+                                   + (3 * b - a - 3 * c + d) * t ** 3))
+        path.append(Vector(points[-1]))
+    rings = []
+    side = None
+    for i, point in enumerate(path):
+        ahead = (path[min(i + 1, len(path) - 1)] - path[max(i - 1, 0)]).normalized()
+        if side is None:
+            side = ahead.orthogonal().normalized()
+        side = (side - ahead * side.dot(ahead)).normalized()
+        up = ahead.cross(side)
+        rings.append([point + radius * (side * math.cos(TAU * j / sides) + up * math.sin(TAU * j / sides))
+                      for j in range(sides)])
+    return loft(name, rings, mat, smooth=60)
+
+
+def sheet(name, grid, mat, uvs, smooth=180):
+    """A surface through a grid of points. uvs(i, j) maps column and row."""
+    bm = bmesh.new()
+    layer = bm.loops.layers.uv.verify()
+    rows = [[bm.verts.new(p) for p in row] for row in grid]
+    for j in range(len(rows) - 1):
+        for i in range(len(rows[0]) - 1):
+            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+            face = bm.faces.new([rows[b][a] for a, b in corners])
+            for loop, (a, b) in zip(face.loops, corners):
+                loop[layer].uv = uvs(a, b)
+    return finish(name, bm, mat, smooth=smooth)
+
+
+def text(name, words, size, at, turn, mat, align="CENTER"):
+    curve = bpy.data.curves.new(name, "FONT")
+    curve.body = words
+    curve.size = size
+    curve.align_x = align
+    curve.align_y = "CENTER"
+    curve.resolution_u = 2
+    source = bpy.data.objects.new(name, curve)
+    bpy.context.collection.objects.link(source)
+    bpy.context.view_layer.update()
+    mesh = bpy.data.meshes.new_from_object(source)
+    bpy.data.objects.remove(source)
+    mesh.materials.clear()
+    mesh.materials.append(material(mat))
+    obj = bpy.data.objects.new(name, mesh)
+    obj.location = at
+    obj.rotation_euler = [math.radians(a) for a in turn]
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def monitor():
+    mid = 0.262
+    pad("Foot", 0.25, 0.25, 0.016, 0.05, "beige", (0, 0.17, 0), 0.005)
+    lathe("Swivel", [(0.105, 0), (0.1, 0.012), (0.075, 0.03), (0.06, 0.06)], "beige_dark", (0, 0.17, 0.015))
+    shell = [(0.2, 0.18, 0.02, 0.42, 0.012), (0.215, 0.195, 0.026, 0.414, 0.012),
+             (0.25, 0.225, 0.03, 0.33, 0.008), (0.3, 0.27, 0.03, 0.22, 0.004),
+             (0.362, 0.334, 0.026, 0.1, 0), (0.374, 0.348, 0.024, 0.074, 0), (0.376, 0.35, 0.024, 0.07, 0)]
+    loft("Case", [facing(w, h, r, y, mid + z) for w, h, r, y, z in shell], "beige")
+    face = [(0.392, 0.366, 0.022, 0.072, 0), (0.402, 0.376, 0.022, 0.066, 0), (0.406, 0.38, 0.022, 0.05, 0),
+            (0.404, 0.378, 0.021, 0.01, 0), (0.4, 0.374, 0.02, 0.003, 0), (0.392, 0.366, 0.018, 0, 0),
+            (0.352, 0.272, 0.02, 0, 0.022), (0.346, 0.266, 0.018, 0.003, 0.022), (0.33, 0.25, 0.014, 0.024, 0.022)]
+    loft("Bezel", [facing(w, h, r, y, mid + z) for w, h, r, y, z in face], "beige", (True, False))
+    # The tube bulges towards the viewer.
+    n = 24
+    grid = [[((i / n - 0.5) * 0.334, 0.013 + 0.0125 * ((2 * i / n - 1) ** 2 + (2 * j / n - 1) ** 2),
+              mid + 0.022 + (j / n - 0.5) * 0.254) for i in range(n + 1)] for j in range(n + 1)]
+    sheet("Screen", grid, "screen", lambda i, j: (i / n, j / n))
+    for i in range(5):
+        pad(f"Button{i}", 0.017, 0.007, 0.004, 0.003, "beige_dark", (-0.052 + i * 0.023, 0.001, mid - 0.155), 0.001, FRONT)
+    lathe("Power", [(0.0085, 0), (0.0085, 0.004), (0.0075, 0.005)], "beige_dark", (0.155, 0.001, mid - 0.155), FRONT)
+    pad("Light", 0.007, 0.003, 0.0015, 0.0012, "led_green", (0.133, 0.0005, mid - 0.155), 0.0004, FRONT)
+    text("Badge", "C1704", 0.011, (-0.15, -0.0004, mid - 0.155), FRONT, "ink_grey")
+    text("Marks", "MENU      –       +      INPUT   AUTO", 0.0035, (-0.006, -0.0004, mid - 0.166), FRONT, "ink_grey")
+    for i in range(17):
+        for j, (y, z, slope) in enumerate([(0.185, 0.1472, -13.1), (0.275, 0.1298, -9.5)]):
+            box(f"Vent{i}_{j}", (0.0045, 0.062, 0.002), ((i - 8) * 0.0135, y, mid + z), "void", 0, (slope, 0, 0))
+    for side in (-1, 1):
+        for i in range(9):
+            box(f"Side{side}_{i}", (0.002, 0.07, 0.004), (side * 0.1663, 0.16, mid - 0.06 + i * 0.013), "void", 0, (0, 0, side * 14.5))
+    tube("Lead", [(0.03, 0.4, 0.2), (0.03, 0.45, 0.17), (0.02, 0.455, 0.06), (0.04, 0.44, 0.004), (0.16, 0.42, 0.004), (0.3, 0.41, 0.004)], 0.0035, "cable")
+
+
+def tower():
+    w, d, h = 0.19, 0.43, 0.42
+    box("Body", (w, d - 0.03, h - 0.012), (0, 0.015, h / 2 + 0.006), "steel_beige", 0.002)
+    for x in (-0.07, 0.07):
+        for y in (-0.16, 0.17):
+            lathe(f"Foot{x}{y}", [(0.012, 0), (0.014, 0.006), (0.014, 0.013)], "rubber", (x, y, 0), steps=16)
+    front = [(w, h - 0.01, 0.006, -d / 2 + 0.033), (w + 0.002, h - 0.008, 0.008, -d / 2 + 0.028),
+             (w + 0.002, h - 0.008, 0.01, -d / 2 + 0.01), (w - 0.004, h - 0.014, 0.011, -d / 2 + 0.002), (w - 0.016, h - 0.026, 0.01, -d / 2)]
+    loft("Front", [facing(a, b, r, y, h / 2 + 0.006) for a, b, r, y in front], "beige")
+    y = -d / 2
+    for i, z in enumerate((0.372, 0.327)):
+        pad(f"Gap{i}", 0.151, 0.0435, 0.002, 0.002, "void", (0, y + 0.0012, z), 0.0003, FRONT)
+        pad(f"Bay{i}", 0.148, 0.0405, 0.006, 0.0025, "beige", (0, y + 0.003, z), 0.0012, FRONT)
+    z = 0.372
+    pad("TrayGap", 0.133, 0.0145, 0.001, 0.001, "void", (0, y - 0.0025, z + 0.008), 0.0002, FRONT)
+    pad("Tray", 0.1315, 0.013, 0.002, 0.001, "beige", (0, y - 0.0025, z + 0.008), 0.0006, FRONT)
+    pad("Eject", 0.013, 0.006, 0.0025, 0.0015, "beige_dark", (0.056, y - 0.003, z - 0.0105), 0.0006, FRONT)
+    pad("DiscLight", 0.005, 0.002, 0.001, 0.0008, "led_off", (0.036, y - 0.003, z - 0.0105), 0.0002, FRONT)
+    lathe("Jack", [(0.0035, 0), (0.0035, 0.0008), (0.002, 0.0008), (0.002, 0)], "void", (-0.056, y - 0.003, z - 0.0105), FRONT, 16)
+    lathe("Volume", [(0.0045, 0), (0.0045, 0.003), (0.0035, 0.0035)], "beige_dark", (-0.042, y - 0.003, z - 0.0105), FRONT, 24)
+    text("DiscMark", "CD-ROM  52x", 0.0042, (0, y - 0.0033, z - 0.0105), FRONT, "ink_grey")
+    pad("FloppyGap", 0.1035, 0.0285, 0.002, 0.002, "void", (0, y + 0.0012, 0.278), 0.0003, FRONT)
+    pad("Floppy", 0.101, 0.026, 0.005, 0.002, "beige", (0, y + 0.003, 0.278), 0.001, FRONT)
+    pad("Slot", 0.092, 0.0042, 0.0012, 0.0008, "void", (0, y - 0.0015, 0.2815), 0.0002, FRONT)
+    pad("FloppyEject", 0.011, 0.006, 0.0035, 0.001, "beige_dark", (0.037, y - 0.0015, 0.2715), 0.0006, FRONT)
+    pad("FloppyLight", 0.005, 0.0022, 0.001, 0.0008, "led_off", (-0.037, y - 0.0015, 0.2715), 0.0002, FRONT)
+    pad("Panel", 0.128, 0.052, 0.002, 0.012, "beige_dark", (0, y + 0.0005, 0.214), 0.001, FRONT)
+    lathe("PowerRim", [(0.0175, 0), (0.0175, 0.002), (0.0165, 0.003), (0.0145, 0.003), (0.0145, 0.0005)], "beige", (0.034, y - 0.001, 0.214), FRONT)
+    lathe("Power", [(0.0138, 0), (0.0138, 0.003), (0.0125, 0.0042), (0.006, 0.0036), (0.001, 0.0034)], "beige", (0.034, y - 0.001, 0.214), FRONT)
+    lathe("Reset", [(0.0045, 0), (0.0045, 0.002), (0.0035, 0.0026)], "beige", (0.0, y - 0.001, 0.214), FRONT, 20)
+    for x, mat, label in ((-0.046, "led_green", "POWER"), (-0.026, "led_amber", "HDD")):
+        lathe("Light" + label, [(0.0026, 0), (0.0026, 0.001), (0.0015, 0.002), (0.0002, 0.0024)], mat, (x, y - 0.001, 0.218), FRONT, 16)
+        text("Label" + label, label, 0.0036, (x, y - 0.0018, 0.207), FRONT, "ink_grey")
+    for i in range(9):
+        pad(f"Grille{i}", 0.12 - abs(i - 4) * 0.004, 0.0035, 0.0012, 0.0016, "void", (0, y - 0.0004, 0.072 + i * 0.0105), 0.0002, FRONT)
+    pad("Sticker", 0.022, 0.022, 0.0005, 0.002, "sticker", (-0.066, y - 0.0003, 0.038), 0.0001, FRONT)
+    text("StickerText", "1.6\nGHz", 0.0075, (-0.066, y - 0.001, 0.038), FRONT, "paper")
+    for side in (-1, 1):
+        box(f"Seam{side}", (0.0006, d - 0.07, 0.0012), (side * w / 2, 0.02, h - 0.013), "void", 0)
+        for i in range(12):
+            box(f"Air{side}{i}", (0.0008, 0.05, 0.0035), (side * w / 2, 0.12, 0.09 + i * 0.009), "void", 0)
+
+
+# Level above the space bar, then labels with optional :width in key units. A leading space marks a gap.
+ROWS = [
+    (5.35, "Esc| 1|F1|F2|F3|F4| .5|F5|F6|F7|F8| .5|F9|F10|F11|F12| .25|Print\nScreen|Scroll\nLock|Pause\nBreak"),
+    (4, "¬\n`|!\n1|\"\n2|£\n3|$\n4|%\n5|^\n6|&\n7|*\n8|(\n9|)\n0|_\n-|+\n=|Backspace:2| .25|Insert|Home|Page\nUp| .25|Num\nLock|/|*|-"),
+    (3, "Tab:1.5|Q|W|E|R|T|Y|U|I|O|P|{\n[|}\n]|Enter:1.5| .25|Delete|End|Page\nDown| .25|7\nHome|8\n↑|9\nPg Up|+"),
+    (2, "Caps Lock:1.75|A|S|D|F|G|H|J|K|L|: \n;|@\n'|~\n#|ENTER:1.25| 3.5|4\n←|5|6\n→"),
+    (1, "Shift:1.25|¦\n\\|Z|X|C|V|B|N|M|<\n,|>\n.|?\n/|Shift:2.75| 1.25|↑| 1.25|1\nEnd|2\n↓|3\nPg Dn|Enter"),
+    (0, "Ctrl:1.5|Alt:1.5|SPACE:7|Alt Gr:1.5|Menu:1.5|Ctrl:2| .25|←|↓|→| .25|0\nIns:2|.\nDel"),
+]
+
+
+def keyboard():
+    unit, width, depth = 0.019, 0.452, 0.165
+    tilt = math.degrees(math.atan2(0.012, depth))
+    edge = [(0, 0, 0.004), (0.002, 0, 0), (0.014, 1, 0), (0.0165, 1, 0.0015), (0.017, 1, 0.004)]
+    loft("Case", [[(x, y, z + sloped * 0.012 * (y / depth + 0.5)) for x, y in ring(width - 2 * inset, depth - 2 * inset, 0.012)]
+                  for z, sloped, inset in edge], "beige")
+    base = bpy.data.objects.new("Keys", None)
+    base.rotation_euler.x = math.radians(tilt)
+    base.location = (0, 0, 0.0232)
+    bpy.context.collection.objects.link(base)
+    left, low = -11.25 * unit, -0.0705
+    made = []
+    for name, x, y, wide, high in (("Well", -3.75, 2.5, 15, 5), ("WellFn", -3.75, 5.85, 15, 1), ("WellNav", 5.5, 4, 3, 2),
+                                   ("WellTop", 5.5, 5.85, 3, 1), ("WellArrow", 5.5, 0.5, 3, 1), ("WellUp", 5.5, 1.5, 1, 1), ("WellPad", 9.25, 2.5, 4, 5)):
+        made.append(pad(name, wide * unit + 0.003, high * unit + 0.003, 0.0012, 0.002, "void", (x * unit, low + y * unit, -0.0008), 0.0002))
+    for row, (level, line) in enumerate(ROWS):
+        x = 0.0
+        for index, part in enumerate(line.split("|")):
+            if part.startswith(" "):
+                x += float(part)
+                continue
+            label, _, span = part.rpartition(":")
+            if label and span.replace(".", "").isdigit():
+                span = float(span)
+            else:
+                label, span = part, 1
+            w, h = span * unit, unit
+            cx, cy = left + (x + span / 2) * unit, low + (level + 0.5) * unit
+            if (row, label) in ((2, "+"), (4, "Enter")):
+                h, cy = 2 * unit, cy - unit / 2
+            if label == "ENTER":  # The lower part of the L-shaped key, run up into the upper part.
+                h, cy = 1.5 * unit, cy + unit / 4
+            dark = label[0] not in "F0123456789" and any(len(p) > 2 for p in label.split("\n")) and label != "SPACE" or label in ("↑", "↓", "←", "→")
+            high = 0.0085
+            made.append(loft(f"Key{row}_{index}", [
+                lying(w - 0.001, h - 0.001, 0.0012, 0, corner=2), lying(w - 0.0062, h - 0.0062, 0.0018, high - 0.0008, 0.0008, corner=2),
+                lying(w - 0.0075, h - 0.0075, 0.0016, high, 0.0008, corner=2)], "key_dark" if dark else "key", (False, True), (cx, cy, 0)))
+            if label not in ("ENTER", "SPACE"):
+                word = any(len(p) > 2 for p in label.split("\n"))
+                size = 0.0029 if word else (0.0036 if "\n" in label else 0.0056)
+                made.append(text(f"Legend{row}_{index}", label.replace(" \n", "\n"), size,
+                                 (cx - w / 2 + 0.0046, cy + 0.0015, high + 0.0001), (0, 0, 0), "ink", "LEFT"))
+            x += span
+    for i, label in enumerate(("Num", "Caps", "Scroll")):
+        made.append(pad(f"Led{i}", 0.004, 0.0018, 0.0006, 0.0006, "led_green" if i == 0 else "led_off", (0.152 + i * 0.021, low + 6.05 * unit, 0.0002), 0.0002))
+        made.append(text(f"LedText{i}", label, 0.0034, (0.152 + i * 0.021, low + 5.75 * unit, 0.0004), (0, 0, 0), "ink_grey"))
+    for obj in made:
+        obj.parent = base
+    for x in (-0.19, 0.19):
+        box(f"Riser{x}", (0.03, 0.012, 0.01), (x, 0.07, 0.004), "beige_dark", 0.001)
+    tube("Lead", [(0.05, 0.08, 0.012), (0.05, 0.11, 0.006), (0.07, 0.15, 0.0025), (0.16, 0.19, 0.0025), (0.24, 0.25, 0.0025), (0.26, 0.36, 0.0025)], 0.0022, "cable_beige")
+
+
+def mouse():
+    # Cross-sections from the palm to the buttons: y, width, height.
+    spine = [(0.0595, 0.018, 0.010), (0.058, 0.034, 0.018), (0.05, 0.05, 0.028), (0.034, 0.059, 0.0355), (0.012, 0.062, 0.038),
+             (-0.012, 0.061, 0.0355), (-0.034, 0.059, 0.029), (-0.05, 0.056, 0.0215), (-0.057, 0.05, 0.016), (-0.0595, 0.04, 0.011)]
+    rings = []
+    for y, w, h in spine:
+        loop = []
+        for i in range(32):
+            c, s = math.cos(TAU * i / 32), math.sin(TAU * i / 32)
+            rise = h * 0.65 if s > 0 else h * 0.35
+            loop.append((math.copysign(abs(c) ** 0.75, c) * w / 2, y, h * 0.35 + math.copysign(abs(s) ** 0.8, s) * rise))
+        rings.append(loop)
+    loft("Body", rings, "beige", smooth=70)
+    box("Split", (0.0009, 0.044, 0.002), (0, -0.032, 0.0297), "void", 0, (16, 0, 0))
+    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, -0.034, 0.0222), (0, 90, 0), 24)
+    tube("Lead", [(0, 0.058, 0.008), (0, 0.08, 0.005), (0.01, 0.12, 0.0022), (-0.02, 0.17, 0.0022), (-0.09, 0.21, 0.0022), (-0.12, 0.28, 0.0022)], 0.0019, "cable_beige")
+
+
+def mat():
+    pad("Mat", 0.23, 0.195, 0.004, 0.012, "mat_cloth", (0, 0, 0), 0.0008)
+
+
+def speaker():
+    front = -0.05
+    shape = [(0.082, 0.188, 0.008, 0.055), (0.088, 0.194, 0.01, 0.05), (0.09, 0.196, 0.011, 0.0), (0.09, 0.196, 0.012, front + 0.005), (0.084, 0.19, 0.01, front)]
+    loft("Case", [facing(w, h, r, y, 0.098) for w, h, r, y in shape], "beige")
+    pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0015, 0.119), 0.002, FRONT)
+    lathe("Knob", [(0.0095, 0), (0.0095, 0.007), (0.0082, 0.0085)], "beige_dark", (0.016, front, 0.03), FRONT, 28)
+    box("Pointer", (0.0012, 0.001, 0.006), (0.016, front - 0.0087, 0.0335), "ink_grey", 0)
+    lathe("Light", [(0.002, 0), (0.002, 0.001), (0.0004, 0.0018)], "led_green", (-0.018, front, 0.03), FRONT, 14)
+
+
+def phone():
+    w, d = 0.175, 0.215
+
+    def top(y):
+        return 0.03 + 0.032 * (y / d + 0.5)
+
+    rings = [[(x, y, part * top(y)) for x, y in ring(w - 2 * inset, d - 2 * inset, 0.016)]
+             for part, inset in ((0, 0.004), (0.12, 0), (0.8, 0.0005), (0.94, 0.003), (1, 0.009))]
+    loft("Case", rings, "phone")
+    tilt = math.degrees(math.atan2(0.032, d))
+    for y in (-0.072, 0.072):
+        pad(f"Cradle{y}", 0.05, 0.048, 0.004, 0.012, "phone_dark", (-0.052, y, top(y) - 0.003), 0.0012, (tilt, 0, 0))
+    box("Hook", (0.012, 0.01, 0.012), (-0.052, 0.072, top(0.072) + 0.002), "phone", 0.002, (tilt, 0, 0))
+    for i, label in enumerate("123456789*0#"):
+        x, y = 0.013 + (i % 3) * 0.0225, 0.028 - (i // 3) * 0.019
+        pad(f"Key{i}", 0.0165, 0.0115, 0.0045, 0.003, "key", (x, y, top(y) - 0.0005), 0.0012, (tilt, 0, 0), 3)
+        text(f"Digit{i}", label, 0.0075, (x, y, top(y) + 0.0042), (tilt, 0, 0), "ink")
+    for i, label in enumerate(("R", "MUTE", "REDIAL")):
+        x, y = 0.013 + i * 0.0225, -0.058
+        pad(f"Extra{i}", 0.0165, 0.007, 0.0035, 0.002, "key_dark", (x, y, top(y) - 0.0005), 0.001, (tilt, 0, 0), 3)
+        text(f"ExtraText{i}", label, 0.0033, (x, y - 0.0068, top(y - 0.0068) + 0.0003), (tilt, 0, 0), "ink_grey")
+    pad("Card", 0.072, 0.034, 0.0012, 0.003, "paper", (0.036, 0.07, top(0.07) - 0.0004), 0.0003, (tilt, 0, 0))
+    for i in range(4):
+        box(f"Line{i}", (0.064, 0.0003, 0.0002), (0.036, 0.06 + i * 0.0065, top(0.06 + i * 0.0065) + 0.0009), "ink_grey", 0, (tilt, 0, 0))
+    # Handset: one skin that swells at the ear and mouth. Kept as its own node so it can be lifted.
+    rings = []
+    for i in range(33):
+        t = i / 32 * 2 - 1
+        swell = max(0.0, (abs(t) - 0.5) / 0.5)
+        swell = swell * swell * (3 - 2 * swell)
+        end = math.sqrt(max(0.0, 1 - max(0.0, (abs(t) - 0.86) / 0.14) ** 2)) * 0.985 + 0.015
+        wide, high = (0.034 + 0.02 * swell) * (0.55 + 0.45 * end), (0.019 + 0.004 * swell) * (0.3 + 0.7 * end)
+        z = 0.03 - 0.016 * swell + 0.004 * (1 - t * t)
+        rings.append([(a, t * 0.108, z + b) for a, b in ring(wide, high, 0.0088 * (0.4 + 0.6 * end), 4)])
+    handset = loft("Handset", rings, "phone", at=(-0.052, 0, top(0) + 0.0015), turn=(tilt, 0, 0), smooth=70)
+    handset["part"] = True
+    coil = []
+    turns = 34
+    for i in range(turns * 10 + 1):
+        t = i / (turns * 10)
+        x = -0.052 - 0.075 * math.sin(math.pi * min(1, t * 1.05)) ** 0.8 - 0.02 * t
+        y = -0.112 + 0.197 * t - 0.03 * math.sin(math.pi * t * 1.5) * (1 - t)
+        z = max(0.0075, 0.037 * (1 - t * 5) + 0.0075)
+        coil.append((x + 0.0052 * math.cos(TAU * i / 10), y, z + 0.0052 * math.sin(TAU * i / 10)))
+    tube("Coil", coil, 0.0013, "phone", 5, curved=False)
+    tube("Lead", [(0.03, 0.105, 0.01), (0.03, 0.14, 0.003), (0.0, 0.2, 0.0022), (-0.05, 0.3, 0.0022)], 0.002, "cable_beige")
+
+
+def mug():
+    cup = [(0.036, 0.0), (0.039, 0.002), (0.0405, 0.006), (0.041, 0.05), (0.041, 0.091), (0.0403, 0.0942), (0.039, 0.095),
+           (0.0378, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.036, 0.01), (0.03, 0.006)]
+    lathe("Cup", cup, "glaze", steps=56, smooth=60)
+    tube("Handle", [(0.0385, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0385, 0, 0.022)], 0.0052, "glaze", 14)
+    lathe("Tea", [(0.0368, 0.062), (0.034, 0.0617), (0.001, 0.0617)], "tea", steps=48, caps=(False, True))
+    lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=56, caps=(False, False))
+
+
+def desk():
+    top, w, d = 0.73, 1.4, 0.8
+    box("Top", (w, d, 0.025), (0, 0, top - 0.0125), "desk_wood", 0.003, segments=3)
+    for name, x in (("Left", -w / 2 + 0.0125), ("Right", w / 2 - 0.0125)):
+        box("Side" + name, (0.022, d - 0.05, top - 0.026), (x, 0.005, (top - 0.026) / 2), "desk_wood", 0.0015)
+    box("Back", (w - 0.05, 0.016, 0.36), (0, d / 2 - 0.07, top - 0.21), "desk_wood", 0.0015)
+    x, wide = -w / 2 + 0.025 + 0.205, 0.405
+    box("Pedestal", (wide, d - 0.12, 0.6), (x, 0.03, 0.4), "desk_wood", 0.0015)
+    for i in range(3):
+        z, y = 0.6 - i * 0.2, -d / 2
+        box(f"Drawer{i}", (wide - 0.004, 0.019, 0.193), (x, y + 0.079, z), "desk_wood", 0.002)
+        tube(f"Handle{i}", [(x - 0.048, y + 0.071, z + 0.04), (x - 0.048, y + 0.05, z + 0.04), (x - 0.04, y + 0.045, z + 0.04),
+                            (x + 0.04, y + 0.045, z + 0.04), (x + 0.048, y + 0.05, z + 0.04), (x + 0.048, y + 0.071, z + 0.04)], 0.004, "metal", 12)
+    lathe("Lock", [(0.008, 0), (0.008, 0.002), (0.0068, 0.0028)], "metal", (x + wide / 2 - 0.03, -d / 2 + 0.0695, 0.665), FRONT, 24)
+    box("Keyhole", (0.0012, 0.0012, 0.006), (x + wide / 2 - 0.03, -d / 2 + 0.0665, 0.665), "void", 0)
+    lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (0.05, d / 2 - 0.045, top))
+
+
+def window():
+    """The north wall fittings. Origin on the floor under the window centre, at the wall face."""
+    y, low, high = 0.17, 0.95, 2.05
+    for name, size, x, z in (("Left", (0.055, 0.07, 1.1), -0.5725, 1.5), ("Right", (0.055, 0.07, 1.1), 0.5725, 1.5),
+                             ("Bottom", (1.2, 0.07, 0.055), 0, low + 0.0275), ("Top", (1.2, 0.07, 0.055), 0, high - 0.0275),
+                             ("Mullion", (0.06, 0.07, 1.0), 0, 1.5)):
+        box("Frame" + name, size, (x, y, z), "gloss", 0.004, segments=3)
+    for side in (-1, 1):
+        cx = side * 0.2875
+        for name, size, dx, dz in (("A", (0.042, 0.045, 0.98), -0.234, 0), ("B", (0.042, 0.045, 0.98), 0.234, 0),
+                                   ("C", (0.43, 0.045, 0.042), 0, -0.469), ("D", (0.43, 0.045, 0.042), 0, 0.469)):
+            box(f"Sash{name}{side}", size, (cx + dx, y - 0.018, 1.5 + dz), "gloss", 0.005, segments=3)
+        box(f"Glass{side}", (0.43, 0.004, 0.9), (cx, y - 0.01, 1.5), "glass", 0)
+        box(f"Stay{side}", (0.2, 0.008, 0.012), (cx, y - 0.05, low + 0.072), "metal", 0.003)
+        box(f"Catch{side}", (0.018, 0.016, 0.09), (cx + side * 0.234, y - 0.049, 1.45), "metal", 0.005, segments=3)
+    box("Sill", (1.32, 0.25, 0.03), (0, 0.06, low + 0.003), "gloss", 0.01, segments=4)
+    tube("Rail", [(-0.98, -0.07, 2.17), (0, -0.07, 2.17), (0.98, -0.07, 2.17)], 0.011, "metal", 16)
+    for side in (-1, 1):
+        lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.07, 2.17), (0, side * 90, 0), 24)
+        box(f"Bracket{side}", (0.018, 0.075, 0.03), (side * 0.95, -0.035, 2.17), "metal", 0.004)
+        random.seed(side + 5)
+        across, down = 110, 44
+        shift = [random.uniform(-0.5, 0.5) for _ in range(5)]
+        grid = []
+        for j in range(down + 1):
+            t = j / down
+            row = []
+            for i in range(across + 1):
+                s = i / across
+                fold = 0.034 * (0.55 + 0.45 * t) * math.sin(TAU * 6.5 * s + shift[0] + 0.5 * math.sin(3 * t + shift[1]) + 0.8 * math.sin(TAU * s * 1.3 + shift[2]))
+                fold += 0.009 * math.sin(TAU * 15 * s + shift[3] + 2 * t) * t
+                hem = 0.006 * math.sin(TAU * 2.2 * s + shift[4]) * t
+                row.append((side * (0.93 - s * (0.36 + 0.035 * t * t)), -0.072 + fold * 0.8, 2.165 - t * 1.43 + hem))
+            grid.append(row)
+        curtain = sheet(f"Curtain{side}", grid, "curtain", lambda i, j: (i / across * 0.85, -j / down * 1.43))
+        curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
+    # Panel radiator with pressed flutes.
+    count = 33
+    grid = [[((i / (count * 4) - 0.5), -0.098 + flute * 0.0045 * (1 - math.cos(TAU * i / 4)), z) for i in range(count * 4 + 1)]
+            for z, flute in ((0.13, 0), (0.16, 0), (0.185, 1), (0.6, 1), (0.625, 0), (0.655, 0))]
+    sheet("RadiatorFace", grid, "gloss", lambda i, j: (i, j), 70)
+    box("RadiatorBody", (1.0, 0.055, 0.525), (0, -0.0605, 0.3925), "gloss", 0.006, segments=3)
+    for i in range(48):
+        box(f"RadiatorSlot{i}", (0.011, 0.036, 0.002), ((i - 23.5) * 0.02, -0.06, 0.655), "void", 0)
+    for side in (-1, 1):
+        tube(f"Pipe{side}", [(side * 0.5, -0.06, 0.16), (side * 0.545, -0.06, 0.16), (side * 0.552, -0.06, 0.14), (side * 0.552, -0.06, 0.0)], 0.0075, "gloss", 12)
+    lathe("Valve", [(0.012, 0), (0.017, 0.006), (0.018, 0.04), (0.015, 0.05), (0.012, 0.052)], "gloss", (0.552, -0.06, 0.13), steps=24)
+
+
+def trim():
+    """Skirting for the whole room. Origin at the floor centre."""
+    profile = [(0, 0), (0.016, 0), (0.016, 0.09), (0.013, 0.1), (0.008, 0.106), (0.007, 0.114), (0.003, 0.119), (0, 0.12)]
+    runs = [((-1.5, 2), (1.5, 2)), ((1.5, 2), (1.5, -2)), ((0.41, -2), (-1.5, -2)), ((-1.5, -2), (-1.5, 2)), ((1.5, -2), (1.29, -2))]
+    for index, (a, b) in enumerate(runs):
+        a, b = Vector((*a, 0)), Vector((*b, 0))
+        inward = (b - a).cross(Vector((0, 0, 1))).normalized()
+        loft(f"Skirting{index}", [[p + inward * out + Vector((0, 0, z)) for out, z in profile] for p in (a, b)], "gloss", smooth=30)
+
+
+def street():
+    """Semi-detached houses opposite. Origin at the far pavement, ground level, front towards -Y."""
+    random.seed(2002)
+    box("Pavement", (70, 2.0, 0.12), (0, -1.6, 0.0), "paving", 0)
+    box("Kerb", (70, 0.15, 0.14), (0, -2.65, 0.0), "concrete", 0.02)
+    box("Road", (70, 5.6, 0.05), (0, -5.5, -0.02), "asphalt", 0)
+    box("Near", (70, 9, 0.06), (0, -12.8, 0.0), "lawn", 0)
+    box("Gardens", (70, 30, 0.06), (0, 14.4, 0.0), "lawn", 0)
+    lit = [1, 0, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 0]
+    for n in range(6):
+        cx = (n - 2.5) * 11.5 + random.uniform(-0.3, 0.3)
+        box(f"House{n}", (9.4, 7, 5.1), (cx, 8.5, 2.55), "brick", 0)
+        corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+        loft(f"Roof{n}", [[(cx + x * 4.95, 8.5 + y * 3.95, 5.05) for x, y in corners],
+                          [(cx + x * 3.0, 8.5 + y * 0.05, 7.6) for x, y in corners]], "roof", smooth=10)
+        box(f"Gutter{n}", (9.9, 0.12, 0.12), (cx, 4.52, 5.02), "gloss_dark", 0.02)
+        box(f"Chimney{n}", (0.9, 0.6, 1.5), (cx, 8.5, 7.9), "brick", 0)
+        for k in (-0.2, 0.2):
+            lathe(f"Pot{n}{k}", [(0.1, 0), (0.12, 0.35)], "brick", (cx + k, 8.5, 8.64), steps=12)
+        for side in (-1, 1):
+            door = cx + side * 1.0
+            box(f"Door{n}{side}", (0.9, 0.08, 2.05), (door, 4.98, 1.1), "door_paint", 0.01)
+            box(f"Porch{n}{side}", (1.4, 0.8, 0.12), (door, 4.62, 2.4), "gloss_dark", 0.02)
+            for k, (x, z, w, h) in enumerate(((3.0, 1.45, 2.0, 1.45), (3.0, 3.85, 1.8, 1.25), (1.0, 3.95, 0.9, 1.0))):
+                on = lit[(n * 5 + k * 3 + (side > 0) * 7) % len(lit)]
+                px = cx + side * x
+                glass = "window_lit" if on and k < 2 else ("window_dim" if on else "window_dark")
+                box(f"Pane{n}{side}{k}", (w, 0.04, h), (px, 5.0, z), glass, 0)
+                for name, size, dx, dz in (("l", (0.08, 0.1, h + 0.08), -w / 2, 0), ("r", (0.08, 0.1, h + 0.08), w / 2, 0), ("t", (w, 0.1, 0.08), 0, h / 2),
+                                           ("b", (w + 0.2, 0.18, 0.08), 0, -h / 2), ("m", (0.06, 0.09, h), w / 6, 0), ("h", (w / 3, 0.09, 0.06), w / 3, h * 0.2)):
+                    box(f"Bar{n}{side}{k}{name}", size, (px + dx, 4.95, z + dz), "gloss_dark", 0)
+        loft(f"Hedge{n}", [lying(8.2, 0.7, 0.2, z, 0.1, cx - 0.6) for z in (0, 0.5, 0.95, 1.05)], "hedge")
+    for x in (-9.5, 5.2, 20):
+        lathe(f"Post{x}", [(0.09, 0), (0.09, 1.1), (0.05, 1.2), (0.045, 5.2)], "gloss_dark", (x, -2.3, 0), steps=14)
+        tube(f"Arm{x}", [(x, -2.3, 5.15), (x, -2.4, 5.5), (x, -2.8, 5.65), (x, -3.2, 5.66)], 0.035, "gloss_dark", 8)
+        box(f"Head{x}", (0.22, 0.6, 0.12), (x, -3.4, 5.68), "gloss_dark", 0.04)
+        box(f"Bulb{x}", (0.16, 0.45, 0.05), (x, -3.42, 5.6), "sodium", 0.02)
+
+
+def save(name):
+    """Join parts into one mesh with a surface per material. Moving parts stay separate."""
+    parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    groups = {"Body": [o for o in parts if not o.get("part")], **{o.name: [o] for o in parts if o.get("part")}}
+    graph = bpy.context.evaluated_depsgraph_get()
+    results = {}
+    for group, members in groups.items():
+        results[group] = []
+        for obj in members:
+            mesh = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+            mesh.transform(obj.matrix_world)
+            results[group].append(bpy.data.objects.new(obj.name + "_out", mesh))
+    for obj in list(bpy.context.scene.objects):
+        bpy.data.objects.remove(obj)
+    triangles = 0
+    for group, members in results.items():
+        bpy.ops.object.select_all(action="DESELECT")
+        for obj in members:
+            bpy.context.collection.objects.link(obj)
+            obj.select_set(True)
+        bpy.context.view_layer.objects.active = members[0]
+        if len(members) > 1:
+            bpy.ops.object.join()
+        members[0].name = group
+        members[0].data.calc_loop_triangles()
+        triangles += len(members[0].data.loop_triangles)
+    target = OUT / f"{name}.glb"
+    done = bpy.ops.export_scene.gltf(filepath=str(target), export_format="GLB", export_animations=False, export_apply=True)
+    if "FINISHED" not in done:
+        raise RuntimeError(done)
+    print("MODEL", name, triangles, "triangles", target.stat().st_size // 1024, "KiB")
+
+
+MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, window, trim, street)}
+OUT.mkdir(parents=True, exist_ok=True)
+for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    MODELS[wanted]()
+    bpy.context.view_layer.update()
+    save(wanted)

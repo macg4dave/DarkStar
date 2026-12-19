@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCENES := {"npcs":"res://tests/npc/office.tscn","office":"res://tests/vm/office.tscn","room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+const SCENES := {"home":"res://rooms/office/office.tscn","npcs":"res://tests/npc/office.tscn","office":"res://tests/vm/office.tscn","room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
 var simulation := preload("simulation.gd").new()
 var saves: RefCounted
 var npcs: RefCounted
@@ -24,7 +24,7 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	bus.register("item","Inspect interaction entity",[["entity","text"]],"state","interaction",false,item)
 	bus.register("rays","Toggle interaction diagnostics",[["visible","bool"]],"visible","interaction",true,rays)
 	tree = world.tree
-	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|office|npcs|reload"]],"requested","runtime",true,change)
+	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|office|npcs|home|reload"]],"requested","runtime",true,change)
 	bus.register("status","Active scene and simulation",[],"state","runtime",false,status)
 	bus.register("pause","Set pause state",[["paused","bool","true"]],"paused","runtime",true,pause)
 	bus.register("step","Advance one physics tick",[],"requested","runtime",true,step,"paused only")
@@ -35,6 +35,7 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	bus.register("reset","Clear temporary state and resume",[],"state","runtime",true,reset)
 	bus.register("capture","Save .local/debug.png",[],"path","runtime",true,capture,"graphical only")
 	bus.register("stop","Quit debug session",[],"stopping","runtime",true,stop)
+	bus.register("view","Use a fixed review camera, or Eyes for the player",[["camera","text"]],"camera","runtime",true,view)
 
 func vm(id: String, operation: String) -> Variant:
 	if scene != "office" or not tree.current_scene.has_method("manage"):
@@ -167,3 +168,10 @@ func fixture(key: String) -> Variant:
 	if scene != "room" or not tree.current_scene.has_method("fixture"):
 		return DevCommands.fail("Load room first")
 	return tree.current_scene.call("fixture", key)
+
+func view(id: String) -> Variant:
+	var found := tree.current_scene.find_children(id, "Camera3D")
+	if found.is_empty():
+		return DevCommands.fail("Unknown camera")
+	(found[0] as Camera3D).make_current()
+	return id

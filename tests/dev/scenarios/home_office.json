@@ -1,0 +1,16 @@
+{
+  "scene":"home", "seed":42, "timeout":30,
+  "steps":[
+    {"run":["inspect","/root/HomeOffice/Player","position"],"field":"position","op":"near","expect":[0.85,0,1.6],"tolerance":0.05,"timeout":2},
+    {"run":["input","walk_forward","press"]},
+    {"run":["inspect","/root/HomeOffice/Player","position"],"field":"position","op":"near","expect":[0.85,0,-1.8],"tolerance":0.05,"timeout":6},
+    {"run":["input","walk_forward","release"]},
+    {"run":["input","crouch","press"]},
+    {"run":["inspect","/root/HomeOffice/Player/Eyes","position"],"field":"position","op":"near","expect":[0,0.87,0],"tolerance":0.02,"timeout":3},
+    {"run":["input","crouch","release"]},
+    {"run":["inspect","/root/HomeOffice/Player/Eyes","position"],"field":"position","op":"near","expect":[0,1.62,0],"tolerance":0.02,"timeout":3},
+    {"run":["input","walk_back","press"]},
+    {"run":["inspect","/root/HomeOffice/Player","position"],"field":"position","op":"near","expect":[0.85,0,1.8],"tolerance":0.05,"timeout":6},
+    {"run":["input","walk_back","release"]}
+  ]
+}

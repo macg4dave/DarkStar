@@ -1,0 +1,143 @@
+@tool
+class_name Finish
+extends RefCounted
+## Every material in the office, by name. Models carry only the names.
+
+const ART := "res://assets/office/%s_%s.jpg"
+## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
+const PLAIN := {
+	"beige": [Color("c3b697"), 0.46, 0.0, 0.35, 0.35, 0.5, 45.0],
+	"beige_dark": [Color("a89c80"), 0.5, 0.0, 0.4, 0.2, 0.4, 45.0],
+	"steel_beige": [Color("bdb297"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
+	"key": [Color("cfc5aa"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
+	"key_dark": [Color("a59a82"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
+	"phone": [Color("d3cbb8"), 0.34, 0.0, 0.3, 0.25, 0.12, 60.0],
+	"phone_dark": [Color("b5ac98"), 0.45, 0.0, 0.3, 0.1],
+	"void": [Color("0b0a09"), 0.9, 0.0, 0.0, 0.0],
+	"rubber": [Color("1b1a19"), 0.8, 0.0, 0.2, 0.3],
+	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
+	"cable_beige": [Color("b5aa90"), 0.5, 0.0, 0.3, 0.4],
+	"metal": [Color("b9b6af"), 0.3, 1.0, 0.3, 0.1, 0.1, 90.0],
+	"ink": [Color("1c1b1a"), 0.6, 0.0, 0.0, 0.0],
+	"ink_grey": [Color("56524a"), 0.6, 0.0, 0.0, 0.0],
+	"sticker": [Color("1d3f78"), 0.3, 0.0, 0.2, 0.0],
+	"paper": [Color("dcd8cb"), 0.85, 0.0, 0.1, 0.0],
+	"mat_cloth": [Color("25324f"), 0.92, 0.0, 0.35, 0.25, 0.8, 90.0],
+	"grille": [Color("23211f"), 0.9, 0.0, 0.1, 0.1, 1.0, 120.0],
+	"glaze": [Color("e6dfcf"), 0.12, 0.0, 0.1, 0.0, 0.05],
+	"glaze_band": [Color("2f4a6b"), 0.14, 0.0, 0.1, 0.0, 0.05],
+	"tea": [Color("5a3216"), 0.06, 0.0, 0.0, 0.0, 0.0],
+	"gloss": [Color("dedad0"), 0.3, 0.0, 0.3, 0.35, 0.12, 12.0],
+	"ceiling": [Color("d9d5ca"), 0.92, 0.0, 0.08, 0.0, 0.6, 12.0],
+	"gloss_dark": [Color("9c978c"), 0.6, 0.0, 0.2, 0.0],
+	"brick": [Color("6e3a2a"), 0.9, 0.0, 0.5, 0.0],
+	"roof": [Color("39302d"), 0.85, 0.0, 0.4, 0.0],
+	"paving": [Color("6d6a64"), 0.9, 0.0, 0.4, 0.0],
+	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
+	"asphalt": [Color("2b2b2d"), 0.75, 0.0, 0.4, 0.0],
+	"lawn": [Color("26331c"), 0.95, 0.0, 0.5, 0.0],
+	"hedge": [Color("1c2a16"), 0.95, 0.0, 0.5, 0.0],
+	"door_paint": [Color("27403a"), 0.4, 0.0, 0.2, 0.0],
+	"window_dark": [Color("0b0f16"), 0.08, 0.0, 0.0, 0.0],
+}
+## Surfaces that give off light: colour and strength.
+const GLOWING := {
+	"led_green": [Color("5dff6a"), 2.5],
+	"led_amber": [Color("ffae2b"), 2.0],
+	"led_off": [Color("33120c"), 0.0],
+	"window_lit": [Color("ffc070"), 1.6],
+	"window_dim": [Color("c98a55"), 0.45],
+	"sodium": [Color("ff9a3a"), 9.0],
+}
+## Photographed surfaces: texture set, tint, texture repeats per metre, normal strength, and whether to map from world space.
+const PHOTO := {
+	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
+	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
+	"desk_wood": ["desk_wood", Color("fff0dc"), 0.9, 0.25, false],
+	"curtain": ["curtain_cloth", Color("8fa093"), 3.0, 0.7, false],
+}
+static var made := {}
+
+static func named(id: String) -> Material:
+	if not made.has(id):
+		made[id] = build(id)
+	return made[id]
+
+static func build(id: String) -> Material:
+	if PHOTO.has(id):
+		return photo(id)
+	if GLOWING.has(id):
+		var lamp := StandardMaterial3D.new()
+		lamp.albedo_color = GLOWING[id][0]
+		lamp.roughness = 0.3
+		lamp.emission_enabled = GLOWING[id][1] > 0
+		lamp.emission = GLOWING[id][0]
+		lamp.emission_energy_multiplier = GLOWING[id][1]
+		return lamp
+	if id == "glass":
+		var pane := StandardMaterial3D.new()
+		pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		pane.albedo_color = Color(0.75, 0.82, 0.85, 0.05)
+		pane.roughness = 0.04
+		pane.metallic_specular = 0.6
+		return pane
+	if id == "screen":
+		var tube := ShaderMaterial.new()
+		tube.shader = preload("res://rooms/office/crt.gdshader")
+		tube.set_shader_parameter("noise", grain())
+		tube.set_shader_parameter("picture", load("res://rooms/office/stand_in.png"))
+		return tube
+	if not PLAIN.has(id):
+		push_error("No finish named " + id)
+		return null
+	var row: Array = PLAIN[id]
+	var plain := ShaderMaterial.new()
+	plain.shader = preload("res://rooms/office/surface.gdshader")
+	plain.set_shader_parameter("noise", grain())
+	var fields := ["tint", "rough", "metal", "grime", "dust", "bump", "grain"]
+	for i in row.size():
+		plain.set_shader_parameter(fields[i], row[i])
+	return plain
+
+static func photo(id: String) -> Material:
+	var row: Array = PHOTO[id]
+	var surface := StandardMaterial3D.new()
+	surface.albedo_texture = load(ART % [row[0], "color"])
+	surface.albedo_color = row[1]
+	surface.normal_enabled = true
+	surface.normal_texture = load(ART % [row[0], "normal"])
+	surface.normal_scale = row[3]
+	surface.roughness_texture = load(ART % [row[0], "rough"])
+	surface.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+	surface.uv1_scale = Vector3.ONE * row[2]
+	surface.uv1_triplanar = row[4]
+	surface.uv1_world_triplanar = row[4]
+	surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if id == "curtain":
+		surface.cull_mode = BaseMaterial3D.CULL_DISABLED
+		surface.backlight_enabled = true
+		surface.backlight = Color(0.12, 0.13, 0.12)
+	return surface
+
+## One soft tiling noise shared by every plain surface.
+static func grain() -> Texture2D:
+	if not made.has("noise"):
+		var source := FastNoiseLite.new()
+		source.seed = 2002
+		source.frequency = 0.02
+		source.fractal_octaves = 5
+		var texture := ImageTexture.create_from_image(mipped(source.get_seamless_image(512, 512)))
+		made["noise"] = texture
+	return made["noise"]
+
+static func mipped(image: Image) -> Image:
+	image.generate_mipmaps()
+	return image
+
+## Give every surface under a model the material its name asks for.
+static func dress(root: Node) -> void:
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for index in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(index)
+			if source and source.resource_name:
+				part.set_surface_override_material(index, named(source.resource_name))

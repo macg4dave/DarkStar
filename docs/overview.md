@@ -31,5 +31,6 @@ The [brief folder](../Promts%20to%20be%20made) holds the full requirements. Read
 | [vm-setups](../Promts%20to%20be%20made/vm-setups) | Virtual computers | Proof of concept | [Computers](computers.md) |
 | [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Not started | None |
 | [world-stuff](../Promts%20to%20be%20made/world-stuff) | Emails, documents and other digital content | Not started. Depends on NPC identities and computers | None |
+| [office](../rooms/office/brief.md) | Main demo: one detailed office with a working computer | Stage 2, look test, in progress | [Progress](../rooms/office/progress.md) |
 
 Update a row when its status changes. Keep implementation detail in the subsystem note.

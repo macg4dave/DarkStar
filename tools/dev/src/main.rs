@@ -74,6 +74,8 @@ enum Mode {
     Editor,
     /// Run the game with profiling
     Profile,
+    /// Walk around the office room
+    Office,
     /// Open the demo suite
     Demo,
     /// Control a live development session
@@ -151,6 +153,7 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Editor => project(&["--editor"]),
         Mode::Profile => project(&["--print-fps", "--profiling"]),
         Mode::Demo => project(&["prefabs/demo/environments/suite.tscn"]),
+        Mode::Office => project(&["rooms/office/office.tscn"]),
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),
         Mode::Assets { action } => assets::main(action),

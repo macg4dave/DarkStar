@@ -1,0 +1,185 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="prop"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/monitor.glb" id="monitor"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/tower.glb" id="tower"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/keyboard.glb" id="keyboard"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mouse.glb" id="mouse"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mat.glb" id="mat"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/speaker.glb" id="speaker"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/phone.glb" id="phone"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mug.glb" id="mug"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/desk.glb" id="desk"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/window.glb" id="window"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/trim.glb" id="trim"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/street.glb" id="street"]
+[ext_resource type="PackedScene" path="res://assets/office/desk_lamp.glb" id="desk_lamp"]
+[ext_resource type="PackedScene" path="res://assets/office/stationery.glb" id="stationery"]
+[ext_resource type="PackedScene" path="res://assets/office/notepads.glb" id="notepads"]
+
+[node name="Corner" type="Node3D"]
+
+[node name="Desk" type="Node3D" parent="."]
+position = Vector3(-1.08, 0, -1.05)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("prop")
+model = ExtResource("desk")
+
+[node name="Monitor" type="Node3D" parent="."]
+position = Vector3(-1.035, 0.73, -1.12)
+rotation_degrees = Vector3(0, 87, 0)
+script = ExtResource("prop")
+model = ExtResource("monitor")
+
+[node name="Tower" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -1.6)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("prop")
+model = ExtResource("tower")
+
+[node name="Keyboard" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.73, -1.1)
+rotation_degrees = Vector3(0, 91.5, 0)
+script = ExtResource("prop")
+model = ExtResource("keyboard")
+
+[node name="Mat" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.73, -1.475)
+rotation_degrees = Vector3(0, 88, 0)
+script = ExtResource("prop")
+model = ExtResource("mat")
+
+[node name="Mouse" type="Node3D" parent="."]
+position = Vector3(-0.825, 0.734, -1.465)
+rotation_degrees = Vector3(0, 97, 0)
+script = ExtResource("prop")
+model = ExtResource("mouse")
+
+[node name="SpeakerFar" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -1.415)
+rotation_degrees = Vector3(0, 84, 0)
+script = ExtResource("prop")
+model = ExtResource("speaker")
+
+[node name="SpeakerNear" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -0.84)
+rotation_degrees = Vector3(0, 97, 0)
+script = ExtResource("prop")
+model = ExtResource("speaker")
+
+[node name="Phone" type="Node3D" parent="."]
+position = Vector3(-1.08, 0.73, -0.56)
+rotation_degrees = Vector3(0, 78, 0)
+script = ExtResource("prop")
+model = ExtResource("phone")
+
+[node name="Mug" type="Node3D" parent="."]
+position = Vector3(-0.93, 0.73, -1.66)
+rotation_degrees = Vector3(0, -20, 0)
+script = ExtResource("prop")
+model = ExtResource("mug")
+
+[node name="Lamp" type="Node3D" parent="."]
+position = Vector3(-1.36, 0.73, -0.36)
+rotation_degrees = Vector3(0, -32, 0)
+script = ExtResource("prop")
+finished = false
+model = ExtResource("desk_lamp")
+
+[node name="PenCup" type="Node3D" parent="."]
+position = Vector3(-1.36, 0.73, -0.72)
+rotation_degrees = Vector3(0, 25, 0)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencilcup"
+model = ExtResource("stationery")
+
+[node name="Pencil1" type="Node3D" parent="."]
+position = Vector3(-1.372, 0.82, -0.722)
+rotation_degrees = Vector3(0, 20, 77)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencil_new_a"
+model = ExtResource("stationery")
+
+[node name="Pencil2" type="Node3D" parent="."]
+position = Vector3(-1.35, 0.812, -0.712)
+rotation_degrees = Vector3(0, -70, 100)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencil_used"
+model = ExtResource("stationery")
+
+[node name="Pen1" type="Node3D" parent="."]
+position = Vector3(-1.352, 0.81, -0.734)
+rotation_degrees = Vector3(0, 130, 76)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_blue"
+model = ExtResource("stationery")
+
+[node name="Pen2" type="Node3D" parent="."]
+position = Vector3(-1.365, 0.806, -0.703)
+rotation_degrees = Vector3(0, -120, 79)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_red"
+model = ExtResource("stationery")
+
+[node name="Eraser" type="Node3D" parent="."]
+position = Vector3(-0.9, 0.73, -0.4)
+rotation_degrees = Vector3(0, 35, 0)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_eraser"
+model = ExtResource("stationery")
+
+[node name="Pad" type="Node3D" parent="."]
+position = Vector3(-0.82, 0.73, -0.71)
+rotation_degrees = Vector3(0, 97, 0)
+script = ExtResource("prop")
+finished = false
+part = "office_notepads_yellow_pad"
+model = ExtResource("notepads")
+
+[node name="Biro" type="Node3D" parent="."]
+position = Vector3(-0.8, 0.7395, -0.7)
+rotation_degrees = Vector3(0, 48, 0)
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_fancy"
+model = ExtResource("stationery")
+
+[node name="Sticky" type="Node3D" parent="."]
+position = Vector3(-1.0, 0.73, -0.4)
+rotation_degrees = Vector3(0, 80, 0)
+script = ExtResource("prop")
+finished = false
+part = "office_notepads_sticky_stack"
+model = ExtResource("notepads")
+
+[node name="Letter" type="Node3D" parent="."]
+position = Vector3(-0.86, 0.73, -0.5)
+rotation_degrees = Vector3(0, 74, 0)
+script = ExtResource("prop")
+finished = false
+part = "office_notepads_a4_a"
+model = ExtResource("notepads")
+
+[node name="Window" type="Node3D" parent="."]
+position = Vector3(0, 0, -2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+model = ExtResource("window")
+
+[node name="Trim" type="Node3D" parent="."]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+model = ExtResource("trim")
+
+[node name="Street" type="Node3D" parent="."]
+position = Vector3(0, -2.8, -14)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+model = ExtResource("street")

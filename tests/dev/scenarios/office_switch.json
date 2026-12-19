@@ -1,0 +1,10 @@
+{
+  "scene":"home", "seed":42, "timeout":15,
+  "steps":[
+    {"run":["aim","office_ceiling_switch"]},
+    {"run":["interaction"],"field":"target","expect":"office_ceiling_switch","timeout":2},
+    {"run":["input","interact","press"]},
+    {"run":["input","interact","release"]},
+    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"field":"visible","expect":true,"timeout":2}
+  ]
+}

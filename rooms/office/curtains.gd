@@ -1,0 +1,55 @@
+extends Node3D
+## Gather both panels towards the ends of the rail, keeping their outside edges fixed.
+
+@export var window_model: OfficeProp
+@export var dusk: Light3D
+var panels: Array[MeshInstance3D] = []
+var targets: Array[StaticBody3D] = []
+var opening := 1.0
+var daylight: float
+var motion: Tween
+
+func _ready() -> void:
+	daylight = dusk.light_energy
+	for side in [-1, 1]:
+		var mesh := window_model.find_child("Curtain%d" % side, true, false) as MeshInstance3D
+		panels.append(mesh)
+		var body := StaticBody3D.new()
+		body.collision_layer = PropHandle.LOOSE
+		body.collision_mask = 0
+		body.name = "LeftCurtain" if side < 0 else "RightCurtain"
+		var hit := CollisionShape3D.new()
+		hit.shape = BoxShape3D.new()
+		body.add_child(hit)
+		add_child(body)
+		targets.append(body)
+		var item := OfficeControl.make(body, "Curtains", "Open", "Close", true)
+		item.changed.connect(_move.bind(item))
+		item.restored.connect(_restore.bind(item))
+	_set_opening(1.0)
+
+func _restore(item: Interactable) -> void:
+	if motion:
+		motion.kill()
+	_set_opening(float(item.state.on))
+
+func _move(_action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
+	for target in targets:
+		(target.get_node("Interactable") as Interactable).state.on = item.state.on
+	if motion:
+		motion.kill()
+	motion = create_tween().set_trans(Tween.TRANS_SINE)
+	motion.tween_method(_set_opening, opening, float(item.state.on), 0.7)
+
+func _set_opening(value: float) -> void:
+	opening = value
+	dusk.light_energy = daylight * lerpf(0.16, 1.0, value)
+	var stretch := lerpf(2.6, 1.0, value)
+	var width := stretch * 0.36
+	for i in 2:
+		var side := 2 * i - 1
+		panels[i].scale.x = stretch
+		panels[i].position.x = side * 0.93 * (1.0 - stretch)
+		targets[i].position = Vector3(side * (0.93 - width * 0.5), 1.45, -1.92)
+		var hit := targets[i].get_child(0) as CollisionShape3D
+		(hit.shape as BoxShape3D).size = Vector3(width, 1.43, 0.046)

@@ -110,14 +110,17 @@ Move the computer out of the test folder into a reusable prefab.
 | Desk lamp | Switch on and off. Adjusting the arm is a later improvement |
 | Ceiling light | Wall switch by the door |
 | Desk phone | Lift and replace the handset, dial tone, working keypad tones. No calls or dialogue yet |
-| Drawers | Slide open and closed, with contents that move with them |
+| Drawers | Each slides independently to its stops. Loose contents ride inside, can shift and can be removed. Obstructions prevent closing through objects. |
+| Plugs and sockets | Insert and remove plugs. Switched outlets control their own supply. Leads limit movement at full extension. |
 | Blind | Raise and lower, changing the light in the room |
 | Chair | Sit at the desk and stand up again |
 | Papers, books, notepad | Pick up and read or examine |
 | Mug, stapler, small props | Pick up, carry, rotate and put down |
 | Door | Handle moves and it reports that it is locked |
 
-Use the existing interaction system for all of them. Add a behaviour only when no existing one fits. Object state must save and reload.
+Every visible control should perform its real function. Switches move and retain their position. Test each powered device with its own switch on and off, the outlet on and off and the plug removed and reinserted. Cutting monitor power leaves the tower running. Cutting tower power must affect the real guest. Check direct and bounced light when switching lights.
+
+Use the existing interaction system for all of them. Add a behaviour only when no existing one fits. Object state must save and reload, including drawer positions, loose contents, connections and switch positions.
 
 ## 8. Player
 
@@ -137,6 +140,8 @@ Use the existing interaction system for all of them. Add a behaviour only when n
 ## 10. Assets and reused projects
 
 Follow docs/assets.md for searching, licence checks and registration. Prefer CC0.
+
+Every finished object must match the look-test corner at the closest distance the player can inspect it. Apply the [interactive model checks](../../docs/assets.md#inspect-interactive-models) before choosing a model. In stage 4, check full travel and exposed surfaces before dressing the room. In stage 5, test assembled objects together under physics, including a loaded drawer and a tethered device. Measure against the frame budget with the computer running.
 
 Poly Haven has listings worth assessing first. None has been inspected for quality or fit yet:
 

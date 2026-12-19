@@ -24,6 +24,8 @@ var _rest: Transform3D
 var _rest_fov := 0.0
 var _aim: Vector3
 var _leaning := 0.0
+var _seated := false
+var _standing_view: Transform3D
 
 func _ready() -> void:
 	interactor.probe.exclude = [get_rid()]
@@ -39,7 +41,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _place:
-		rotation.y -= event.relative.x * sensitivity
+		if _seated:
+			eyes.rotation.y -= event.relative.x * sensitivity
+		else:
+			rotation.y -= event.relative.x * sensitivity
 		var tilt: float = event.relative.y * sensitivity * (-1 if invert else 1)
 		eyes.rotation.x = clampf(eyes.rotation.x - tilt, -1.5, 1.5)
 
@@ -72,6 +77,20 @@ func lean(place: Camera3D) -> void:
 			_aim = eyes.global_position - eyes.global_basis.z * reach
 	_place = place
 
+## Keep the standing capsule at the approach point while the eyes are at the seat.
+func sit(view: Camera3D) -> void:
+	if _seated or _place:
+		return
+	_standing_view = eyes.transform
+	eyes.global_transform = view.global_transform
+	velocity = Vector3.ZERO
+	_seated = true
+
+func stand() -> void:
+	if _seated:
+		eyes.transform = _standing_view
+		_seated = false
+
 ## Change the normal field of view, also while leaning in.
 func set_fov(degrees: float) -> void:
 	_rest_fov = degrees
@@ -82,6 +101,11 @@ func _physics_process(delta: float) -> void:
 	if _place:
 		velocity = Vector3.ZERO
 		return
+	if _seated:
+		var walk := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
+		if walk.is_zero_approx() and not Input.is_action_just_pressed("crouch"):
+			return
+		stand()
 	var typing := get_viewport().gui_get_focus_owner() != null
 	stoop(Input.is_action_pressed("crouch") and not typing, delta)
 	var wish := Vector2.ZERO if typing else Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")

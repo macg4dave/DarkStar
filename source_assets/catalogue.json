@@ -1,5 +1,65 @@
 [
   {
+    "description": "Book Encyclopedia Set 01, Poly Haven 1k textured model",
+    "category": "prop",
+    "source": "https://polyhaven.com/a/book_encyclopedia_set_01",
+    "scale": 1.0,
+    "capabilities": ["interaction_move"],
+    "dependencies": [],
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "id": "book_encyclopedia_set_01",
+    "path": "assets/office/book_encyclopedia_set_01.glb",
+    "author": "John Malcolm",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0-1.0",
+    "name": "Book Encyclopedia Set 01",
+    "attribution": "none",
+    "original_sha256": "108d21af7398a49139eedac85399e5999d94197e667b3abceb48e75e997c30a4",
+    "tags": [
+      "office",
+      "book_encyclopedia_set_01"
+    ],
+    "fit": "Home office Book Encyclopedia Set 01",
+    "variants": [],
+    "verified": true,
+    "sha256": "def304e968593b01fb2ed30710d4798e8983be9326450b820e7fc09e3e7838bb",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [0.5513, 0.23742, 0.16306],
+    "materials": ["book_encyclopedia_set_01_cover","book_encyclopedia_set_01_paper"],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
+    "description": "Cardboard Box 01, Poly Haven 1k textured model",
+    "category": "prop",
+    "source": "https://polyhaven.com/a/cardboard_box_01",
+    "scale": 1.0,
+    "capabilities": ["interaction_move"],
+    "dependencies": [],
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "id": "cardboard_box_01",
+    "path": "assets/office/cardboard_box_01.glb",
+    "author": "Rahul Chaudhary",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0-1.0",
+    "name": "Cardboard Box 01",
+    "attribution": "none",
+    "original_sha256": "b4303c0d3cc74318c25ee3bc645102361ae540148020c4634ffadfd9edac1b3c",
+    "tags": [
+      "office",
+      "cardboard_box_01"
+    ],
+    "fit": "Home office Cardboard Box 01",
+    "variants": [],
+    "verified": true,
+    "sha256": "ddc7f4d4a6ed46fb873b8ddb0142a8e06096ccb493fac12e021fae0ed3fe42f6",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [0.38702, 0.3418, 0.51587],
+    "materials": ["cardboard_box_01"],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "attribution": "Courtesy of ambientCG",
     "author": "ambientCG",
     "capabilities": [],
@@ -1049,7 +1109,7 @@
     "name": "Person",
     "offset": [
       0.0,
-      2.0691095414804295e-05,
+      0.000020691095414804295,
       -0.008931110613048077
     ],
     "optimisation": "Godot import LOD",
@@ -1118,6 +1178,36 @@
     "triangles": 60,
     "variants": [],
     "verified": true
+  },
+  {
+    "description": "Potted Plant 01, Poly Haven 1k textured model",
+    "category": "prop",
+    "source": "https://polyhaven.com/a/potted_plant_01",
+    "scale": 1.0,
+    "capabilities": ["interaction_move"],
+    "dependencies": [],
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "id": "potted_plant_01",
+    "path": "assets/office/potted_plant_01.glb",
+    "author": "Rico Cilliers",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0-1.0",
+    "name": "Potted Plant 01",
+    "attribution": "none",
+    "original_sha256": "75a9358a25ec3be480a5e0caa0f90d213dfbd7a5deec517ee78bd7f5e6a2c6ae",
+    "tags": [
+      "office",
+      "potted_plant_01"
+    ],
+    "fit": "Home office Potted Plant 01",
+    "variants": [],
+    "verified": true,
+    "sha256": "78b3933e2b1de3b0d92d01095c5ffaa07162688c6149db2c37a553bdb89be6ed",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [0.58739, 1.35016, 0.63356],
+    "materials": ["potted_plant_01_pot","potted_plant_01_leaves"],
+    "optimisation": "unreviewed",
+    "status": "registered"
   },
   {
     "animations": [],
@@ -1412,6 +1502,36 @@
       "chair"
     ],
     "verified": true
+  },
+  {
+    "description": "Wall Clock, Poly Haven 1k textured model",
+    "category": "prop",
+    "source": "https://polyhaven.com/a/wall_clock",
+    "scale": 1.0,
+    "capabilities": [],
+    "dependencies": [],
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "id": "wall_clock",
+    "path": "assets/office/wall_clock.glb",
+    "author": "PierreB3D",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "license": "CC0-1.0",
+    "name": "Wall Clock",
+    "attribution": "none",
+    "original_sha256": "c04065404921c8745e34442d7032903572f4a286d4ed72a2d1e9582d9aae107d",
+    "tags": [
+      "office",
+      "wall_clock"
+    ],
+    "fit": "Home office Wall Clock",
+    "variants": [],
+    "verified": true,
+    "sha256": "819647b39f79172e96c0d46e32df3953baa8f3ed3bb1a509c350d51e0913891d",
+    "evidence_sha256": "bf5c9a06fd4e0df81799733e66188322a2e72127269f36723774d091f7f316f2",
+    "dimensions": [0.32049, 0.32049, 0.04722],
+    "materials": ["wall_clock","wall_clock_glass"],
+    "optimisation": "unreviewed",
+    "status": "registered"
   },
   {
     "attribution": "Courtesy of ambientCG",

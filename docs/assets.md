@@ -8,7 +8,7 @@ Applies to objects, textures, sounds, shaders, tools and any game system larger 
 
 1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits.
 2. **Godot 4.8** — check whether the engine already does it.
-3. **Online** — search at least two suitable sources below with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
+3. **Online** — use the [repository shortlist](#repository-shortlist) and search at least two suitable sources with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
 4. **Compare** — inspect the best candidates themselves, not only their listings. For code read the source and check version support, last release, licence, tests and dependencies. For art check [the criteria below](#decide-before-building).
 5. **Choose** — use it as it is, adapt part of it, or make our own. Make our own only when nothing fits, and say why.
 6. **Record** — put the sources searched, the choice and the reason in one or two lines in the owning note. Pin the version and keep the licence of anything adopted.
@@ -21,6 +21,15 @@ Treat downloads as untrusted. Read code before running it, and keep it out of th
 2. If absent, search relevant open collections. Compare style, proportions, texel density, materials, pivots, grid, scale, licence and performance against the target. No art direction has been selected. Reject poor matches.
 3. Adapt the closest suitable source. Create original work only after viable alternatives are exhausted. Keep editable originals and reproducible commands.
 4. For major software features (including shaders, controllers, navigation, dialogue, animation, generation and testing), compare Godot 4.8 native support with established projects via Godot and GitHub search. Check version, release activity, licence and transitive notices, code quality, tests and measured cost. Pin accepted revisions. Keep consequential decisions and reasons in the relevant subsystem note. Never install search results automatically.
+
+### Inspect interactive models
+
+Before choosing a model, list what players can move, operate, connect or expose. Inspect the mesh and source hierarchy. A preview cannot establish that a drawer opens or a plug detaches.
+
+- Check backs, undersides and interiors at player scale. Match the room's close-up quality even on small props.
+- Verify parts can separate with correct pivots, travel limits, clearance and attachment points. Include the cost of rebuilding missing parts when comparing models.
+- Fit simple collision shapes to each moving part. Preserve openings and cavities. Test mass, balance, resting stability and contact with nearby objects in motion.
+- Trace leads between endpoints. Check connector fit, cable slack and access to controls throughout the movement.
 
 ## Discover
 
@@ -46,6 +55,25 @@ Local search matches all terms in IDs, paths and tags. Remote requests are expli
 | [Freesound](https://freesound.org/docs/api/terms_of_use.html) | Search by link. Sound rights and commercial API access are separate. |
 | [Godot Asset Store](https://store.godotengine.org/) | Add-ons, shaders and models. No CLI search. Open https://store.godotengine.org/?query=TERM and read the item page. Licences vary, and some forbid redistribution, which rules them out because originals are stored here. |
 | [Godot](https://godotengine.org/asset-library/asset) and [GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) | API search. Inspect upstream files at a pinned revision. Repository licences may exclude bundled art. |
+
+## Repository shortlist
+
+Start with the closest match below. Use the broader catalogues above for alternatives. These are research leads. [Review each selected file](#review-and-register) before adoption and test code against DarkStar's Godot 4.8 build.
+
+| Need | First place to look | What to check |
+|---|---|---|
+| Realistic props and lighting | [Poly Haven models](https://polyhaven.com/models) and [HDRIs](https://polyhaven.com/hdris) | CC0. Compare scale, triangle count and texture memory against nearby props. |
+| Modular interiors | [Quaternius Ultimate House Interior](https://quaternius.com/packs/ultimatehomeinterior.html) | CC0 furniture, doors and windows. Prefer for low-poly sets or blockouts. Check pivots and dimensions. |
+| Humanoid motion | [Quaternius Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html) | Check the free edition for the clip. Test retargeting, foot contact and root motion. |
+| Surface materials | [ambientCG](https://ambientcg.com/) and [Physically Based](https://physicallybased.info/) | Get maps from ambientCG. Use the second site as a reference for plausible material values. |
+| Model import errors | [Khronos glTF Validator](https://github.com/KhronosGroup/glTF-Validator) | Run locally to distinguish malformed GLB data from Godot import settings. |
+| Godot APIs and GDScript | [Official demo projects](https://github.com/godotengine/godot-demo-projects) | Start with the matching engine branch and the smallest relevant 3D, GUI or audio demo. |
+| Rendering effects | [Godot Shaders](https://godotshaders.com/) | Search spatial for 3D surfaces or canvas_item for UI. Check renderer, Godot version and licence per snippet. |
+| Interaction and navigation debugging | [Debug Draw 3D](https://github.com/DmitriySalnikov/godot_debug_draw_3d) | Inspect ray, shape and path overlays. Check native extension builds for each target before considering a dependency. |
+| Branching dialogue | [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) | Study stateless dialogue and conditions. Keep persistent facts in DarkStar's existing state owners. |
+| Interface icons | [Tabler Icons](https://github.com/tabler/tabler-icons) | MIT SVGs. Keep the notice and check strokes at the intended display size. |
+| Interface sounds | [UI SFX](https://github.com/romainsimon/uisfx) | Look for CC0 audio files. Check the selected pack separately from the web runtime. |
+| Room ambience | [Freesound office recording](https://freesound.org/people/qubodup/sounds/211945/) | CC BY 3.0 example. Check attribution, speech, loop seams and background noise. |
 
 ## Review and register
 

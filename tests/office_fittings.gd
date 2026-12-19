@@ -1,0 +1,144 @@
+extends SceneTree
+## Run with godot --headless --path . --script tests/office_fittings.gd
+
+var room: Node
+var failed := false
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	if not ok:
+		push_error(message)
+		failed = true
+
+func _use(path: String) -> void:
+	var item := room.get_node(path + "/Interactable") as Interactable
+	var actions := item.available(&"")
+	_check(actions.size() == 1, "Expected one action for " + path)
+	if actions.size() == 1:
+		item.commit(actions[0], {})
+
+func _aim(path: String, at: Vector3) -> void:
+	var player := room.get_node("Player") as Player
+	var actor := player.interactor
+	var eyes := player.eyes
+	var rest := eyes.transform
+	var target := room.get_node(path + "/Interactable") as Interactable
+	eyes.global_position = at
+	eyes.look_at(target.global_position)
+	var hit := actor.probe.scan(eyes, -eyes.global_basis.z, null, actor.distance, actor.mask)
+	_check(hit == target, "%s blocked by %s" % [path, hit.entity_id if hit else "geometry"])
+	eyes.transform = rest
+
+func _run() -> void:
+	print("STAGE load office")
+	room = preload("res://rooms/office/office.tscn").instantiate()
+	root.add_child(room)
+	for i in 5:
+		await physics_frame
+	print("STAGE circuits")
+	for device: String in ["Tower", "Monitor", "Lamp", "Printer"]:
+		var low := device in ["Tower", "Monitor"]
+		var at := Vector3(-0.62, 0.87, 0.46) if low else Vector3(-0.51, 1.62, -0.1)
+		_aim("Electrics/" + device + "Outlet", at)
+		_aim("Electrics/" + device + "Plug", at)
+	_aim("Electrics/LampSwitch", Vector3(-0.57, 1.62, -0.27))
+	_aim("Electrics/PrinterPower", Vector3(-0.54, 1.62, -0.12))
+	_aim("Telephone/Receiver", Vector3(-0.49, 1.62, -0.45))
+	_aim("Layout/Door/Handle", Vector3(0.85, 1.62, 1.6))
+	var light := room.get_node("Lighting/Ceiling") as Light3D
+	_check(not light.visible, "Ceiling starts off")
+	var dusk := room.get_node("Lighting/Dusk") as Light3D
+	var energy := dusk.light_energy
+	_use("Curtains/LeftCurtain")
+	_use("Electrics/CeilingSwitch")
+	_check(light.visible, "Wall rocker must light the ceiling")
+	var lamp := room.get_node("Lighting/Lamp") as Light3D
+	_use("Electrics/LampPlug")
+	_check(not lamp.visible, "Unplugged lamp stayed on")
+	_use("Electrics/LampOutlet")
+	_use("Electrics/LampPlug")
+	_check(not lamp.visible, "An open outlet powered a lamp")
+	_use("Electrics/LampOutlet")
+	_check(lamp.visible, "Lamp failed to recover")
+	_use("Electrics/PrinterPlug")
+	_use("Electrics/LampPlug")
+	var pc := room.get_node("Computer") as DeskComputer
+	# Exercise the power transition with no QEMU process or writable guest disk.
+	pc.machine.state = VirtualMachine.State.RUNNING
+	pc.machine.changed.emit()
+	_use("Electrics/MonitorPlug")
+	_check(not pc.monitor_supply and pc.tower_supply, "Monitor affected tower supply")
+	_check(pc.machine.state == VirtualMachine.State.RUNNING, "Monitor stopped the guest")
+	_use("Electrics/TowerOutlet")
+	_check(pc.machine.state == VirtualMachine.State.STOPPING, "Tower did not request hard off")
+	pc.machine.state = VirtualMachine.State.OFF
+	pc.machine.changed.emit()
+	_check(pc.tower_item.available(&"").is_empty(), "Disconnected tower can start")
+	print("STAGE telephone and chair")
+	var audio := room.get_node("Telephone").find_children(
+			"*", "AudioStreamPlayer3D", false, false)[0] as AudioStreamPlayer3D
+	_use("Telephone/Receiver")
+	_check(audio.playing, "No dial tone")
+	await physics_frame
+	for i in 12:
+		_aim("Telephone/PhoneKey%d" % i, Vector3(-0.49, 1.62, -0.58))
+	var tone := audio.stream
+	_use("Telephone/PhoneKey0")
+	_check(audio.stream != tone, "Key did not replace the dial tone")
+	_use("Telephone/PhonePlug")
+	_check(not audio.playing, "Phone still connected")
+	_use("Telephone/Receiver")
+	var player := room.get_node("Player") as Player
+	var standing := player.eyes.global_position
+	_use("Layout/Chair/Seat")
+	_check(player.eyes.global_position.y < 1.2, "Failed to sit")
+	player.stand()
+	_check(player.eyes.global_position.is_equal_approx(standing), "Failed to stand")
+	print("STAGE drawers")
+	var notes := room.get_node("Furnishings/DrawerNotes") as LooseProp
+	var start := notes.position
+	for prefix: String in ["DeskDrawer", "FileDrawer"]:
+		for i in 3:
+			_use("Furnishings/" + prefix + str(i))
+	for i in 85:
+		await physics_frame
+	_check(dusk.light_energy < energy * 0.25, "Closed curtains still admit full light")
+	for id: String in ["PrinterPlug", "LampPlug"]:
+		_aim("Electrics/" + id, Vector3(-0.52, 1.62, 0.41))
+		_use("Electrics/" + id)
+	for path: String in ["Electrics/MonitorPlug", "Telephone/PhonePlug"]:
+		var plug := room.get_node(path) as OfficePlug
+		_check(plug.global_position.y < 0.09, "Plug did not drop " + path)
+		_check(plug.global_position.distance_to(plug.guide) < plug.length + 0.01, "Flex overstretched")
+		_aim(path, Vector3(-0.65, 0.87, 0.58))
+		_use(path)
+		_check(plug.global_transform.is_equal_approx(plug.socket), "Failed to reconnect " + path)
+	_use("Curtains/RightCurtain")
+	_check(notes.position.x > start.x + 0.36, "Drawer left contents at %s" % notes.position)
+	for prefix: String in ["DeskDrawer", "FileDrawer"]:
+		for i in 3:
+			var path := "Furnishings/" + prefix + str(i)
+			var tray := room.get_node(path) as OfficeDrawer
+			_check(is_equal_approx(tray.position.x, tray.closed.x + tray.extension),
+					"%s stopped at %s" % [path, tray.position])
+			_use(path)
+	for i in 85:
+		await physics_frame
+	for tray: OfficeDrawer in room.find_children("*", "OfficeDrawer", true, false):
+		_check(tray.position.is_equal_approx(tray.closed), "Failed to close " + str(tray.name))
+	_check(is_equal_approx(dusk.light_energy, energy), "Curtains failed to reopen")
+	_check(notes.position.distance_to(start) < 0.06, "Notes escaped at %s" % notes.position)
+	var obstacle := LayoutBlock.new()
+	obstacle.position = Vector3(-0.55, 0.5, -0.58)
+	obstacle.size = Vector3(0.1, 0.2, 0.1)
+	room.add_child(obstacle)
+	_use("Furnishings/DeskDrawer0")
+	for i in 60:
+		await physics_frame
+	var blocked := room.get_node("Furnishings/DeskDrawer0") as OfficeDrawer
+	_check(blocked.position.x > -0.7 and blocked.position.x < -0.6,
+			"Obstruction failed at %s" % blocked.position)
+	print("FAILED" if failed else "OFFICE FITTINGS OK")
+	quit(int(failed))

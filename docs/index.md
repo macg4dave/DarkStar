@@ -9,9 +9,9 @@
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
 | Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | cargo dev test |
-| The office room, our main demo | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, cargo dev play run home_office |
+| The office room, our main demo | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, cargo dev play run home_office, cargo dev play run office_switch, godot --headless --script tests/office_fittings.gd |
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json | cargo dev layout check source_assets/suite.json, cargo dev unit suite |
-| Asset discovery, licensing, import or export | [Assets](assets.md) | tools/dev/src/assets.rs | cargo dev import |
+| Model and code repositories, licensing, import or export | [Assets](assets.md) · [Repository shortlist](assets.md#repository-shortlist) | tools/dev/src/assets.rs | cargo dev import |
 | Live commands, logs, spatial queries and scenarios | [Developer console](console.md) | tools/dev/src/debug.rs | cargo dev unit commands |
 | Gameplay scenarios, replay, performance and soak | [Testing](testing.md) | tools/dev/src/play.rs | cargo dev play run NAME |
 | GDScript standards, typing and structure | [GDScript](gdscript.md) | project.godot | cargo dev unit NAME |

@@ -5,6 +5,8 @@
 
 ## Ownership
 
+DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the office outlets. Loss of tower power calls VirtualMachine.cut_power and prevents restarting until supply returns. The monitor retains its own button setting while disconnected. The console reports tower_supply and monitor_supply separately.
+
 | Layer | Owns |
 | --- | --- |
 | gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |

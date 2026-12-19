@@ -21,6 +21,8 @@ const COOL := 0.25
 ## Energy of that light when the whole screen is white.
 @export var glow_energy := 1.6
 var monitor_on := true
+var monitor_supply := true
+var tower_supply := true
 var _warmth := 0.0
 var _light := Color.BLACK
 var _disk := 0
@@ -71,11 +73,14 @@ func _process(delta: float) -> void:
 	if machine.disk != _disk:
 		_disk = machine.disk
 		_disk_until = Time.get_ticks_msec() + 120
-	_shine(_disk_light, LIGHT_AMBER, machine.is_on() and Time.get_ticks_msec() < _disk_until)
+	var reading := tower_supply and machine.is_on() and Time.get_ticks_msec() < _disk_until
+	_shine(_disk_light, LIGHT_AMBER, reading)
 
 func describe() -> Dictionary:
 	var data := machine.describe()
-	data.merge({"monitor": monitor_on, "used": screen_item.busy, "warmth": snappedf(_warmth, 0.01),
+	data.merge({"monitor": monitor_on and monitor_supply, "used": screen_item.busy,
+		"tower_supply": tower_supply, "monitor_supply": monitor_supply,
+		"warmth": snappedf(_warmth, 0.01),
 		"light": _light.to_html(false)})
 	return data
 
@@ -84,15 +89,24 @@ func _running() -> bool:
 	return machine.state != VirtualMachine.State.OFF
 
 func _has_picture() -> bool:
-	return monitor_on and (machine.state == VirtualMachine.State.FAILED or machine.texture != null)
+	return monitor_on and monitor_supply and tower_supply and (
+			machine.state == VirtualMachine.State.FAILED or machine.texture != null)
+
+func supply(tower_live: bool, monitor_live: bool) -> void:
+	if tower_supply and not tower_live and machine.is_on():
+		machine.cut_power()
+	tower_supply = tower_live
+	monitor_supply = monitor_live
+	_refresh()
 
 func _refresh() -> void:
-	var running := _running()
+	var running := tower_supply and _running()
+	tower_item.state.disabled = not tower_supply
 	tower_item.state.on = running
-	screen_item.state.lit = monitor_on and running
+	screen_item.state.lit = monitor_on and monitor_supply and running
 	monitor_item.state.on = monitor_on
 	_shine(_power_light, LIGHT_GREEN, running)
-	_shine(_monitor_light, LIGHT_GREEN if running else LIGHT_AMBER, monitor_on)
+	_shine(_monitor_light, LIGHT_GREEN if running else LIGHT_AMBER, monitor_on and monitor_supply)
 	if machine.state == VirtualMachine.State.FAILED:
 		# The reason is in the log. The room only shows what a broken computer would.
 		_show_notice("DISK BOOT FAILURE\n\nCheck the drive and switch off and on again _")
@@ -113,6 +127,8 @@ func _show_notice(words: String) -> void:
 	_light = Color(0.01, 0.01, 0.01)
 
 func _press_tower(action: InteractionAction, _decision: Dictionary) -> void:
+	if not tower_supply:
+		return
 	match action.id:
 		&"computer_start":
 			machine.start()

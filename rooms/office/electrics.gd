@@ -1,0 +1,148 @@
+extends Node3D
+## Each outlet switch and plug has its own target. Only a closed circuit supplies power.
+
+const TERMINALS: Dictionary[String, Vector3] = {
+	"Lamp": Vector3(-1.207, 0.743, -0.372),
+	"Printer": Vector3(-1.415, 0.68, 0.05),
+	"Tower": Vector3(-1.412, 0.98, -1.6),
+	"Monitor": Vector3(-1.43, 0.734, -1.44),
+}
+
+@export var walls: Node3D
+@export var computer: DeskComputer
+@export var ceiling: Light3D
+@export var lamp: DeskLamp
+var controls: Dictionary[String, Interactable] = {}
+var leads: Dictionary[String, MeshInstance3D] = {}
+var printer_led: MeshInstance3D
+
+func _ready() -> void:
+	var plate := walls.get_node("Switch") as LayoutBlock
+	_switch("CeilingSwitch", "Ceiling light", plate.position + Vector3(0, 0.043, -0.009),
+			PI, false)
+	_switch("LampSwitch", "Desk lamp", Vector3(-1.16, 0.743, -0.372), PI / 2, true)
+	var housing := MeshInstance3D.new()
+	var base := BoxMesh.new()
+	base.size = Vector3(0.048, 0.026, 0.03)
+	housing.mesh = base
+	housing.material_override = Finish.named("rubber")
+	housing.position = Vector3(-1.185, 0.743, -0.372)
+	add_child(housing)
+	var desk := walls.get_node("SocketDesk") as LayoutBlock
+	var spare := walls.get_node("SocketShelf") as LayoutBlock
+	desk.shown = false
+	spare.shown = false
+	_pair(Vector3(-1.488, 0.343, 0.42), 1, "Tower", "Monitor")
+	_pair(Vector3(-1.488, 1.04, 0.211), 1, "Lamp", "Printer")
+	_pair(Vector3(1.488, 0.343, 0.3), -1, "SpareLeft", "SpareRight")
+	_printer()
+	_refresh()
+
+func _printer() -> void:
+	var button := StaticBody3D.new()
+	button.name = "PrinterPower"
+	button.position = Vector3(-1.18, 0.788, -0.125)
+	var hit := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.023, 0.012, 0.023)
+	hit.shape = box
+	button.add_child(hit)
+	add_child(button)
+	_connect(OfficeControl.make(button, "Printer", "Switch on", "Switch off", false))
+	printer_led = MeshInstance3D.new()
+	var lens := CylinderMesh.new()
+	lens.top_radius = 0.0035
+	lens.bottom_radius = 0.0035
+	lens.height = 0.002
+	printer_led.mesh = lens
+	button.add_child(printer_led)
+
+func _pair(at: Vector3, side: int, first: String, second: String) -> void:
+	var face := OfficeProp.new()
+	face.model = preload("models/outlet.glb")
+	face.position = at
+	face.rotation.y = side * PI / 2
+	add_child(face)
+	for device: String in [first, second]:
+		var offset := at + Vector3.BACK * (0.035 if device == first else -0.035)
+		_switch(device + "Outlet", device + " outlet",
+				offset + Vector3(0.005 * side, 0.021, 0), face.rotation.y, true)
+		if side < 0:
+			continue
+		var plug := OfficePlug.new()
+		_body(plug, device + "Plug", offset + Vector3(0, -0.013, 0),
+				face.rotation.y, preload("models/plug.glb"), Vector3(0.046, 0.045, 0.03))
+		(plug.get_child(0) as CollisionShape3D).position.z = 0.015
+		var item := OfficeControl.make(plug, device + " plug", "Plug in", "Unplug", true)
+		_connect(item)
+		var lead := MeshInstance3D.new()
+		lead.material_override = Finish.named("cable")
+		leads[device] = lead
+		add_child(lead)
+		var end := TERMINALS[device]
+		var low := at.y < 0.5
+		var guide := Vector3(-1.49, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
+		plug.attach(guide)
+		plug.moved.connect(_wire.bind(device))
+		_wire(device)
+
+func _body(body: PhysicsBody3D, id: String, at: Vector3, angle: float,
+		model: PackedScene, size: Vector3) -> void:
+	body.name = id
+	body.position = at
+	body.rotation.y = angle
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	shape.shape = box
+	body.add_child(shape)
+	var prop := OfficeProp.new()
+	prop.model = model
+	body.add_child(prop)
+	add_child(body)
+
+func _switch(id: String, title: String, at: Vector3, angle: float, initial: bool) -> void:
+	var body := StaticBody3D.new()
+	_body(body, id, at, angle, preload("models/rocker.glb"), Vector3(0.022, 0.029, 0.014))
+	_connect(OfficeControl.make(body, title, "Switch on", "Switch off", initial))
+
+func _connect(item: Interactable) -> void:
+	controls[String(item.get_parent().name)] = item
+	item.changed.connect(_changed)
+	item.restored.connect(_refresh)
+
+func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
+	_refresh()
+
+func _on(id: String) -> bool:
+	return controls[id].state.on
+
+func _live(device: String) -> bool:
+	return _on(device + "Outlet") and _on(device + "Plug")
+
+func _refresh() -> void:
+	for id in controls:
+		var body := controls[id].get_parent_node_3d()
+		if body is OfficePlug:
+			body.connect_power(_on(id))
+		elif id != "PrinterPower":
+			(body.get_child(1) as OfficeProp).rotation.x = -0.27 if _on(id) else 0.27
+	var ready := _on("PrinterPower") and _live("Printer")
+	printer_led.material_override = Finish.named("led_green" if ready else "led_off")
+	ceiling.visible = _on("CeilingSwitch")
+	for light in lamp.lights:
+		light.visible = _on("LampSwitch") and _live("Lamp")
+	computer.supply(_live("Tower"), _live("Monitor"))
+
+func _wire(device: String) -> void:
+	var end := TERMINALS[device]
+	var plug := controls[device + "Plug"].get_parent() as OfficePlug
+	var start := plug.transform * Vector3(0, -0.035, 0.012)
+	var points := OfficeLead.flex(start, plug.guide, plug.length)
+	if plug.guide.y < 0.5:
+		points.append(Vector3(-1.49, 0.07, end.z))
+		points.append(Vector3(-1.49, 0.75, end.z))
+	else:
+		points.append(Vector3(-1.47, end.y, end.z))
+	points.append(end)
+	leads[device].mesh = OfficeLead.tube(points)

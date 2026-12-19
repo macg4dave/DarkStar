@@ -160,7 +160,7 @@ func item(id: String) -> Dictionary:
 
 func aim(id: String) -> Variant:
 	var component := lookup(id)
-	if scene not in ["room","office"] or not component:
+	if scene not in ["room", "office", "home"] or not component:
 		return DevCommands.fail("Expected room entity")
 	tree.root.get_camera_3d().look_at(component.global_position)
 	return id

@@ -1,4 +1,8 @@
 [gd_scene format=3]
+[ext_resource type="Script" path="res://rooms/office/curtains.gd" id="curtains"]
+[ext_resource type="Script" path="res://rooms/office/telephone.gd" id="telephone"]
+[ext_resource type="Script" path="res://rooms/office/electrics.gd" id="electrics"]
+[ext_resource type="Script" path="res://rooms/office/furnishings.gd" id="furniture"]
 
 [ext_resource type="PackedScene" path="res://rooms/office/layout.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://gameplay/player/player.tscn" id="2"]
@@ -172,3 +176,27 @@ position = Vector3(-0.45, 1.35, -0.55)
 rotation_degrees = Vector3(-40, 65, 0)
 fov = 60.0
 
+
+[node name="Furnishings" type="Node3D" parent="." node_paths=PackedStringArray("layout", "seat", "player")]
+script = ExtResource("furniture")
+layout = NodePath("../Layout")
+seat = NodePath("../Views/Seat")
+player = NodePath("../Player")
+
+[node name="Electrics" type="Node3D" parent="." node_paths=PackedStringArray("walls", "computer", "ceiling", "lamp")]
+script = ExtResource("electrics")
+walls = NodePath("../Layout/Walls")
+computer = NodePath("../Computer")
+ceiling = NodePath("../Lighting/Ceiling")
+lamp = NodePath("../DeskLamp")
+
+[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket")]
+script = ExtResource("telephone")
+phone = NodePath("../Corner/Phone")
+proxy = NodePath("../Layout/Phone/Handset")
+socket = NodePath("../Layout/Walls/PhoneSocket")
+
+[node name="Curtains" type="Node3D" parent="." node_paths=PackedStringArray("window_model", "dusk")]
+script = ExtResource("curtains")
+window_model = NodePath("../Corner/Window")
+dusk = NodePath("../Lighting/Dusk")

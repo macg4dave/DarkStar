@@ -387,7 +387,12 @@ def phone():
         y = -0.112 + 0.197 * t - 0.03 * math.sin(math.pi * t * 1.5) * (1 - t)
         z = max(0.0075, 0.037 * (1 - t * 5) + 0.0075)
         coil.append((x + 0.0052 * math.cos(TAU * i / 10), y, z + 0.0052 * math.sin(TAU * i / 10)))
-    tube("Coil", coil, 0.0013, "phone", 5, curved=False)
+    tube("Coil", coil, 0.0013, "phone", 5, curved=False)["part"] = True
+    raised = []
+    for i, (x, y, z) in enumerate(coil):
+        t = i / (len(coil) - 1)
+        raised.append((x - .046*(1-t), y, z + .158*(1-t)**2))
+    tube("Extended", raised, .0013, "phone", 5, curved=False)["part"] = True
     tube("Lead", [(0.03, 0.105, 0.01), (0.03, 0.14, 0.003), (0.0, 0.2, 0.0022), (-0.05, 0.3, 0.0022)], 0.002, "cable_beige")
 
 
@@ -406,16 +411,153 @@ def desk():
     for name, x in (("Left", -w / 2 + 0.0125), ("Right", w / 2 - 0.0125)):
         box("Side" + name, (0.022, d - 0.05, top - 0.026), (x, 0.005, (top - 0.026) / 2), "desk_wood", 0.0015)
     box("Back", (w - 0.05, 0.016, 0.36), (0, d / 2 - 0.07, top - 0.21), "desk_wood", 0.0015)
-    x, wide = -w / 2 + 0.025 + 0.205, 0.405
-    box("Pedestal", (wide, d - 0.12, 0.6), (x, 0.03, 0.4), "desk_wood", 0.0015)
-    for i in range(3):
-        z, y = 0.6 - i * 0.2, -d / 2
-        box(f"Drawer{i}", (wide - 0.004, 0.019, 0.193), (x, y + 0.079, z), "desk_wood", 0.002)
-        tube(f"Handle{i}", [(x - 0.048, y + 0.071, z + 0.04), (x - 0.048, y + 0.05, z + 0.04), (x - 0.04, y + 0.045, z + 0.04),
-                            (x + 0.04, y + 0.045, z + 0.04), (x + 0.048, y + 0.05, z + 0.04), (x + 0.048, y + 0.071, z + 0.04)], 0.004, "metal", 12)
-    lathe("Lock", [(0.008, 0), (0.008, 0.002), (0.0068, 0.0028)], "metal", (x + wide / 2 - 0.03, -d / 2 + 0.0695, 0.665), FRONT, 24)
-    box("Keyhole", (0.0012, 0.0012, 0.006), (x + wide / 2 - 0.03, -d / 2 + 0.0665, 0.665), "void", 0)
     lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (0.05, d / 2 - 0.045, top))
+
+
+    box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood")
+    box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood")
+
+
+def drawer():
+    box("Front", (.401, .019, .193), (0, 0, 0), "desk_wood", .003)
+    box("Floor", (.362, .6, .012), (0, .31, -.082), "desk_wood")
+    box("Rear", (.338, .012, .153), (0, .604, .0005), "desk_wood")
+    for s in (-1, 1):
+        box("Side", (.012, .6, .153), (.175*s, .31, .0005), "desk_wood")
+        box("Rail", (.007, .55, .018), (.184*s, .32, -.055), "metal")
+        lathe("Mount", [(.009, 0), (.008, .004)], "metal", (.048*s, -.009, .04), FRONT)
+    tube("Pull", [(-.048, -.009, .04), (-.048, -.035, .04), (.048, -.035, .04),
+                  (.048, -.009, .04)], .004, "metal", 16)
+
+
+def filing():
+    for s in (-1, 1):
+        box("Side", (.016, .44, .6), (.242*s, .01, .3), "desk_wood")
+    box("Rear", (.468, .016, .568), (0, .222, .3), "desk_wood")
+    for z in (.008, .592):
+        box("Shelf", (.468, .44, .016), (0, .01, z), "desk_wood")
+
+
+def swivel():
+    for k in range(5):
+        a = 72*k
+        x, y = math.cos(math.radians(a)), math.sin(math.radians(a))
+        box("Spoke", (.246, .039, .031), (.125*x, .125*y, .073), "rubber", .012, (0, 7, a), 4)
+        lathe("Fork", [(.014, .025), (.014, .06)], "ink", (.24*x, .24*y, 0))
+        for s in (-1, 1):
+            lathe("Caster", [(.02, -.008), (.026, -.006), (.026, .006), (.02, .008)],
+                  "rubber", (.24*x-s*.013*y, .24*y+s*.013*x, .026), (90, 0, a))
+    lathe("Lift", [(.056, .06), (.052, .115), (.033, .125), (.032, .3)], "ink")
+    lathe("Piston", [(.022, .29), (.022, .42)], "metal")
+    pad("Tray", .44, .42, .042, .07, "rubber", (0, 0, .39), .014)
+    pad("Seat", .47, .46, .085, .072, "mat_cloth", (0, 0, .43), .033)
+    tube("Spine", [(0, 0, .41), (0, .23, .39), (0, .265, .45), (0, .27, .89)], .021, "ink")
+    pad("Shell", .438, .48, .034, .085, "rubber", (0, .27, .82), .014, (84, 0, 0))
+    pad("Lumbar", .43, .47, .071, .08, "mat_cloth", (0, .24, .818), .029, (84, 0, 0))
+    tube("Lever", [(0, 0, .4), (.22, -.06, .36)], .006, "metal")
+    box("Grip", (.08, .034, .02), (.221, -.06, .36), "rubber", .009)
+
+
+def inkjet():
+    pad("Base", .43, .32, .072, .028, "beige_dark", (0, 0, 0), .012)
+    pad("Housing", .424, .288, .114, .03, "beige", (0, .014, .065), .023)
+    pad("Lid", .31, .22, .027, .023, "key", (0, -.016, .17), .009)
+    box("Opening", (.267, .009, .054), (0, -.13, .099), "void")
+    box("Tray", (.261, .103, .011), (0, -.173, .074), "beige_dark")
+    box("Feed", (.244, .014, .18), (0, .136, .235), "key_dark", .006, (-6, 0, 0))
+    box("Paper", (.21, .012, .208), (0, .122, .248), "paper", .001, (-6, 0, 0))
+    for i in range(3):
+        lathe("Key", [(.009, 0), (.009, .006), (.007, .008)], "glaze_band" if i else "key_dark", (.175, -.08+i*.031, .179))
+    for i in range(16):
+        box("Vent", (.022, .002, .002), (-.177, -.13, .085+i*.004), "ink_grey")
+
+
+def waste():
+    lathe("Bin", [(.09, 0), (.095, .012), (.12, .289), (.125, .293), (.125, .3),
+                  (.115, .3), (.089, .016)], "ink_grey", steps=64)
+    for i in range(40):
+        a = i*TAU/40
+        tube("Rib", [(r*math.cos(a), r*math.sin(a), z) for r,z in ((.095,.015),(.12,.288))], .0016, "rubber")
+
+
+def pendant():
+    lathe("Shade", [(.166, 0), (.17, .004), (.101, .2), (.097, .2), (.162, .004), (.166, 0)],
+          "curtain", steps=80, caps=(False, False))
+    lathe("Socket", [(.016, .13), (.02, .19), (.014, .21)], "gloss")
+    lathe("Bulb", [(.004, .045), (.028, .062), (.031, .087), (.014, .132)], "glaze")
+    lathe("Cord", [(.003, .21), (.003, .38), (.042, .39), (.043, .4)], "gloss")
+
+
+def panel_door():
+    box("Leaf", (.76, .04, 1.98), (0, 0, .99), "gloss")
+    for x in (-.176, .176):
+        for z,h in ((.5,.72),(1.31,.7),(1.79,.17)):
+            box("Bead", (.28, .014, h), (x, .024, z), "gloss", .006)
+            box("Centre", (.248, .012, h-.032), (x, .032, z), "gloss", .005)
+
+
+def lever():
+    lathe("Plate", [(.032, 0), (.032, .005), (.028, .009), (.013, .01), (.012, .045)], "metal", (0, .04, .01), FRONT)
+    tube("Lever", [(0, 0, .01), (-.005, -.02, .01), (-.105, -.02, .01), (-.109, -.008, .01)], .009, "metal", 16)
+
+
+def outlet():
+    box("Plate", (.146, .012, .086), (0, .006, 0), "gloss", .004, segments=4)
+    for side in (-1, 1):
+        x = side*.035
+        lathe("Screw", [(.003, 0), (.0025, .001)], "metal", (.062*side, 0, 0), FRONT, 16)
+        box("Slot", (.004, .0005, .0007), (.062*side, -.001, 0), "ink", 0)
+        box("Earth", (.0045, .001, .008), (x, 0, -.004), "void")
+        for dx in (-.011, .011):
+            box("Hole", (.007, .001, .004), (x+dx, 0, -.022), "void")
+        box("Surround", (.022, .003, .029), (x, 0, .021), "gloss_dark")
+
+
+def rocker():
+    box("Switch", (.017, .01, .024), (0, 0, 0), "gloss", .002, segments=4)
+    box("Mark", (.01, .001, .002), (0, -.005, .009), "led_off", .0003)
+
+
+def plug():
+    pad("Body", .046, .045, .024, .009, "gloss", (0, 0, 0), .004, FRONT)
+    box("Grip", (.024, .012, .021), (0, -.025, -.002), "gloss", .005)
+    for i in range(4):
+        box("Ridge", (.017, .002, .001), (0, -.031, -.008+i*.004), "gloss_dark", .0004)
+    box("Earth", (.004, .02, .007), (0, .01, .009), "metal", .0005)
+    for x in (-.011, .011):
+        box("Pin", (.006, .018, .004), (x, .009, -.009), "metal", .0005)
+    lathe("Boot", [(.004, -.036), (.006, -.022)], "cable", (0, -.012, 0))
+
+
+def frame():
+    box("Backing", (.5, .014, .4), (0, 0, .2), "desk_wood")
+    box("Mat", (.464, .002, .364), (0, -.008, .2), "paper")
+    box("Sky", (.4, .001, .3), (0, -.01, .2), "glaze_band")
+    lathe("Sun", [(.042, 0), (.042, .001)], "beige", (.08, -.011, .253), FRONT)
+    for i, (x, z, mat) in enumerate([(-.09, .174, "gloss_dark"), (.063,.146,"ink_grey"), (-.04,.116,"door_paint")]):
+        y = -.013 - .001*i
+        grid = [[(u, y, h) for u in [-.2, x, .2]] for h in [.05, .083]]
+        grid[1][1] = (x,y,z)
+        sheet("Ridge", grid, mat, lambda a,b: (a,b))
+    box("Lake", (.4,.002,.044), (0,-.017,.072), "mat_cloth")
+
+
+def media():
+    for i in range(18):
+        z = .005+i*.0105
+        box("Case", (.14,.125,.01), (0,0,z), "ink_grey", .0008)
+        box("Inlay", (.13,.126,.007), (0,0,z), ("glaze_band","paper","ink","beige")[i%4], .0003)
+        box("Spine", (.014,.127,.007), (-.055,0,z), "rubber")
+
+
+def software():
+    for i in range(3):
+        x = (i-1)*.059
+        box("Box", (.057,.19,.244), (x,0,.122), ("glaze_band","door_paint","ink")[i])
+        box("Band", (.058,.191,.04), (x,0,.187), "beige")
+        box("Label", (.037,.001,.026), (x,-.096,.031), "paper")
+        for k in range(5):
+            box("Print", (.024,.001,.001), (x,-.097,.024+.003*k), "ink_grey")
 
 
 def window():
@@ -454,6 +596,7 @@ def window():
             grid.append(row)
         curtain = sheet(f"Curtain{side}", grid, "curtain", lambda i, j: (i / across * 0.85, -j / down * 1.43))
         curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
+        curtain["part"] = True
     # Panel radiator with pressed flutes.
     count = 33
     grid = [[((i / (count * 4) - 0.5), -0.098 + flute * 0.0045 * (1 - math.cos(TAU * i / 4)), z) for i in range(count * 4 + 1)]
@@ -552,7 +695,7 @@ def save(name):
     print("MODEL", name, triangles, "triangles", target.stat().st_size // 1024, "KiB")
 
 
-MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, window, trim, street)}
+MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

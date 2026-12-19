@@ -367,6 +367,10 @@ fn vm() -> Result<()> {
         "base.qcow2",
         "images.sha256",
         "machine.json",
+        "cd1.iso",
+        "cd2.iso",
+        "floppy1.img",
+        "floppy2.img",
     ];
     for (folder, files) in [
         (".local/vm", &atrium[..]),

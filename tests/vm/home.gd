@@ -19,6 +19,11 @@ func _initialize() -> void:
 	for round_number in 2:
 		print("STAGE boot %d" % (round_number + 1))
 		heard.clear()
+		if not round_number:
+			machine.set_media("cd", 1)
+		else:
+			machine.set_media("cd", 2)
+			machine.set_media("floppy", 2)
 		machine.start()
 		if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
 			return
@@ -28,6 +33,8 @@ func _initialize() -> void:
 		if heard.get("boots") != "1":
 			stop("the computer did not start from the frozen image")
 			return
+		if not round_number and not await check_media():
+			return
 		await create_timer(5).timeout
 		if not round_number:
 			await keep_picture()
@@ -36,8 +43,9 @@ func _initialize() -> void:
 		await create_timer(3).timeout
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
-			await type_text(
-					"test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
+			await type_text("grep -q cd2 /mnt/Disks/CD-ROM/ID.TXT && "
+					+ "grep -q floppy2 /mnt/Disks/Floppy/ID.TXT && "
+					+ "test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")
 		await create_timer(1).timeout
@@ -51,6 +59,23 @@ func _initialize() -> void:
 			return
 	print("HOME_READY")
 	quit()
+
+
+func check_media() -> bool:
+	for drive: String in ["cd", "floppy"]:
+		for number in [1, 2]:
+			var expected := drive + str(number)
+			print("STAGE read ", expected)
+			machine.set_media(drive, number)
+			var read := func() -> bool: return heard.get("mounted") == expected
+			if not await reach(read, 15, expected):
+				return false
+			heard.erase("removed")
+			machine.set_media(drive, 0)
+			var empty := func() -> bool: return heard.get("removed") == "no_" + drive
+			if not await reach(empty, 8, "remove " + expected):
+				return false
+	return true
 
 
 ## Keep the desktop for a person to look at.
@@ -67,7 +92,10 @@ func keep_picture() -> void:
 ## A frozen computer has no changes for a world save to seal.
 func refuses_seal() -> bool:
 	var provider := preload("res://tests/vm/checkpoint.gd").new()
-	provider.invoke(["seal"])
+	var folder := OS.get_environment("DARKVM_HOME")
+	if folder.is_empty():
+		folder = ProjectSettings.globalize_path(machine.images)
+	provider.invoke(["--images", folder, "seal"])
 	return "keeps no changes" in str(provider.last.get("error"))
 
 

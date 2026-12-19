@@ -29,7 +29,7 @@ mount -t proc proc root/proc
 chroot root /sbin/apk add --usermode --no-cache --no-interactive $(cat "$src/packages")
 chroot root /sbin/apk list --installed 2>/dev/null | cut -d' ' -f1 | sort > versions
 release=$(basename root/lib/modules/*)
-modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse"
+modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse floppy virtio_scsi sr_mod isofs vfat nls_cp437 nls_iso8859-1"
 for m in $modules; do
   chroot root /sbin/modprobe -S "$release" --show-depends $m | awk '$1 == "insmod" {print $2}'
 done | awk '!seen[$0]++' > needed

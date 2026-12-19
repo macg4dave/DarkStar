@@ -55,6 +55,7 @@ var _reader := Thread.new()
 var _waiting := false
 var _next := 0
 var _buttons := 0
+var _media: Dictionary[String, int] = {}
 
 
 func _process(_delta: float) -> void:
@@ -73,6 +74,19 @@ func _exit_tree() -> void:
 
 func is_on() -> bool:
 	return state != State.OFF and state != State.FAILED
+
+
+## Zero ejects. A physical disk left in a drive survives a guest power cycle.
+func set_media(drive: String, number: int) -> void:
+	if _media.get(drive, 0) == number:
+		return
+	_media[drive] = number
+	if state == State.RUNNING:
+		_send({"op": "media", "drive": drive, "number": number})
+
+
+func media_number(drive: String) -> int:
+	return _media.get(drive, 0)
 
 
 func start() -> void:
@@ -192,6 +206,9 @@ func _report(packet: Dictionary) -> void:
 		disk = int(packet.disk)
 	if packet.has("pid") and state == State.STARTING:
 		_enter(State.RUNNING)
+		for drive: String in _media:
+			if _media[drive]:
+				_send({"op": "media", "drive": drive, "number": _media[drive]})
 	if packet.get("guest") is String:
 		reported.emit((packet.guest as String).trim_prefix("ATRIUM_TEST ").split(" "))
 

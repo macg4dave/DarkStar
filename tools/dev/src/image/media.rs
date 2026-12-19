@@ -1,0 +1,135 @@
+//! One source directory per disc. The system and removable images publish together.
+use super::{digest, logged, walk};
+use anyhow::{ensure, Context, Result};
+use std::{fmt::Write, fs, path::Path, process::Command, time::Duration};
+
+fn extension(id: &str) -> Result<&'static str> {
+    for (prefix, extension) in [("floppy", "img"), ("cd", "iso")] {
+        if let Some(number) = id.strip_prefix(prefix) {
+            let n: u8 = number.parse()?;
+            ensure!(n > 0 && n.to_string() == number, "invalid disk id {id}");
+            return Ok(extension);
+        }
+    }
+    anyhow::bail!("expected cdN or floppyN, got {id}")
+}
+
+pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
+    let modified = std::time::UNIX_EPOCH + Duration::from_secs(clock.try_into()?);
+    for entry in fs::read_dir("tools/vm/media")? {
+        let entry = entry?;
+        let id = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("bad disk name"))?;
+        let ext = extension(&id)?;
+        ensure!(entry.file_type()?.is_dir(), "expected directory for {id}");
+        let mut files = Vec::new();
+        walk(&entry.path(), "", &mut files)?;
+        ensure!(files.iter().any(|(_, dir)| !dir), "empty disk {id}");
+        let file = format!("{id}.{ext}");
+        let target = stage.join(&file);
+        let dir = stage
+            .file_name()
+            .and_then(|s| s.to_str())
+            .context("invalid image path")?;
+        let output = format!("{}/{dir}/{file}", super::IMAGES);
+        let label = id.to_ascii_uppercase();
+        // Keep real host dates off the period desktop. The source folder stays untouched.
+        let staging = tempfile::tempdir_in(stage)?;
+        let leaf = staging
+            .path()
+            .file_name()
+            .and_then(|s| s.to_str())
+            .context("bad temporary path")?;
+        let source = format!("{}/{dir}/{leaf}", super::IMAGES);
+        for (path, folder) in &files {
+            let copy = staging.path().join(path);
+            if *folder {
+                fs::create_dir(&copy)?;
+            } else {
+                fs::copy(entry.path().join(path), &copy)?;
+                fs::File::options()
+                    .write(true)
+                    .open(copy)?
+                    .set_modified(modified)?;
+            }
+        }
+        let marker = staging.path().join("ID.TXT");
+        if marker.exists() {
+            ensure!(
+                fs::read_to_string(&marker)?.lines().next() == Some(&id),
+                "bad ID.TXT for {id}"
+            );
+        } else {
+            fs::write(&marker, format!("{id}\n"))?;
+            fs::File::options()
+                .write(true)
+                .open(marker)?
+                .set_modified(modified)?;
+            files.push(("ID.TXT".to_owned(), false));
+        }
+        println!("Building {file}");
+        if ext == "iso" {
+            tool(
+                "genisoimage",
+                &["-quiet", "-r", "-J", "-V", &label, "-o", &output, &source],
+            )?;
+            ensure!(
+                fs::metadata(&target)?.len() <= 700 * 1024 * 1024,
+                "{file} exceeds 700 MiB"
+            );
+        } else {
+            tool(
+                "mformat",
+                &["-i", &output, "-C", "-f", "1440", "-v", &label, "::"],
+            )?;
+            let paths: Vec<_> = files
+                .iter()
+                .filter(|(p, _)| !p.contains('/'))
+                .map(|(p, _)| format!("{source}/{p}"))
+                .collect();
+            let mut args = vec!["-i", &output, "-s", "-m"];
+            args.extend(paths.iter().map(String::as_str));
+            args.push("::");
+            tool("mcopy", &args)?;
+            ensure!(fs::metadata(&target)?.len() == 1_474_560, "bad floppy size");
+        }
+        writeln!(sums, "{}  {file}", digest(&target)?)?;
+    }
+    Ok(())
+}
+
+fn tool(name: &str, args: &[&str]) -> Result<()> {
+    let mut cmd = Command::new("wsl");
+    cmd.arg("--exec");
+    let local = format!(".local/media-tools/usr/bin/{name}");
+    if Path::new(&local).is_file() {
+        cmd.args([
+            "env",
+            "LD_LIBRARY_PATH=.local/media-tools/usr/lib/x86_64-linux-gnu",
+            &local,
+        ]);
+    } else {
+        cmd.arg(name);
+    }
+    let log = format!(".local/{name}.log");
+    let (status, _) = logged(cmd.args(args), Path::new(&log), Duration::from_secs(90))?;
+    ensure!(
+        status.success(),
+        "{name} failed, see {log}. WSL needs genisoimage and mtools"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_numbered_media() {
+        assert_eq!(super::extension("cd3").unwrap(), "iso");
+        assert_eq!(super::extension("floppy10").unwrap(), "img");
+        for name in ["cd0", "cd01", "cd256", "floppy", "../cd1", "cd1.iso"] {
+            assert!(super::extension(name).is_err());
+        }
+    }
+}

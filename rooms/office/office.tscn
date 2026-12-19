@@ -1,4 +1,5 @@
 [gd_scene format=3]
+[ext_resource type="Script" path="res://gameplay/computer/media_drives.gd" id="drives"]
 [ext_resource type="Script" path="res://rooms/office/room_save.gd" id="room_save"]
 [ext_resource type="Script" path="res://rooms/office/sound.gd" id="sound"]
 [ext_resource type="Script" path="res://rooms/office/clutter.gd" id="clutter"]
@@ -268,6 +269,14 @@ script = ExtResource("sound")
 player = NodePath("../Player")
 pc = NodePath("../Computer")
 clock = NodePath("../Layout/Walls/Clock")
+
+[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "tower", "machine")]
+script = ExtResource("drives")
+machine = NodePath("../Computer/Machine")
+player = NodePath("../Player")
+tower = NodePath("../Corner/Tower")
+discs = Array[NodePath]([NodePath("../Clutter/Disc"), NodePath("../Clutter/SpareDisc")])
+floppies = Array[NodePath]([NodePath("../Clutter/FloppyDisk"), NodePath("../Clutter/SpareFloppy")])
 
 [node name="RoomSave" type="Node" parent="." node_paths=PackedStringArray("menu", "computer", "lamp", "player", "electrics")]
 script = ExtResource("room_save")

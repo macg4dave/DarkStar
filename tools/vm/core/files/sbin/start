@@ -22,6 +22,31 @@ modprobe -a bochs virtio_input button evdev
 udevd --daemon
 udevadm trigger
 udevadm settle
+# COM2 carries fixed drive changes. No paths or shell commands come from the line.
+mkdir -p /mnt/Disks/CD-ROM /mnt/Disks/Floppy
+stty -F /dev/ttyS1 -echo
+(
+  say media_ready
+  while read -r change; do
+    options=ro,nosuid,nodev,noexec
+    case "$change" in
+      cd|no_cd) dir=/mnt/Disks/CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
+      floppy|no_floppy) dir=/mnt/Disks/Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
+      *) continue ;;
+    esac
+    umount -l "$dir" 2>/dev/null
+    case "$change" in no_*) say removed "$change"; continue ;; esac
+    # On a quick swap the floppy driver can reject the first open on disk change.
+    # Only remount if a fresh read confirms that sector zero is accessible.
+    mount_disk() { mount -t "$fs" -o "$options" "$dev" "$dir"; }
+    if mount_disk || { [ "$change" = floppy ] &&
+        dd if="$dev" of=/dev/null bs=512 count=1 2>/dev/null && mount_disk; }; then
+      say mounted "$(head -c 16 "$dir/ID.TXT" | head -n 1)"
+    else
+      say mount_failed "$change"
+    fi
+  done
+) </dev/ttyS1 &
 acpid -c /etc/acpi -l /dev/null -p /run/acpid.pid
 boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
 echo $boots >/var/log/boots

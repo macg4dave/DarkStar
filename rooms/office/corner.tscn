@@ -193,8 +193,8 @@ part = "office_notepads_yellow_pad"
 model = ExtResource("notepads")
 
 [node name="Biro" type="RigidBody3D" parent="."]
-position = Vector3(-0.8, 0.7395, -0.7)
-rotation_degrees = Vector3(0, 48, 0)
+position = Vector3(-1.078, 0.532, -0.492)
+rotation_degrees = Vector3(0, 0, 0)
 mass = 0.03
 script = ExtResource("loose")
 title = "Pen"

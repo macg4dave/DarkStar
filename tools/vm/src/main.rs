@@ -1,5 +1,6 @@
 mod host;
 mod machine;
+mod media;
 mod storage;
 use anyhow::{ensure, Result};
 use serde::Deserialize;
@@ -57,6 +58,7 @@ enum Request {
     Off {},
     Status {},
     Frame {},
+    Media { drive: media::Drive, number: u8 },
 }
 fn main() {
     if let Err(e) = run() {
@@ -106,6 +108,7 @@ fn run() -> Result<()> {
             }
         }
     });
+    let mut drives = media::Drives::default();
     let mut held = HashSet::new();
     let mut pointer = (0, 0);
     let mut pixels = Vec::new();
@@ -133,6 +136,9 @@ fn run() -> Result<()> {
             serial.push_str(chunk.as_str().unwrap_or_default());
             while let Some(end) = serial.find('\n') {
                 let line = serial[..end].trim();
+                if line == "ATRIUM_TEST media_ready" && profile.stations == ["home"] {
+                    drives.ready(&mut vm)?;
+                }
                 if line == "ATRIUM_OPEN" {
                     println!("{{\"door\":true}}")
                 }
@@ -225,6 +231,10 @@ fn run() -> Result<()> {
         };
         match cmd {
             Request::Frame {} => want = true,
+            Request::Media { drive, number } => {
+                ensure!(profile.stations == ["home"], "no removable drives");
+                drives.change(&mut vm, drive, number)?;
+            }
             Request::Release {} => {
                 for k in held.drain() {
                     display.send_key_event(false, k)?
@@ -301,6 +311,9 @@ mod tests {
         ));
         assert!(matches!(parse(r#"{"op":"off"}"#), Ok(Request::Off {})));
         for line in [
+            r#"{"op":"media","drive":"../disk","number":1}"#,
+            r#"{"op":"media","drive":"cd","number":256}"#,
+            r#"{"op":"media","drive":"cd","number":1,"path":"host"}"#,
             r#"{"op":"quit"}"#,
             r#"{"op":"key","code":65}"#,
             r#"{"op":"key","code":65,"down":true,"x":1}"#,

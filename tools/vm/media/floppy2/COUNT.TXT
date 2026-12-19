@@ -1,0 +1,7 @@
+STATIONERY COUNT        06 NOV 2002
+
+The figures in STOCK.CSV include the opened box by the phone.
+Only six of the disks are blank. The ones with red labels are
+backup copies and should stay in the top drawer.
+
+Next order: one ribbon of address labels and two reams of A4.

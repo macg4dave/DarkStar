@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Removable disks
+Icon=drive-removable-media
+Exec=pcmanfm /mnt/Disks

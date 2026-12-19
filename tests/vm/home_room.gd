@@ -17,7 +17,8 @@ func _initialize() -> void:
 	computer = room.get_node("Computer")
 	player = room.get_node("Player")
 	computer.machine.reported.connect(
-			func(words: PackedStringArray) -> void: heard[words[0]] = true)
+			func(words: PackedStringArray) -> void:
+				heard[words[0]] = words[1] if words.size() > 1 else "")
 	var passed := await play()
 	print("ROOM_READY" if passed else "ROOM_FAILED %s %s"
 			% [computer.describe(), player.interactor.describe()])
@@ -45,6 +46,8 @@ func play() -> bool:
 		return failed("no desktop")
 	await create_timer(5).timeout
 	await keep("desktop")
+	if not await load_floppy():
+		return false
 	if not await use(computer.screen_item) or not player.interactor.captured:
 		return failed("cannot use the screen")
 	await create_timer(1).timeout
@@ -104,6 +107,24 @@ func play() -> bool:
 		return failed("a missing computer did not fail")
 	await create_timer(2).timeout
 	await keep("fault")
+	return true
+
+
+func load_floppy() -> bool:
+	print("STAGE office floppy")
+	var drives := (room.get_node("RoomSave") as OfficeSave).drives
+	var item := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
+	item.commit(item.actions[1], {})
+	var slot := drives.slots["Floppy"]
+	if not await use(slot) or not drives.picker.visible:
+		return failed("cannot select floppy from inventory")
+	(drives.picker.list.get_child(1) as Button).pressed.emit()
+	if not await until(func() -> bool: return heard.get("mounted") == "floppy1", 10):
+		return failed("the office floppy did not mount")
+	if not await use(slot):
+		return false
+	if not await until(func() -> bool: return heard.get("removed") == "no_floppy", 5):
+		return failed("the office floppy did not eject")
 	return true
 
 

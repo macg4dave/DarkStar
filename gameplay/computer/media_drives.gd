@@ -1,0 +1,221 @@
+extends Node3D
+## Physical drives on the beige desktop tower. Each medium has a single location.
+
+const Inventory := preload("res://gameplay/inventory/inventory.gd")
+const Picker := preload("res://gameplay/inventory/picker.gd")
+const CD := "CD"
+const FLOPPY := "Floppy"
+const TRAVEL := 0.139
+
+@export var machine: VirtualMachine
+@export var player: Player
+@export var tower: Node3D
+@export var discs: Array[NodePath]
+@export var floppies: Array[NodePath]
+
+var numbers: Dictionary[Interactable, int] = {}
+var inventory := Inventory.new()
+var slots: Dictionary[String, Interactable] = {}
+var eject: Interactable
+var tray: MeshInstance3D
+var tray_shape: CollisionShape3D
+var motion: Tween
+var picker := Picker.new()
+
+
+func _ready() -> void:
+	global_transform = tower.global_transform
+	add_child(inventory)
+	_register(discs, CD)
+	_register(floppies, FLOPPY)
+	slots[CD] = _control("Disc", "CD-ROM", 0.38, 0.139, 0.019)
+	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.111, 0.032)
+	eject = _control("Eject", "CD button", 0.36, 0.14, 0.019)
+	eject.state.open = false
+	eject.changed.connect(_toggle)
+	for kind: String in slots:
+		slots[kind].changed.connect(_use.bind(kind))
+	_make_tray()
+	add_child(picker)
+	picker.selected.connect(_selected)
+	refresh()
+
+
+func _exit_tree() -> void:
+	if moving():
+		motion.kill()
+
+
+func refresh() -> void:
+	var opened: bool = eject.state.open
+	_slide(TRAVEL if opened else 0.0)
+	tray_shape.global_transform = tray.global_transform
+	tray_shape.disabled = not opened
+	eject.actions[0].label = "Close tray" if opened else "Open tray"
+	for kind: String in slots:
+		var loaded := inventory.matching(kind, "drive")
+		var number := 0
+		if loaded and (kind == FLOPPY or not opened):
+			number = numbers[loaded[0]]
+		machine.set_media(kind.to_lower(), number)
+		var label := "Choose from inventory"
+		if kind == CD and not opened:
+			label = "Open tray"
+		elif loaded:
+			label = "Take %s into inventory" % loaded[0].title
+		slots[kind].actions[0].label = label
+
+
+func moving() -> bool:
+	return motion != null and motion.is_running()
+
+
+func insert(item: Interactable, kind: String) -> bool:
+	if moving() or inventory.kinds.get(item) != kind or inventory.matching(kind, "drive"):
+		return false
+	if kind == CD and not eject.state.open:
+		return false
+	inventory.move(item, "drive")
+	if kind == CD:
+		refresh()
+		_toggle(null, {})
+	else:
+		_feed(item, true)
+	return true
+
+
+func _selected(item: Interactable) -> void:
+	insert(item, inventory.kinds[item])
+
+
+func _register(paths: Array[NodePath], kind: String) -> void:
+	for i in paths.size():
+		var item := get_node(paths[i]).get_node("Interactable") as Interactable
+		item.title = "%s %d" % [kind, i + 1]
+		numbers[item] = i + 1
+		inventory.register(item, kind)
+		item.changed.connect(_drop.bind(item))
+
+
+func _control(id: String, title: String, height: float, width: float, depth: float) -> Interactable:
+	var body := StaticBody3D.new()
+	body.name = id
+	body.position = Vector3(0, height, 0.223)
+	add_child(body)
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(width, depth, 0.012)
+	shape.shape = box
+	body.add_child(shape)
+	var item := Interactable.new()
+	item.name = "Interactable"
+	item.entity_id = "drive_" + id.to_snake_case()
+	item.definition_id = "removable_drive"
+	item.title = title
+	item.reach = 2.0
+	var action := InteractionAction.new()
+	action.id = StringName(item.entity_id)
+	action.category = &"interaction"
+	action.tags = PackedStringArray(["removable_media"])
+	item.actions = [action]
+	body.add_child(item)
+	return item
+
+
+func _make_tray() -> void:
+	tray = MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.132, 0.009, TRAVEL)
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color("454440")
+	box.material = plastic
+	tray.mesh = box
+	add_child(tray)
+	var lip := MeshInstance3D.new()
+	var face := BoxMesh.new()
+	face.size = Vector3(0.132, 0.013, 0.004)
+	var beige := StandardMaterial3D.new()
+	beige.albedo_color = Color("d3cdb9")
+	face.material = beige
+	lip.mesh = face
+	lip.position.z = TRAVEL / 2
+	tray.add_child(lip)
+	tray_shape = CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = box.size
+	tray_shape.shape = shape
+	slots[CD].get_parent().add_child(tray_shape)
+
+
+func _slide(offset: float) -> void:
+	tray.position = Vector3(0, 0.38, 0.218 + offset - TRAVEL / 2)
+	tray.visible = offset > 0
+	var loaded := inventory.matching(CD, "drive")
+	if loaded:
+		var body := loaded[0].get_parent() as RigidBody3D
+		body.global_transform = tray.global_transform.translated_local(Vector3.UP * 0.005)
+		body.visible = tray.visible
+
+
+func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
+	if moving():
+		return
+	eject.state.open = not eject.state.open
+	if eject.state.open:
+		machine.set_media("cd", 0)
+	tray_shape.disabled = true
+	var start := 0.0 if eject.state.open else TRAVEL
+	motion = create_tween().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	motion.tween_method(_slide, start, TRAVEL - start, 0.45)
+	motion.finished.connect(refresh)
+
+
+func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void:
+	if moving():
+		return
+	if kind == CD and not eject.state.open:
+		_toggle(action, decision)
+		return
+	var loaded := inventory.matching(kind, "drive")
+	if loaded:
+		if kind == FLOPPY:
+			machine.set_media("floppy", 0)
+			_feed(loaded[0], false)
+			return
+		inventory.move(loaded[0], "inventory")
+		refresh()
+	else:
+		picker.choose(slots[kind].title, inventory.matching(kind))
+
+
+func _drop(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
+	if action.mode != InteractionAction.Mode.MOVE:
+		return
+	var user := player.interactor
+	var camera := user.camera
+	var direction := -camera.global_basis.z
+	if user.pointing:
+		direction = camera.project_ray_normal(user.pointer)
+	var probe := InteractionProbe.new()
+	probe.exclude = user.probe.exclude.duplicate()
+	probe.exclude.append((item.get_parent() as RigidBody3D).get_rid())
+	var hit := probe.scan(camera, direction, null, 2.0, user.mask)
+	var kind := inventory.kinds[item]
+	if hit == slots[kind]:
+		insert(item, kind)
+
+
+func _feed(item: Interactable, inserting: bool) -> void:
+	var body := item.get_parent() as RigidBody3D
+	var inside := to_global(Vector3(0, 0.2795, 0.166))
+	var outside := to_global(Vector3(0, 0.2795, 0.259))
+	body.global_basis = global_basis
+	body.global_position = outside if inserting else inside
+	body.show()
+	motion = create_tween().set_trans(Tween.TRANS_SINE)
+	motion.tween_property(body, "global_position", inside if inserting else outside, 0.25)
+	motion.tween_callback(func() -> void:
+		body.hide()
+		if not inserting:
+			inventory.move(item, "inventory")
+		refresh())

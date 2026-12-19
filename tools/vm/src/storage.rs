@@ -99,16 +99,24 @@ pub fn verify() -> Result<String> {
         names.push(CORE);
     }
     for name in names {
-        let mut hash = Sha256::new();
-        io::copy(&mut File::open(name)?, &mut hash)?;
-        ensure!(
-            manifest
-                .lines()
-                .any(|l| l == format!("{:x}  {name}", hash.clone().finalize())),
-            "bad dependency {name}"
-        );
+        verify_file(name, &manifest)?;
     }
     Ok(format!("{:x}", Sha256::digest(manifest)))
+}
+pub fn verify_file(name: &str, manifest: &str) -> Result<()> {
+    let path = Path::new(name);
+    ensure!(
+        path.symlink_metadata()?.is_file(),
+        "not a regular image {name}"
+    );
+    let mut hash = Sha256::new();
+    io::copy(&mut File::open(path)?, &mut hash)?;
+    let expected = format!("{:x}  {name}", hash.finalize());
+    ensure!(
+        manifest.lines().any(|line| line == expected),
+        "bad dependency {name}"
+    );
+    Ok(())
 }
 fn valid(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit())

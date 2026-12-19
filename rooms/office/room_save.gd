@@ -1,6 +1,9 @@
 class_name OfficeSave
 extends Node
+
 ## Manual physical room snapshots. Guest disks retain their independent lifetime.
+
+const Drives := preload("res://gameplay/computer/media_drives.gd")
 
 const Store := preload("res://core/save_store.gd")
 const World := preload("res://core/world_state.gd")
@@ -14,6 +17,7 @@ const SLOT := "office"
 var campaign := "home_office"
 var development := false
 var printer: OfficePrinter
+@onready var drives: Drives = $"../Drives"
 
 
 func _ready() -> void:
@@ -60,7 +64,10 @@ static func _valid_state(value: Variant) -> bool:
 		return false
 	for key: String in value:
 		match key:
-			"on", "disabled", "fresh", "output":
+			"location":
+				if value[key] not in ["world", "inventory", "drive"]:
+					return false
+			"open", "on", "disabled", "fresh", "output":
 				if not value[key] is bool:
 					return false
 			"pose":
@@ -78,6 +85,8 @@ static func _valid_state(value: Variant) -> bool:
 
 
 func _busy(items: Array[Interactable]) -> String:
+	if drives.moving():
+		return "Wait for the drive to finish."
 	if computer.machine.is_on():
 		return "Shut down the computer first. Room saves exclude its disk."
 	for item in items:
@@ -120,6 +129,14 @@ func load_room() -> Dictionary:
 			continue
 		if not _matches(item, records):
 			return mismatch
+	var occupied: Array[String] = []
+	for item: Interactable in drives.inventory.kinds:
+		var state: Dictionary = records[item.entity_id].parts.interaction.data
+		if state.location == "drive":
+			var kind := drives.inventory.kinds[item]
+			if kind in occupied:
+				return mismatch
+			occupied.append(kind)
 	var paper: Dictionary = records[printer.feed.entity_id].parts.interaction.data
 	var count := int(paper.get("count", -1))
 	if count < 0 or count > 30 or count != paper.count:
@@ -153,6 +170,7 @@ func load_room() -> Dictionary:
 			# Supply refresh can release a plug. Apply the saved free end after release.
 			if body is OfficePlug and not body.freeze:
 				store.world.restore(item)
+	drives.refresh()
 	return result
 
 

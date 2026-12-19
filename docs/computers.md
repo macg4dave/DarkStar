@@ -14,16 +14,19 @@ DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the
 | --- | --- |
 | gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |
 | gameplay/computer/desk_computer.gd | Power buttons, lights, live glass, leaning in and the fault screen |
+| gameplay/computer/media_drives.gd | Physical CD tray, floppy slot and [inventory](interaction.md#inventory). The closed tray and inserted floppy supply the guest drives |
 | gameplay/computer/disk_sound.gd | Hard disk sounds, driven by the count of reads and writes |
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
-| tools/vm/src/machine.rs | QEMU arguments, QMP and VNC connection |
+| tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
+| tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
+| tools/dev/src/image/media.rs | CD and floppy image builder |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
-| tools/vm/src/host.rs | Windows job containment and VNC peer check |
+| tools/vm/src/host.rs | Windows job containment and QEMU peer checks |
 | [Checkpoint provider](../tests/vm/checkpoint.gd) | Pairs guest disks with a [world save](persistence.md) |
 
 ## Contract
 
-Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
 The guest can affect the game only through the exact serial line ATRIUM_OPEN. It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
@@ -41,6 +44,20 @@ keep_changes in machine.json decides where guest writes go:
 Decided: when the office gets its save game, a save will attach a snapshot of what the player changed, as an overlay on the frozen image. Rebuilding an image therefore invalidates its snapshots. Reuse the overlays and seal below for this.
 
 darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
+
+## Removable disks
+
+In the office, open **Removable disks** on the guest desktop. CD-ROM and Floppy show the current contents. The guest mounts both read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
+
+The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
+
+### Authoring
+
+1. With an older core, first run `cargo dev image core` once for the drivers and desktop shortcut.
+2. Edit the [source folders](../tools/vm/media) or add cd3, floppy3 and so on. The folder name selects the format. ID.TXT is generated if absent. If supplied, its first line must match the folder name. The remaining files can include subfolders. The office maps each entry in the Drives discs and floppies arrays to its one-based image number.
+3. Switch off the guest and run `cargo dev image continuity`. The builder stamps files with the guest clock and publishes the system and its disks together in .local/images/continuity. Each cdN.iso is an ISO 9660 image with Rock Ridge and Joliet. Each floppyN.img is a 1,474,560-byte FAT12 image. The boot check swaps all four example disks and reads both second disk IDs as the desktop user on the next boot. Keep cd1, cd2, floppy1 and floppy2 available for the office checks.
+
+The builder reuses the system file walker, staging and checksums. WSL genisoimage and mtools handle the filesystems. QEMU provides the drives and the existing Godot interaction system owns their physical state.
 
 ## Building images
 
@@ -73,11 +90,11 @@ The office boots continuity unless told otherwise. Only the atrium computers sti
 
 ## Isolation
 
-Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC is a loopback reverse connection whose owning process is verified. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
+Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
 
 ## Build and check
 
-Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio and e2fsprogs for images. The Debian build also needs apt, dpkg and kmod. From the repository root:
+Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsprogs, genisoimage and mtools for images. The builder also accepts Debian packages extracted under .local/media-tools with their libraries. The Debian build also needs apt, dpkg and kmod. From the repository root:
 
 | Command | Purpose |
 | --- | --- |

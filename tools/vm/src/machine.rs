@@ -4,7 +4,7 @@ use anyhow::{bail, ensure, Result};
 use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
-    net::TcpListener,
+    net::{TcpListener, TcpStream},
     path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver},
@@ -15,6 +15,7 @@ use vnc::{client::AuthChoice, Client, Encoding};
 pub struct Machine {
     pub process: Child,
     replies: Receiver<Value>,
+    pub media: Option<TcpStream>,
 }
 impl Drop for Machine {
     fn drop(&mut self) {
@@ -25,7 +26,7 @@ impl Drop for Machine {
 impl Machine {
     pub fn boot(file: &str, hw: &Hardware, profile: &Profile) -> Result<(Self, Client)> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
-        listener.set_nonblocking(true)?;
+
         let port = listener.local_addr()?.port();
         let console = if profile.boot_text {
             "console=tty0 video=1024x768"
@@ -41,6 +42,24 @@ impl Machine {
         }
         if let Some(keyboard) = &profile.keyboard {
             command.args(["-k", keyboard]);
+        }
+        let mut serial = None;
+        if profile.stations == ["home"] {
+            let socket = TcpListener::bind("127.0.0.1:0")?;
+            let address = socket.local_addr()?;
+            serial = Some(socket);
+            command.args([
+                "-device",
+                "virtio-scsi-pci,id=scsi",
+                "-device",
+                "scsi-cd,bus=scsi.0,id=cd",
+                "-device",
+                "isa-fdc,id=fdc",
+                "-device",
+                "floppy,bus=fdc.0,id=floppy,drive-type=144",
+                "-chardev",
+                &format!("socket,id=media,host=127.0.0.1,port={}", address.port()),
+            ]);
         }
         let mut process = command
             .args([
@@ -79,6 +98,11 @@ impl Machine {
                 "-vnc",
                 &format!("127.0.0.1:{},reverse=on,lock-key-sync=off", port),
             ])
+            .args(if profile.stations == ["home"] {
+                &["-serial", "chardev:media"][..]
+            } else {
+                &[]
+            })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .spawn()?;
@@ -93,26 +117,46 @@ impl Machine {
                 }
             }
         });
-        let mut vm = Self { process, replies };
+        let mut vm = Self {
+            process,
+            replies,
+            media: None,
+        };
         ensure!(vm.read()?["QMP"].is_object(), "missing QMP greeting");
         vm.call("qmp_capabilities", json!({}))?;
-        let start = Instant::now();
-        let (stream, addr) = loop {
-            if let Ok(s) = listener.accept() {
-                break s;
-            }
-            ensure!(start.elapsed().as_secs() < 5, "VNC timeout");
-            thread::sleep(Duration::from_millis(20))
-        };
-        crate::host::verify(vm.process.id(), port, addr.port())?;
-        stream.set_nonblocking(false)?;
-        stream.set_nodelay(true)?;
-
+        if let Some(socket) = serial {
+            let channel = vm.accept(socket)?;
+            channel.set_write_timeout(Some(Duration::from_secs(1)))?;
+            vm.media = Some(channel);
+        }
+        let stream = vm.accept(listener)?;
         let mut client = Client::from_tcp_stream(stream, false, |_| Some(AuthChoice::None))?;
 
         client.set_encodings(&[Encoding::Raw, Encoding::DesktopSize])?;
         Ok((vm, client))
     }
+    fn accept(&self, listener: TcpListener) -> Result<TcpStream> {
+        listener.set_nonblocking(true)?;
+        let start = Instant::now();
+        let (stream, addr) = loop {
+            match listener.accept() {
+                Ok(pair) => break pair,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(e) => return Err(e.into()),
+            }
+            ensure!(start.elapsed().as_secs() < 5, "QEMU connection timeout");
+            thread::sleep(Duration::from_millis(20));
+        };
+        crate::host::verify(
+            self.process.id(),
+            listener.local_addr()?.port(),
+            addr.port(),
+        )?;
+        stream.set_nonblocking(false)?;
+        stream.set_nodelay(true)?;
+        Ok(stream)
+    }
+
     fn read(&self) -> Result<Value> {
         Ok(self.replies.recv_timeout(Duration::from_secs(8))?)
     }

@@ -44,6 +44,12 @@ A MOVE action works on any body with a node named Handle beside its Interactable
 - Check: tests/ui/handling.gd, which cargo dev test runs. Add --keep-pictures in a small window to see it.
 - Choice, 2026-12-19: Jolt, which is built into Godot 4.8, replaces the older default engine. No add-on is needed. [First person prop pickup](https://github.com/cptfurball/basic-first-person-prop-pickup) (CC0) is for Godot 3. Its source was read and only the idea of steering by velocity is used. [Cogito](https://cogito.readthedocs.io/) (MIT) is a whole template and was judged from its documents only.
 
+## Inventory
+
+Register eligible loose Interactables with [inventory.gd](../gameplay/inventory/inventory.gd) and their kind. Q then E adds the targeted item to inventory. The same entity keeps its location (world, inventory or drive) in interaction state. The room restores visibility and physics from that state. The [picker](../gameplay/inventory/picker.gd) pauses play and shows matching items. Escape cancels.
+
+The office uses existing Interactable identities and Godot buttons. [GLoot](https://github.com/peter-kish/gloot) and [Inventory System](https://github.com/expressobits/inventory-system) would introduce separate item models for four existing props.
+
 ## Settings and keys
 
 gameplay/settings/game_settings.gd stores the key map and view settings in a readable .cfg file, and ui/settings_menu.tscn is the Escape menu that edits it. The office keeps its file in rooms/office/controls.cfg. To reuse the same keys elsewhere, add the menu to a room, set its player and point path at that file.
@@ -63,6 +69,6 @@ Prefix runtime commands with cargo dev debug. Use find interactable, aim drawer,
 
 Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console hold input interaction_pointer press, then use pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
 
-**Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. The production player in gameplay/player carries the Interactor and uses the computer in the office. Open: no inventory, skill or access system supplies a policy.
+**Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. The production player in gameplay/player carries the Interactor and uses the computer in the office. The office inventory handles removable media. Skill and access policies remain open.
 
 **Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without moving attachment parents. The test room uses simple collider proxies and development controls.

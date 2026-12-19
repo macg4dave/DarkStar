@@ -1,5 +1,6 @@
 //! Builds computer images. One frozen core holds the operating system. Each system is a thin
 //! layer of its own files over that core. See docs/computers.md
+mod media;
 use crate::assets::digest;
 use crate::process::{cargo, check, godot, logged, publish};
 use anyhow::{bail, ensure, Context, Result};
@@ -160,6 +161,7 @@ fn system(name: &str) -> Result<()> {
         for file in ["kernel", "initrd", "core.qcow2", "base.qcow2"] {
             writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
         }
+        media::build(stage, &mut sums, seconds(&settings.clock)?)?;
         fs::write(stage.join("images.sha256"), sums)?;
         let size = fs::metadata(layer)?.len() / 1024;
         println!("{} files, {size} KB over the core", used.len());

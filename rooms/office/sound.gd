@@ -77,7 +77,9 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 	var body := item.get_parent_node_3d()
 	var at := item.global_position
 	var id := String(body.name)
-	if action.id == &"press_stapler":
+	if "removable_media" in action.tags:
+		_once(LATCH, at, -19)
+	elif action.id == &"press_stapler":
 		_once(LATCH, at, -14, 1.4)
 	elif body is LooseProp:
 		var sound := SOFT

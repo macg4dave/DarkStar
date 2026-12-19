@@ -42,7 +42,7 @@ pub fn verify(pid: u32, local: u16, peer: u16) -> Result<()> {
                 TCP_TABLE_OWNER_PID_ALL,
                 0
             ) == 0,
-            "cannot inspect VNC peer"
+            "cannot inspect QEMU peer"
         );
         let rows = std::slice::from_raw_parts(
             table.as_ptr().add(1).cast::<MIB_TCPROW_OWNER_PID>(),
@@ -54,7 +54,7 @@ pub fn verify(pid: u32, local: u16, peer: u16) -> Result<()> {
                 && r.dwRemotePort == local.to_be() as u32
                 && r.dwLocalAddr == 0x0100007f
                 && r.dwRemoteAddr == 0x0100007f),
-            "wrong VNC peer"
+            "wrong QEMU peer"
         );
     }
     Ok(())

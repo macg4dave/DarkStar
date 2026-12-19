@@ -60,7 +60,7 @@ func _paperwork() -> void:
 	_place("LetterTrays", _fitted(TRAYS, Vector3(0.25, 0.19, 0.30)),
 			Vector3(1.342, 1.9, -0.412), -90, 0.8)
 	_place("Disc", _original(preload("models/disc.glb")),
-			Vector3(-1.14, 0.23, -0.01), 66, 0.016)
+			Vector3(-0.807, 0.746, -0.47), 86, 0.016)
 
 
 func _stationery() -> void:
@@ -102,7 +102,9 @@ func _drawers() -> void:
 	_place("WeeklyPlanner", _original(preload("models/paperwork.glb")),
 			Vector3(-1.23, 0.418, 0.045), 87, 0.018)
 	_place("FloppyDisk", _original(preload("models/floppy.glb")),
-			Vector3(-1.078, 0.525, -0.492), 82, 0.024)
+			Vector3(-0.991, DESK, -0.698), 88, 0.024)
+	_place("SpareFloppy", _original(preload("models/floppy.glb")),
+			Vector3(-0.991, DESK, -0.805), 92, 0.024)
 	for i in 2:
 		_place("Battery%d" % i, _fitted(CELL, Vector3(0.0145, 0.0505, 0.0145), FLAT),
 				Vector3(-0.88 - i * 0.025, 0.525, -0.692), 4 - 9 * i, 0.023)
@@ -110,7 +112,7 @@ func _drawers() -> void:
 			Vector3(-1.059, 0.525, -0.65), 87, 0.13)
 	calculator.fit(get_node("Calculator") as LooseProp)
 	_place("SpareDisc", _original(preload("models/disc.glb")),
-			Vector3(-1.177, 0.424, 0.04), 38, 0.016)
+			Vector3(-0.815, 0.744, -0.71), 95, 0.016)
 
 
 func _bin() -> void:

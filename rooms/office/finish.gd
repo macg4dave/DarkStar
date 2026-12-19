@@ -58,12 +58,14 @@ const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
 	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
 	"desk_wood": ["desk_wood", Color(1.35, 1.18, 0.92), 2.4, 0.12, false],
+	# The picture covers 1.83 m, with the grain upright.
+	"veneer": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
 ## Surfaces drawn by wear.gdshader. The order gives surface_kind.
-const WORN := ["desktop", "carpet", "wallpaper", "desk_wood"]
+const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer"]
 static var made := {}
 
 

@@ -29,7 +29,7 @@
     "name": "Book Encyclopedia Set 01",
     "offset": [
       -0.25633224844932556,
-      1.1795664001112982e-08,
+      1.1795664001112982e-8,
       -0.01946128159761429
     ],
     "optimisation": "Godot import LOD",
@@ -1106,6 +1106,108 @@
     "verified": true
   },
   {
+    "id": "oak_veneer_color",
+    "name": "oak veneer color",
+    "description": "Crown-cut oak furniture veneer, 1.83 m square",
+    "category": "material",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/oak_veneer_01",
+    "author": "Jenelle van Heerden, Poly Haven",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "Courtesy of Jenelle van Heerden, Poly Haven",
+    "original_sha256": "7e8c64811e580ef6664c20524606359c739e6fe030eff5c2c06c3482ecc8b1cf",
+    "changes": "Unmodified 4K diff map from oak_veneer_01.",
+    "fit": "Bookcase in the office room",
+    "path": "assets/office/oak_veneer_color.jpg",
+    "tags": [
+      "wood",
+      "oak",
+      "veneer",
+      "furniture",
+      "color",
+      "texture"
+    ],
+    "sha256": "7e8c64811e580ef6664c20524606359c739e6fe030eff5c2c06c3482ecc8b1cf",
+    "evidence_sha256": "557b3eda62774ceb8d9d927e13f67ec1e228d91ccd5c2c7c826e956045950d59",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
+    "id": "oak_veneer_normal",
+    "name": "oak veneer normal",
+    "description": "Crown-cut oak furniture veneer, 1.83 m square",
+    "category": "material",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/oak_veneer_01",
+    "author": "Jenelle van Heerden, Poly Haven",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "Courtesy of Jenelle van Heerden, Poly Haven",
+    "original_sha256": "e9bb26f63682773895ce3f0dfd9a43554a719c4caae65b6bcf41712ecfaf3d26",
+    "changes": "Unmodified 4K nor_gl map from oak_veneer_01.",
+    "fit": "Bookcase in the office room",
+    "path": "assets/office/oak_veneer_normal.jpg",
+    "tags": [
+      "wood",
+      "oak",
+      "veneer",
+      "furniture",
+      "normal",
+      "texture"
+    ],
+    "sha256": "e9bb26f63682773895ce3f0dfd9a43554a719c4caae65b6bcf41712ecfaf3d26",
+    "evidence_sha256": "557b3eda62774ceb8d9d927e13f67ec1e228d91ccd5c2c7c826e956045950d59",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
+    "id": "oak_veneer_rough",
+    "name": "oak veneer rough",
+    "description": "Crown-cut oak furniture veneer, 1.83 m square",
+    "category": "material",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/oak_veneer_01",
+    "author": "Jenelle van Heerden, Poly Haven",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "Courtesy of Jenelle van Heerden, Poly Haven",
+    "original_sha256": "3e7eb00705c173babfc01443de1ed1e8d40d055b97de278a6e817b65e8decb38",
+    "changes": "Unmodified 4K rough map from oak_veneer_01.",
+    "fit": "Bookcase in the office room",
+    "path": "assets/office/oak_veneer_rough.jpg",
+    "tags": [
+      "wood",
+      "oak",
+      "veneer",
+      "furniture",
+      "rough",
+      "texture"
+    ],
+    "sha256": "3e7eb00705c173babfc01443de1ed1e8d40d055b97de278a6e817b65e8decb38",
+    "evidence_sha256": "557b3eda62774ceb8d9d927e13f67ec1e228d91ccd5c2c7c826e956045950d59",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "animations": [],
     "attribution": "none",
     "author": "Mint",
@@ -1131,7 +1233,7 @@
     "max_texture": 2048,
     "name": "1990s family sedan",
     "offset": [
-      -1.1324882507324219e-05,
+      -0.000011324882507324219,
       0.3306141197681427,
       -0.0006212592124938965
     ],
@@ -1963,7 +2065,7 @@
     "max_texture": 2048,
     "name": "letter tray stack",
     "offset": [
-      -6.461143493652344e-05,
+      -0.00006461143493652344,
       0.7295798063278198,
       0.011464953422546387
     ],
@@ -2167,7 +2269,7 @@
     "max_texture": 2048,
     "name": "steel paper clip",
     "offset": [
-      1.7940998077392578e-05,
+      0.000017940998077392578,
       0.9478678703308105,
       -0.0007150620222091675
     ],
@@ -2709,7 +2811,7 @@
     "offset": [
       -0.006110154092311859,
       0.012819548137485981,
-      -4.842877388000488e-07
+      -4.842877388000488e-7
     ],
     "optimisation": "Godot import LOD",
     "original_sha256": "ef3bea7ea338a5e47f2c0813cb27420231d58f564fa647997bfb06a1c671aeb3",

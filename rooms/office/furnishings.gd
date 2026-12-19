@@ -184,7 +184,10 @@ func _loose(block: LayoutBlock, title: String, weight: float) -> LooseProp:
 
 func _shelf() -> void:
 	for board: LayoutBlock in layout.get_node("Shelf").get_children():
-		board.finish = "desk_wood"
+		board.finish = "veneer"
+		var upright := board.name in [&"Far", &"Near", &"Back"]
+		board.mesh.set_instance_shader_parameter("along", Vector3.UP if upright else Vector3.BACK)
+		board.mesh.set_instance_shader_parameter("variation", board.get_index() * 0.37)
 	_bow()
 	var set_model := BOOKS.instantiate()
 	var index := 0
@@ -247,6 +250,8 @@ func _bow() -> void:
 		board.solid = false
 		var bent := _fit("Shelf/" + id, preload("models/board.glb"), QUARTER)
 		var mesh := bent.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		mesh.material_override = Finish.named("veneer")
+		mesh.set_instance_shader_parameter("variation", board.get_index() * 0.37)
 		var shape := CollisionShape3D.new()
 		shape.shape = mesh.mesh.create_trimesh_shape()
 		shape.rotation.y = QUARTER

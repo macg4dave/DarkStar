@@ -12,6 +12,8 @@ uniform int surface_kind;
 instance uniform float variation = 0.0;
 // Where hands leave marks, in model space. The last number is the radius.
 instance uniform vec4 handled = vec4(0.0);
+// Way the grain runs, in model space. Only for surface_kind 4, which needs no UVs.
+instance uniform vec3 along = vec3(1.0, 0.0, 0.0);
 varying vec3 point;
 varying vec3 facing;
 varying vec3 spot;
@@ -24,6 +26,14 @@ void vertex() {
 	local = VERTEX;
 	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = MODEL_NORMAL_MATRIX * NORMAL;
+	if (surface_kind == 4) {
+		// Across the grain, then up the picture, to match the mapping below.
+		vec3 a = abs(NORMAL);
+		vec3 n = a.x > a.y && a.x > a.z ? vec3(1.0, 0.0, 0.0) : (a.y > a.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		vec3 up = abs(dot(n, along)) > 0.5 ? along.yzx : along;
+		TANGENT = abs(cross(n, up));
+		BINORMAL = -up;
+	}
 }
 
 float stain(vec2 pos, float radius, float grain) {
@@ -38,6 +48,13 @@ void fragment() {
 	vec2 planar = surface_kind == 1 ? point.xz : vec2(
 		abs(facing.x) > 0.5 ? point.z : point.x, -point.y);
 	vec2 uv = (surface_kind == 0 || surface_kind == 3 ? UV : planar) * repeats;
+	if (surface_kind == 4) {
+		// Veneer at its real size, running the length of each board, with every board cut elsewhere.
+		vec3 a = abs(side);
+		vec3 n = a.x > a.y && a.x > a.z ? vec3(1.0, 0.0, 0.0) : (a.y > a.z ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));
+		vec3 up = abs(dot(n, along)) > 0.5 ? along.yzx : along;
+		uv = vec2(dot(spot, abs(cross(n, up))), dot(spot, up)) * repeats;
+	}
 	vec3 color = texture(color_map, uv).rgb * tint;
 	float rough = texture(rough_map, uv).g;
 	float fine = texture(grain_map, planar * 4.1).r;
@@ -52,7 +69,7 @@ void fragment() {
 		color = mix(color, vec3(0.46, 0.29, 0.14), scuff * 0.48 + scratch * 0.18);
 		color = mix(color, vec3(0.38, 0.32, 0.27), patina * grain * 0.16);
 		rough += 0.22 * rim + patina * 0.2 - scuff * 0.28;
-	} else if (surface_kind == 3) {
+	} else if (surface_kind == 3 || surface_kind == 4) {
 		vec3 turned = abs(side);
 		vec2 flat_spot = turned.x > turned.y && turned.x > turned.z ? spot.zy : (turned.y > turned.z ? spot.xz : spot.xy);
 		float broad = texture(grain_map, flat_spot * 0.9).r;
@@ -69,10 +86,18 @@ void fragment() {
 	} else if (surface_kind == 1) {
 		float track = length((point.xz - vec2(-0.25, -1.12)) * vec2(0.83, 1.0));
 		float wear = 1.0 - smoothstep(0.29, 0.57, track + 0.08 * fine);
+		// Pile leans different ways where feet and the vacuum have been.
+		float lean = texture(grain_map, point.xz * 0.31 + 0.17).r;
+		float lane = texture(grain_map, point.xz * vec2(1.35, 0.12) + 0.61).r;
+		color *= 0.72 + 0.5 * smoothstep(0.25, 0.75, lean) + 0.22 * smoothstep(0.4, 0.62, lane);
 		color *= 1.0 + wear * (0.2 + fine * 0.3);
 		rough -= wear * 0.13;
 	} else {
-		float scuff = (1.0 - smoothstep(0.09, 0.36, point.y)) * smoothstep(0.46, 0.8, fine);
+		// Long sideways rubs from shoes and furniture, over a soft line of dirt by the skirting.
+		float rub = smoothstep(0.66, 0.86, texture(grain_map, planar * vec2(0.9, 9.0)).r);
+		float low = 1.0 - smoothstep(0.09, 0.34, point.y);
+		float broad = texture(grain_map, planar * 0.43).r;
+		float scuff = low * (0.3 * rub + 0.28 * low * broad);
 		float touch = 1.0 - smoothstep(0.045, 0.16, distance(point, vec3(0.3, 1.14, 2.0)));
 		color *= 1.0 - scuff * 0.35 - touch * fine * 0.38;
 	}

@@ -2,13 +2,13 @@
 
 - Purpose and entry — tools/dev.py orchestrates validation from the root with Python 3.11+, Rust stable with Cargo and Godot 4.8 (GODOT_PATH or PATH). Pull Git LFS files first. The layout CLI uses locked Serde dependencies.
 - Contract — python tools/dev.py MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
-- Status and open work — .github/workflows/check.yml runs test without local integrations. Manual Linux builds await a Linux preset. No gameplay suites yet.
+- Status and open work — .github/workflows/check.yml runs test without local integrations. Manual Linux builds await a Linux preset. See [testing](testing.md) for focused suites and CI lanes.
 - Checks and decisions — choose one sufficient mode. Each row through visual includes the preceding checks except that visual uses a rendered runtime in place of headless MCP.
 
 | Mode | Coverage |
 | --- | --- |
 | import | Headless resource import |
-| test | Checks catalogue, Rust placement and deterministic demo files, then imports, compares measurements, runs tests/run.gd including [content validation](content.md) and smoke-tests startup |
+| test | Checks catalogue, Rust placement and deterministic demo files, then imports, compares measurements, runs tests/run.gd including [content validation](content.md) runs headless scenarios and smoke-tests startup |
 | fixture | Blender GLB generation and headless tests/probe.tscn bounds check |
 | runtime | GoPeak tree before and after Space, log markers and metrics. No images |
 | visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |

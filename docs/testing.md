@@ -1,0 +1,37 @@
+# Automated gameplay checks
+
+**Workflow** — trace the changed feature and nearby tests, reproduce before editing, establish the cause and fix narrowly. Run focused checks followed by relevant integrated scenarios. Add a regression for uncovered behaviour and confirm it catches the defect. Investigate failures before rerunning. Keep useful source work moving during extended runs.
+
+Run from the root after python tools/dev.py import on a clean checkout. See [verification](verification.md) for prerequisites. Exit zero means success. Prefer the smallest relevant scope.
+
+| Command | Coverage |
+| --- | --- |
+| python tools/play.py list | Discover suites, scenario scenes and graphical requirements |
+| python tools/dev.py fast | Command and resource suites without game startup |
+| python tools/dev.py unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
+| python tools/play.py run input | Isolated input transitions. Other names include spatial and placement |
+| python tools/play.py run | All headless scenarios |
+| python tools/dev.py test | Full routine checks including integration |
+| python tools/play.py replay | Execute the last saved failing plan |
+| python tools/play.py random --seed 111 --count 20 | Generate bounded rotations, placements and input sequences |
+| python tools/play.py baseline | Record a known-good local spatial run before changes |
+| python tools/play.py perf | Compare against that baseline on the same machine, engine and display |
+| python tools/play.py soak --count 300 --seconds 600 | Reload scenes and compare retained resources and timings |
+| python tools/play.py run render --window | Check active camera and draw calls with a real renderer |
+
+**Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/play.py owns process lifetime and reporting. tools/debug.py executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and Python unittest already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
+
+## Author a regression
+
+Copy tests/dev/scenarios/input.json or spatial.json. Give the plan an allowlisted scene, integer seed, timeout in seconds (default 20, maximum 120) and up to 128 steps. Use graphics true for rendering. The common setup loads the scene and seeds the scenario RNG. Spawn and configure temporary entities with run arrays. Exercise the actual feature through mapped inputs or explicit feature commands. Verify independently observable effects before and after each transition.
+
+- A query step uses expect, optional dotted field including list indices, and op eq, contains, ge, le or near. Use near with an explicit tolerance for numbers and three-element arrays against Godot vector strings. Use a step timeout up to 30 seconds to wait on a read-only query. A command already in flight has its own socket timeout.
+- Use find for absence, inspect for flags, resources and animation, ray and overlap for geometry, and counters connected to signals for events. Exact path clearance cannot establish that a future player can walk a route. Add a realistic input scenario alongside each feature's unit tests. Keep save, VM and network fixtures disposable and game-owned.
+- Each run launches a dedicated session. Each plan releases simulated actions, removes temporary nodes and reloads Main even on assertion failure. The same process is reused within a batch to expose leaks. Avoid concurrent runs sharing .local files. Use separate workspaces for independent jobs.
+- Read .local/play.json first. .local/failure.json contains the plan, seed, command, engine and diagnostics for replay. Use --window for graphical replay. For aggregate failures repeat the original command with its baseline or count. Preserve useful failing steps as a short named regression. Physics and scheduling can vary despite seeded generation.
+
+## Measurements and CI
+
+Timing is in seconds except fields ending in ms. Load round trips include console transport and scene readiness. Performance compares five median samples after two warmups. See regressions() for noise floors and growth limits. Soak compares early and late five-cycle medians after cleanup and writes .local/progress.json every 25 cycles. Investigate sustained changes with Godot's profiler.
+
+Push and PR jobs run fast and full checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.

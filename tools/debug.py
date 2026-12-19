@@ -129,14 +129,17 @@ def scenario(name, session=None, plan=None):
         call("scene", plan["scene"], session=session)
         wait_for(session, ["status"], "scene", ".tscn", 3, "contains")
         load_ms = (time.monotonic()-started)*1000
+        schemas = {}
         for i, step in enumerate(plan["steps"], 1):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise TimeoutError(f"{name} step {i} exceeded {budget}s")
             words = step["run"]
             if "expect" in step and "timeout" not in step:
-                spec = call("help", words[0], session=session)
-                if not isinstance(spec,dict) or spec["writes"] and words[:1] != ["input"]:
+                if words[0] not in schemas:
+                    schemas[words[0]] = call("help", words[0], session=session)
+                spec = schemas[words[0]]
+                if not isinstance(spec,dict) or (spec["writes"] and words[0] != "input"):
                     raise ValueError(f"step {i} assertions require a query")
                 if words[0]=="input" and words[-1]!="read":
                     raise ValueError(f"step {i} assert input using read")

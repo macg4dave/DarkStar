@@ -7,6 +7,7 @@
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json |
 | Asset discovery, licensing, import or export | [Assets](assets.md) | tools/assets.py |
 | Live commands, logs, spatial queries and scenarios | [Developer console](console.md) | tools/debug.py |
+| Gameplay scenarios, replay, performance and soak | [Testing](testing.md) | tools/play.py |
 | Tests, MCP, debugging, profiling or CI | [Verification](verification.md) | tools/dev.py |
 
 gameplay/ and ui/ are reserved for features and interfaces. Add a row and a short note when a subsystem acquires real responsibilities. Use the same fields as the existing notes. Link shared interfaces to their owner. Keep only current facts and significant open work.

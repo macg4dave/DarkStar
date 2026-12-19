@@ -2,6 +2,8 @@
 
 importer="texture"
 type="CompressedTexture2D"
+uid="uid://dtji4puqucq3b"
+path.bptc="res://.godot/imported/oak_veneer_rough.jpg-061bfc9a041c69ef724d1c56861b2b79.bptc.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc"],
 "vram_texture": true
@@ -10,6 +12,7 @@ metadata={
 [deps]
 
 source_file="res://assets/office/oak_veneer_rough.jpg"
+dest_files=["res://.godot/imported/oak_veneer_rough.jpg-061bfc9a041c69ef724d1c56861b2b79.bptc.ctex"]
 
 [params]
 

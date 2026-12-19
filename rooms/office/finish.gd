@@ -9,14 +9,14 @@ const PLAIN := {
 	"ochre": [Color("d09b31"), 0.72, 0.0, 0.4, 0.15],
 	"ink_red": [Color("97372b"), 0.52, 0.0, 0.25, 0.2],
 	"lcd": [Color("9ca588"), 0.26, 0.0, 0.3, 0.15],
-	"beige": [Color("c9b27c"), 0.46, 0.0, 0.35, 0.35, 0.16, 130.0],
-	"beige_dark": [Color("ab966a"), 0.5, 0.0, 0.4, 0.2, 0.14, 130.0],
+	"beige": [Color("cdc4a6"), 0.46, 0.0, 0.35, 0.35, 0.0, 130.0],
+	"beige_dark": [Color("aea38a"), 0.5, 0.0, 0.4, 0.2, 0.0, 130.0],
 	"steel_beige": [Color("c2ad7c"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
-	"key": [Color("d6c597"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
-	"worn_key": [Color("ccba89"), 0.25, 0.0, 0.55, 0.05, 0.12, 80.0],
-	"key_dark": [Color("a8976f"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
-	"phone": [Color("d8c9a4"), 0.34, 0.0, 0.3, 0.25, 0.12, 60.0],
-	"phone_dark": [Color("b5a57f"), 0.45, 0.0, 0.3, 0.1],
+	"key": [Color("d9d0b8"), 0.42, 0.0, 0.45, 0.1, 0.0, 80.0],
+	"worn_key": [Color("cfc5ab"), 0.27, 0.0, 0.55, 0.05, 0.0, 80.0],
+	"key_dark": [Color("aba08a"), 0.45, 0.0, 0.45, 0.1, 0.0, 80.0],
+	"phone": [Color("d8cfb2"), 0.36, 0.0, 0.3, 0.25, 0.0, 60.0],
+	"phone_dark": [Color("b8ad95"), 0.45, 0.0, 0.3, 0.1, 0.0],
 	"void": [Color("0b0a09"), 0.9, 0.0, 0.0, 0.0],
 	"rubber": [Color("1b1a19"), 0.8, 0.0, 0.2, 0.3],
 	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
@@ -43,6 +43,11 @@ const PLAIN := {
 	"door_paint": [Color("27403a"), 0.4, 0.0, 0.2, 0.0],
 	"window_dark": [Color("0b0f16"), 0.08, 0.0, 0.0, 0.0],
 }
+## Moulded plastics and the depth of their pebbled finish. Worn keys are nearly smooth.
+const MOULDED := {
+	"beige": 1.3, "beige_dark": 1.2, "key": 0.8, "worn_key": 0.15, "key_dark": 0.8, "phone": 0.8,
+	"phone_dark": 0.8,
+}
 ## Surfaces that give off light: colour and strength.
 const GLOWING := {
 	"led_green": [Color("5dff6a"), 2.5],
@@ -57,14 +62,14 @@ const GLOWING := {
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
 	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
-	"desk_wood": ["desk_wood", Color(1.35, 1.18, 0.92), 2.4, 0.12, false],
 	# The picture covers 1.83 m, with the grain upright.
-	"veneer": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
+	"desk_wood": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
-## Surfaces drawn by wear.gdshader. The order gives surface_kind.
+## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is desk_wood for plain
+## boxes, which have no useful UVs.
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer"]
 static var made := {}
 
@@ -110,12 +115,16 @@ static func build(id: String) -> Material:
 	var fields := ["tint", "rough", "metal", "grime", "dust", "bump", "grain"]
 	for i in row.size():
 		plain.set_shader_parameter(fields[i], row[i])
+	if MOULDED.has(id):
+		plain.set_shader_parameter("mould", MOULDED[id])
+		plain.set_shader_parameter("mould_map", load(ART % ["plastic_mould", "normal"]))
+		plain.set_shader_parameter("smudge_map", load(ART % ["plastic_smudge", "rough"]))
 	return plain
 
 
 static func worn(id: String) -> ShaderMaterial:
 	var kind := WORN.find(id)
-	var row: Array = PHOTO["desk_wood" if kind == 0 else id]
+	var row: Array = PHOTO[id if PHOTO.has(id) else "desk_wood"]
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://rooms/office/wear.gdshader")
 	for map: String in ["color", "normal", "rough"]:

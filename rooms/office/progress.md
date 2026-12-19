@@ -13,7 +13,7 @@ Last updated 2026-12-19.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.
-- Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal.
+- Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal. Computer, printer and phone plastic also has a fine moulded texture, finger shine and yellowing. Each prop sets its own age, so the monitor is the yellowest and the printer looks new.
 - Disc cases, software boxes and the shelf picture are separate loose things. Fourteen discs stand on edge, because the physics cannot hold up a pile of eighteen.
 - Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
 - Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
@@ -35,7 +35,7 @@ Last updated 2026-12-19.
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
-After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms.
+After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms. With the new plastics and bounce bake the 1080 range is 8.9–12.0 ms, and 12.5 ms close to the keyboard.
 
 Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
 
@@ -51,10 +51,13 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - FSR 2 made small print on the desk readable where FSR 1 and plain scaling smeared it. It also smooths edges, so MSAA is off. The time saved pays for full resolution ambient occlusion and indirect light.
 - The highest soft shadow filter cost 4–5 ms and a finer shadow atlas up to 4 ms more, without a visible difference. Screen-space reflections again showed little.
 - Things that move must not be baked into the bounced light. Loose things, drawers and the lamp only receive it. The chair and curtains also affect it live.
+- The bounce baker reads colours only from standard materials and treated every shader surface as near white. bake.gd now swaps in average colours while it bakes. That darkened the room, so bounce energy, propagation and the lamp's indirect energy were raised to restore the level.
 - Paper under the lamp must stay readable. Most of its brightness is bounced light, so lower light_indirect_energy before light_energy.
 - A bounce bake with 256 cells cost 0.35 ms more than 128 with no visible gain. Multi-bounce occlusion and debanding are on. Contact shadows in 4.8 work only for directional lights, and the room has none.
 - The brief rules out heavy grain, vignette and chromatic aberration, so none were added.
 - Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
+- All wooden furniture uses Poly Haven oak_veneer_01, chosen on 2026-12-19 from their veneers and ambientCG's wood. It is smooth furniture veneer 1.83 m wide, so it hardly repeats. The earlier Wood049 looked weathered and is no longer used by any finish. Plain boxes such as the shelf have no useful UVs, so the veneer finish maps them by size and the along parameter sets the grain.
+- Moulded plastic uses ambientCG Plastic004 for the pebbled texture and Plastic010 for finger marks, chosen on 2026-12-19. Their Plastic013A and Plastic018A are brushed stripes, and Poly Haven had no plastic that fitted.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
 - Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.

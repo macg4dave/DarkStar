@@ -22,6 +22,11 @@ extends Node3D
 	set(value):
 		layers = value
 		rebuild()
+## How far the plastic has yellowed.
+@export_range(0, 1) var age := 0.35:
+	set(value):
+		age = value
+		rebuild()
 var content: Node3D
 
 
@@ -50,5 +55,7 @@ func rebuild() -> void:
 	for mesh: VisualInstance3D in content.find_children("*", "VisualInstance3D", true,
 			false) + ([content] if content is VisualInstance3D else []):
 		mesh.layers = layers
+		if mesh is MeshInstance3D:
+			(mesh as MeshInstance3D).set_instance_shader_parameter("age", age)
 	if finished:
 		Finish.dress(self)

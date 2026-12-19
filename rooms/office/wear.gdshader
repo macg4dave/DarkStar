@@ -47,7 +47,9 @@ float stain(vec2 pos, float radius, float grain) {
 void fragment() {
 	vec2 planar = surface_kind == 1 ? point.xz : vec2(
 		abs(facing.x) > 0.5 ? point.z : point.x, -point.y);
-	vec2 uv = (surface_kind == 0 || surface_kind == 3 ? UV : planar) * repeats;
+	bool wood = surface_kind == 0 || surface_kind == 3;
+	// The models run the grain along U, the picture runs it along V.
+	vec2 uv = (wood ? UV.yx + variation * vec2(0.37, 0.61) : planar) * repeats;
 	if (surface_kind == 4) {
 		// Veneer at its real size, running the length of each board, with every board cut elsewhere.
 		vec3 a = abs(side);
@@ -89,7 +91,7 @@ void fragment() {
 		// Pile leans different ways where feet and the vacuum have been.
 		float lean = texture(grain_map, point.xz * 0.31 + 0.17).r;
 		float lane = texture(grain_map, point.xz * vec2(1.35, 0.12) + 0.61).r;
-		color *= 0.72 + 0.5 * smoothstep(0.25, 0.75, lean) + 0.22 * smoothstep(0.4, 0.62, lane);
+		color *= 0.98 + 0.16 * smoothstep(0.25, 0.75, lean) + 0.06 * smoothstep(0.35, 0.65, lane);
 		color *= 1.0 + wear * (0.2 + fine * 0.3);
 		rough -= wear * 0.13;
 	} else {
@@ -103,6 +105,7 @@ void fragment() {
 	}
 	ALBEDO = color;
 	ROUGHNESS = clamp(rough, 0.12, 1.0);
-	NORMAL_MAP = texture(normal_map, uv).rgb;
+	vec3 bump = texture(normal_map, uv).rgb;
+	NORMAL_MAP = wood ? bump.yxz : bump;
 	NORMAL_MAP_DEPTH = strength;
 }

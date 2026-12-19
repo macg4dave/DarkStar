@@ -88,10 +88,30 @@ func _bounce() -> void:
 			"The street light reaches into the room")
 	for id: String in ["Dusk", "Ceiling", "Lamp", "Glow"]:
 		_check((room.get_node("Lighting/" + id) as Light3D).shadow_enabled, id + " casts no shadow")
+	for board: LayoutBlock in room.get_node("Layout/Shelf").get_children():
+		var longest := board.size.max_axis_index()
+		var along: Vector3 = board.mesh.get_instance_shader_parameter("along")
+		_check(along.max_axis_index() == longest, "Grain runs across the shelf's " + board.name)
 	for body: Node in room.find_children("*", "RigidBody3D", true, false):
 		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 			_check(mesh.gi_mode != GeometryInstance3D.GI_MODE_STATIC,
 					"%s leaves its baked light behind when moved" % body.name)
+
+
+## Old plastic yellows at its own rate, and every moulded finish needs its two pictures.
+func _plastics() -> void:
+	for id: String in Finish.MOULDED:
+		var finish := Finish.named(id) as ShaderMaterial
+		for map: String in ["mould_map", "smudge_map"]:
+			_check(finish.get_shader_parameter(map) is Texture2D, "%s lacks its %s" % [id, map])
+	var ages: Array[float] = []
+	for path: String in ["Monitor", "Phone"]:
+		var model := room.get_node("Corner/" + path)
+		var mesh := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var age: Variant = mesh.get_instance_shader_parameter("age")
+		_check(age is float, path + " has no age")
+		ages.append(age if age is float else 0.0)
+	_check(ages[0] > ages[1], "The monitor is no yellower than the phone")
 
 
 func _run() -> void:
@@ -118,6 +138,7 @@ func _run() -> void:
 	_aim("Telephone/Receiver", Vector3(-0.49, 1.62, -0.45))
 	_aim("Layout/Door/Handle", Vector3(0.85, 1.62, 1.6))
 	_bounce()
+	_plastics()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

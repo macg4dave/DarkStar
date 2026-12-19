@@ -39,7 +39,7 @@ func _ready() -> void:
 	door.changed.connect(_try_door)
 	_pendant()
 	_block("Pendant/Cord").shown = false
-	_fit("Cabinet/Printer", preload("models/inkjet.glb"), QUARTER)
+	_fit("Cabinet/Printer", preload("models/inkjet.glb"), QUARTER).age = 0.05
 	_block("Cabinet/Paper").shown = false
 	_fit("Cabinet/Case", preload("models/filing.glb"), QUARTER)
 	_drawers()

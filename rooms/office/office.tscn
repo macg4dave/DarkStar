@@ -4,6 +4,7 @@
 [ext_resource type="PackedScene" path="res://gameplay/player/player.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://rooms/office/corner.tscn" id="3"]
 [ext_resource type="Texture2D" path="res://assets/office/dusk_sky.hdr" id="4"]
+[ext_resource type="VoxelGIData" path="res://rooms/office/bounce.res" id="5"]
 
 [sub_resource type="PanoramaSkyMaterial" id="dusk"]
 panorama = ExtResource("4")
@@ -15,7 +16,7 @@ sky_material = SubResource("dusk")
 [sub_resource type="Environment" id="environment"]
 background_mode = 2
 sky = SubResource("sky")
-sky_rotation = Vector3(0, 0, 0)
+sky_rotation = Vector3(0, 3.14159, 0)
 ambient_light_source = 3
 ambient_light_sky_contribution = 1.0
 ambient_light_energy = 0.5
@@ -49,6 +50,7 @@ environment = SubResource("environment")
 position = Vector3(0, 1.2, -0.05)
 size = Vector3(3.4, 2.7, 4.6)
 subdiv = 1
+data = ExtResource("5")
 
 [node name="Reflections" type="ReflectionProbe" parent="Lighting"]
 position = Vector3(0, 1.2, -0.05)
@@ -66,6 +68,7 @@ light_energy = 1.2
 area_range = 6.0
 area_size = Vector2(1.1, 1)
 shadow_enabled = true
+light_cull_mask = 4294967291
 
 [node name="Ceiling" type="OmniLight3D" parent="Lighting"]
 visible = false
@@ -76,15 +79,25 @@ omni_range = 5.0
 shadow_enabled = true
 
 [node name="Lamp" type="SpotLight3D" parent="Lighting"]
-position = Vector3(-1.27, 1.41, -0.5)
-rotation_degrees = Vector3(-75, -60, 0)
+position = Vector3(-1.27, 1.425, -0.513)
+rotation_degrees = Vector3(-64, -40, 0)
 light_color = Color(1, 0.72, 0.42, 1)
-light_energy = 4.0
+light_energy = 2.2
 light_size = 0.03
 spot_range = 4.0
-spot_angle = 62.0
+spot_angle = 56.0
 spot_angle_attenuation = 0.6
 shadow_enabled = true
+shadow_caster_mask = 4294967293
+shadow_bias = 0.03
+
+[node name="Bulb" type="OmniLight3D" parent="Lighting"]
+position = Vector3(-1.27, 1.425, -0.513)
+light_color = Color(1, 0.72, 0.42, 1)
+light_energy = 0.5
+light_bake_mode = 0
+light_cull_mask = 2
+omni_range = 0.3
 
 [node name="Glow" type="AreaLight3D" parent="Lighting"]
 position = Vector3(-1.0, 1.01, -1.12)
@@ -99,6 +112,7 @@ position = Vector3(5.2, 2.7, -10.6)
 light_color = Color(1, 0.6, 0.25, 1)
 light_energy = 6.0
 omni_range = 12.0
+light_cull_mask = 4
 
 [node name="Views" type="Node3D" parent="."]
 
@@ -125,3 +139,4 @@ fov = 65.0
 position = Vector3(-0.45, 1.35, -0.55)
 rotation_degrees = Vector3(-40, 65, 0)
 fov = 60.0
+

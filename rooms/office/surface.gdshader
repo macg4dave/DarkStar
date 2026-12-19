@@ -31,11 +31,11 @@ void fragment() {
 	w /= w.x + w.y + w.z;
 	float fine = sample_noise(spot * grain, w);
 	float broad = sample_noise(spot * 2.3 + 0.37, w);
-	float marks = smoothstep(0.5, 0.8, sample_noise(spot * 5.1 + 0.71, w)) * grime;
-	float settled = smoothstep(0.7, 0.98, lift) * dust * (0.4 + broad);
-	ALBEDO = mix(tint * (1.0 - marks * 0.45), vec3(0.42, 0.39, 0.34), settled * 0.45);
+	float marks = smoothstep(0.35, 0.95, sample_noise(spot * 1.3 + 0.71, w)) * grime;
+	float settled = smoothstep(0.7, 0.98, lift) * dust * (0.6 + 0.4 * broad);
+	ALBEDO = mix(tint * (1.0 - marks * 0.3), vec3(0.42, 0.38, 0.31), settled * 0.3);
 	METALLIC = metal * (1.0 - settled);
-	ROUGHNESS = clamp(rough + (fine - 0.5) * 0.12 + (broad - 0.5) * uneven + marks * 0.15 + settled * 0.4, 0.04, 1.0);
+	ROUGHNESS = clamp(rough + (fine - 0.5) * 0.12 + (broad - 0.5) * uneven * 0.6 + marks * 0.15 + settled * 0.4, 0.04, 1.0);
 	// Bump from screen derivatives, faded out before the grain drops below a pixel.
 	float texel = length(fwidth(spot)) * grain;
 	float strength = bump * 0.0016 * (1.0 - smoothstep(0.02, 0.2, texel));

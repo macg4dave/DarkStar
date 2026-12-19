@@ -6,13 +6,13 @@ extends RefCounted
 const ART := "res://assets/office/%s_%s.jpg"
 ## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
 const PLAIN := {
-	"beige": [Color("c3b697"), 0.46, 0.0, 0.35, 0.35, 0.5, 45.0],
-	"beige_dark": [Color("a89c80"), 0.5, 0.0, 0.4, 0.2, 0.4, 45.0],
-	"steel_beige": [Color("bdb297"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
-	"key": [Color("cfc5aa"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
-	"key_dark": [Color("a59a82"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
-	"phone": [Color("d3cbb8"), 0.34, 0.0, 0.3, 0.25, 0.12, 60.0],
-	"phone_dark": [Color("b5ac98"), 0.45, 0.0, 0.3, 0.1],
+	"beige": [Color("c9b27c"), 0.46, 0.0, 0.35, 0.35, 0.5, 45.0],
+	"beige_dark": [Color("ab966a"), 0.5, 0.0, 0.4, 0.2, 0.4, 45.0],
+	"steel_beige": [Color("c2ad7c"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
+	"key": [Color("d6c597"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
+	"key_dark": [Color("a8976f"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
+	"phone": [Color("d8c9a4"), 0.34, 0.0, 0.3, 0.25, 0.12, 60.0],
+	"phone_dark": [Color("b5a57f"), 0.45, 0.0, 0.3, 0.1],
 	"void": [Color("0b0a09"), 0.9, 0.0, 0.0, 0.0],
 	"rubber": [Color("1b1a19"), 0.8, 0.0, 0.2, 0.3],
 	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
@@ -30,8 +30,6 @@ const PLAIN := {
 	"gloss": [Color("dedad0"), 0.3, 0.0, 0.3, 0.35, 0.12, 12.0],
 	"ceiling": [Color("d9d5ca"), 0.92, 0.0, 0.08, 0.0, 0.6, 12.0],
 	"gloss_dark": [Color("9c978c"), 0.6, 0.0, 0.2, 0.0],
-	"brick": [Color("6e3a2a"), 0.9, 0.0, 0.5, 0.0],
-	"roof": [Color("39302d"), 0.85, 0.0, 0.4, 0.0],
 	"paving": [Color("6d6a64"), 0.9, 0.0, 0.4, 0.0],
 	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
 	"asphalt": [Color("2b2b2d"), 0.75, 0.0, 0.4, 0.0],
@@ -45,16 +43,18 @@ const GLOWING := {
 	"led_green": [Color("5dff6a"), 2.5],
 	"led_amber": [Color("ffae2b"), 2.0],
 	"led_off": [Color("33120c"), 0.0],
-	"window_lit": [Color("ffc070"), 1.6],
-	"window_dim": [Color("c98a55"), 0.45],
+	"window_lit": [Color("ffb765"), 1.0],
+	"window_dim": [Color("b8713c"), 0.4],
 	"sodium": [Color("ff9a3a"), 9.0],
 }
 ## Photographed surfaces: texture set, tint, texture repeats per metre, normal strength, and whether to map from world space.
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
 	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
-	"desk_wood": ["desk_wood", Color("fff0dc"), 0.9, 0.25, false],
-	"curtain": ["curtain_cloth", Color("8fa093"), 3.0, 0.7, false],
+	"desk_wood": ["desk_wood", Color(1.35, 1.18, 0.92), 2.4, 0.12, false],
+	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
+	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
+	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
 static var made := {}
 

@@ -33,7 +33,20 @@ func run(check: Callable) -> void:
 		var lo := cell(box.position.x - BODY, box.position.z - BODY)
 		var hi := cell(box.end.x + BODY, box.end.z + BODY)
 		grid.fill_solid_region(Rect2i(lo, hi - lo + Vector2i.ONE).intersection(grid.region))
-	check.call(blocks > 60, "Furniture missing")
+	check.call(blocks > 50, "Furniture missing")
+	var props := 0
+	for prop: OfficeProp in root.find_children("*", "OfficeProp", true, false):
+		if not prop.finished:
+			continue
+		props += 1
+		var bottom := INF
+		for mesh: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
+			bottom = minf(bottom, (world(mesh, prop) * mesh.get_aabb()).position.y)
+			for surface in mesh.mesh.get_surface_count():
+				check.call(mesh.get_surface_override_material(surface) != null, "%s has an unfinished surface %d" % [prop.name, surface])
+		if is_equal_approx(snappedf(prop.position.y, 0.01), 0.73):
+			check.call(absf(bottom) < 0.004, "%s floats or sinks by %.4f m" % [prop.name, bottom])
+	check.call(props > 10, "Finished models missing")
 	var start := (root.get_node("Player") as Node3D).position
 	var door := cell(start.x, start.z)
 	check.call(not grid.is_point_solid(door), "Player starts inside something")

@@ -11,9 +11,9 @@ void fragment() {
 	vec2 across = fwidth(UV) * lines;
 	vec2 texel = 1.0 / lines;
 	// The beam is slightly wider than one picture element.
-	vec3 beam = texture(picture, UV).rgb * 0.6;
-	beam += texture(picture, UV + vec2(texel.x * 0.6, 0.0)).rgb * 0.2;
-	beam += texture(picture, UV - vec2(texel.x * 0.6, 0.0)).rgb * 0.2;
+	vec3 beam = texture(picture, UV, -0.8).rgb * 0.6;
+	beam += texture(picture, UV + vec2(texel.x * 0.6, 0.0), -0.8).rgb * 0.2;
+	beam += texture(picture, UV - vec2(texel.x * 0.6, 0.0), -0.8).rgb * 0.2;
 	vec3 haze = textureLod(picture, UV, 5.0).rgb;
 	float row = 0.82 + 0.18 * cos(TAU * UV.y * lines.y);
 	beam *= mix(row, 0.9, smoothstep(0.25, 0.6, across.y));

@@ -269,7 +269,8 @@ def keyboard():
     bpy.context.collection.objects.link(base)
     left, low = -11.25 * unit, -0.0705
     made = []
-    for name, x, y, wide, high in (("Well", -3.75, 2.5, 15, 5), ("WellFn", -3.75, 5.85, 15, 1), ("WellNav", 5.5, 4, 3, 2),
+    for name, x, y, wide, high in (("Well", -3.75, 2.5, 15, 5), ("WellEsc", -10.75, 5.85, 1, 1), ("WellF1", -7.25, 5.85, 4, 1), ("WellF5", -2.75, 5.85, 4, 1), ("WellF9", 1.75, 5.85, 4, 1),
+                                   ("WellNav", 5.5, 4, 3, 2),
                                    ("WellTop", 5.5, 5.85, 3, 1), ("WellArrow", 5.5, 0.5, 3, 1), ("WellUp", 5.5, 1.5, 1, 1), ("WellPad", 9.25, 2.5, 4, 5)):
         made.append(pad(name, wide * unit + 0.003, high * unit + 0.003, 0.0012, 0.002, "void", (x * unit, low + y * unit, -0.0008), 0.0002))
     for row, (level, line) in enumerate(ROWS):
@@ -432,7 +433,7 @@ def window():
         box(f"Glass{side}", (0.43, 0.004, 0.9), (cx, y - 0.01, 1.5), "glass", 0)
         box(f"Stay{side}", (0.2, 0.008, 0.012), (cx, y - 0.05, low + 0.072), "metal", 0.003)
         box(f"Catch{side}", (0.018, 0.016, 0.09), (cx + side * 0.234, y - 0.049, 1.45), "metal", 0.005, segments=3)
-    box("Sill", (1.32, 0.25, 0.03), (0, 0.06, low + 0.003), "gloss", 0.01, segments=4)
+    box("Sill", (1.28, 0.2, 0.03), (0, 0.082, low + 0.003), "gloss", 0.01, segments=4)
     tube("Rail", [(-0.98, -0.07, 2.17), (0, -0.07, 2.17), (0.98, -0.07, 2.17)], 0.011, "metal", 16)
     for side in (-1, 1):
         lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.07, 2.17), (0, side * 90, 0), 24)
@@ -449,7 +450,7 @@ def window():
                 fold = 0.034 * (0.55 + 0.45 * t) * math.sin(TAU * 6.5 * s + shift[0] + 0.5 * math.sin(3 * t + shift[1]) + 0.8 * math.sin(TAU * s * 1.3 + shift[2]))
                 fold += 0.009 * math.sin(TAU * 15 * s + shift[3] + 2 * t) * t
                 hem = 0.006 * math.sin(TAU * 2.2 * s + shift[4]) * t
-                row.append((side * (0.93 - s * (0.36 + 0.035 * t * t)), -0.072 + fold * 0.8, 2.165 - t * 1.43 + hem))
+                row.append((side * (0.93 - s * (0.36 + 0.035 * t * t)), -0.08 + fold * 0.75, 2.165 - t * 1.43 + hem))
             grid.append(row)
         curtain = sheet(f"Curtain{side}", grid, "curtain", lambda i, j: (i / across * 0.85, -j / down * 1.43))
         curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
@@ -504,6 +505,9 @@ def street():
                 px = cx + side * x
                 glass = "window_lit" if on and k < 2 else ("window_dim" if on else "window_dark")
                 box(f"Pane{n}{side}{k}", (w, 0.04, h), (px, 5.0, z), glass, 0)
+                if on:
+                    for edge in (-1, 1):
+                        box(f"Drape{n}{side}{k}{edge}", (w * 0.2, 0.05, h), (px + edge * w * 0.4, 4.99, z), "window_dim", 0)
                 for name, size, dx, dz in (("l", (0.08, 0.1, h + 0.08), -w / 2, 0), ("r", (0.08, 0.1, h + 0.08), w / 2, 0), ("t", (w, 0.1, 0.08), 0, h / 2),
                                            ("b", (w + 0.2, 0.18, 0.08), 0, -h / 2), ("m", (0.06, 0.09, h), w / 6, 0), ("h", (w / 3, 0.09, 0.06), w / 3, h * 0.2)):
                     box(f"Bar{n}{side}{k}{name}", size, (px + dx, 4.95, z + dz), "gloss_dark", 0)

@@ -23,6 +23,39 @@ For an unchanged imported fixture, cargo dev probe runs just the MCP step. For a
 
 Use editor for LSP 6005 and DAP 6006 with VS Code F5, run for interactive execution and profile for FPS and script profiling. Compare get-runtime-metrics under equivalent conditions. Use --gpu-profile for rendering bottlenecks.
 
+## Hangs and crashes
+
+A time limit says that something is slow, not why. Make work observable before starting it, then act on evidence.
+
+**Start**
+
+- Run anything longer than about a minute in the background with its output in .local/NAME.log and stdin closed. Split chains of steps so one stall cannot hide finished work.
+- Print a marker as each stage starts and one final success or failure marker. Stop at the first failed stage.
+- A Godot script run with --script keeps running after a script error. Make every path reach quit, including failed loads and awaited signals that may never fire. Treat SCRIPT ERROR or Parse Error in the log as a failure at once and stop that process.
+- Keep the process ID. Set a limit from the expected duration as the last safety net.
+
+**Watch**
+
+- Check for progress, not elapsed time: new log lines, growing or newly written output files, and processor time still rising.
+- Investigate when nothing has changed for about twice the expected time of that stage. Do not keep waiting and do not simply raise the limit.
+
+**Diagnose**
+
+| Evidence | Meaning | Action |
+| --- | --- | --- |
+| Final marker or output present, process gone | Finished, but the command did not report back | Verify the output and carry on |
+| Process gone, no final marker | Crashed | Read the end of the log and the exit code, then fix the cause |
+| Process alive, error in the log | Script stopped before quit | Stop it, fix the error |
+| Process alive, no processor use | Waiting on input, a lock, a port, a dialog or another Godot session | Find what it waits for |
+| Process alive and busy, no output | Slow or looping | Inspect the current stage, then decide |
+
+**Recover**
+
+- Stop only processes you started, by ID. The user's editor and other sessions may be open.
+- Check for half-written files before continuing. Resume from the last good stage.
+- Never rerun the same command unchanged. After two failures of the same kind, change the approach or tell the user.
+- Tell the user promptly what stalled, what was finished and what you are doing about it.
+
 ## Local MCP
 
 Codex and Claude Code use darkstar_godot ([GoPeak 2.4.1](https://github.com/HaD0Yun/Doyunha-Gopeak/releases/tag/v2.4.1), Bun running build/cli.js with GODOT_PATH). Claude uses compact discovery and bridge 16506. Enable runtime/testing via manage-tool-groups when needed. Codex uses 6505. The standalone probe uses 16505 and the Windows DarkStarTools installation or the Codex stdio configuration. Keep machine paths outside Git.

@@ -5,6 +5,7 @@ dbus-x11
 eudev
 font-dejavu
 font-misc-misc
+hicolor-icon-theme
 jwm
 linux-virt
 mousepad

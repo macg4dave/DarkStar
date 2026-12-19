@@ -3,6 +3,7 @@ extends Node3D
 
 const Inventory := preload("res://gameplay/inventory/inventory.gd")
 const Picker := preload("res://gameplay/inventory/picker.gd")
+const Bar := preload("res://gameplay/inventory/bar.gd")
 const CD := "CD"
 const FLOPPY := "Floppy"
 const TRAVEL := 0.139
@@ -21,6 +22,7 @@ var tray: MeshInstance3D
 var tray_shape: CollisionShape3D
 var motion: Tween
 var picker := Picker.new()
+var bar := Bar.new()
 
 
 func _ready() -> void:
@@ -28,8 +30,8 @@ func _ready() -> void:
 	add_child(inventory)
 	_register(discs, CD)
 	_register(floppies, FLOPPY)
-	slots[CD] = _control("Disc", "CD-ROM", 0.38, 0.139, 0.019)
-	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.111, 0.032)
+	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
+	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.148, 0.056)
 	eject = _control("Eject", "CD button", 0.36, 0.14, 0.019)
 	eject.state.open = false
 	eject.changed.connect(_toggle)
@@ -38,6 +40,10 @@ func _ready() -> void:
 	_make_tray()
 	add_child(picker)
 	picker.selected.connect(_selected)
+	bar.inventory = inventory
+	bar.picker = picker
+	bar.actor = player.interactor
+	player.get_node("Hud").add_child(bar)
 	refresh()
 
 
@@ -192,6 +198,9 @@ func _drop(action: InteractionAction, _decision: Dictionary, item: Interactable)
 	if action.mode != InteractionAction.Mode.MOVE:
 		return
 	var user := player.interactor
+	if user.over_bar():
+		inventory.move(item, "inventory")
+		return
 	var camera := user.camera
 	var direction := -camera.global_basis.z
 	if user.pointing:

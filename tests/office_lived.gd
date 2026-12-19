@@ -23,6 +23,18 @@ func _use(path: String, index := 0) -> void:
 		item.commit(choices[index], {})
 
 
+func _click_button(button: Button) -> void:
+	var mouse := InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.position = button.get_global_rect().get_center()
+	_check(root.get_visible_rect().has_point(mouse.position), "Button off screen")
+	for down: bool in [true, false]:
+		mouse.pressed = down
+		root.push_input(mouse, true)
+	await physics_frame
+	await process_frame
+
+
 func _run() -> void:
 	print("STAGE load")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -88,15 +100,6 @@ func _run() -> void:
 		_check(at.y > 0.72 and at.y < 0.76, "%s off desk %s" % [item.title, at])
 	_check(not drives.insert(disc, "CD"), "Loaded a closed tray")
 	_check(not drives.insert(disc, "Floppy"), "Wrong drive accepted CD")
-	_use("Clutter/SpareDisc", 1)
-	_use("Clutter/FloppyDisk", 1)
-	_use("Drives/Floppy")
-	_check(drives.picker.visible and drives.picker.list.get_child_count() == 3, "Unfiltered inventory")
-	_check((drives.picker.list.get_child(1) as Button).text == "Insert Floppy 1", "Wrong disk")
-	(drives.picker.list.get_child(1) as Button).pressed.emit()
-	_check(floppy.state.location == "drive" and not paused, "Floppy did not load")
-	for i in 22:
-		await physics_frame
 	var camera := save.player.interactor.camera
 	var original := camera.global_transform
 	save.player.set_physics_process(false)
@@ -105,22 +108,87 @@ func _run() -> void:
 	Input.action_press("interact")
 	await physics_frame
 	Input.action_release("interact")
-	for i in 40:
-		await physics_frame
-	_check(drives.tray.visible, "Button did not open tray")
-	camera.look_at(disc.global_position)
+	_check(not drives.eject.state.open, "Keyboard bypassed pointer")
 	Input.action_press("interaction_pointer")
 	await physics_frame
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
+	var spare := room.get_node("Clutter/SpareDisc/Interactable") as Interactable
+	camera.look_at(floppy.global_position)
+	for medium: Interactable in [spare, floppy]:
+		click.position = camera.unproject_position(medium.global_position)
+		if medium == spare:
+			var hover := InputEventMouseMotion.new()
+			hover.position = click.position
+			root.push_input(hover, true)
+			await physics_frame
+			await process_frame
+			_check(drives.bar.store.visible, "No action to store a CD")
+			await _click_button(drives.bar.store)
+			_check(spare.state.location == "inventory", "Action bar missed CD")
+			continue
+		click.pressed = true
+		root.push_input(click, true)
+		await physics_frame
+		click.position += Vector2(2, 1)
+		click.pressed = false
+		root.push_input(click, true)
+		await physics_frame
+		_check(medium.state.location == "inventory", "Single click missed " + medium.title)
+	if failed:
+		quit(1)
+		return
+	await _click_button(drives.bar.browse)
+	_check(drives.picker.visible and paused, "Inventory button did not open")
+	if not drives.picker.visible:
+		quit(1)
+		return
+	var listing := drives.picker.list
+	_check(listing.get_child_count() == 4, "Expected two collected items")
+	_check((listing.get_child(1) as Label).text == spare.title, "Missing CD")
+	_check((listing.get_child(2) as Label).text == floppy.title, "Missing floppy")
+	await _click_button(listing.get_child(-1) as Button)
+	_check(not paused, "Closing inventory did not resume")
+	_use("Drives/Floppy")
+	_check(drives.picker.visible and drives.picker.list.get_child_count() == 3, "Unfiltered inventory")
+	_check((drives.picker.list.get_child(1) as Button).text == "Insert Floppy 1", "Wrong disk")
+	(drives.picker.list.get_child(1) as Button).pressed.emit()
+	_check(floppy.state.location == "drive" and not paused, "Floppy did not load")
+	for i in 22:
+		await physics_frame
+	var second := room.get_node("Clutter/SpareFloppy/Interactable") as Interactable
+	click.position = camera.unproject_position(second.global_position)
+	click.pressed = true
+	root.push_input(click, true)
+	await physics_frame
+	var drag_to_bar := InputEventMouseMotion.new()
+	drag_to_bar.position = drives.bar.browse.get_global_rect().get_center()
+	root.push_input(drag_to_bar, true)
+	await physics_frame
+	click.position = drag_to_bar.position
+	click.pressed = false
+	root.push_input(click, true)
+	await physics_frame
+	_check(second.state.location == "inventory", "Dropping onto the bar missed the floppy")
+	_check(not paused and not drives.picker.visible, "Drop also opened inventory")
+	camera.look_at(drives.eject.global_position)
+	click.position = camera.unproject_position(drives.eject.global_position)
+	for down: bool in [true, false]:
+		click.pressed = down
+		root.push_input(click, true)
+	for i in 40:
+		await physics_frame
+	_check(drives.tray.visible, "Button did not open tray")
+	camera.look_at(drives.to_global(Vector3(-0.52, 0.2, 0.25)))
 	click.position = camera.unproject_position(disc.global_position)
 	click.pressed = true
 	root.push_input(click, true)
 	await physics_frame
+	var drag := InputEventMouseMotion.new()
+	drag.position = camera.unproject_position(drives.tray.global_position)
+	root.push_input(drag, true)
+	await physics_frame
 	_check(save.player.interactor.active != null, "Could not grab CD")
-	camera.look_at(drives.tray.global_position)
-	for i in 55:
-		await physics_frame
 	click.pressed = false
 	click.position = camera.unproject_position(drives.tray.global_position)
 	root.push_input(click, true)
@@ -206,5 +274,8 @@ func _run() -> void:
 	pc.machine.state = VirtualMachine.State.OFF
 	pc.machine.changed.emit()
 	_check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])
+	room.queue_free()
+	await process_frame
+	await process_frame
 	print("FAILED" if failed else "LIVED OFFICE OK")
 	quit(int(failed))

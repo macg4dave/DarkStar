@@ -102,9 +102,9 @@ func _drawers() -> void:
 	_place("WeeklyPlanner", _original(preload("models/paperwork.glb")),
 			Vector3(-1.23, 0.418, 0.045), 87, 0.018)
 	_place("FloppyDisk", _original(preload("models/floppy.glb")),
-			Vector3(-0.991, DESK, -0.698), 88, 0.024)
+			Vector3(-1.04, DESK, -0.742), 88, 0.024)
 	_place("SpareFloppy", _original(preload("models/floppy.glb")),
-			Vector3(-0.991, DESK, -0.805), 92, 0.024)
+			Vector3(-1.04, DESK, -0.855), 92, 0.024)
 	for i in 2:
 		_place("Battery%d" % i, _fitted(CELL, Vector3(0.0145, 0.0505, 0.0145), FLAT),
 				Vector3(-0.88 - i * 0.025, 0.525, -0.692), 4 - 9 * i, 0.023)

@@ -1,6 +1,6 @@
 # First-person interaction
 
-**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use cargo dev debug start --window followed by cargo dev debug scene room. Right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Hold Alt for the [free pointer](#free-pointer). Release E to finish a hold. E finishes reading. Escape leaves a screen. Standard keys live in Project Settings and a room can change them through [settings](#settings-and-keys).
+**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use cargo dev debug start --window followed by cargo dev debug scene room. In that test room, right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Hold Alt for the [free pointer](#free-pointer). Release E to finish a hold. E finishes reading. Escape leaves a screen. Standard keys live in Project Settings and a room can change them through [settings](#settings-and-keys).
 
 ## Authoring contract
 
@@ -23,10 +23,12 @@ Focus and modal own viewport events and restore mouse mode and FOV. Set in_place
 
 ## Free pointer
 
+The office Player enables pointer_only. Mouse-look is the default. Hold Alt to target and use objects. Release Alt to return to mouse-look and end an unfinished drag. A captured computer keeps focus until Escape. The office menu hides the unused E, Q and R actions.
+
 Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
 
-- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. The interact key also works.
-- A carried item follows the pointer. Letting go of the key keeps it in hand, in front of the view.
+- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
+- A carried item follows the pointer. In test rooms with pointer_only off, releasing Alt keeps the item in hand and the keyboard actions remain available.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
 - Opening a screen, the menu or another window ends pointing and returns the mouse mode.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
@@ -46,7 +48,7 @@ A MOVE action works on any body with a node named Handle beside its Interactable
 
 ## Inventory
 
-Register eligible loose Interactables with [inventory.gd](../gameplay/inventory/inventory.gd) and their kind. Q then E adds the targeted item to inventory. The same entity keeps its location (world, inventory or drive) in interaction state. The room restores visibility and physics from that state. The [picker](../gameplay/inventory/picker.gd) pauses play and shows matching items. Escape cancels.
+Register eligible loose Interactables with [inventory.gd](../gameplay/inventory/inventory.gd) and their kind. Click once to store a disk. Moving six pixels with the left button held starts its drag_action instead, so short drags can still insert it. The press position identifies the disk and release position selects the destination. The HUD [action bar](../gameplay/inventory/bar.gd) remembers the last eligible item under the pointer until Alt is released. Its Add button checks the item is still in reach and unobstructed. Dropping media on the bar also collects it. Inventory opens the full list and shows the collected count. The same entity keeps its location (world, inventory or drive) in interaction state. The room restores visibility and physics from that state. The [picker](../gameplay/inventory/picker.gd) pauses play and shows matching items. Escape cancels.
 
 The office uses existing Interactable identities and Godot buttons. [GLoot](https://github.com/peter-kish/gloot) and [Inventory System](https://github.com/expressobits/inventory-system) would introduce separate item models for four existing props.
 

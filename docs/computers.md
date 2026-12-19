@@ -47,7 +47,7 @@ darkvm seal and darkvm restore KEY branch both stations together and require bot
 
 ## Removable disks
 
-In the office, open **Removable disks** on the guest desktop. CD-ROM and Floppy show the current contents. The guest mounts both read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
+In the office, open **Removable disks** on the guest desktop. The session creates a directory link to /mnt/Disks so the existing file manager opens it directly. CD-ROM and Floppy show the current contents. The guest mounts both read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
 
 The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
 
@@ -55,7 +55,7 @@ The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The servic
 
 1. With an older core, first run `cargo dev image core` once for the drivers and desktop shortcut.
 2. Edit the [source folders](../tools/vm/media) or add cd3, floppy3 and so on. The folder name selects the format. ID.TXT is generated if absent. If supplied, its first line must match the folder name. The remaining files can include subfolders. The office maps each entry in the Drives discs and floppies arrays to its one-based image number.
-3. Switch off the guest and run `cargo dev image continuity`. The builder stamps files with the guest clock and publishes the system and its disks together in .local/images/continuity. Each cdN.iso is an ISO 9660 image with Rock Ridge and Joliet. Each floppyN.img is a 1,474,560-byte FAT12 image. The boot check swaps all four example disks and reads both second disk IDs as the desktop user on the next boot. Keep cd1, cd2, floppy1 and floppy2 available for the office checks.
+3. Switch off the guest and run `cargo dev image continuity`. The builder stamps files with the guest clock and publishes the system and its disks together in .local/images/continuity. Each cdN.iso is an ISO 9660 image with Rock Ridge and Joliet. Each floppyN.img is a 1,474,560-byte FAT12 image. The boot check swaps all four example disks and reads both second disk IDs through that desktop link on the next boot. Keep cd1, cd2, floppy1 and floppy2 available for the office checks.
 
 The builder reuses the system file walker, staging and checksums. WSL genisoimage and mtools handle the filesystems. QEMU provides the drives and the existing Godot interaction system owns their physical state.
 

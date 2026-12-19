@@ -69,7 +69,7 @@ func _initialize() -> void:
 	quit(int(failures > 0))
 
 
-## A key pressed and let go between two ticks still counts, and only once.
+## Looking around never acts on the room.
 func check_tap() -> void:
 	var tries := []
 	var count := func(_entity: String, _action: StringName, phase: String, _reason: String) -> void:
@@ -81,7 +81,7 @@ func check_tap() -> void:
 	for i in 4:
 		await physics_frame
 	player.interactor.lifecycle.disconnect(count)
-	check(tries.size() == 1, "A short tap gave %s" % [tries])
+	check(tries.is_empty(), "Use key bypassed the free pointer")
 	player.interactor.cancel("Checked")
 
 

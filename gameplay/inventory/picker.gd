@@ -1,5 +1,5 @@
 extends CanvasLayer
-## Pauses the room while choosing one item from a filtered inventory.
+## One inventory window for browsing and drive-specific selection.
 
 signal selected(item: Interactable)
 
@@ -27,9 +27,14 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
 	center.add_child(panel)
+	var inset := MarginContainer.new()
+	for edge: String in ["left", "right", "top", "bottom"]:
+		inset.add_theme_constant_override("margin_" + edge, 18)
+	panel.add_child(inset)
 	list = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 10)
 	list.custom_minimum_size.x = 300
-	panel.add_child(list)
+	inset.add_child(list)
 
 
 func choose(heading: String, items: Array[Interactable]) -> void:
@@ -37,28 +42,37 @@ func choose(heading: String, items: Array[Interactable]) -> void:
 		list.remove_child(child)
 		child.queue_free()
 	var title := Label.new()
-	title.text = "Inventory · " + heading
+	var browse := heading.is_empty()
+	title.text = "Inventory" if browse else "Inventory · " + heading
+	title.add_theme_font_size_override("font_size", 22)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	list.add_child(title)
 	if items.is_empty():
 		var empty := Label.new()
-		empty.text = "No matching disks in inventory"
+		empty.text = "No items collected" if browse else "No matching disks in inventory"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(empty)
 	for item in items:
+		if browse:
+			var row := Label.new()
+			row.text = item.title
+			list.add_child(row)
+			continue
 		var button := Button.new()
 		button.text = "Insert " + item.title
 		button.pressed.connect(_select.bind(item))
 		list.add_child(button)
 	var cancel := Button.new()
-	cancel.text = "Cancel"
+	cancel.text = "Close" if browse else "Cancel"
 	cancel.pressed.connect(_close)
 	list.add_child(cancel)
-	previous_mouse = Input.mouse_mode
+	# Pausing first releases the free pointer back to mouse-look.
 	get_tree().paused = true
+	previous_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show()
-	(list.get_child(1) as Button if items else cancel).grab_focus()
+	var first := list.get_child(1) as Button
+	(first if first else cancel).grab_focus()
 
 
 func _select(item: Interactable) -> void:

@@ -46,9 +46,11 @@ func _draw() -> void:
 		var words: String = item.state.get("text", item.get_meta("preview", item.title))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	elif not player.pointing:
+	elif not player.pointing and not player.pointer_only:
 		draw_circle(size / 2, 2, Color.WHITE)
 	var lines: Array[String] = []
+	if player.pointer_only and not player.pointing and not player.captured:
+		lines.append("Hold %s to interact" % binding("interaction_pointer"))
 	if player.debug_draw:
 		_draw_debug(lines, item)
 	if player.active:
@@ -72,15 +74,21 @@ func _describe_active(lines: Array[String]) -> void:
 	if player.duration > 0:
 		lines.append("%d%%" % (100 * player.elapsed / player.duration))
 	if mode == InteractionAction.Mode.MOVE:
-		var turn := binding("interaction_rotate") + " rotate   " if player.turns() else ""
-		lines.append(turn + use + (" place" if player.turns() else " let go"))
+		var key := "Middle mouse" if player.pointer_only else binding("interaction_rotate")
+		var turn := key + " rotate   " if player.turns() else ""
+		if player.active == player.target.drag_action:
+			lines.append("Release to place or insert")
+		else:
+			lines.append(turn + use + (" place" if player.turns() else " let go"))
 
 
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var use := "Click" if player.pointing else binding("interact")
 	var action := player.choices[player.selected]
 	lines.append("%s   %s %s" % [item.title, use, action.label])
-	if player.choices.size() > 1:
+	if player.pointing and item.drag_action and player.selected == 0:
+		lines.append("Drag to move or insert")
+	elif player.choices.size() > 1:
 		lines.append(("Wheel" if player.pointing else binding("interaction_next")) + " next")
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:

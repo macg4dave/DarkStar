@@ -43,8 +43,9 @@ func _initialize() -> void:
 		await create_timer(3).timeout
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
-			await type_text("grep -q cd2 /mnt/Disks/CD-ROM/ID.TXT && "
-					+ "grep -q floppy2 /mnt/Disks/Floppy/ID.TXT && "
+			# Check the actual desktop folder the operator opens, including its link target.
+			await type_text("grep -q cd2 Desktop/Rem*/CD-ROM/ID.TXT && "
+					+ "grep -q floppy2 Desktop/Rem*/Floppy/ID.TXT && "
 					+ "test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")

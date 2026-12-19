@@ -18,6 +18,8 @@ signal activity(action: InteractionAction, phase: String, elapsed: float)
 ## Used where it stands, such as a screen in the room. The prompt leaves the view clear, the
 ## window pointer is hidden and the owner moves the camera.
 @export var in_place := false
+## Optional alternative to the default click when the pointer moves with the button down.
+var drag_action: InteractionAction
 var busy := false
 
 

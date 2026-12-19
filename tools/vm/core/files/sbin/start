@@ -23,27 +23,54 @@ udevd --daemon
 udevadm trigger
 udevadm settle
 # COM2 carries fixed drive changes. No paths or shell commands come from the line.
-mkdir -p /mnt/Disks/CD-ROM /mnt/Disks/Floppy
+# PCManFM watches the directory inode. Mounting over it leaves an open window
+# watching the empty directory. Keep both desktop folders and publish links to
+# the read-only media so every insertion and removal generates directory events.
+mkdir -p /mnt/Disks/CD-ROM /mnt/Disks/Floppy /run/media/CD-ROM /run/media/Floppy
+publish_disk() {
+  for entry in "$dir"/* "$dir"/.[!.]* "$dir"/..?*; do
+    [ -f "$entry" ] || [ -d "$entry" ] || continue
+    ln -s "$entry" "$view/" || return 1
+  done
+  [ -r "$view/ID.TXT" ]
+}
+clear_disk() {
+  for link in "$view"/* "$view"/.[!.]* "$view"/..?*; do
+    [ -L "$link" ] || continue
+    unlink "$link" || return 1
+  done
+}
 stty -F /dev/ttyS1 -echo
 (
   say media_ready
   while read -r change; do
     options=ro,nosuid,nodev,noexec
     case "$change" in
-      cd|no_cd) dir=/mnt/Disks/CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
-      floppy|no_floppy) dir=/mnt/Disks/Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
+      cd|no_cd) drive=CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
+      floppy|no_floppy) drive=Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
       *) continue ;;
     esac
+    dir=/run/media/$drive
+    view=/mnt/Disks/$drive
+    clear_disk || { say cleanup_failed "$change"; continue; }
     umount -l "$dir" 2>/dev/null
     case "$change" in no_*) say removed "$change"; continue ;; esac
     # On a quick swap the floppy driver can reject the first open on disk change.
     # Only remount if a fresh read confirms that sector zero is accessible.
     mount_disk() { mount -t "$fs" -o "$options" "$dev" "$dir"; }
-    if mount_disk || { [ "$change" = floppy ] &&
-        dd if="$dev" of=/dev/null bs=512 count=1 2>/dev/null && mount_disk; }; then
-      say mounted "$(head -c 16 "$dir/ID.TXT" | head -n 1)"
+    if ! mount_disk; then
+      if [ "$change" != floppy ] ||
+          ! dd if="$dev" of=/dev/null bs=512 count=1 2>/dev/null || ! mount_disk; then
+        say mount_failed "$change"
+        continue
+      fi
+    fi
+    if publish_disk; then
+      say mounted "$(head -c 16 "$view/ID.TXT" | head -n 1)"
     else
-      say mount_failed "$change"
+      clear_disk
+      umount -l "$dir"
+      say publish_failed "$change"
     fi
   done
 ) </dev/ttyS1 &

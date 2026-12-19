@@ -35,6 +35,6 @@ void fragment() {
 	smear += (1.0 - smoothstep(0.52, 1.0, radius)) * (0.33 + 0.18 * ridges * sin(radius * 54.0));
 	ALBEDO = vec3(0.018, 0.02, 0.02) + smear * 0.012;
 	EMISSION = (beam * inside * falloff + haze * 0.035) * brightness * power;
-	ROUGHNESS = 0.07 + smear * 0.22;
-	SPECULAR = 0.3;
+	ROUGHNESS = 0.16 + smear * 0.16;
+	SPECULAR = 0.16;
 }

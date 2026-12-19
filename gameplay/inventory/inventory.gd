@@ -1,6 +1,8 @@
 extends Node
 ## Opt-in loose items retain their identity and pose in the room snapshot.
 
+signal changed
+
 var kinds: Dictionary[Interactable, String] = {}
 
 
@@ -11,18 +13,20 @@ func register(item: Interactable, kind: String) -> void:
 	store.id = &"store"
 	store.category = &"interaction"
 	store.label = "Add to inventory"
+	store.feedback = item.title + " added to inventory"
 	store.tags = PackedStringArray(["inventory"])
-	item.actions.append(store)
+	item.drag_action = item.actions[0]
+	item.actions.push_front(store)
 	item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == store and item.state.location == "world":
 			move(item, "inventory"))
 	item.restored.connect(_sync.bind(item))
 
 
-func matching(kind: String, location := "inventory") -> Array[Interactable]:
+func matching(kind := "", location := "inventory") -> Array[Interactable]:
 	var result: Array[Interactable] = []
 	for item: Interactable in kinds:
-		if kinds[item] == kind and item.state.location == location:
+		if (kind.is_empty() or kinds[item] == kind) and item.state.location == location:
 			result.append(item)
 	return result
 
@@ -41,3 +45,4 @@ func _sync(item: Interactable) -> void:
 	body.collision_mask = (PropHandle.FIXED | PropHandle.LOOSE) if loose else 0
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
+	changed.emit()

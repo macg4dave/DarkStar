@@ -114,7 +114,8 @@ func load_floppy() -> bool:
 	print("STAGE office floppy")
 	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var item := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
-	item.commit(item.actions[1], {})
+	if not await use(item) or item.state.location != "inventory":
+		return failed("cannot pick up floppy with one click")
 	var slot := drives.slots["Floppy"]
 	if not await use(slot) or not drives.picker.visible:
 		return failed("cannot select floppy from inventory")
@@ -142,19 +143,25 @@ func until(done: Callable, seconds: float) -> bool:
 	return true
 
 
-## Look at something and press the interact key.
+## Aim, hold the free pointer and click the object.
 func use(item: Interactable) -> bool:
 	var eyes := player.eyes.global_position
 	var way := item.global_position - eyes
 	player.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
 	player.eyes.rotation = Vector3(atan2(way.y, Vector2(way.x, way.z).length()), 0, 0)
+	Input.action_press("interaction_pointer")
 	if not await until(func() -> bool: return player.interactor.target == item, 2):
 		return failed("%s is not the target but %s, %s"
 				% [item.entity_id, player.interactor.entity, player.interactor.probe.reason])
-	Input.action_press("interact")
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = player.eyes.unproject_position(item.global_position)
+	for down: bool in [true, false]:
+		click.pressed = down
+		root.push_input(click, true)
 	await physics_frame
 	await physics_frame
-	Input.action_release("interact")
+	Input.action_release("interaction_pointer")
 	await physics_frame
 	return true
 

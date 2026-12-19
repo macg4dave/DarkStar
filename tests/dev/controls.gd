@@ -6,6 +6,8 @@ const SCENES := {"home": "res://rooms/office/office.tscn",
 	"office": "res://tests/vm/office.tscn", "room": "res://tests/interaction/room.tscn",
 	"lab": "res://tests/dev/lab.tscn", "main": "res://core/main.tscn",
 	"suite": "res://prefabs/demo/environments/suite.tscn"}
+## Real seconds for sounds to be let go.
+const AUDIO_RELEASE := 0.3
 var simulation := preload("simulation.gd").new()
 var saves: RefCounted
 var world: DevWorld
@@ -164,8 +166,10 @@ func capture() -> Variant:
 	return DevCommands.fail("Capture failed")
 
 
+## Quitting while the audio server still holds a sound reports it as a leak.
 func stop() -> String:
-	tree.quit()
+	tree.unload_current_scene()
+	tree.create_timer(AUDIO_RELEASE, true, false, true).timeout.connect(tree.quit)
 	return "stopping"
 
 

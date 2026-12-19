@@ -20,6 +20,8 @@
 [ext_resource type="Script" path="res://gameplay/interaction/interactable.gd" id="10"]
 [ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="11"]
 [ext_resource type="Resource" path="res://gameplay/interaction/adjust.tres" id="12"]
+[ext_resource type="Script" path="res://gameplay/dialogue/dialogue_popup.gd" id="dialogue"]
+[ext_resource type="Resource" path="res://resources/definitions/office_phone_call.tres" id="phone_call"]
 
 [sub_resource type="PanoramaSkyMaterial" id="dusk"]
 panorama = ExtResource("4")
@@ -244,6 +246,10 @@ seat = NodePath("../Views/Seat")
 ceiling = NodePath("../Lighting/Ceiling")
 player = NodePath("../Player")
 
+[node name="Dialogue" type="CanvasLayer" parent="." node_paths=PackedStringArray("interactor")]
+script = ExtResource("dialogue")
+interactor = NodePath("../Player/Eyes/Interactor")
+
 [node name="Electrics" type="Node3D" parent="." node_paths=PackedStringArray("walls", "computer", "ceiling", "lamp", "printer", "corner")]
 script = ExtResource("electrics")
 walls = NodePath("../Layout/Walls")
@@ -253,8 +259,10 @@ lamp = NodePath("../DeskLamp")
 printer = NodePath("../Layout/Cabinet/Printer")
 corner = NodePath("../Corner")
 
-[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket")]
+[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup")]
 script = ExtResource("telephone")
+popup = NodePath("../Dialogue")
+first_call = ExtResource("phone_call")
 phone = NodePath("../Corner/Phone")
 proxy = NodePath("../Layout/Phone/Handset")
 socket = NodePath("../Layout/Walls/PhoneSocket")

@@ -29,7 +29,7 @@ The [brief folder](../Promts%20to%20be%20made) holds the full requirements. Read
 | [persistent-world](../Promts%20to%20be%20made/persistent-world) | World state and saves | Foundation built | [Persistence](persistence.md) |
 | [mod-events](../Promts%20to%20be%20made/mod-events) | Event-driven simulation | Foundation built | [Simulation](simulation.md) |
 | [vm-setups](../Promts%20to%20be%20made/vm-setups) | Virtual computers | Proof of concept | [Computers](computers.md) |
-| [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Superseded on 2026-12-19. The simulation was removed. NPCs are scripted text pop-ups, working in a test room | [Dialogue](dialogue.md) |
+| [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Superseded on 2026-12-19. The simulation was removed. NPCs are scripted text pop-ups, working in a test room and on the office phone | [Dialogue](dialogue.md) |
 | [world-stuff](../Promts%20to%20be%20made/world-stuff) | Emails, documents and other digital content | Not started. Depends on computers. Its NPC simulation parts are superseded | None |
 | [office](../rooms/office/brief.md) | Main demo: one detailed office with a working computer | Stage 3, computer, in progress | [Progress](../rooms/office/progress.md) |
 

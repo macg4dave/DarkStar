@@ -14,7 +14,7 @@ Copy tests/content/dialogue_demo.tres to resources/definitions and change its id
 | next | Optional. The line to go to, or end. Without it the next line in the list follows |
 | replies | Optional. Choices for the player, each with text and optional id and next. Not together with next |
 
-cargo dev content check reports blank text, unknown fields and jumps to missing lines. Keep placeholder conversations in tests/content.
+cargo dev content check reports blank text, unknown fields and jumps to missing lines. Keep test conversations in tests/content.
 
 ## Show it
 
@@ -25,7 +25,7 @@ Give a room one DialoguePopup and set its interactor to the player's.
 
 The pop-up pauses the game. Enter, Space or a click continues, arrow keys choose and Escape leaves. A conversation waits while the game is paused or the player is in the middle of an action, so it never takes keys meant for a computer. Waiting ones open in order, and the same one waits only once. Connect replied(dialogue, reply) and finished(dialogue, completed) to react. completed is false after Escape.
 
-**Status and open work** — works in the interaction test room on the object called Intercom. Open: no production conversations, no room uses it yet, no conditions on lines and waiting conversations are not saved.
+**Status and open work** — works in the interaction test room on the object called Intercom, and the office phone rings with one. Open: the phone call in resources/definitions is placeholder text, no conditions on lines and waiting conversations are not saved.
 
 **Checks** — cargo dev unit dialogue for definitions, then tests/ui/dialogue.gd for the window, which cargo dev test runs. Add --keep-pictures in a small window to see it.
 

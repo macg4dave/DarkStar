@@ -25,7 +25,7 @@ Last updated 2026-12-19.
 - electrics.gd connects the wall and lamp rockers, outlet switches and plugs. Click to drop a plug or reconnect it to its own outlet. Disconnecting the tower requests hard power-off. Unplugging just the monitor leaves the guest running.
 - The hard disk spins up, hums, chatters and parks through gameplay/computer/disk_sound.gd. Its head sounds follow the same 200 ms count of real guest reads and writes as the light: a lone request knocks once, a burst rattles. The sounds are generated, because two searches on 2026-12-19 found no CC0 hard disk recording.
 - The CD and floppy drives sound through gameplay/computer/media_sound.gd. The tray motor lasts as long as the tray moves. A disc spins up when the tray closes on it or the guest reads it, steps its laser during reads, and stops after 12 idle seconds, on opening or at power-off. The floppy clacks in and out and grinds while the guest runs its motor, which is a few seconds for each access. The floppy sounds are CC0 [Amiga 600 recordings](https://opengameart.org/content/amiga-600-floppy-drive-sounds). The CD sounds are generated: OpenGameArt, Freesound and BigSoundBank searches on 2026-12-19 gave only a hand-pushed DVD tray in CC0.
-- telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. No calls.
+- telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. The phone rings 20 seconds after the room opens. Lifting the receiver answers and opens a [text pop-up](../../docs/dialogue.md), and the receiver goes back when the conversation ends or on Escape. An unplugged phone stays silent. A missed call stops after 30 seconds and is tried again 20 seconds later. The conversation is placeholder text in resources/definitions/office_phone_call.tres. Other events can call ring(dialogue). Calls are not saved.
 - Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd.
@@ -45,7 +45,7 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
 - Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.
-- Use Godot rigid bodies for falling plugs and a drawn cable with a length limit. Verlet Rope 4 requires .NET. The two-gang tevy switch does not match the single light control. Use native AudioStreamWAV for the phone tones. No matching GDScript phone implementation surfaced on GitHub.
+- Use Godot rigid bodies for falling plugs and a drawn cable with a length limit. Verlet Rope 4 requires .NET. The two-gang tevy switch does not match the single light control. Use native AudioStreamWAV for the phone tones. No matching GDScript phone implementation surfaced on GitHub. The ring is generated too: a search on 2026-12-19 gave no phone recording with a confirmed CC0 licence.
 - Godot Asset Store, searched 2026-12-19. Try [Spatial Audio Extended](https://store.godotengine.org/asset/danikakes/spatial-audio-extended/) (MIT) and [Footstepper](https://store.godotengine.org/asset/dragon1freak/footstepper/) (MIT) in stage 5. The 1980s room kits do not allow their files to be redistributed, so they cannot go in the repository.
 
 ## Stages
@@ -68,7 +68,7 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 - Country, for sockets, phone and window style
 - Window view and weather
-- What the phone does
+- Who calls on the phone and what they say. Calls were asked for on 2026-12-19 with placeholder text
 
 ## Decided
 

@@ -36,6 +36,47 @@ func _aim(path: String, at: Vector3) -> void:
 	eyes.transform = rest
 
 
+## Starts and ends with the line unplugged and the receiver down.
+func _call(audio: AudioStreamPlayer3D) -> void:
+	print("STAGE telephone call")
+	var phone := room.get_node("Telephone")
+	var popup := room.get_node("Dialogue") as DialoguePopup
+	var hook: Interactable = phone.hook
+	var timer: Timer = phone.timer
+	_check(timer.time_left > 0 and phone.first_call != null, "No call is on its way")
+	timer.timeout.emit()
+	_check(phone.calling == phone.first_call and not audio.playing, "An unplugged phone rang")
+	_use("Telephone/PhonePlug")
+	_check(audio.playing and hook.available(&"")[0].label == "Answer", "The phone does not ring")
+	_check(not phone.ring(phone.first_call), "Two calls at once")
+	_use("Telephone/Receiver")
+	_check(popup.visible and paused and hook.state.on, "Answering opened no conversation")
+	_check(not audio.playing, "Ringing or dial tone during a call")
+	for i in 10:
+		if popup.visible:
+			popup.buttons[0].pressed.emit()
+			await process_frame
+	_check(not popup.visible and not paused, "The conversation does not end")
+	_check(not hook.state.on and not audio.playing, "The receiver was not put back")
+	_check(timer.is_stopped(), "An answered caller rings again")
+	print("STAGE missed call")
+	_check(phone.ring(phone.first_call) and audio.playing, "No second call")
+	timer.timeout.emit()
+	_check(not audio.playing and not phone.calling and timer.time_left > 0, "It rings for ever")
+	timer.timeout.emit()
+	_check(audio.playing, "A missed call is not tried again")
+	_use("Telephone/Receiver")
+	var escape := InputEventAction.new()
+	escape.action = &"menu"
+	escape.pressed = true
+	root.push_input(escape)
+	_check(not popup.visible and not paused and not hook.state.on, "Escape does not hang up")
+	_use("Telephone/Receiver")
+	_check(audio.playing and hook.state.on, "No dial tone after a call")
+	_use("Telephone/Receiver")
+	_use("Telephone/PhonePlug")
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -111,6 +152,7 @@ func _run() -> void:
 	_use("Telephone/PhonePlug")
 	_check(not audio.playing, "Phone still connected")
 	_use("Telephone/Receiver")
+	await _call(audio)
 	var player := room.get_node("Player") as Player
 	var standing := player.eyes.global_position
 	var chair := room.get_node("Furnishings/RollingChair/Interactable") as Interactable

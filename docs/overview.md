@@ -5,8 +5,8 @@ DarkStar is a first-person 3D espionage RPG in Godot 4.8. The player investigate
 ## Pillars
 
 - **Real computers** — in-world machines are genuine Linux guests in QEMU, managed by a Rust service. This is the defining feature. Never substitute a scripted imitation.
-- **Connected simulation** — an action on a computer can unlock a door, leave a security record, change an NPC's behaviour and satisfy an objective through shared interfaces.
-- **Living people** — NPCs have jobs, routines, relationships, possessions and only the knowledge they could plausibly have gained.
+- **Connected simulation** — an action on a computer can unlock a door, leave a security record, prompt a message from a person and satisfy an objective through shared interfaces.
+- **Scripted people** — NPCs appear only as scripted text pop-ups. They have no bodies, routines or simulation.
 - **Coherent information** — emails, calendars and files derive from authoritative world facts. Errors and lies in them are deliberate.
 - **Persistence** — physical state and guest disks save and restore together.
 
@@ -29,8 +29,8 @@ The [brief folder](../Promts%20to%20be%20made) holds the full requirements. Read
 | [persistent-world](../Promts%20to%20be%20made/persistent-world) | World state and saves | Foundation built | [Persistence](persistence.md) |
 | [mod-events](../Promts%20to%20be%20made/mod-events) | Event-driven simulation | Foundation built | [Simulation](simulation.md) |
 | [vm-setups](../Promts%20to%20be%20made/vm-setups) | Virtual computers | Proof of concept | [Computers](computers.md) |
-| [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Not started | None |
-| [world-stuff](../Promts%20to%20be%20made/world-stuff) | Emails, documents and other digital content | Not started. Depends on NPC identities and computers | None |
+| [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Superseded on 2026-12-19. The simulation was removed. NPCs are scripted text pop-ups, working in a test room | [Dialogue](dialogue.md) |
+| [world-stuff](../Promts%20to%20be%20made/world-stuff) | Emails, documents and other digital content | Not started. Depends on computers. Its NPC simulation parts are superseded | None |
 | [office](../rooms/office/brief.md) | Main demo: one detailed office with a working computer | Stage 3, computer, in progress | [Progress](../rooms/office/progress.md) |
 
 Update a row when its status changes. Keep implementation detail in the subsystem note.

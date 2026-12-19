@@ -2,13 +2,12 @@ extends RefCounted
 
 const Room = preload("res://tests/interaction/room.gd")
 const Office = preload("res://tests/vm/office.gd")
-const SCENES := {"home": "res://rooms/office/office.tscn", "npcs": "res://tests/npc/office.tscn",
+const SCENES := {"home": "res://rooms/office/office.tscn",
 	"office": "res://tests/vm/office.tscn", "room": "res://tests/interaction/room.tscn",
 	"lab": "res://tests/dev/lab.tscn", "main": "res://core/main.tscn",
 	"suite": "res://prefabs/demo/environments/suite.tscn"}
 var simulation := preload("simulation.gd").new()
 var saves: RefCounted
-var npcs: RefCounted
 var world: DevWorld
 var tree: SceneTree
 var held := {}
@@ -22,7 +21,6 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 	world = source
 	simulation.register(bus)
 	saves = preload("save_commands.gd").new(bus, source.tree)
-	npcs = preload("npc.gd").new(bus, source.tree)
 	bus.register("vm", "Office desktop and paired checkpoints",
 			[["station", "east|west"], ["operation",
 				"status|start|pause|resume|restart|release|shutdown|off|save|load"]], "snapshot",
@@ -43,7 +41,7 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 			"interaction", true, rays)
 	tree = world.tree
 	bus.register("scene", "Load registered scene",
-			[["name", "main|suite|lab|room|office|npcs|home|reload"]], "requested", "runtime", true,
+			[["name", "main|suite|lab|room|office|home|reload"]], "requested", "runtime", true,
 			change)
 	bus.register("status", "Active scene and simulation", [], "state", "runtime", false, status)
 	bus.register("pause", "Set pause state", [["paused", "bool", "true"]], "paused", "runtime",

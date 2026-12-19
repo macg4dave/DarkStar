@@ -41,7 +41,7 @@ func available(point: StringName) -> Array[InteractionAction]:
 	return result
 
 
-# Every user, player or NPC, wraps an action in begin and end.
+# Every user wraps an action in begin and end.
 func begin(action: InteractionAction) -> void:
 	busy = true
 	activity.emit(action, "started", 0.0)

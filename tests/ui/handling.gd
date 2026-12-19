@@ -3,6 +3,7 @@ extends SceneTree
 ## Pass --keep-pictures in a small window to save .local/handling_*.png.
 
 const FILE := "user://handling_check.cfg"
+const AUDIO_RELEASE_MS := 300
 var failures := 0
 var player: Player
 var corner: Node3D
@@ -39,7 +40,10 @@ func _initialize() -> void:
 	await ticks(3)
 	DirAccess.remove_absolute(FILE)
 	room.queue_free()
-	await process_frame
+	# The audio server lets go of playing sounds a little later, in real time. Fixed frames run faster.
+	var freed := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - freed < AUDIO_RELEASE_MS:
+		await process_frame
 	print("HANDLING_READY" if failures == 0 else "HANDLING_FAILED")
 	quit(int(failures > 0))
 

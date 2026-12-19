@@ -5,6 +5,7 @@ var registry := ContentRegistry.new()
 @onready var player := Interactor.new()
 @onready var camera: Camera3D = $Camera
 @onready var walker := CharacterBody3D.new()
+var popup: DialoguePopup
 var events := 0
 var cursor := Vector2.ZERO
 var samples := 0
@@ -77,6 +78,14 @@ func furnish() -> void:
 		var screen := make("screen%d" % i, Vector3(-2, 0.98, -0.33 + i * 0.66),
 				Vector3(0.59, 0.44, 0.16), ["operate", "off", "power"], {"on": true}, "monitor")
 		screen.routed.connect(route.bind(screen))
+	popup = DialoguePopup.new()
+	popup.interactor = player
+	add_child(popup)
+	var intercom := make("intercom", Vector3(-1.4, 1.1, 1.4), Vector3(0.2, 0.3, 0.06), ["talk"], {})
+	var trigger := DialogueTrigger.new()
+	trigger.popup = popup
+	trigger.dialogue = registry.get_definition(&"dialogue_demo") as DialogueScript
+	intercom.get_parent().add_child(trigger)
 
 
 func route(event: InputEvent, screen: Interactable) -> void:

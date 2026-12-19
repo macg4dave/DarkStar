@@ -1,0 +1,36 @@
+[gd_resource type="Resource" script_class="DialogueScript" format=3]
+
+[ext_resource type="Script" path="res://gameplay/dialogue/dialogue_script.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dialogue_demo"
+category = &"dialogue"
+tags = PackedStringArray("placeholder")
+speaker = "Test speaker"
+lines = Array[Dictionary]([{
+"text": "Placeholder line one. It follows on to the next line."
+}, {
+"id": "question",
+"text": "Placeholder question. Pick a reply.",
+"replies": [{
+"id": "first",
+"text": "First reply",
+"next": "first_answer"
+}, {
+"id": "second",
+"text": "Second reply",
+"next": "second_answer"
+}, {
+"text": "Ask again",
+"next": "question"
+}]
+}, {
+"id": "first_answer",
+"text": "Placeholder answer to the first reply.",
+"next": "end"
+}, {
+"id": "second_answer",
+"speaker": "Other speaker",
+"text": "Placeholder answer to the second reply."
+}])

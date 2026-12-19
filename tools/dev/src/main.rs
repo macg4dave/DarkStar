@@ -329,6 +329,17 @@ fn test() -> Result<()> {
         "MENU_READY",
     )?;
     check(
+        "dialogue",
+        &mut godot([
+            "--headless",
+            "--path",
+            ".",
+            "--script",
+            "tests/ui/dialogue.gd",
+        ]),
+        "DIALOGUE_READY",
+    )?;
+    check(
         "handling",
         &mut godot([
             "--headless",

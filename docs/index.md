@@ -5,6 +5,7 @@
 | Game vision, scope limits and brief status | [Overview](overview.md) | Promts to be made | cargo dev docs |
 | Definitions, components, identity and lookup | [Content](content.md) | core/content_registry.gd | cargo dev unit content |
 | First-person actions, targeting, key map and settings menu | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | cargo dev unit interaction, cargo dev play run interaction |
+| Scripted conversations in text pop-ups | [Dialogue](dialogue.md) | gameplay/dialogue/dialogue_popup.gd | cargo dev unit dialogue |
 | Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
 | Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm, or cargo dev image NAME for one image |

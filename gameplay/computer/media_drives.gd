@@ -23,14 +23,15 @@ const TRAY_TIME := 0.45
 @export var floppies: Array[NodePath]
 
 var numbers: Dictionary[Interactable, int] = {}
-var inventory := Inventory.new()
 var slots: Dictionary[String, Interactable] = {}
 var eject: Interactable
 var tray: MeshInstance3D
 var tray_shape: CollisionShape3D
 var motion: Tween
-var picker := Picker.new()
-var bar := Bar.new()
+# Made on entering the tree. A room that is freed before that would leak them.
+@onready var inventory := Inventory.new()
+@onready var picker := Picker.new()
+@onready var bar := Bar.new()
 
 
 func _ready() -> void:

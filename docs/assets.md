@@ -85,9 +85,9 @@ blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/pr
 
 The adapter bakes world transforms into static geometry. Use the native pipeline for rigs, animation, authored hierarchies or custom collision. Verify bounds, facing, material slots, textures, collision and LODs in Godot. Inspect images only when visual fit cannot be established programmatically.
 
-- Preserve originals and generator scripts in source_assets (excluded from import). Use Blender 5.3.1 in background mode. From the root run `blender -b source_assets/model.blend --python-exit-code 1 -P tools/export.py -- assets/model.glb`. Use .gltf for separate buffers and textures. Run generators with -P before export. Keep relative texture paths and pack source dependencies.
+- Preserve originals and generator scripts in source_assets (excluded from import). Use Blender 5.3.1 in background mode. From the root run `blender -b source_assets/NAME.blend --python-exit-code 1 -P tools/export.py -- assets/model.glb`. Use .gltf for separate buffers and textures. Run generators with -P before export. Keep relative texture paths and pack source dependencies.
 - Use Principled BSDF, sRGB base color, non-color roughness, metallic and tangent normals. Check meter scale, transforms, armature weights, rest pose and action names. Use Godot -colonly or -convcolonly suffixes on separate collision proxies. Keep simplification modifiers on derived copies. Review Godot import LODs, compression, triangle counts and animation playback before accepting. Track large binary formats via Git LFS and check git lfs status.
 
 ## Verification
 
-tools/dev.py test checks catalogue coverage and file integrity before Godot import, runs tools/test_assets.py offline and validates scene loading. The isolated cube confirmed scaling and convex collision. Complex materials, animations and real production packs still need per-asset validation.
+tools/dev.py test checks catalogue coverage and file integrity before Godot import, runs tools/test_assets.py offline and validates scene loading. The isolated cube confirmed scaling and convex collision. Open work: no art direction is set, and complex materials, animations and production packs still need per-asset validation.

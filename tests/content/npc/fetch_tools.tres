@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="NpcActivity" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_activity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"fetch_tools"
+category = &"npc_activity"
+tags = PackedStringArray("maintain")
+dependencies = PackedStringArray()
+label = "Fetch the toolkit"
+goal = "maintain"
+priority = 1.7
+capability = "tools"
+steps = PackedStringArray("travel", "take")
+item = "demo_toolkit"
+needs = {"responsibility": "equipment", "lacks": "demo_toolkit"}
+trigger = {"property": "faulty", "value": true}
+resumable = false

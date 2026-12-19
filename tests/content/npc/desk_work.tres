@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="NpcActivity" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_activity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"desk_work"
+category = &"npc_activity"
+tags = PackedStringArray("work")
+dependencies = PackedStringArray()
+label = "Work at a computer"
+goal = "work"
+priority = 0.3
+scheduled = true
+capability = "computer"
+steps = PackedStringArray("travel", "perform", "compute")
+minutes = Vector2(20, 40)
+traits = {"diligence": 0.2}
+digital = PackedStringArray("read_messages", "update_document")
+attention = 0.5
+posture = "sit"

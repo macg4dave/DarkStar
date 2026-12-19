@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="NpcActivity" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_activity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"be_home"
+category = &"npc_activity"
+tags = PackedStringArray("home")
+dependencies = PackedStringArray()
+label = "Be at home"
+goal = "home"
+priority = 0.05
+capability = "home"
+where = "home"
+minutes = Vector2(45, 90)
+traits = {"diligence": -0.05}

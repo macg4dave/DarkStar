@@ -7,7 +7,7 @@ Run from the root after python tools/dev.py import on a clean checkout. See [ver
 | Command | Coverage |
 | --- | --- |
 | python tools/play.py list | Discover suites, scenario scenes and graphical requirements |
-| python tools/dev.py fast | Command and resource suites without game startup |
+| python tools/dev.py fast | Docs, command and resource checks without game startup |
 | python tools/dev.py unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
 | python tools/play.py run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | python tools/play.py run input | Isolated input transitions. Other names include spatial and placement |
@@ -22,6 +22,8 @@ Run from the root after python tools/dev.py import on a clean checkout. See [ver
 
 **Ownership** — tests/run.gd loads synchronous test_NAME.gd suites. Use tests/test_content.gd for typed definitions and isolated components. tests/dev/lab.tscn observes real action polling during physics updates. tools/play.py owns process lifetime and reporting. tools/debug.py executes the same scenario plans in the [console](console.md). [GUT](https://github.com/bitwes/Gut) and [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4) offer Godot unit testing and discovery. The existing synchronous runner and Python unittest already cover those needs across 4.8 and CI. Reusing them avoids addon maintenance and a second runtime control protocol.
 
+**Status and open work** — unit suites, scenarios, random exploration, replay, baseline comparison and soak all run. Open: no versioned resource budgets, and the full [computer check](computers.md#build-and-check) runs only on a local machine with images.
+
 ## Author a regression
 
 Copy tests/dev/scenarios/input.json or spatial.json. Give the plan an allowlisted scene, integer seed, timeout in seconds (default 20, maximum 120) and up to 128 steps. Use graphics true for rendering. The common setup loads the scene and seeds the scenario RNG. Spawn and configure temporary entities with run arrays. Exercise the actual feature through mapped inputs or explicit feature commands. Verify independently observable effects before and after each transition.
@@ -35,7 +37,7 @@ Copy tests/dev/scenarios/input.json or spatial.json. Give the plan an allowliste
 
 Timing is in seconds except fields ending in ms. Load round trips include console transport and scene readiness. Performance compares five median samples after two warmups. See regressions() for noise floors and growth limits. Soak compares early and late five-cycle medians after cleanup and writes .local/progress.json every 25 cycles. Investigate sustained changes with Godot's profiler.
 
-Push and PR jobs run fast and full checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
+Push and PR jobs run fast, full and Windows computer service checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
 
 See [Persistence](persistence.md#choices-and-checks) for disposable save commands, room scenarios and SAVE_PROFILE measurements.
 

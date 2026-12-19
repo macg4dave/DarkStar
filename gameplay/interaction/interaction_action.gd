@@ -11,6 +11,12 @@ enum Mode { INSTANT, HOLD, TIMED, MOVE, FOCUS, MODAL }
 @export var feedback: String
 @export var point: StringName
 
+func matches(state: Dictionary) -> bool:
+	for key: String in when:
+		if state.get(key) != when[key]:
+			return false
+	return true
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if label.strip_edges().is_empty() or mode < 0 or mode >= Mode.size():

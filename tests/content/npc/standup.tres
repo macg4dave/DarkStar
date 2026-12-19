@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="NpcActivity" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_activity.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"standup"
+category = &"npc_activity"
+tags = PackedStringArray("meeting")
+dependencies = PackedStringArray()
+label = "Attend the meeting"
+goal = "meeting"
+priority = 0.4
+scheduled = true
+capability = "meeting"
+steps = PackedStringArray("travel", "gather", "perform", "discuss")
+minutes = Vector2(15, 20)
+quorum = 3
+grace_minutes = 8.0
+attention = 0.6
+resumable = false
+commitment_minutes = 15.0

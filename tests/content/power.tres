@@ -6,7 +6,7 @@
 script = ExtResource("1")
 id = &"power"
 category = &"interaction"
-tags = PackedStringArray("instant")
+tags = PackedStringArray("instant", "routine")
 label = "Power on"
 mode = 0
 seconds = 0.0

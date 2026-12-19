@@ -67,3 +67,28 @@ File::options().write(true).open(&temp)?.sync_all()?;
 fs::rename(temp,format!("{dep}.head"))?;
 Ok(parent.to_string())
 }
+
+#[cfg(test)]
+mod tests{
+use super::*;
+#[test]
+fn keys_cannot_name_paths(){
+assert!(valid(&"0af9".repeat(8)));
+assert!(!valid(&"0af9".repeat(7)));
+assert!(!valid(&format!("../{}","a".repeat(29))));
+assert!(!valid(&"g".repeat(32)));
+}
+#[test]
+fn unknown_station_has_no_lock(){
+assert!(lock("../east").is_err());
+assert!(lock("north").is_err());
+}
+#[test]
+fn overlays_differ_by_station_base_and_key(){
+let(a,b)=("a".repeat(64),"b".repeat(64));
+let file=name("east",&a,&a[..32]);
+assert_ne!(file,name("west",&a,&a[..32]));
+assert_ne!(file,name("east",&b,&a[..32]));
+assert_ne!(file,name("east",&a,&b[..32]));
+}
+}

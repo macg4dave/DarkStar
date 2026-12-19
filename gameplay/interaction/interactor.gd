@@ -119,7 +119,7 @@ func _request(action: InteractionAction) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_report(action.id, "started", "")
 	if active:
-		target.activity.emit(action, "started", elapsed)
+		target.begin(action)
 	if active and action.mode == InteractionAction.Mode.INSTANT:
 		_finish(true, action.feedback, decision)
 
@@ -163,11 +163,7 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 		Input.mouse_mode = previous_mouse
 		camera.fov = saved_fov
 	if is_instance_valid(target):
-		target.busy = false
-		if success:
-			target.commit(action, decision)
-		if is_instance_valid(target):
-			target.activity.emit(action, "completed" if success else "cancelled", elapsed)
+		target.end(action, success, decision, elapsed)
 	if is_instance_valid(target):
 		choices = target.available(point)
 		selected = 0

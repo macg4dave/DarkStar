@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NpcDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"npc_analyst_one"
+category = &"npc"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray("demo_badge", "demo_company", "look_blue", "office_worker")
+display_name = "Analyst One"
+age = 34
+archetype = "office_worker"
+appearance = "look_blue"
+organisation = "demo_company"
+role = "analyst"
+home = "district"
+workplace = "office"
+traits = {"diligence": 0.8, "sociable": 0.3}
+skills = {"analysis": 0.7}
+permissions = PackedStringArray()
+relationships = {"npc_technician": {"kinds": ["colleague"], "familiarity": 0.6, "trust": 0.7}, "npc_analyst_two": {"kinds": ["colleague", "friend"], "familiarity": 0.9, "trust": 0.9}, "npc_coordinator": {"kinds": ["colleague"], "familiarity": 0.5, "trust": 0.6}}
+possessions = {"badge_one": "demo_badge"}
+knowledge = Array[Dictionary]([{"subject": "npc_technician", "property": "handles", "value": "equipment"}])
+account = {"user": "analyst_one", "mail": "analyst_one@demo.internal", "workstation": "office_north_1"}
+spots = PackedStringArray("office_north_1")
+schedule = Array[Dictionary]([])

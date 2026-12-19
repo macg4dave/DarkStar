@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="NpcDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/npc/npc_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"npc_analyst_two"
+category = &"npc"
+tags = PackedStringArray("demo")
+dependencies = PackedStringArray("demo_badge", "demo_company", "look_green", "office_worker")
+display_name = "Analyst Two"
+age = 27
+archetype = "office_worker"
+appearance = "look_green"
+organisation = "demo_company"
+role = "analyst"
+home = "district"
+workplace = "office"
+traits = {"diligence": 0.4, "sociable": 0.8}
+skills = {"analysis": 0.5}
+permissions = PackedStringArray()
+relationships = {"npc_analyst_one": {"kinds": ["colleague", "friend"], "familiarity": 0.9, "trust": 0.8}, "npc_coordinator": {"kinds": ["colleague"], "familiarity": 0.4, "trust": 0.5}}
+possessions = {"badge_two": "demo_badge"}
+knowledge = Array[Dictionary]([])
+account = {"user": "analyst_two", "mail": "analyst_two@demo.internal", "workstation": "office_north_2"}
+spots = PackedStringArray("office_north_2")
+schedule = Array[Dictionary]([])

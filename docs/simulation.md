@@ -2,6 +2,8 @@
 
 The session composition root owns one [scope](../core/sim_scope.gd), its [clock](../core/sim_clock.gd) and the services it connects. No autoload or production tick driver. Existing Interactable.changed and Interactor.lifecycle remain local. Use direct typed calls between collaborators and native signals for independent observers. A [GDQuest-style singleton](https://www.gdquest.com/tutorial/godot/design-patterns/event-bus-singleton/) simplifies distant hookups but shares subscriptions across worlds. [LimboAI](https://github.com/limbonaut/limboai) offers MIT state machines and behaviour trees with native build/version maintenance. Neither supplies our save fence or durable deadlines. Native signals expose connections and avoid routing each local action through a central dispatcher. Scene timers suit presentation but lack durable IDs and explicit offline advancement. Keep the sorted bounded queue until profiling warrants a heap.
 
+**Status and open work** — scope, clock, tracing and saved deadlines work. Open: only test fixtures register owners. No production session, clock driver, NPC or mission owner exists.
+
 ## Interface index
 
 | Owner | Commands | Pure queries | Outcomes or consumers |

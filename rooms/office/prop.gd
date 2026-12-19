@@ -27,6 +27,11 @@ extends Node3D
 	set(value):
 		age = value
 		rebuild()
+## Plants outside, moved by the breeze. Use with finished off.
+@export var sways := false:
+	set(value):
+		sways = value
+		rebuild()
 var content: Node3D
 
 
@@ -59,3 +64,5 @@ func rebuild() -> void:
 			(mesh as MeshInstance3D).set_instance_shader_parameter("age", age)
 	if finished:
 		Finish.dress(self)
+	elif sways:
+		Finish.sway(self)

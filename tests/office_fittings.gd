@@ -123,6 +123,14 @@ func _garden() -> void:
 		_check(not meshes.is_empty(), "%s has no model" % plant.name)
 		for mesh: MeshInstance3D in meshes:
 			_check(mesh.layers == 4, "The room lights %s" % plant.name)
+			for i in mesh.mesh.get_surface_count():
+				var finish := mesh.get_active_material(i) as ShaderMaterial
+				_check(finish != null and finish.get_shader_parameter("color_map") is Texture2D,
+						"The breeze does not move %s" % plant.name)
+	for id: String in Finish.GROUND:
+		var ground := Finish.named(id) as ShaderMaterial
+		for map: String in ["color_map", "normal_map", "rough_map"]:
+			_check(ground.get_shader_parameter(map) is Texture2D, "%s lacks its %s" % [id, map])
 
 
 func _run() -> void:

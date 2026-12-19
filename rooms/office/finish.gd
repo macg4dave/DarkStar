@@ -34,10 +34,7 @@ const PLAIN := {
 	"gloss": [Color("dedad0"), 0.3, 0.0, 0.3, 0.35, 0.12, 12.0],
 	"ceiling": [Color("d9d5ca"), 0.92, 0.0, 0.08, 0.0, 0.6, 12.0],
 	"gloss_dark": [Color("9c978c"), 0.6, 0.0, 0.2, 0.0],
-	"paving": [Color("6d6a64"), 0.9, 0.0, 0.4, 0.0],
 	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
-	"asphalt": [Color("2b2b2d"), 0.75, 0.0, 0.4, 0.0],
-	"lawn": [Color("26331c"), 0.95, 0.0, 0.5, 0.0],
 	"bark": [Color("40362c"), 0.95, 0.0, 0.5, 0.0],
 	"hedge": [Color("1c2a16"), 0.95, 0.0, 0.5, 0.0],
 	"door_paint": [Color("27403a"), 0.4, 0.0, 0.2, 0.0],
@@ -68,6 +65,13 @@ const PHOTO := {
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
+## Ground outside, drawn by ground.gdshader: texture set, tint, repeats per metre, normal strength,
+## unevenness, dampness, shine, and whether the picture runs along the street.
+const GROUND := {
+	"asphalt": ["road", Color(1.0, 1.0, 1.0), 1.0 / 7.0, 1.0, 0.35, 0.6, 0.5, true],
+	"paving": ["paving", Color(0.85, 0.85, 0.85), 1.0 / 2.7, 1.0, 0.3, 0.3, 0.4, false],
+	"lawn": ["lawn", Color(0.62, 0.66, 0.55), 1.0 / 1.4, 1.2, 0.55, 0.0, 0.04, false],
+}
 ## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is desk_wood for plain
 ## boxes, which have no useful UVs.
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer"]
@@ -85,6 +89,8 @@ static func build(id: String) -> Material:
 		return worn(id)
 	if PHOTO.has(id):
 		return photo(id)
+	if GROUND.has(id):
+		return ground(id)
 	if GLOWING.has(id):
 		var lamp := StandardMaterial3D.new()
 		lamp.albedo_color = GLOWING[id][0]
@@ -135,6 +141,45 @@ static func worn(id: String) -> ShaderMaterial:
 	surface.set_shader_parameter("repeats", row[2])
 	surface.set_shader_parameter("strength", row[3])
 	return surface
+
+
+static func ground(id: String) -> ShaderMaterial:
+	var row: Array = GROUND[id]
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://rooms/office/ground.gdshader")
+	for map: String in ["color", "normal", "rough"]:
+		surface.set_shader_parameter(map + "_map", load(ART % [row[0], map]))
+	surface.set_shader_parameter("noise", grain())
+	var fields := ["tint", "repeats", "strength", "uneven", "damp", "shine", "along_street"]
+	for i in fields.size():
+		surface.set_shader_parameter(fields[i], row[i + 1])
+	return surface
+
+
+## Let the breeze move a downloaded plant. Its own pictures stay, and only leaves tremble.
+static func sway(root: Node) -> void:
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for index in part.mesh.get_surface_count():
+			var source := part.mesh.surface_get_material(index) as BaseMaterial3D
+			if not source:
+				continue
+			if not made.has(source):
+				made[source] = living(source)
+			part.set_surface_override_material(index, made[source])
+
+
+static func living(source: BaseMaterial3D) -> ShaderMaterial:
+	var plant := ShaderMaterial.new()
+	plant.shader = preload("res://rooms/office/foliage.gdshader")
+	plant.set_shader_parameter("color_map", source.albedo_texture)
+	plant.set_shader_parameter("normal_map", source.normal_texture)
+	plant.set_shader_parameter("rough_map", source.roughness_texture)
+	plant.set_shader_parameter("uv_scale", source.uv1_scale)
+	plant.set_shader_parameter("uv_offset", source.uv1_offset)
+	if not (source.resource_name.ends_with("trunk") or source.resource_name.ends_with("branches")):
+		plant.set_shader_parameter("flutter", 0.018)
+		plant.set_shader_parameter("glow_through", Color(0.16, 0.2, 0.08))
+	return plant
 
 
 static func photo(id: String) -> Material:

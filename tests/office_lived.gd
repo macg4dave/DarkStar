@@ -88,5 +88,16 @@ func _run() -> void:
 	_check(not pc.monitor_supply and not jack.freeze, "Plug state lost")
 	_check(jack.global_position.distance_to(plug_at) < 0.03, "Plug moved on load")
 	_check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")
+	print("STAGE bowed shelves")
+	var rested := {}
+	for id in ["Book3_8", "Book4_5", "Book4_9", "Plant"]:
+		var body := room.get_node("Furnishings/" + id) as LooseProp
+		rested[body] = body.position
+		body.sleeping = false
+	for i in 90:
+		await physics_frame
+	for body: LooseProp in rested:
+		_check(body.position.distance_to(rested[body]) < 0.01,
+				"%s moved from %s to %s" % [body.name, rested[body], body.position])
 	print("FAILED" if failed else "LIVED OFFICE OK")
 	quit(int(failed))

@@ -873,9 +873,7 @@ def pinned():
     notes = [(-.27, .33, .105, .148, -4, "paper", ["TO DO", "PHONE BILL", "PRINTER INK", "BACK UP FILES"]),
              (-.09, .36, .076, .076, 5, "ochre", ["RETURN", "LIBRARY", "BOOKS"]),
              (.08, .30, .148, .105, 2, "paper", ["DIAL-UP", "OFF-PEAK AFTER 6 PM", "WEEKENDS ALL DAY"]),
-             (.28, .35, .076, .076, -7, "ochre", ["BUY", "BLANK", "DISCS"]),
-             (-.10, .16, .148, .105, -2, "paper", ["SPARE KEYS", "TOP DRAWER"]),
-             (.25, .17, .105, .148, 4, "paper", ["RECYCLING", "EVERY OTHER", "TUESDAY"])]
+             (.28, .35, .076, .076, -7, "ochre", ["BUY", "BLANK", "DISCS"])]
     for n, (x, z, w, h, tilt, mat, lines) in enumerate(notes):
         turn = Matrix.Rotation(math.radians(tilt), 3, "Y")
         centre = Vector((x, -.002 - n * .0002, z))
@@ -891,10 +889,17 @@ def pinned():
         sheet("Note", grid, mat, lambda i, j: (i / 8, j / 8)).modifiers.new("Paper", "SOLIDIFY").thickness = .0002
         for i, line in enumerate(lines):
             at = centre + turn @ Vector((0, -.0011, h * .27 - i * .0125))
-            text("Writing", line, .0085 if i else .0105, at, (90, tilt, 0), "sticker" if n % 2 else "ink")
+            text("Writing", line, .0085 if i else .0105, at, (90, tilt, 0), "ink")
         pin = centre + turn @ Vector((0, -.0003, h * .43))
         lathe("Pin", [(.0048, 0), (.0046, .0016), (.0026, .0024), (.0024, .006), (.0042, .0072), (.004, .0084)],
               ("ink_red", "glaze_band", "door_paint")[n % 3], pin, FRONT, 20)
+    # The board model brings two blank sheets that lean out from the cork by ten degrees.
+    for x, lines in ((-.2, ("SPARE KEYS", "TOP DRAWER", "", "FUSES", "UNDER THE STAIRS")),
+                     (.19, ("RECYCLING", "EVERY OTHER TUESDAY", "", "PAPER AND GLASS", "OUT BY 7 AM"))):
+        for i, line in enumerate(lines):
+            z = .196 - i * .019
+            if line:
+                text("Writing", line, .0095 if i else .012, (x, -.0046 - (.2 - z) * .178, z), (80, 0, 0), "sticker")
 
 
 def magazine():
@@ -917,7 +922,7 @@ def magazine():
         text("Line", line, .0085, (-.09, -.072 - i * .015, .0052), (0, 0, 0), "paper", "LEFT")
 
 
-SAG = .004
+SAG = .007
 
 
 def board():
@@ -941,12 +946,9 @@ def strike():
     for z in (.916, .974):
         lathe("Screw", [(.0032, 0), (.002, .0008)], "ink_grey", (-.394, .052, z), (-90, 0, 0), 12)
     for x, z, size in ((-.374, .87, .006), (-.376, 1.03, .004), (-.373, .31, .005), (-.372, .12, .008), (.371, .06, .006)):
-        bm = bmesh.new()
-        ring_points = [bm.verts.new((size * random.uniform(.45, 1) * math.cos(a), 0, 1.7 * size * random.uniform(.5, 1) * math.sin(a)))
-                       for a in [TAU * k / 11 for k in range(11)]]
-        bm.faces.new(ring_points)
-        project(bm)
-        finish("Chip", bm, "desk_wood", (x, .0203, z))
+        edge = [(size * random.uniform(.45, 1) * math.cos(a), 1.7 * size * random.uniform(.5, 1) * math.sin(a))
+                for a in [TAU * k / 11 for k in range(11)]]
+        loft("Chip", [[(x + u, y, z + v) for u, v in edge] for y in (.0195, .0203)], "desk_wood")
 
 
 def save(name):

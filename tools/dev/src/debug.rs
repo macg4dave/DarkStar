@@ -15,6 +15,8 @@ use std::{
 const REQUEST_LIMIT: usize = 4096;
 const RESPONSE_LIMIT: u64 = 49153;
 const POLL: Duration = Duration::from_millis(80);
+/// The console answers between frames, and loading the office holds one frame for about four seconds.
+const REPLY: Duration = Duration::from_secs(15);
 
 pub struct Session {
     pub port: u16,
@@ -50,7 +52,7 @@ impl Session {
         let limit = Duration::from_secs(3);
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
         let mut stream = TcpStream::connect_timeout(&address, limit)?;
-        stream.set_read_timeout(Some(limit))?;
+        stream.set_read_timeout(Some(REPLY))?;
         stream.set_write_timeout(Some(limit))?;
         stream.write_all(data.as_bytes())?;
         let mut line = Vec::new();

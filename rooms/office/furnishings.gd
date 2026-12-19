@@ -9,7 +9,7 @@ const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
 ## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
-const SAG := 0.004
+const SAG := 0.007
 ## Shelves bowed by books, with the height of their upper face.
 const BOWED := {"Board2": 0.82, "Board3": 1.18}
 @export var layout: Node3D

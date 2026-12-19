@@ -13,6 +13,7 @@ Last updated 2026-12-19.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.
+- Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
 - Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
 - The desk lamp bends by its shade and the light follows. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
 - The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
@@ -20,7 +21,7 @@ Last updated 2026-12-19.
 - E opens six trays, operates the locked handle, draws the curtains or sits at the desk. Move to stand. Books, plant, bin and boxes use LooseProp. The top desk drawer contains sticky notes.
 - electrics.gd connects the wall and lamp rockers, outlet switches and plugs. E drops a plug or reconnects it to its own outlet. Disconnecting the tower requests hard power-off. Unplugging just the monitor leaves the guest running.
 - telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. No calls.
-- Checks: cargo dev unit home_office, cargo dev play run home_office, cargo dev play run office_switch and godot --headless --path . --script tests/office_fittings.gd. The last uses a simulated running state without opening a guest disk.
+- Checks: cargo dev unit home_office, cargo dev play run home_office, cargo dev play run office_switch and godot --headless --path . --script tests/office_fittings.gd, plus the same for tests/office_lived.gd, which covers saves and the bowed shelves. Both use a simulated running state without opening a guest disk.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd.
 
@@ -36,6 +37,7 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
+- Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.
 - Use Godot rigid bodies for falling plugs and a drawn cable with a length limit. Verlet Rope 4 requires .NET. The two-gang tevy switch does not match the single light control. Use native AudioStreamWAV for the phone tones. No matching GDScript phone implementation surfaced on GitHub.
 - Godot Asset Store, searched 2026-12-19. Try [Spatial Audio Extended](https://store.godotengine.org/asset/danikakes/spatial-audio-extended/) (MIT) and [Footstepper](https://store.godotengine.org/asset/dragon1freak/footstepper/) (MIT) in stage 5. The 1980s room kits do not allow their files to be redistributed, so they cannot go in the repository.
 

@@ -73,6 +73,8 @@ func _chair() -> void:
 	prop.model = preload("models/swivel.glb")
 	prop.rotation.y = -QUARTER
 	chair.add_child(prop)
+	for part: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
+		part.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 	grip.upper = prop.find_child("Swivel", true, false) as Node3D
 	grip.seat = Camera3D.new()
 	grip.seat.position = Vector3(0, seat.position.y, 0)
@@ -116,7 +118,7 @@ func _pendant() -> void:
 		if finish == "curtain":
 			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
 			local.emission_texture = local.albedo_texture
-		local.emission = Color(1, 0.62, 0.29)
+		local.emission = Color(1, 0.7, 0.3)
 		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.6
 		local.emission_enabled = ceiling.visible
 		mesh.set_surface_override_material(i, local)

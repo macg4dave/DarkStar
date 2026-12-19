@@ -77,6 +77,23 @@ func _call(audio: AudioStreamPlayer3D) -> void:
 	_use("Telephone/PhonePlug")
 
 
+## Bounced light ignores the render layers and the walls, so a street light in reach tints the room.
+func _bounce() -> void:
+	var bounce := room.get_node("Lighting/Bounce") as VoxelGI
+	_check(bounce.data.interior, "Sky light soaks through the walls")
+	var street := room.get_node("Lighting/Street") as OmniLight3D
+	var inside := AABB(bounce.global_position - bounce.size / 2, bounce.size)
+	var nearest := street.global_position.clamp(inside.position, inside.end)
+	_check(street.global_position.distance_to(nearest) > street.omni_range,
+			"The street light reaches into the room")
+	for id: String in ["Dusk", "Ceiling", "Lamp", "Glow"]:
+		_check((room.get_node("Lighting/" + id) as Light3D).shadow_enabled, id + " casts no shadow")
+	for body: Node in room.find_children("*", "RigidBody3D", true, false):
+		for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+			_check(mesh.gi_mode != GeometryInstance3D.GI_MODE_STATIC,
+					"%s leaves its baked light behind when moved" % body.name)
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -100,6 +117,7 @@ func _run() -> void:
 	_aim("Electrics/PrinterPower", Vector3(-0.54, 1.62, -0.12))
 	_aim("Telephone/Receiver", Vector3(-0.49, 1.62, -0.45))
 	_aim("Layout/Door/Handle", Vector3(0.85, 1.62, 1.6))
+	_bounce()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")
@@ -124,8 +142,14 @@ func _run() -> void:
 	for surface in glow:
 		_check(not surface.emission_enabled, "Pendant stayed lit")
 	var lamp := room.get_node("Lighting/Lamp") as Light3D
+	var bulb := (room.get_node("DeskLamp") as DeskLamp).bulb
+	_check(bulb.emission_enabled, "The lit lamp has a dark bulb")
+	var probe := room.get_node("Lighting/Reflections") as ReflectionProbe
+	var taken := probe.position
 	_use("Electrics/LampPlug")
 	_check(not lamp.visible, "Unplugged lamp stayed on")
+	_check(not bulb.emission_enabled, "The bulb glows without power")
+	_check(probe.position != taken, "Reflections still show the lit lamp")
 	_use("Electrics/LampOutlet")
 	_use("Electrics/LampPlug")
 	_check(not lamp.visible, "An open outlet powered a lamp")

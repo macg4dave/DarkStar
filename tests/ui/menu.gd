@@ -23,6 +23,12 @@ func _initialize() -> void:
 	root.add_child(room)
 	await process_frame
 	player = room.get_node("Player")
+	var was := root.size
+	root.size = Vector2i(3840, 2160)
+	check(is_equal_approx(root.scaling_3d_scale, 0.5), "A 4K window must draw 1080 lines in 3D")
+	root.size = Vector2i(960, 540)
+	check(is_equal_approx(root.scaling_3d_scale, 1.0), "A small window must draw every pixel")
+	root.size = was
 	await press(KEY_ESCAPE)
 	check(menu.visible and paused, "Escape must open the menu and pause")
 	if "--keep-pictures" in OS.get_cmdline_user_args():

@@ -46,6 +46,8 @@ func _bounds() -> AABB:
 	var box := AABB()
 	var into := global_transform.affine_inverse()
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		# Baked bounce would stay behind when the thing is moved. It still receives bounced light.
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		var part := into * mesh.global_transform * mesh.get_aabb()
 		box = box.merge(part) if box.has_volume() else part
 	return box

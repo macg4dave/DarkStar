@@ -20,6 +20,7 @@ func fit(at: Vector3, dimensions: Vector3) -> void:
 	prop.scale = Vector3(dimensions.z, dimensions.y, dimensions.x)
 	add_child(prop)
 	for part: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 		part.set_instance_shader_parameter("variation", variation)
 		part.set_instance_shader_parameter("handled", Vector4(0, 0.04, 0.0095, 0.1))
 	_panel(Vector3.ZERO, Vector3(0.019, 0.193, 0.401), dimensions)

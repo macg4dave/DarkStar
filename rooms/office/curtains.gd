@@ -14,6 +14,7 @@ func _ready() -> void:
 	daylight = dusk.light_energy
 	for side: int in [-1, 1]:
 		var mesh := window_model.find_child("Curtain%d" % side, true, false) as MeshInstance3D
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
 		panels.append(mesh)
 		# A slight draught at the sill. Keep the header against the rail.
 		var drift := mesh.create_tween().set_loops().set_trans(Tween.TRANS_SINE)

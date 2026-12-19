@@ -3,6 +3,8 @@ extends CanvasLayer
 ## Pause and settings menu. Escape opens it, and closes it again. Every change is saved at once.
 
 const IDLE := "Changes are saved as you make them."
+## Height of the 3D picture. The detail saved on a larger monitor pays for better light.
+const LINES := 1080
 
 @export var player: Player
 ## The settings file, normally beside the room that uses it.
@@ -44,6 +46,8 @@ func _ready() -> void:
 	(%Resume as Button).pressed.connect(close)
 	(%Reset as Button).pressed.connect(_reset)
 	(%Quit as Button).pressed.connect(get_tree().quit)
+	get_window().size_changed.connect(_apply_scale)
+	_apply_scale()
 	_apply()
 
 
@@ -161,6 +165,15 @@ func _apply() -> void:
 	player.invert = settings.invert
 	player.set_fov(settings.fov)
 	_apply_window()
+
+
+## Draw the 3D view at no more than LINES, whatever the monitor. Text in front of it stays sharp.
+## FSR 2 gathers detail over several frames, which keeps small print readable and smooths edges.
+func _apply_scale() -> void:
+	var window := get_window()
+	var share := minf(1.0, float(LINES) / maxi(window.size.y, 1))
+	window.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	window.scaling_3d_scale = share
 
 
 ## Follow the full screen setting, except where the window belongs to someone else: AI sessions

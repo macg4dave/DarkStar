@@ -21,6 +21,12 @@ func _initialize() -> void:
 	print("STAGE bake")
 	bounce.data = null
 	bounce.bake(room)
+	if bounce.data:
+		# A new bake starts from defaults. Without interior, sky light soaks through the walls.
+		bounce.data.interior = true
+		# Carry light further across the room, and lift samples off surfaces that light themselves.
+		bounce.data.propagation = 0.75
+		bounce.data.normal_bias = 1.0
 	var error := (
 			ResourceSaver.save(bounce.data, DATA, ResourceSaver.FLAG_COMPRESS) if bounce.data
 			else ERR_CANT_CREATE

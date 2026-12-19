@@ -21,6 +21,9 @@ func _init() -> void:
 
 
 func attach(at: Vector3) -> void:
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		# Baked bounce would stay at the socket when the plug drops.
+		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	socket = global_transform
 	guide = at
 	length = socket.origin.distance_to(guide) + SLACK

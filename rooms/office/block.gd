@@ -4,11 +4,18 @@ extends StaticBody3D
 ## A box whose origin is the centre of its base. Stands in for art, forms the walls,
 ## or, when not shown, is the collider for a finished model.
 
+## Area lights bend their shadow map, so light leaks past the long faces of a plain box.
+const SHADOW_STEP := 0.12
+
 @export var size := Vector3.ONE:
 	set(value):
 		size = value
 		(shape.shape as BoxShape3D).size = value
-		(mesh.mesh as BoxMesh).size = value
+		var box := mesh.mesh as BoxMesh
+		box.size = value
+		box.subdivide_width = int(value.x / SHADOW_STEP)
+		box.subdivide_height = int(value.y / SHADOW_STEP)
+		box.subdivide_depth = int(value.z / SHADOW_STEP)
 		shape.position.y = value.y / 2
 		mesh.position.y = value.y / 2
 @export var color := Color.GRAY:

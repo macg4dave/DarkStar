@@ -27,6 +27,8 @@ const SHADE := Vector3(0, 0.694, -0.199)
 const LOW_SPRING: Array[Vector3] = [Vector3(0, 0.090, 0.001), Vector3(0, 0.191, 0.134)]
 const TOP_SPRING: Array[Vector3] = [Vector3(0, 0.406, 0.278), Vector3(0, 0.515, 0.113)]
 const SHADE_RADIUS := 0.1
+## The bulb must outshine the lit shade around it.
+const BULB_GLOW := 12.0
 ## Range of the lower rods from upright, and of the bend at the elbow.
 const LOW_RANGE := Vector2(-0.1, 1.35)
 const BEND_RANGE := Vector2(0.35, 2.7)
@@ -39,6 +41,7 @@ const NEAREST := 0.13
 @export var lights: Array[Light3D]
 ## Turn of the post, then the change of angle of the lower and upper rods, in radians.
 var pose := Vector3.ZERO
+var bulb: BaseMaterial3D
 var _parts: Array[MeshInstance3D] = []
 var _rest: Array[Transform3D] = []
 var _low_shape: CollisionShape3D
@@ -55,6 +58,8 @@ func _ready() -> void:
 	_take_apart(model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D)
 	for light in lights:
 		_rest.append(global_transform.affine_inverse() * light.global_transform)
+	lights[0].visibility_changed.connect(_light_bulb)
+	_light_bulb()
 	_add_shapes()
 	item.restored.connect(func() -> void:
 		var saved: Variant = item.state.get("pose")
@@ -124,6 +129,10 @@ func bend(to: Vector3) -> void:
 ## Remember the pose for saving.
 func keep() -> void:
 	item.state.pose = [pose.x, pose.y, pose.z]
+
+
+func _light_bulb() -> void:
+	bulb.emission_enabled = lights[0].visible
 
 
 func _add_shapes() -> void:
@@ -214,6 +223,14 @@ func _take_apart(whole: MeshInstance3D) -> void:
 	for part in Part.size():
 		meshes.append(ArrayMesh.new())
 	for surface in whole.mesh.get_surface_count():
+		var finish := whole.get_active_material(surface)
+		if finish.resource_name.ends_with("_light"):
+			bulb = finish.duplicate() as BaseMaterial3D
+			bulb.emission = Color(1, 0.72, 0.42)
+			# The downloaded glow picture is black over the bulb.
+			bulb.emission_texture = null
+			bulb.emission_energy_multiplier = BULB_GLOW
+			finish = bulb
 		var arrays := whole.mesh.surface_get_arrays(surface)
 		var sorted := _sort_triangles(
 			arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array,
@@ -229,7 +246,7 @@ func _take_apart(whole: MeshInstance3D) -> void:
 			tool.index()
 			tool.commit(meshes[part])
 			var last := meshes[part].get_surface_count() - 1
-			meshes[part].surface_set_material(last, whole.get_active_material(surface))
+			meshes[part].surface_set_material(last, finish)
 	for part in Part.size():
 		var node := MeshInstance3D.new()
 		node.name = (Part.keys()[part] as String).to_pascal_case()

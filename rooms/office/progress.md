@@ -28,21 +28,32 @@ Last updated 2026-12-19.
 - telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. The phone rings 20 seconds after the room opens. Lifting the receiver answers and opens a [text pop-up](../../docs/dialogue.md), and the receiver goes back when the conversation ends or on Escape. An unplugged phone stays silent. A missed call stops after 30 seconds and is tried again 20 seconds later. The conversation is placeholder text in resources/definitions/office_phone_call.tres. Other events can call ring(dialogue). Calls are not saved.
 - Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk. cargo dev test runs both.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
-- After moving walls or large furniture, rebuild the bounced light with bake.gd.
+- After moving walls or large furniture, rebuild the bounced light with bake.gd. Run it with a window: godot --path . --windowed --resolution 960x540 --script rooms/office/bake.gd -- --small.
+- Lighting: the desk lamp is the main light, with dim blue daylight falling down from the window. The lamp bulb glows only when powered. reflections.gd retakes the reflection probe when a lamp switches or the curtains stop. Bloom is tinted orange, like the halo on film.
 
 ## Measured
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
+After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms.
+
 Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
 
 Book colours, worn wood, separate shelf items and the fuller street added at most 0.3 ms to any of the five fixed views on 2026-12-19.
 
-On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. There the room takes 23 to 30 ms, about 33 to 43 frames per second. Drawing the 3D view at 67% with FSR 1 takes 11 to 15 ms and 60 is reached. Not adopted: the user decides. All without the virtual machine.
+On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. The user chose 1080 lines for the 3D view. settings_menu.gd sets that for any window and FSR 2 fills the screen, while menus and pop-up text stay at full resolution.
 
 ## Choices
 
 - Bounced light is VoxelGI. SDFGI was 1 ms faster but lost the warm light from the lamp. LightmapGI was ruled out without a trial, because baked light cannot follow lamps being switched.
+- Bounced light ignores render layers and walls. The street light reached into the room and tinted it orange, so keep its range short of the bounce volume. The bounce data needs interior on, or sky light soaks through the walls. With it on, ambient_light_energy has no effect inside.
+- Shadows from area lights need divided meshes. Undivided shelf sides let window light through, so block.gd divides every box.
+- FSR 2 made small print on the desk readable where FSR 1 and plain scaling smeared it. It also smooths edges, so MSAA is off. The time saved pays for full resolution ambient occlusion and indirect light.
+- The highest soft shadow filter cost 4–5 ms and a finer shadow atlas up to 4 ms more, without a visible difference. Screen-space reflections again showed little.
+- Things that move must not be baked into the bounced light. Loose things, drawers and the lamp only receive it. The chair and curtains also affect it live.
+- Paper under the lamp must stay readable. Most of its brightness is bounced light, so lower light_indirect_energy before light_energy.
+- A bounce bake with 256 cells cost 0.35 ms more than 128 with no visible gain. Multi-bounce occlusion and debanding are on. Contact shadows in 4.8 work only for directional lights, and the room has none.
+- The brief rules out heavy grain, vignette and chromatic aberration, so none were added.
 - Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
@@ -76,7 +87,7 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 - Home office in 2002, at evening dusk.
 - 60 frames per second at 1920 x 1080 on the RTX 5060, with the virtual machine running.
-- One room only, worked on until the user accepts it.
+- One room only, worked on until the user accepts it. On 2026-12-19 the user decided the whole game stays in this room, so everything in it gets the highest quality, lighting first.
 - The computer is the real virtual machine.
 - Systems we lack are built, or adopted from suitable open-source projects.
 

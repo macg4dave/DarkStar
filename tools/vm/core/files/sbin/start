@@ -27,6 +27,7 @@ boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
 echo $boots >/var/log/boots
 sync
 say boots $boots
+rsvg-convert -w 1024 -h 768 -o /run/wallpaper.png /etc/wallpaper.svg
 export DISPLAY=:0 LANG=C.UTF-8
 Xorg :0 -nolisten tcp -noreset vt1 >/var/log/xorg.log 2>&1 &
 tries=0

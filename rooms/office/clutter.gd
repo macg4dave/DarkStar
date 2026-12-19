@@ -83,8 +83,14 @@ func _stationery() -> void:
 	pencil.part = "stationery_supplies_pencil_old"
 	pencil.model = preload("res://assets/office/stationery.glb")
 	_place("PencilStub", pencil, Vector3(-0.765, DESK, -1.685), 36, 0.009)
+	_place("RubberBand", _original(preload("models/band.glb")),
+			Vector3(-0.951, DESK, -0.446), -28, 0.003)
 
 func _drawers() -> void:
+	_place("AddressBook", _original(preload("models/address_book.glb")),
+			Vector3(-0.89, 0.325, -0.59), 94, 0.105)
+	_place("WeeklyPlanner", _original(preload("models/paperwork.glb")),
+			Vector3(-1.23, 0.418, 0.045), 87, 0.018)
 	_place("FloppyDisk", _original(preload("models/floppy.glb")),
 			Vector3(-1.078, 0.525, -0.492), 82, 0.024)
 	for i in 2:
@@ -94,7 +100,7 @@ func _drawers() -> void:
 			Vector3(-1.059, 0.525, -0.65), 87, 0.13)
 	calculator.fit(get_node("Calculator") as LooseProp)
 	_place("SpareDisc", _original(preload("models/disc.glb")),
-			Vector3(-1.177, 0.418, 0.04), 38, 0.016)
+			Vector3(-1.177, 0.424, 0.04), 38, 0.016)
 
 func _bin() -> void:
 	for layer in 2:

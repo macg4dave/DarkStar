@@ -1,0 +1,402 @@
+//! Builds computer images. One frozen core holds the operating system. Each system is a thin
+//! layer of its own files over that core. See docs/computers.md
+use crate::process::{check, logged, publish};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::HashSet,
+    fmt::Write,
+    fs::{self, File},
+    io,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
+
+const CORE: &str = "tools/vm/core";
+const SYSTEMS: &str = "tools/vm/systems";
+const IMAGES: &str = ".local/images";
+const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
+const CORE_DATE: &str = "2002-01-15T12:00:00";
+
+#[derive(clap::Args)]
+pub struct Args {
+    /// A folder in tools/vm/systems, or core to rebuild the shared operating system
+    name: String,
+}
+
+pub fn main(args: &Args) -> Result<()> {
+    ensure!(cfg!(windows), "Images need a Windows host with WSL");
+    let name = args.name.as_str();
+    ensure!(plain(name), "bad system name {name}");
+    if name == "core" {
+        return core();
+    }
+    ensure!(
+        Path::new(SYSTEMS).join(name).is_dir(),
+        "no folder {SYSTEMS}/{name}"
+    );
+    if !folder("core").is_dir() {
+        core()?;
+    }
+    system(name)
+}
+
+/// Where a finished image lives.
+pub fn folder(name: &str) -> PathBuf {
+    Path::new(IMAGES).join(name)
+}
+
+fn plain(name: &str) -> bool {
+    !name.is_empty() && name.bytes().all(|c| c.is_ascii_lowercase() || c == b'_')
+}
+
+/// A folder that only takes its final name once it is complete.
+fn staged(name: &str, fill: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
+    fs::create_dir_all(IMAGES)?;
+    let stage = tempfile::Builder::new()
+        .prefix(".building-")
+        .tempdir_in(IMAGES)?;
+    fill(stage.path())?;
+    let (target, old) = (folder(name), folder(&format!(".old-{name}")));
+    if old.exists() {
+        fs::remove_dir_all(&old)?;
+    }
+    if target.exists() {
+        fs::rename(&target, &old)
+            .with_context(|| format!("{} is in use. Switch the computer off", target.display()))?;
+    }
+    fs::rename(stage.keep(), &target)?;
+    if old.exists() {
+        fs::remove_dir_all(&old)?;
+    }
+    println!("Built {}", target.display());
+    Ok(())
+}
+
+fn core() -> Result<()> {
+    staged("core", |stage| {
+        let mut build = Command::new("wsl");
+        build.args(["--exec", "bash", "tools/vm/core/build.sh"]);
+        build.arg(stage.to_string_lossy().replace('\\', "/"));
+        check("image_core", &mut build, "CORE_READY")?;
+        let mut tree = tree(&fs::read_to_string(stage.join("tree"))?)?;
+        let os = stage.join("os.qcow2");
+        let raw = stage.join("disk.raw");
+        qemu_img(&["convert", "-O", "raw"], &[&os, &raw])?;
+        let files = Path::new(CORE).join("files");
+        apply(stage, &files, &mut tree, &|_| Ok(seconds(CORE_DATE)?))?;
+        qemu_img(
+            &["convert", "-c", "-f", "raw", "-O", "qcow2"],
+            &[&raw, &stage.join("core.qcow2")],
+        )?;
+        fs::remove_file(raw)?;
+        fs::remove_file(os)?;
+        let mut listing: Vec<_> = tree
+            .iter()
+            .map(|(path, folder)| format!("{} {path}\n", if *folder { 'd' } else { 'f' }))
+            .collect();
+        listing.sort();
+        fs::write(stage.join("tree"), listing.concat())?;
+        Ok(())
+    })
+}
+
+fn system(name: &str) -> Result<()> {
+    let source = Path::new(SYSTEMS).join(name);
+    let path = source.join("system.json");
+    let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
+    let settings = Settings::parse(&text).with_context(|| path.display().to_string())?;
+    let core = folder("core");
+    staged(name, |stage| {
+        // Links share the space, and keep this system working when the core is rebuilt.
+        for file in ["kernel", "initrd", "core.qcow2"] {
+            fs::hard_link(core.join(file), stage.join(file))?;
+        }
+        let raw = stage.join("disk.raw");
+        let parent = stage.join("core.qcow2");
+        qemu_img(&["convert", "-O", "raw"], &[&parent, &raw])?;
+        let mut tree = tree(&fs::read_to_string(core.join("tree"))?)?;
+        let dates = |path: &str| settings.date(path);
+        let used = apply(stage, &source.join("files"), &mut tree, &dates)?;
+        for path in settings.dates.keys() {
+            ensure!(used.contains(path), "date for missing file {path}");
+        }
+        // Keep only what differs from the core.
+        let layer = stage.join("base.qcow2");
+        let create = ["create", "-q", "-f", "qcow2", "-F", "raw", "-b", "disk.raw"];
+        qemu_img(&create, &[&layer])?;
+        let rebase = ["rebase", "-f", "qcow2", "-F", "qcow2", "-b", "core.qcow2"];
+        qemu_img(&rebase, &[&layer])?;
+        fs::remove_file(raw)?;
+        publish(&stage.join("machine.json"), settings.machine().to_string().as_bytes())?;
+        let mut sums = String::new();
+        for file in ["kernel", "initrd", "core.qcow2", "base.qcow2"] {
+            let mut hash = Sha256::new();
+            io::copy(&mut File::open(stage.join(file))?, &mut hash)?;
+            writeln!(sums, "{:x}  {file}", hash.finalize())?;
+        }
+        fs::write(stage.join("images.sha256"), sums)?;
+        let size = fs::metadata(layer)?.len() / 1024;
+        println!("{} files, {size} KB over the core", used.len());
+        Ok(())
+    })
+}
+
+fn qemu_img(words: &[&str], paths: &[&Path]) -> Result<()> {
+    let output = Command::new(QEMU_IMG)
+        .args(words)
+        .args(paths)
+        .output()
+        .context("cannot start qemu-img")?;
+    let error = String::from_utf8_lossy(&output.stderr);
+    ensure!(output.status.success(), "qemu-img {}: {error}", words[0]);
+    Ok(())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Settings {
+    /// Clock at every start.
+    clock: String,
+    keyboard: String,
+    boot_text: bool,
+    /// Date of every file without one of its own.
+    date: String,
+    /// Dates by path, for files that should look older or newer.
+    #[serde(default)]
+    dates: std::collections::BTreeMap<String, String>,
+}
+
+impl Settings {
+    fn parse(text: &str) -> Result<Self> {
+        let settings: Self = serde_json::from_str(text)?;
+        let now = seconds(&settings.clock)?;
+        for date in settings.dates.values().chain([&settings.date]) {
+            ensure!(seconds(date)? <= now, "{date} is after the clock");
+        }
+        Ok(settings)
+    }
+    fn date(&self, path: &str) -> Result<i64> {
+        seconds(self.dates.get(path).unwrap_or(&self.date))
+    }
+    /// What the computer service reads. Changes are not kept, so every start is the same.
+    fn machine(&self) -> Value {
+        json!({
+            "stations": ["home"],
+            "clock": self.clock,
+            "keyboard": self.keyboard,
+            "boot_text": self.boot_text,
+        })
+    }
+}
+
+/// Seconds since 1970 of an exact YYYY-MM-DDTHH:MM:SS date.
+fn seconds(date: &str) -> Result<i64> {
+    let shape = regex::Regex::new(r"^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)$")?;
+    let parts = shape
+        .captures(date)
+        .with_context(|| format!("bad date {date}"))?;
+    let mut n = [0i64; 6];
+    for (i, value) in n.iter_mut().enumerate() {
+        *value = parts[i + 1].parse()?;
+    }
+    let [year, month, day, hour, minute, second] = n;
+    let leap = |y: i64| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let february = if leap(year) { 29 } else { 28 };
+    let months = [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    ensure!(
+        (1970..2038).contains(&year)
+            && (1..=12).contains(&month)
+            && (1..=months[month as usize - 1]).contains(&day)
+            && hour < 24
+            && minute < 60
+            && second < 60,
+        "bad date {date}"
+    );
+    let days = (1970..year).map(|y| 365 + i64::from(leap(y))).sum::<i64>()
+        + months[..month as usize - 1].iter().sum::<i64>()
+        + day
+        - 1;
+    Ok(days * 86400 + hour * 3600 + minute * 60 + second)
+}
+
+/// Paths on a disk, and whether each is a folder.
+type Tree = std::collections::BTreeMap<String, bool>;
+
+fn tree(text: &str) -> Result<Tree> {
+    text.lines()
+        .map(|line| match line.split_once(' ') {
+            Some(("d", path)) => Ok((path.to_owned(), true)),
+            Some(("f", path)) => Ok((path.to_owned(), false)),
+            _ => bail!("bad line in the file list: {line}"),
+        })
+        .collect()
+}
+
+/// Write a folder of files into disk.raw. Files under home belong to the operator, the rest to
+/// root. Scripts are executable. Returns the paths written.
+fn apply(
+    stage: &Path,
+    files: &Path,
+    tree: &mut Tree,
+    date: &dyn Fn(&str) -> Result<i64>,
+) -> Result<HashSet<String>> {
+    let mut found = Vec::new();
+    walk(files, "", &mut found)?;
+    let parts = stage.join("parts");
+    fs::create_dir(&parts)?;
+    let mut script = String::new();
+    let mut used = HashSet::new();
+    for (path, is_folder) in found {
+        match tree.get(&path) {
+            Some(old) => ensure!(*old == is_folder, "{path} is a file and a folder"),
+            None if is_folder => writeln!(script, "mkdir \"/{path}\"")?,
+            None => (),
+        }
+        let old = tree.insert(path.clone(), is_folder);
+        let mut mode = 0o040755;
+        if !is_folder {
+            let data = fs::read(files.join(&path))?;
+            mode = if data.starts_with(b"#!") { 0o100755 } else { 0o100644 };
+            let part = format!("{}", used.len());
+            fs::write(parts.join(&part), data)?;
+            let (parent, name) = path.rsplit_once('/').unwrap_or(("", &path));
+            if old.is_some() {
+                writeln!(script, "rm \"/{path}\"")?;
+            }
+            writeln!(script, "cd \"/{parent}\"\nwrite parts/{part} \"{name}\"")?;
+            used.insert(path.clone());
+        } else if old.is_some() && !path.starts_with("home/operator") {
+            continue;
+        }
+        let owner = if path.starts_with("home/operator") { 1000 } else { 0 };
+        let time = date(&path)?;
+        for (field, value) in [
+            ("mode", format!("0{mode:o}")),
+            ("uid", owner.to_string()),
+            ("gid", owner.to_string()),
+            ("mtime", format!("@{time}")),
+            ("ctime", format!("@{time}")),
+            ("atime", format!("@{time}")),
+        ] {
+            writeln!(script, "sif \"/{path}\" {field} {value}")?;
+        }
+    }
+    // Writing a file changes the date of its folder, so set those again last.
+    for (path, is_folder) in tree.iter() {
+        if *is_folder && path.starts_with("home/operator") {
+            writeln!(script, "sif \"/{path}\" mtime @{}", date(path)?)?;
+        }
+    }
+    fs::write(stage.join("script"), script)?;
+    let mut write = Command::new("wsl");
+    write
+        .current_dir(stage)
+        .args(["--exec", "bash", "-c"])
+        // debugfs always exits with success, so anything on stderr but its version is a failure.
+        .arg(concat!(
+            "PATH=$PATH:/usr/sbin:/sbin; debugfs -w -f script disk.raw 2>errors >/dev/null; ",
+            "if grep -v '^debugfs [0-9]' errors; then exit 1; fi; ",
+            "e2fsck -fn disk.raw && echo DISK_READY"
+        ));
+    let log = Path::new(crate::process::LOCAL).join("image_files.log");
+    let (status, text) = logged(&mut write, &log, Duration::from_secs(120))?;
+    ensure!(
+        status.success() && text.contains("DISK_READY"),
+        "writing the files failed: {text}"
+    );
+    fs::remove_dir_all(parts)?;
+    fs::remove_file(stage.join("script"))?;
+    fs::remove_file(stage.join("errors"))?;
+    Ok(used)
+}
+
+/// Folders come before what is inside them.
+fn walk(root: &Path, below: &str, found: &mut Vec<(String, bool)>) -> Result<()> {
+    let mut entries = fs::read_dir(root.join(below))
+        .with_context(|| format!("cannot read {}", root.join(below).display()))?
+        .collect::<io::Result<Vec<_>>>()?;
+    entries.sort_by_key(fs::DirEntry::file_name);
+    for entry in entries {
+        let name = entry.file_name();
+        let name = name.to_str().context("file name is not text")?;
+        ensure!(allowed(name), "use only letters, digits, spaces and . - _ in {name}");
+        let path = if below.is_empty() {
+            name.to_owned()
+        } else {
+            format!("{below}/{name}")
+        };
+        let kind = entry.file_type()?;
+        ensure!(kind.is_dir() || kind.is_file(), "{path} is a link");
+        found.push((path.clone(), kind.is_dir()));
+        if kind.is_dir() {
+            walk(root, &path, found)?;
+        }
+    }
+    Ok(())
+}
+
+/// Names go into a debugfs script, so quotes and line breaks must not get through.
+fn allowed(name: &str) -> bool {
+    name != "."
+        && name != ".."
+        && name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b" .-_".contains(&c))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dates_are_exact() {
+        assert_eq!(seconds("1970-01-01T00:00:00").unwrap(), 0);
+        assert_eq!(seconds("2000-03-01T00:00:00").unwrap(), 951_868_800);
+        assert_eq!(seconds("2002-10-17T17:42:00").unwrap(), 1_034_876_520);
+        for bad in ["2002-02-29T00:00:00", "2002-13-01T00:00:00", "2002-1-1", "x"] {
+            assert!(seconds(bad).is_err(), "accepted {bad}");
+        }
+    }
+    #[test]
+    fn names_cannot_leave_the_script() {
+        assert!(allowed("Site 9 - notes_2.txt") && allowed(".jwmrc"));
+        for bad in ["..", "a\"b", "a\nb", "a/b", "é"] {
+            assert!(!allowed(bad), "accepted {bad}");
+        }
+        assert!(!plain("../core") && !plain("") && plain("continuity"));
+    }
+    #[test]
+    fn settings_are_strict() {
+        let parse = |date: &str, extra: &str| {
+            Settings::parse(&format!(
+                r#"{{"clock":"2002-11-08T08:52:00","keyboard":"en-gb","boot_text":true,"date":"{date}"{extra}}}"#
+            ))
+        };
+        let settings = parse(
+            "2002-10-01T09:00:00",
+            r#","dates":{"etc/issue":"2001-01-01T00:00:00"}"#,
+        )
+        .unwrap();
+        assert_eq!(settings.date("etc/issue").unwrap(), 978_307_200);
+        assert_eq!(settings.date("other").unwrap(), 1_033_462_800);
+        assert!(parse("2003-01-01T00:00:00", "").is_err());
+        assert!(parse("2002-10-01T09:00:00", r#","x":1"#).is_err());
+    }
+    #[test]
+    fn every_system_is_valid() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for entry in fs::read_dir(root.join(SYSTEMS)).unwrap() {
+            let path = entry.unwrap().path();
+            assert!(plain(path.file_name().unwrap().to_str().unwrap()));
+            let settings =
+                Settings::parse(&fs::read_to_string(path.join("system.json")).unwrap()).unwrap();
+            let mut found = Vec::new();
+            walk(&path.join("files"), "", &mut found).unwrap();
+            for dated in settings.dates.keys() {
+                assert!(found.contains(&(dated.clone(), false)), "no file {dated}");
+            }
+        }
+    }
+}

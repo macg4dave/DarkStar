@@ -83,7 +83,8 @@ func _run() -> void:
 	_check(loaded.has("generation"), "Load failed %s" % loaded)
 	for i in 4:
 		await physics_frame
-	_check(notes.position.distance_to(note_at) < 0.015, "Notes moved from %s to %s" % [note_at, notes.position])
+	_check(notes.position.distance_to(note_at) < 0.015,
+			"Notes moved from %s to %s" % [note_at, notes.position])
 	_check(not pc.monitor_supply and not jack.freeze, "Plug state lost")
 	_check(jack.global_position.distance_to(plug_at) < 0.03, "Plug moved on load")
 	_check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")

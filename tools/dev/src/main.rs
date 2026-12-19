@@ -4,6 +4,7 @@ mod debug;
 mod discover;
 mod docs;
 mod guard;
+mod image;
 mod play;
 mod probe;
 mod process;
@@ -60,6 +61,8 @@ enum Mode {
     Test,
     /// Build the computer service and boot a guest
     Vm,
+    /// Build a computer image from tools/vm/systems
+    Image(image::Args),
     /// Import, then accept new asset measurements
     Sync,
     /// Blender fixture and its headless check
@@ -134,6 +137,7 @@ fn run(mode: Mode) -> Result<()> {
         }
         Mode::Test => test(),
         Mode::Vm => vm(),
+        Mode::Image(args) => image::main(&args),
         Mode::Sync => {
             catalogue()?;
             import()?;

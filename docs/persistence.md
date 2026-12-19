@@ -40,7 +40,7 @@ Native Godot JSON, FileAccess and Thread keep the 4.8 build portable and inspect
 
 Run python tools/dev.py unit persistence interaction. Filter SAVE_PROFILE in .local/unit.log for 100, 1000 and 10000 records. Timings are microseconds. Peak bytes is the engine process high-water mark. Encoding and write counters cover region work. One Windows headless 10k run measured 38 ms main, 198 ms total, 105 ms load and 1.08 MB logical size. All records currently stay in memory and are validated and encoded each save. Only changed blobs consume additional region storage. Profile dirty-region capture before frequent autosaves.
 
-Run python tools/play.py run persistence for real door input and two branches. The unit fixture covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. Pairing with real guest disks is covered only by the manual [computer check](computers.md#build-and-check).
+Run python tools/play.py run persistence for real door input and two branches. The unit fixture covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. Pairing with real guest disks is covered by the local [computer check](computers.md#build-and-check).
 
 In the [console](console.md) use scene room then saves create alpha, saved list, saved info alpha, saved validate alpha, saved entity alpha door, saves create beta, saved diff alpha door beta, saves load alpha, saves migrate alpha door copy, saved storage and saves retire beta. The placeholder door in migrate is ignored. A full generation may replace a source slot. List returns the latest 20. Commands use only user://dev_saves/interaction and live load requires a matching room composition.
 

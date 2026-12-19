@@ -5,7 +5,7 @@ var stations := {}
 var archive: Interactable
 signal authorized(entity: String, cause: int)
 var scope := preload("res://core/sim_scope.gd").new()
-var saves := preload("res://core/save_store.gd").new("atrium", true)
+var saves := preload("res://core/save_store.gd").new("atrium_test" if "--vm-test" in OS.get_cmdline_user_args() else "atrium", true)
 var worker := Thread.new()
 var saving := false
 var outcome := {}

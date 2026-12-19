@@ -24,7 +24,7 @@ def check(label, *args, marker=""):
         raise SystemExit(f"{label} failed ({result.returncode})")
     print(label, "OK", flush=True)
 
-MODES = ("docs", "fast", "unit", "content", "layout", "import", "test", "sync", "fixture",
+MODES = ("docs", "fast", "unit", "content", "layout", "import", "test", "vm", "sync", "fixture",
          "runtime", "visual", "run", "editor", "profile", "demo")
 mode = sys.argv[1] if len(sys.argv)>1 else "test"
 if mode not in MODES:
@@ -42,6 +42,29 @@ if mode in ("fast", "unit"):
     check("unit", engine, "--headless", "--script", "tests/run.gd", "--", *names,
           marker="CHECKS_COMPLETE failures=0")
     sys.exit(0)
+def check_service():
+    check("vm_unit", "cargo", "test", "--locked", "--manifest-path", "tools/vm/Cargo.toml", marker="test result: ok")
+
+if mode == "vm":
+    if os.name != "nt":
+        raise SystemExit("Virtual computers need a Windows host")
+    images = Path(".local/vm")
+    missing = [name for name in ("kernel", "initrd", "base.qcow2", "images.sha256") if not (images/name).exists()]
+    if missing:
+        raise SystemExit(f"Missing {', '.join(missing)} in {images}. See docs/computers.md")
+    check_service()
+    check("vm_build", "cargo", "build", "--release", "--locked", "--manifest-path", "tools/vm/Cargo.toml", marker="Finished")
+    # Disposable overlays keep the developer's own disks and saves unchanged.
+    home = Path(".local/vm_test").resolve()
+    if home.exists():
+        shutil.rmtree(home)
+    home.mkdir()
+    for name in ("kernel", "initrd", "base.qcow2", "images.sha256"):
+        os.link(images/name, home/name)
+    os.environ["DARKVM_HOME"] = str(home)
+    check("vm", engine, "--headless", "--path", ".", "res://tests/vm/office.tscn", "--", "--vm-test", marker="VM_READY")
+    shutil.rmtree(home)
+    sys.exit(0)
 if mode == "content":
     check("content", engine, "--headless", "--script", "tools/content.gd", "--quit-after", "1",
           "--", *sys.argv[2:], marker="CONTENT_OK ")
@@ -57,6 +80,8 @@ if mode in ("runtime","visual","fixture"):
           "-P", "tools/export.py", "--", "tests/generated/cube.glb", "--fixture")
 check("catalogue", sys.executable, "tools/assets.py", "check", marker="Catalogue OK")
 if mode == "test":
+    if os.name == "nt":
+        check_service()
     check("asset_tests", sys.executable, "tools/test_assets.py", marker="OK")
     check("placement", "cargo", "test", "--locked", "--manifest-path", manifest, marker="test result: ok")
     check("layout", "cargo", "run", "--locked", "-q", "--manifest-path", manifest,

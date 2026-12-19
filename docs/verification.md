@@ -12,6 +12,7 @@
 | fast | Docs plus the command and content suites |
 | import | Headless resource import |
 | test | Docs, catalogue, Rust placement and deterministic demo files, then import, measurements, every unit suite including [content validation](content.md), headless scenarios and a startup smoke test |
+| vm | Rust service tests, build and a headless guest boot. Windows with [images](computers.md#build-and-check) |
 | fixture | Blender GLB generation and headless tests/probe.tscn bounds check |
 | runtime | GoPeak tree before and after Space, log markers and metrics. No images |
 | visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |

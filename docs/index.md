@@ -7,7 +7,7 @@
 | First-person actions, targeting and input ownership | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | dev.py unit interaction, play.py run interaction |
 | Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | dev.py unit simulation, play.py run simulation |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | dev.py unit persistence, play.py run persistence |
-| Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | [Manual office check](computers.md#build-and-check) |
+| Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | dev.py vm |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | dev.py test |
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json | dev.py layout check source_assets/suite.json, dev.py unit suite |
 | Asset discovery, licensing, import or export | [Assets](assets.md) | tools/assets.py | dev.py import |

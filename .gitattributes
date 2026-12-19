@@ -1,4 +1,8 @@
 * text=auto eol=lf
+source_assets/originals/*/original filter=lfs diff=lfs merge=lfs -text
+source_assets/originals/*/license.txt -text
+assets/** -text
+assets/**/*.import text eol=lf
 *.blend filter=lfs diff=lfs merge=lfs -text
 *.glb filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text

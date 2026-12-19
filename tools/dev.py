@@ -31,6 +31,9 @@ if mode in ("runtime","visual","fixture"):
     Path("tests/generated").mkdir(exist_ok=True)
     check("blender", blender, "-b", "--factory-startup", "--python-exit-code", "1",
           "-P", "tools/export.py", "--", "tests/generated/cube.glb", "--fixture")
+check("catalogue", sys.executable, "tools/assets.py", "check", marker="Catalogue OK")
+if mode == "test":
+    check("asset_tests", sys.executable, "tools/test_assets.py", marker="OK")
 check("import",engine,"--headless","--import")
 if mode in ("run","editor","profile"):
     options = {"editor":["--editor"],"profile":["--print-fps","--profiling"],"run":[]}

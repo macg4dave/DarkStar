@@ -90,7 +90,7 @@ def validate(rows):
             require(file in paths, f"uncatalogued: {file}")
 
 
-def add(rows, row, original, evidence, prepared):
+def add(rows, row, original, evidence, prepared=None):
     validate(rows)
     target = review(row)
     key = row["id"]

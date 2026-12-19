@@ -28,6 +28,11 @@ void fragment() {
 	float inside = (1.0 - smoothstep(0.994, 1.004, abs(at.x - 0.5) * 2.0)) * (1.0 - smoothstep(0.994, 1.004, abs(at.y - 0.5) * 2.0));
 	float falloff = 1.0 - 0.16 * dot(edge, edge) * 0.5;
 	float smear = smoothstep(0.5, 0.85, texture(noise, UV * vec2(0.9, 0.7) + 0.2).r);
+	// A thumbprint near the bezel. Fade the fine ridges before they alias.
+	vec2 mark = (UV - vec2(0.915, 0.78)) * vec2(37.0, 21.0);
+	float radius = length(mark + vec2(0.22 * mark.y, 0.0));
+	float ridges = 1.0 - smoothstep(0.026, 0.09, fwidth(radius));
+	smear += (1.0 - smoothstep(0.52, 1.0, radius)) * (0.33 + 0.18 * ridges * sin(radius * 54.0));
 	ALBEDO = vec3(0.018, 0.02, 0.02) + smear * 0.012;
 	EMISSION = (beam * inside * falloff + haze * 0.035) * brightness * power;
 	ROUGHNESS = 0.07 + smear * 0.22;

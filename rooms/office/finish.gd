@@ -6,10 +6,14 @@ extends RefCounted
 const ART := "res://assets/office/%s_%s.jpg"
 ## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
 const PLAIN := {
+	"ochre": [Color("d09b31"), 0.72, 0.0, 0.4, 0.15],
+	"ink_red": [Color("97372b"), 0.52, 0.0, 0.25, 0.2],
+	"lcd": [Color("9ca588"), 0.26, 0.0, 0.3, 0.15],
 	"beige": [Color("c9b27c"), 0.46, 0.0, 0.35, 0.35, 0.16, 130.0],
 	"beige_dark": [Color("ab966a"), 0.5, 0.0, 0.4, 0.2, 0.14, 130.0],
 	"steel_beige": [Color("c2ad7c"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
 	"key": [Color("d6c597"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
+	"worn_key": [Color("ccba89"), 0.25, 0.0, 0.55, 0.05, 0.12, 80.0],
 	"key_dark": [Color("a8976f"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
 	"phone": [Color("d8c9a4"), 0.34, 0.0, 0.3, 0.25, 0.12, 60.0],
 	"phone_dark": [Color("b5a57f"), 0.45, 0.0, 0.3, 0.1],
@@ -64,6 +68,8 @@ static func named(id: String) -> Material:
 	return made[id]
 
 static func build(id: String) -> Material:
+	if id in ["desktop", "carpet", "wallpaper"]:
+		return worn(id)
 	if PHOTO.has(id):
 		return photo(id)
 	if GLOWING.has(id):
@@ -97,6 +103,20 @@ static func build(id: String) -> Material:
 	for i in row.size():
 		plain.set_shader_parameter(fields[i], row[i])
 	return plain
+
+static func worn(id: String) -> ShaderMaterial:
+	var kind := ["desktop", "carpet", "wallpaper"].find(id)
+	var row: Array = PHOTO["desk_wood" if kind == 0 else id]
+	var surface := ShaderMaterial.new()
+	surface.shader = preload("res://rooms/office/wear.gdshader")
+	for map in ["color", "normal", "rough"]:
+		surface.set_shader_parameter(map + "_map", load(ART % [row[0], map]))
+	surface.set_shader_parameter("grain_map", grain())
+	surface.set_shader_parameter("surface_kind", kind)
+	surface.set_shader_parameter("tint", row[1])
+	surface.set_shader_parameter("repeats", row[2])
+	surface.set_shader_parameter("strength", row[3])
+	return surface
 
 static func photo(id: String) -> Material:
 	var row: Array = PHOTO[id]

@@ -1,0 +1,53 @@
+#!/bin/sh
+# First process of every computer built on this core. Status lines go to the serial port.
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+say() { echo "ATRIUM_TEST $*" >/dev/ttyS0; }
+mount -t devtmpfs dev /dev 2>/dev/null
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mount -o remount,rw /
+hostname -F /etc/hostname
+cat /etc/issue
+mkfifo /run/power
+chown operator /run/power
+ip link set lo up
+ip addr add 10.77.0.1/32 dev lo
+httpd -h /www -p 10.77.0.1:80
+dbus-uuidgen --ensure
+modprobe -a bochs virtio_input button evdev
+udevd --daemon
+udevadm trigger
+udevadm settle
+acpid -c /etc/acpi -l /dev/null -p /run/acpid.pid
+boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
+echo $boots >/var/log/boots
+sync
+say boots $boots
+export DISPLAY=:0 LANG=C.UTF-8
+Xorg :0 -nolisten tcp -noreset vt1 >/var/log/xorg.log 2>&1 &
+tries=0
+until setxkbmap gb 2>/dev/null || [ $tries -gt 60 ]; do sleep 0.5; tries=$((tries + 1)); done
+su operator -c 'cd; exec dbus-run-session -- sh .session' >/var/log/session.log 2>&1 &
+exec 3<>/run/power
+ready=
+while true; do
+  if [ -z "$ready" ] && pidof jwm >/dev/null && pidof pcmanfm >/dev/null; then
+    ready=1
+    if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ls /sys/class/net)" = lo ]; then say isolated; fi
+    say desktop
+  fi
+  read -r -t 2 word <&3 || { sync; continue; }
+  [ "$word" = off ] && break
+done
+say stopping
+killall jwm pcmanfm mousepad netsurf netsurf-gtk3 xterm xmessage 2>/dev/null
+sleep 1
+killall Xorg
+sleep 1
+sync
+mount -o remount,ro /
+poweroff -f

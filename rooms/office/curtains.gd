@@ -14,6 +14,11 @@ func _ready() -> void:
 	for side in [-1, 1]:
 		var mesh := window_model.find_child("Curtain%d" % side, true, false) as MeshInstance3D
 		panels.append(mesh)
+		# A slight draught at the sill. Keep the header against the rail.
+		var drift := mesh.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		drift.set_ease(Tween.EASE_IN_OUT)
+		drift.tween_method(_sway.bind(mesh), 0.0, 0.007, 3.9 + 0.45 * side)
+		drift.tween_method(_sway.bind(mesh), 0.007, 0.0, 4.2 + 0.34 * side)
 		var body := StaticBody3D.new()
 		body.collision_layer = PropHandle.LOOSE
 		body.collision_mask = 0
@@ -27,6 +32,10 @@ func _ready() -> void:
 		item.changed.connect(_move.bind(item))
 		item.restored.connect(_restore.bind(item))
 	_set_opening(1.0)
+
+func _sway(angle: float, mesh: MeshInstance3D) -> void:
+	mesh.rotation.x = -angle
+	mesh.position.z = 2.165 * sin(angle)
 
 func _restore(item: Interactable) -> void:
 	if motion:

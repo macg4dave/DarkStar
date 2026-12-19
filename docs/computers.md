@@ -19,7 +19,7 @@ DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the
 
 ## Contract
 
-Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard and boot text. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
 The guest can affect the game only through the exact serial line ATRIUM_OPEN. It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
@@ -27,7 +27,16 @@ Hardware comes from tools/vm/hardware.json, is compiled into the service and is 
 
 ## Storage
 
-.local/vm_home holds the home office computer, with one station called home. .local/vm holds the ignored kernel, initrd, base.qcow2 and images.sha256. The base is shared and each station writes to its own qcow2 overlay. darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
+Each image folder holds an ignored kernel, initrd, base.qcow2 and images.sha256. We build these images and they are frozen: checksums are verified at every start and QEMU never writes to base.qcow2.
+
+keep_changes in machine.json decides where guest writes go:
+
+- false, or absent — the home office computer, in .local/vm_home with one station called home. QEMU writes to a temporary file that is dropped at power-off, so every start is the frozen image. A restart from inside the guest keeps the changes. Sealing is refused.
+- true — the east and west demonstration, in .local/vm, which has no machine.json. Each station writes to its own qcow2 overlay.
+
+Decided: when the office gets its save game, a save will attach a snapshot of what the player changed, as an overlay on the frozen image. Rebuilding an image therefore invalidates its snapshots. Reuse the overlays and seal below for this.
+
+darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
 
 ## Isolation
 
@@ -49,6 +58,7 @@ In the [console](console.md), load scene office, then use vm east status. Other 
 
 ## Open work
 
+- Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
 - CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
 - tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.
 - The QEMU path and the overlay naming are fixed in code.

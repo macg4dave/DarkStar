@@ -1,0 +1,157 @@
+class_name OfficeSave
+extends Node
+## Manual physical room snapshots. Guest disks retain their independent lifetime.
+
+const Store := preload("res://core/save_store.gd")
+const World := preload("res://core/world_state.gd")
+const SLOT := "office"
+
+@export var menu: SettingsMenu
+@export var computer: DeskComputer
+@export var lamp: DeskLamp
+@export var player: Player
+@export var electrics: Node3D
+var campaign := "home_office"
+var development := false
+var printer: OfficePrinter
+
+func _ready() -> void:
+	printer = electrics.get_node("Inkjet") as OfficePrinter
+	var buttons := menu.get_node("%Resume").get_parent()
+	for label: String in ["Save room", "Load room"]:
+		var button := Button.new()
+		button.text = label
+		button.pressed.connect(_request.bind(label == "Save room"))
+		buttons.add_child(button)
+		buttons.move_child(button, buttons.get_child_count() - 2)
+
+func _request(writing: bool) -> void:
+	var result := save_room() if writing else load_room()
+	if result.has("error"):
+		menu.note.text = result.error
+	else:
+		menu.note.text = "Room saved" if writing else "Room loaded"
+
+func _items() -> Array[Interactable]:
+	var items: Array[Interactable] = []
+	for item: Interactable in get_tree().get_nodes_in_group("interactable"):
+		if not get_parent().is_ancestor_of(item):
+			continue
+		if computer.is_ancestor_of(item) and item != computer.monitor_item:
+			continue
+		items.append(item)
+	return items
+
+func _store(items: Array[Interactable]) -> Store:
+	var store := Store.new(campaign, development)
+	store.world.component("pose", 1, World.valid_pose)
+	store.world.component("interaction", 1, _valid_state)
+	for item in items:
+		store.world.definitions[item.definition_id] = 1
+	return store
+
+static func _valid_state(value: Variant) -> bool:
+	if not value is Dictionary:
+		return false
+	for key: String in value:
+		match key:
+			"on", "disabled", "fresh", "output":
+				if not value[key] is bool:
+					return false
+			"pose":
+				if not World.valid_pose([value.pose, [0, 0, 0]]):
+					return false
+			"op", "display":
+				if not value[key] is String or value[key].length() > 12:
+					return false
+			"height", "swivel", "lhs", "count":
+				if not (value[key] is float or value[key] is int) or not is_finite(value[key]):
+					return false
+			_:
+				return false
+	return true
+
+func _busy(items: Array[Interactable]) -> String:
+	if computer.machine.is_on():
+		return "Shut down the computer first. Room saves exclude its disk."
+	for item in items:
+		if item.busy:
+			return "Finish the current interaction first."
+		if item.get_parent() is OfficeDrawer and item.get_parent().is_physics_processing():
+			return "Wait for the drawers to stop."
+	return ""
+
+func save_room() -> Dictionary:
+	var items := _items()
+	var reason := _busy(items)
+	if reason:
+		return {"error": reason}
+	lamp.keep()
+	var store := _store(items)
+	for item in items:
+		if store.world.records.has(item.entity_id) or not store.world.capture(item, SLOT):
+			return {"error": "Cannot save " + item.entity_id}
+	return store.save(SLOT)
+
+func load_room() -> Dictionary:
+	var items := _items()
+	var reason := _busy(items)
+	if reason:
+		return {"error": reason}
+	var store := _store(items)
+	var saves := store.list_saves(SLOT)
+	if saves.is_empty():
+		return {"error": "No saved room yet."}
+	var result := store.restore(saves[0].generation)
+	if result.has("error"):
+		return result
+	var records := store.world.records
+	var mismatch := {"error": "This save does not match the office."}
+	for item in items:
+		if item.get_parent() is LooseProp and item.get_parent() in printer.pages:
+			continue
+		if not _matches(item, records):
+			return mismatch
+	var paper: Dictionary = records[printer.feed.entity_id].parts.interaction.data
+	var count := int(paper.get("count", -1))
+	if count < 0 or count > 30 or count != paper.count:
+		return mismatch
+	if records.size() != items.size() - printer.pages.size() + count:
+		return mismatch
+	for i in count:
+		var row: Dictionary = records.get("office_sheet_%d" % i, {})
+		if row.get("definition") != "office_loose" or not row.parts.has_all(["interaction","pose"]):
+			return mismatch
+	player.stand()
+	printer.set_sheet_count(count)
+	for item in _items():
+		var body := item.get_parent_node_3d()
+		# A synced tray defers its transform and leaves the contents unsupported on load.
+		if body is OfficeDrawer:
+			body.sync_to_physics = false
+		var restored := store.world.restore(item)
+		if body is OfficeDrawer:
+			body.force_update_transform()
+			body.sync_to_physics = true
+		if not restored:
+			return mismatch
+		if body is RigidBody3D:
+			body.linear_velocity = Vector3.ZERO
+			body.angular_velocity = Vector3.ZERO
+			body.sleeping = true
+			# Supply refresh can release a plug. Apply the saved free end after release.
+			if body is OfficePlug and not body.freeze:
+				store.world.restore(item)
+	return result
+
+func _matches(item: Interactable, records: Dictionary) -> bool:
+	var row: Dictionary = records.get(item.entity_id, {})
+	if row.get("definition") != item.definition_id or row.get("removed", true):
+		return false
+	if not row.parts.has_all(["interaction", "pose"]):
+		return false
+	var state: Dictionary = row.parts.interaction.data
+	for key: String in item.state:
+		if key not in ["pose", "height", "swivel"] and not state.has(key):
+			return false
+	return true

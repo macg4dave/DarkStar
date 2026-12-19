@@ -57,6 +57,7 @@ func _ready() -> void:
 	machine.drawn.connect(_show)
 	tower_item.changed.connect(_press_tower)
 	monitor_item.changed.connect(_press_monitor)
+	monitor_item.restored.connect(_restore_monitor)
 	screen_item.activity.connect(_use)
 	screen_item.routed.connect(_route)
 	_refresh()
@@ -142,6 +143,10 @@ func _press_tower(action: InteractionAction, _decision: Dictionary) -> void:
 
 func _press_monitor(_action: InteractionAction, _decision: Dictionary) -> void:
 	monitor_on = not monitor_on
+	_refresh()
+
+func _restore_monitor() -> void:
+	monitor_on = monitor_item.state.on
 	_refresh()
 
 func _use(_action: InteractionAction, phase: String, _elapsed: float) -> void:

@@ -32,6 +32,9 @@ impl Machine {
         } else {
             "console=ttyS0 quiet video=1024x768"
         };
+        // With snapshot, QEMU opens the file read-only and drops all writes when it ends.
+        let snapshot = if profile.keep_changes { "off" } else { "on" };
+        let drive = format!("file={file},format=qcow2,if=virtio,snapshot={snapshot}");
         let mut command = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"));
         if let Some(clock) = &profile.clock {
             command.args(["-rtc", &format!("base={clock},clock=vm")]);
@@ -64,7 +67,7 @@ impl Machine {
                 "-append",
                 console,
                 "-drive",
-                &format!("file={file},format=qcow2,if=virtio"),
+                &drive,
                 "-qmp",
                 "stdio",
                 "-chardev",

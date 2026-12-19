@@ -219,14 +219,6 @@ finished = false
 part = "office_notepads_sticky_stack"
 model = ExtResource("notepads")
 
-[node name="Letter" type="Node3D" parent="."]
-position = Vector3(-0.86, 0.7312, -0.5)
-rotation_degrees = Vector3(0, 74, 0)
-script = ExtResource("prop")
-finished = false
-part = "office_notepads_a4_a"
-model = ExtResource("notepads")
-
 [node name="Window" type="Node3D" parent="."]
 position = Vector3(0, 0, -2)
 rotation_degrees = Vector3(0, 0, 0)

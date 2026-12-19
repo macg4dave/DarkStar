@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Web browser
+Icon=web-browser
+Exec=netsurf http://start.local/

@@ -81,8 +81,12 @@ func play() -> bool:
 		return failed("did not shut down")
 	print("STAGE fault")
 	computer.machine.station = "missing"
+	# The runner rejects any logged error, so check this expected one here instead.
+	Engine.print_error_messages = false
 	await use(computer.tower_item)
-	if not await until(func() -> bool: return computer.machine.state == VirtualMachine.State.FAILED, 10):
+	var faulted := await until(func() -> bool: return computer.machine.state == VirtualMachine.State.FAILED, 10)
+	Engine.print_error_messages = true
+	if not faulted or computer.machine.describe().error != "unknown station":
 		return failed("a missing computer did not fail")
 	await create_timer(2).timeout
 	await keep("fault")

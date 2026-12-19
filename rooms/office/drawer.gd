@@ -38,7 +38,8 @@ func _slide(_action: InteractionAction, _decision: Dictionary) -> void:
 	set_physics_process(true)
 
 func _restore() -> void:
-	position = closed + Vector3.RIGHT * (extension if item.state.on else 0.0)
+	set_physics_process(false)
+	position = closed + Vector3.RIGHT * clampf(position.x - closed.x, 0.0, extension)
 
 func _physics_process(delta: float) -> void:
 	var target := closed + Vector3.RIGHT * (extension if item.state.on else 0.0)

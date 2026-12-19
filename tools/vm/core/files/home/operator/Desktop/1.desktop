@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Documents
+Icon=folder
+Exec=pcmanfm /home/operator/Documents

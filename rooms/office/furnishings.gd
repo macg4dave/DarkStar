@@ -2,20 +2,21 @@ extends Node3D
 ## Replace layout volumes with finished models, retaining solid proxies where appropriate.
 
 const BOOKS := preload("res://assets/office/book_encyclopedia_set_01.glb")
+const BINDER := preload("res://assets/office/office_office_binder.glb")
+const PAPERBACK := preload("res://assets/office/office_worn_paperback_book.glb")
 const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
 @export var layout: Node3D
 @export var seat: Camera3D
+@export var ceiling: Light3D
 @export var player: Player
 var handle: OfficeProp
 var hands: Array[Node3D] = []
 
 func _ready() -> void:
-	_fit("Chair/Base", preload("models/swivel.glb"), -QUARTER)
-	for part in ["Column", "Seat", "Back"]:
-		_block("Chair/" + part).shown = false
+	_chair()
 	_fit("Door/Leaf", preload("models/panel_door.glb"))
 	_fit("Door/Handle", preload("models/lever.glb"), PI)
 	var lever := _block("Door/Handle")
@@ -25,11 +26,7 @@ func _ready() -> void:
 	var door := OfficeControl.press(lever, "Door", "Try handle")
 	door.actions[0].feedback = "Locked"
 	door.changed.connect(_try_door)
-	for part in ["Seat", "Back"]:
-		var chair := OfficeControl.press(_block("Chair/" + part), "Chair", "Sit")
-		chair.actions[0].feedback = "Move to stand"
-		chair.changed.connect(_sit)
-	_fit("Pendant/Shade", preload("models/pendant.glb"))
+	_pendant()
 	_block("Pendant/Cord").shown = false
 	_fit("Cabinet/Printer", preload("models/inkjet.glb"), QUARTER)
 	_block("Cabinet/Paper").shown = false
@@ -39,8 +36,39 @@ func _ready() -> void:
 	_decor()
 	_storage()
 
-func _sit(_action: InteractionAction, _decision: Dictionary) -> void:
-	player.sit(seat)
+func _chair() -> void:
+	var chair := RigidBody3D.new()
+	chair.name = "RollingChair"
+	chair.transform = (layout.get_node("Chair") as Node3D).transform
+	chair.mass = 12.0
+	chair.axis_lock_linear_y = true
+	chair.lock_rotation = true
+	chair.linear_damp = 4.0
+	var grip := ChairHandle.new()
+	grip.name = "Handle"
+	grip.player = player
+	for part: LayoutBlock in layout.get_node("Chair").get_children():
+		part.shown = false
+		part.solid = false
+		var shape := CollisionShape3D.new()
+		shape.name = "Cushion" if part.name == &"Seat" else part.name
+		shape.shape = part.shape.shape
+		shape.position = part.position + part.shape.position
+		if part.name == &"Back":
+			grip.back = shape
+		chair.add_child(shape)
+	var prop := OfficeProp.new()
+	prop.model = preload("models/swivel.glb")
+	prop.rotation.y = -QUARTER
+	chair.add_child(prop)
+	grip.upper = prop.find_child("Swivel", true, false) as Node3D
+	grip.seat = Camera3D.new()
+	grip.seat.position = Vector3(0, seat.position.y, 0)
+	grip.seat.rotation = seat.rotation
+	chair.add_child(grip.seat)
+	grip.setup(chair)
+	chair.add_child(grip)
+	add_child(chair)
 
 func _try_door(_action: InteractionAction, _decision: Dictionary) -> void:
 	var tween := create_tween()
@@ -50,13 +78,34 @@ func _try_door(_action: InteractionAction, _decision: Dictionary) -> void:
 func _block(path: String) -> LayoutBlock:
 	return layout.get_node(path) as LayoutBlock
 
-func _fit(path: String, model: PackedScene, angle := 0.0) -> void:
+func _fit(path: String, model: PackedScene, angle := 0.0) -> OfficeProp:
 	var block := _block(path)
 	block.shown = false
 	var prop := OfficeProp.new()
 	prop.rotation.y = angle
 	prop.model = model
 	block.add_child(prop)
+	return prop
+
+func _pendant() -> void:
+	var shade := _fit("Pendant/Shade", preload("models/pendant.glb"))
+	# The shade diffuses the bulb. Exclude its own geometry from the point light.
+	shade.layers = 8
+	var mesh := shade.content.find_child("Body", true, false) as MeshInstance3D
+	for i in mesh.mesh.get_surface_count():
+		var finish := mesh.mesh.surface_get_material(i).resource_name
+		if finish not in ["glaze", "curtain"]:
+			continue
+		var local := StandardMaterial3D.new()
+		if finish == "curtain":
+			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
+			local.emission_texture = local.albedo_texture
+		local.emission = Color(1, 0.62, 0.29)
+		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.6
+		local.emission_enabled = ceiling.visible
+		mesh.set_surface_override_material(i, local)
+		ceiling.visibility_changed.connect(func() -> void:
+			local.emission_enabled = ceiling.visible)
 
 func _drawers() -> void:
 	var desk := _block("Desk/Drawers")
@@ -120,6 +169,14 @@ func _shelf() -> void:
 		var name_in_set := "book_encyclopedia_set_01_book%02d" % (1 + index % 20)
 		var source := set_model.find_child(name_in_set, true, false) as MeshInstance3D
 		var book := _loose(block, "Book", 0.48)
+		if block.name.begins_with("Book1_") and index % 4 != 3:
+			_variant(book, BINDER, block.size, "Ring binder")
+			index += 1
+			continue
+		if index % 5 in [0, 2]:
+			_variant(book, PAPERBACK, block.size, "Paperback")
+			index += 1
+			continue
 		var mesh := MeshInstance3D.new()
 		mesh.mesh = source.mesh
 		var bounds := mesh.get_aabb()
@@ -131,6 +188,21 @@ func _shelf() -> void:
 		add_child(book)
 		index += 1
 	set_model.free()
+
+func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String) -> void:
+	var source := model.instantiate()
+	var part := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = part.mesh
+	source.free()
+	var bounds := mesh.get_aabb()
+	size.z -= 0.001
+	mesh.scale = size / bounds.size
+	mesh.position = mesh.basis * -bounds.get_center()
+	mesh.position.y = -bounds.position.y * mesh.scale.y
+	body.title = title
+	body.add_child(mesh)
+	add_child(body)
 
 func _storage() -> void:
 	for path in ["Cabinet/BoxLow", "Cabinet/BoxHigh", "Contents/TopBox", "Contents/Storage"]:

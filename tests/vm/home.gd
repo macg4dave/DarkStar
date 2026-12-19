@@ -1,6 +1,6 @@
 extends SceneTree
-## Boots the home office computer and uses it through its real keyboard and mouse, twice, so that
-## a file written before a clean shutdown must still be there after it. Run by cargo dev vm.
+## Boots the home office computer and uses it through its real keyboard and mouse, twice. The
+## image is frozen, so a file written in the first start must be gone in the second. Run by cargo dev vm.
 
 const DESKTOP_TIME := 90.0
 var machine: VirtualMachine
@@ -14,7 +14,6 @@ func _initialize() -> void:
 	)
 	root.add_child(machine)
 	await process_frame
-	var boots := 0
 	for round_number in 2:
 		print("STAGE boot %d" % (round_number + 1))
 		heard.clear()
@@ -24,18 +23,17 @@ func _initialize() -> void:
 		if not heard.has("isolated"):
 			stop("the guest is not isolated")
 			return
-		if round_number and int(heard.boots) != boots + 1:
-			stop("the disk did not survive the shutdown")
+		if heard.get("boots") != "1":
+			stop("the computer did not start from the frozen image")
 			return
-		boots = int(heard.boots)
 		await create_timer(5).timeout
 		if not round_number:
 			await measure()
 		await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
 		await create_timer(3).timeout
-		# The guest switches off only if every key, the clock and the saved file are right.
+		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
-			await type_text("test -s \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
+			await type_text("test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")
 		await create_timer(1).timeout
@@ -43,18 +41,17 @@ func _initialize() -> void:
 			machine.shut_down()
 		if not await reach(func() -> bool: return machine.state == VirtualMachine.State.OFF, 30, "shutdown"):
 			return
-		if not round_number and not save_and_restore():
-			stop("the disk could not be saved and restored")
+		if not round_number and not refuses_seal():
+			stop("a frozen computer accepted a save")
 			return
 	print("HOME_READY")
 	quit()
 
-## Seal the disks as a world save does, then go back to that save.
-func save_and_restore() -> bool:
+## A frozen computer has no changes for a world save to seal.
+func refuses_seal() -> bool:
 	var provider := preload("res://tests/vm/checkpoint.gd").new()
-	var refs: Dictionary = provider.invoke(["seal"])
-	print("STAGE saved ", refs.has("checkpoint"))
-	return refs.has("checkpoint") and provider.invoke(["restore", refs.checkpoint]).has("checkpoint")
+	provider.invoke(["seal"])
+	return "keeps no changes" in str(provider.last.get("error"))
 
 func reach(done: Callable, seconds: float, stage: String) -> bool:
 	var began := Time.get_ticks_msec()
@@ -110,7 +107,7 @@ func type_key(key: Key, held: Array[Key] = []) -> void:
 ## Type on a UK keyboard, as the player does.
 func type_text(text: String) -> void:
 	const SHIFTED := {
-		"\"": KEY_2, "$": KEY_4, "%": KEY_5, "&": KEY_7, "(": KEY_9, ")": KEY_0,
+		"!": KEY_1, "\"": KEY_2, "$": KEY_4, "%": KEY_5, "&": KEY_7, "(": KEY_9, ")": KEY_0,
 		"+": KEY_EQUAL, ">": KEY_PERIOD,
 	}
 	for letter in text:

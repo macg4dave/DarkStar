@@ -21,6 +21,10 @@ pub struct Profile {
     pub keyboard: Option<String>,
     /// Show kernel messages on the display while starting.
     pub boot_text: bool,
+    /// Keep what the guest writes, in an overlay that saves can seal. Otherwise every start is
+    /// the frozen image again.
+    #[serde(default)]
+    pub keep_changes: bool,
 }
 impl Profile {
     pub fn load() -> Result<Self> {
@@ -31,6 +35,7 @@ impl Profile {
                 clock: None,
                 keyboard: None,
                 boot_text: false,
+                keep_changes: true,
             });
         }
         Self::parse(&fs::read_to_string(path)?)
@@ -128,7 +133,15 @@ fn regular(file: &str) -> Result<()> {
     ensure!(fs::symlink_metadata(file)?.is_file(), "unsafe overlay");
     Ok(())
 }
-pub fn head(id: &str, dep: &str) -> Result<String> {
+/// The disk to start a computer from.
+pub fn disk(profile: &Profile, id: &str, dep: &str) -> Result<String> {
+    if profile.keep_changes {
+        head(id, dep)
+    } else {
+        Ok("base.qcow2".into())
+    }
+}
+fn head(id: &str, dep: &str) -> Result<String> {
     let token = current(dep)?;
     let file = name(id, dep, &token);
     if token == dep[..32] && !Path::new(&file).try_exists()? {
@@ -138,6 +151,7 @@ pub fn head(id: &str, dep: &str) -> Result<String> {
     Ok(file)
 }
 pub fn branch(profile: &Profile, dep: &str, restore: Option<&str>) -> Result<String> {
+    ensure!(profile.keep_changes, "this computer keeps no changes");
     let _locks = profile
         .stations
         .iter()
@@ -212,6 +226,14 @@ mod tests {
         assert!(!accepts(r#"["home"]"#, "2002-10-17T17:42,x=1", "en-gb"));
         assert!(!accepts(r#"["home"]"#, time, "../en-gb"));
         assert!(Profile::parse(r#"{"stations":["home"],"boot_text":true,"x":1}"#).is_err());
+    }
+    #[test]
+    fn frozen_computers_use_the_image_and_cannot_be_saved() {
+        let profile = Profile::parse(include_str!("../home/machine.json")).unwrap();
+        let dep = "a".repeat(64);
+        assert_eq!(disk(&profile, "home", &dep).unwrap(), "base.qcow2");
+        assert!(branch(&profile, &dep, None).is_err());
+        assert!(branch(&profile, &dep, Some(&dep[..32])).is_err());
     }
     #[test]
     fn overlays_differ_by_station_base_and_key() {

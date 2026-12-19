@@ -6,12 +6,17 @@ const TERMINALS: Dictionary[String, Vector3] = {
 	"Printer": Vector3(-1.415, 0.68, 0.05),
 	"Tower": Vector3(-1.412, 0.98, -1.6),
 	"Monitor": Vector3(-1.43, 0.734, -1.44),
+	"Extension": Vector3(-1.34, 0.018, 0.8),
 }
 
 @export var walls: Node3D
 @export var computer: DeskComputer
 @export var ceiling: Light3D
 @export var lamp: DeskLamp
+@export var printer: LayoutBlock
+@export var corner: Node3D
+var accessories: OfficeAccessories
+var inkjet: OfficePrinter
 var controls: Dictionary[String, Interactable] = {}
 var leads: Dictionary[String, MeshInstance3D] = {}
 var printer_led: MeshInstance3D
@@ -35,10 +40,19 @@ func _ready() -> void:
 	_pair(Vector3(-1.488, 0.343, 0.42), 1, "Tower", "Monitor")
 	_pair(Vector3(-1.488, 1.04, 0.211), 1, "Lamp", "Printer")
 	_pair(Vector3(1.488, 0.343, 0.3), -1, "SpareLeft", "SpareRight")
+	_pair(Vector3(-1.488, 0.343, 0.766), 1, "Extension", "Spare")
+	accessories = OfficeAccessories.new()
+	accessories.name = "Accessories"
+	add_child(accessories)
+	accessories.setup(corner)
 	_printer()
 	_refresh()
 
 func _printer() -> void:
+	inkjet = OfficePrinter.new()
+	inkjet.name = "Inkjet"
+	add_child(inkjet)
+	inkjet.setup(printer)
 	var button := StaticBody3D.new()
 	button.name = "PrinterPower"
 	button.position = Vector3(-1.18, 0.788, -0.125)
@@ -67,7 +81,7 @@ func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 		var offset := at + Vector3.BACK * (0.035 if device == first else -0.035)
 		_switch(device + "Outlet", device + " outlet",
 				offset + Vector3(0.005 * side, 0.021, 0), face.rotation.y, true)
-		if side < 0:
+		if not TERMINALS.has(device):
 			continue
 		var plug := OfficePlug.new()
 		_body(plug, device + "Plug", offset + Vector3(0, -0.013, 0),
@@ -128,6 +142,8 @@ func _refresh() -> void:
 		elif id != "PrinterPower":
 			(body.get_child(1) as OfficeProp).rotation.x = -0.27 if _on(id) else 0.27
 	var ready := _on("PrinterPower") and _live("Printer")
+	inkjet.supply(ready)
+	accessories.supply(_live("Extension"))
 	printer_led.material_override = Finish.named("led_green" if ready else "led_off")
 	ceiling.visible = _on("CeilingSwitch")
 	for light in lamp.lights:
@@ -139,7 +155,9 @@ func _wire(device: String) -> void:
 	var plug := controls[device + "Plug"].get_parent() as OfficePlug
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
 	var points := OfficeLead.flex(start, plug.guide, plug.length)
-	if plug.guide.y < 0.5:
+	if device == "Extension":
+		points.append(Vector3(-1.44, 0.01, 0.801))
+	elif plug.guide.y < 0.5:
 		points.append(Vector3(-1.49, 0.07, end.z))
 		points.append(Vector3(-1.49, 0.75, end.z))
 	else:

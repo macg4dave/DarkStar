@@ -292,14 +292,16 @@ def keyboard():
                 h, cy = 1.5 * unit, cy + unit / 4
             dark = label[0] not in "F0123456789" and any(len(p) > 2 for p in label.split("\n")) and label != "SPACE" or label in ("↑", "↓", "←", "→")
             high = 0.0085
+            used = label in ("E", "A", "S", "T", "N", "R", "SPACE", "O")
+            finish_id = "worn_key" if used else ("key_dark" if dark else "key")
             made.append(loft(f"Key{row}_{index}", [
                 lying(w - 0.001, h - 0.001, 0.0012, 0, corner=2), lying(w - 0.0062, h - 0.0062, 0.0018, high - 0.0008, 0.0008, corner=2),
-                lying(w - 0.0075, h - 0.0075, 0.0016, high, 0.0008, corner=2)], "key_dark" if dark else "key", (False, True), (cx, cy, 0)))
+                lying(w - 0.0075, h - 0.0075, 0.0016, high, 0.0008, corner=2)], finish_id, (False, True), (cx, cy, 0)))
             if label not in ("ENTER", "SPACE"):
                 word = any(len(p) > 2 for p in label.split("\n"))
                 size = 0.0029 if word else (0.0036 if "\n" in label else 0.0056)
                 made.append(text(f"Legend{row}_{index}", label.replace(" \n", "\n"), size,
-                                 (cx - w / 2 + 0.0046, cy + 0.0015, high + 0.0001), (0, 0, 0), "ink", "LEFT"))
+                                 (cx - w / 2 + 0.0046, cy + 0.0015, high + 0.0001), (0, 0, 0), "ink_grey" if used else "ink", "LEFT"))
             x += span
     for i, label in enumerate(("Num", "Caps", "Scroll")):
         made.append(pad(f"Led{i}", 0.004, 0.0018, 0.0006, 0.0006, "led_green" if i == 0 else "led_off", (0.152 + i * 0.021, low + 6.05 * unit, 0.0002), 0.0002))
@@ -401,13 +403,16 @@ def mug():
            (0.0378, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.036, 0.01), (0.03, 0.006)]
     lathe("Cup", cup, "glaze", steps=56, smooth=60)
     tube("Handle", [(0.0385, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0385, 0, 0.022)], 0.0052, "glaze", 14)
-    lathe("Tea", [(0.0368, 0.062), (0.034, 0.0617), (0.001, 0.0617)], "tea", steps=48, caps=(False, True))
+    lathe("Tea", [(0.0368, 0.047), (0.034, 0.0467), (0.001, 0.0467)], "tea", steps=48, caps=(False, True))
+    for start, span in [(0, 2.5), (2.7, .8), (3.8, 2.2)]:
+        tube("Tide", [(.0369*math.cos(a), .0369*math.sin(a), .064+.0005*math.sin(a*8))
+                      for a in [start+span*i/24 for i in range(25)]], .00042, "tea", 5, False)
     lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=56, caps=(False, False))
 
 
 def desk():
     top, w, d = 0.73, 1.4, 0.8
-    box("Top", (w, d, 0.025), (0, 0, top - 0.0125), "desk_wood", 0.003, segments=3)
+    box("Top", (w, d, 0.025), (0, 0, top - 0.0125), "desktop", 0.003, segments=3)
     for name, x in (("Left", -w / 2 + 0.0125), ("Right", w / 2 - 0.0125)):
         box("Side" + name, (0.022, d - 0.05, top - 0.026), (x, 0.005, (top - 0.026) / 2), "desk_wood", 0.0015)
     box("Back", (w - 0.05, 0.016, 0.36), (0, d / 2 - 0.07, top - 0.21), "desk_wood", 0.0015)
@@ -416,6 +421,11 @@ def desk():
 
     box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood")
     box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood")
+    for s in (-1,1):
+        for y in (-.31,.31):
+            for z in (.135,.663):
+                lathe("Fastener", [(.005,0),(.004,.001)], "metal", (s*.7,y,z), (0,s*90,0), 12)
+                box("Slot",(.0004,.006,.0008),(s*.7011,y,z),"ink",0)
 
 
 def drawer():
@@ -456,12 +466,24 @@ def swivel():
     pad("Lumbar", .43, .47, .071, .08, "mat_cloth", (0, .24, .818), .029, (84, 0, 0))
     tube("Lever", [(0, 0, .4), (.22, -.06, .36)], .006, "metal")
     box("Grip", (.08, .034, .02), (.221, -.06, .36), "rubber", .009)
+    for side in (-1,1):
+        for i in range(34):
+            y = -.158+i*.0095
+            box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"gloss_dark",.0002)
+            box("BackStitch",(.0014,.001,.006),(.182*side,.1685-y*.105,.825+y),"gloss_dark",.0002)
+    for obj in bpy.context.scene.objects:
+        if obj.name.startswith(("Seat","Lumbar","Shell","Stitch","BackStitch","Tray","Lever","Spine","Grip")):
+            obj["group"] = "Swivel"
 
 
 def inkjet():
     pad("Base", .43, .32, .072, .028, "beige_dark", (0, 0, 0), .012)
     pad("Housing", .424, .288, .114, .03, "beige", (0, .014, .065), .023)
-    pad("Lid", .31, .22, .027, .023, "key", (0, -.016, .17), .009)
+    pad("Lid", .31, .22, .027, .023, "key", (0, -.016, .17), .009)["part"] = True
+    box("Bay", (.28,.134,.004), (0,-.016,.178), "rubber")
+    for i in range(2):
+        box("Cartridge",(.052,.073,.012),(-.083+i*.056,-.025,.184),"ink")
+        box("Seal",(.04,.042,.002),(-.083+i*.056,-.025,.191),"sticker" if i else "gloss_dark")
     box("Opening", (.267, .009, .054), (0, -.13, .099), "void")
     box("Tray", (.261, .103, .011), (0, -.173, .074), "beige_dark")
     box("Feed", (.244, .014, .18), (0, .136, .235), "key_dark", .006, (-6, 0, 0))
@@ -494,6 +516,14 @@ def panel_door():
         for z,h in ((.5,.72),(1.31,.7),(1.79,.17)):
             box("Bead", (.28, .014, h), (x, .024, z), "gloss", .006)
             box("Centre", (.248, .012, h-.032), (x, .032, z), "gloss", .005)
+    for z in (.2,1.0,1.78):
+        lathe("Hinge",[(.007,0),(.007,.09)],"metal",(.378,.023,z),steps=16)
+        box("Plate",(.029,.003,.09),(.361,.022,z+.045),"metal")
+        for k in (.014,.075):
+            lathe("Bolt",[(.003,0),(.002,.001)],"ink_grey",(.36,.023,z+k),(-90,0,0),12)
+    box("LockPlate",(.035,.004,.055),(-.31,.023,.935),"metal")
+    lathe("Key",[(.006,0),(.006,.002)],"void",(-.31,.026,.946),(-90,0,0),16)
+    box("Slot",(.005,.002,.019),(-.31,.027,.935),"void")
 
 
 def lever():
@@ -613,6 +643,13 @@ def window():
 def trim():
     """Skirting for the whole room. Origin at the floor centre."""
     profile = [(0, 0), (0.016, 0), (0.016, 0.09), (0.013, 0.1), (0.008, 0.106), (0.007, 0.114), (0.003, 0.119), (0, 0.12)]
+    rng = random.Random(21)
+    for i in range(26):
+        x = -1.483 if i % 2 else 1.483
+        y = rng.uniform(-1.85, 1.9)
+        z = rng.uniform(.017,.079)
+        tube("Scuff", [(x,y,z),(x,y+.012,z+.002),(x,y+rng.uniform(.023,.057),z+.002)],
+             rng.uniform(.0004,.0013), "gloss_dark", 5, False)
     runs = [((-1.5, 2), (1.5, 2)), ((1.5, 2), (1.5, -2)), ((0.41, -2), (-1.5, -2)), ((-1.5, -2), (-1.5, 2)), ((1.5, -2), (1.29, -2))]
     for index, (a, b) in enumerate(runs):
         a, b = Vector((*a, 0)), Vector((*b, 0))
@@ -655,17 +692,189 @@ def street():
                                            ("b", (w + 0.2, 0.18, 0.08), 0, -h / 2), ("m", (0.06, 0.09, h), w / 6, 0), ("h", (w / 3, 0.09, 0.06), w / 3, h * 0.2)):
                     box(f"Bar{n}{side}{k}{name}", size, (px + dx, 4.95, z + dz), "gloss_dark", 0)
         loft(f"Hedge{n}", [lying(8.2, 0.7, 0.2, z, 0.1, cx - 0.6) for z in (0, 0.5, 0.95, 1.05)], "hedge")
-    for x in (-9.5, 5.2, 20):
+    for x in (-9.5, 1.92, 20):
         lathe(f"Post{x}", [(0.09, 0), (0.09, 1.1), (0.05, 1.2), (0.045, 5.2)], "gloss_dark", (x, -2.3, 0), steps=14)
         tube(f"Arm{x}", [(x, -2.3, 5.15), (x, -2.4, 5.5), (x, -2.8, 5.65), (x, -3.2, 5.66)], 0.035, "gloss_dark", 8)
         box(f"Head{x}", (0.22, 0.6, 0.12), (x, -3.4, 5.68), "gloss_dark", 0.04)
         box(f"Bulb{x}", (0.16, 0.45, 0.05), (x, -3.42, 5.6), "sodium", 0.02)
+    for x in (-4.1, -1.25, 1.6, 4.5):
+        lathe("Trunk", [(.17,0),(.095,2.8)], "desk_wood",(x,2.8,0),steps=10)
+        for i in range(12):
+            a = i*2.4
+            r = random.uniform(.22, .74)
+            pos = (x+r*math.cos(a), 2.8+r*math.sin(a), 3.7-r*1.9+random.uniform(-.35,.35))
+            tube("Twig",[(x,2.8,1.4),pos],.042,"desk_wood",5,False)
+            bm = bmesh.new()
+            bmesh.ops.create_icosphere(bm,subdivisions=2,radius=random.uniform(.44,.78))
+            for v in bm.verts:
+                v.co *= random.uniform(.73,1.25)
+            finish("Crown",bm,"hedge" if i%3 else "lawn",pos,smooth=35)
+
+
+def calendar():
+    import calendar as dates
+    box("Board", (.32, .006, .448), (0, 0, .224), "paper")
+    box("Band", (.32, .001, .071), (0, -.0035, .409), "glaze_band")
+    text("Year", "2002", .057, (-.143, -.0045, .409), FRONT, "paper", "LEFT")
+    text("YearTitle", "YEAR PLANNER", .014, (.074, -.0045, .394), FRONT, "paper")
+    for m in range(12):
+        x, z = -.103 + .103*(m%3), .35 - .088*(m//3)
+        text("Month", dates.month_name[m+1].upper(), .011, (x, -.0036, z), FRONT, "ink_red")
+        text("Week", "M   T   W   T   F   S   S", .008, (x, -.0036, z-.012), FRONT, "ink")
+        for i, row in enumerate(dates.monthcalendar(2002, m+1)):
+            line = "  ".join("%2d" % d if d else "   " for d in row)
+            text("Dates", line, .008, (x, -.0036, z-.023-i*.010), FRONT, "ink")
+    for i in range(27):
+        x = (i-13)*.011
+        tube("Bind", [(x, .004, .44), (x, 0, .452), (x, -.006, .44)], .0008, "metal", 5)
+
+
+def floppy():
+    box("Shell", (.09,.094,.0035), (0,0,.00175), "rubber", .001)
+    box("Shutter", (.047,.026,.004), (.005,.034,.002), "metal", .0007)
+    box("Slit", (.012,.021,.0004), (.018,.034,.0042), "void", 0)
+    box("Label", (.071,.043,.0004), (0,-.018,.0037), "paper", .0002)
+    box("Stripe", (.071,.007,.0004), (0,-.001,.004), "ink_red", 0)
+    for i in range(3):
+        box("Rule", (.063,.0004,.0003), (0,-.014-i*.009,.004), "ink_grey", 0)
+    text("Caption", "BACKUP   02", .007, (0,-.011,.0044), (0,0,3), "sticker")
+    text("HD", "HD", .006, (-.033,.033,.0037), (0,0,0), "gloss_dark")
+
+
+def disc():
+    lathe("Disc", [(.0075,.0002),(.06,.0002),(.06,.0015),(.0075,.0015),(.0075,.0002)],
+          "metal", steps=72, caps=(False,False))
+    lathe("Label", [(.057,.00165),(.019,.00165)], "paper", steps=72, caps=(False,False))
+    lathe("Band", [(.055,.0018),(.053,.0018)], "glaze_band", steps=72, caps=(False,False))
+    text("Caption", "CD-R", .013, (0,.033,.0019), (0,0,0), "glaze_band")
+    text("Speed", "700 MB    80 MIN", .005, (0,-.032,.0019), (0,0,0), "ink_grey")
+
+
+def manual():
+    box("Pages", (.174, .24, .011), (0,0,.006), "paper", .0015)
+    for z in (.0005,.012):
+        box("Cover", (.177,.242,.001), (0,0,z), "glaze_band", .00045)
+    box("Spine", (.006,.242,.012), (-.087,0,.006), "glaze_band")
+    box("Ribbon", (.157,.028,.0005), (0,.093,.0126), "ink_red", 0)
+    text("Title", "PC GUIDE", .03, (0,.093,.013), (0,0,0), "paper")
+    text("Subtitle", "HOME COMPUTING   /   2002", .008, (0,.065,.013), (0,0,0), "paper")
+    for i in range(9):
+        box("Graphic", (.054,.04,.0002), (math.sin(i*.45)*.026,-.045+i*.008,.0127+i*.00024),
+            "glaze" if i%2 else "sticker", 0, (0,0,i*7))
+    text("Feature", "HARDWARE   +   SOFTWARE", .009, (0,-.096,.013), (0,0,0), "paper")
+
+
+def directory():
+    box("Book", (.13,.184,.026), (0,0,.014), "paper")
+    for z in (.001,.028):
+        box("Cover", (.135,.19,.002), (0,0,z), "ochre", .001)
+    box("Spine", (.008,.19,.029), (-.065,0,.0145), "ochre")
+    text("Title", "TELEPHONE", .014, (0,.053,.0292), (0,0,0), "ink")
+    text("Subtitle", "DIRECTORY", .014, (0,.034,.0292), (0,0,0), "ink")
+    text("Year", "2002", .026, (0,-.056,.0292), (0,0,0), "ink")
+    for i in range(8):
+        box("Tab", (.008,.018,.002), (.067,.074-i*.021,.026-i*.003), "ink_grey", .0005)
+
+
+def modem():
+    pad("Shell",.178,.118,.037,.011,"beige",(0,0,.002),.005)
+    box("Panel",(.159,.006,.021),(0,-.058,.019),"ink")
+    for i, label in enumerate(("PWR","CD","RX","TX","OH","AA")):
+        x = -.023+i*.017
+        lathe("LED",[(.002,0),(.002,.001)],"led_off",(x,-.061,.017),FRONT,12)["part"] = True
+        text("Lamp", label,.004,(x,-.0615,.024),FRONT,"paper")
+    text("Speed", "56K", .011, (-.057,-.062,.019), FRONT, "paper")
+    for i in range(24):
+        box("Vent",(.002,.032,.0006),(-.058+.005*i,.024,.039),"ink_grey",.0002)
+    for i in (-1,1):
+        tube("Cord",[(i*.035,.056,.016),(i*.035,.09,.01),(i*.043,.105,.003)],.002,"cable")
+
+
+def calculator():
+    pad("Case",.092,.148,.013,.008,"ink_grey",(0,0,0),.004)
+    box("Bezel",(.082,.029,.004),(0,.051,.014),"rubber")
+    box("LCD",(.075,.022,.002),(0,.051,.016),"lcd")
+    for i, label in enumerate("789/456*123-0C=+"):
+        x,y = -.03+(i%4)*.02, .016-(i//4)*.022
+        mat = "ink_red" if label == "C" else ("gloss_dark" if i%4 == 3 else "key")
+        pad("Button",.017,.017,.005,.003,mat,(x,y,.013),.001)
+        text("Digit",label,.011,(x,y,.0183),(0,0,0),"ink")
+
+
+def scrap():
+    random.seed(31)
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm,subdivisions=3,radius=.034)
+    for v in bm.verts:
+        v.co *= random.uniform(.67,1.12)
+        v.co.z = v.co.z*.83 + .029
+    project(bm)
+    finish("Paper",bm,"paper",smooth=8)
+
+
+def strip():
+    pad("Body", .293,.069,.03,.008,"gloss",(0,0,0))
+    for i in range(4):
+        x = -.099+i*.066
+        box("Socket",(.058,.054,.002),(x,-.002,.03),"gloss_dark")
+        box("Face",(.056,.052,.002),(x,-.002,.031),"gloss")
+        box("Earth",(.004,.008,.001),(x,.007,.032),"void",0)
+        for s in (-1,1):
+            box("Live",(.007,.004,.001),(x+s*.011,-.011,.032),"void",0)
+
+
+def folded_note():
+    # A turned corner and a few handwritten sums.
+    grid = []
+    for j in range(9):
+        row = []
+        for i in range(9):
+            row.append(((i-4)*.013, (j-4)*.018, .0004+max(0,i+j-13)**2*.001))
+        grid.append(row)
+    sheet("Sheet", grid, "paper",lambda i,j:(i/8,j/8)).modifiers.new("Paper","SOLIDIFY").thickness = .0003
+    for i in range(9):
+        box("Rule",(.093,.0003,.0001),(0,.044-i*.012,.0006),"gloss_dark",0)
+    for i,line in enumerate(["   12.50", "+   6.75", "   19.25"]):
+        text("Sums",line,.011,(-.012,.046-i*.012,.0008),(0,0,3),"sticker")
+    tube("Underline",[(-.034,.027,.001),(.005,.03,.001),(.015,.029,.001)],.0004,"sticker",5)
+
+
+def band():
+    path = [(.025*math.cos(a), .013*math.sin(a)+.003*math.sin(2*a), .0009)
+            for a in [TAU*i/48 for i in range(49)]]
+    tube("Elastic",path,.00085,"ochre",7,False)
+
+
+def address_book():
+    pad("Pages", .086,.128,.012,.004,"paper",(0,0,.002))
+    for z in (0,.014):
+        pad("Cover", .092,.132,.002,.005,"door_paint",(0,0,z))
+    text("Title","ADDRESSES",.011,(0,.018,.0162),(0,0,0),"ochre")
+    box("Elastic",(.006,.133,.017),(.033,0,.0086),"rubber",.0004)
+    for i in range(12):
+        y = -.055+.01*i
+        tube("Ring",[(-.041,y,.001),(-.051,y,.008),(-.041,y,.017)],.0008,"metal",6)
+
+
+def paperwork():
+    for i in range(3):
+        box("Sheet",(.21,.297,.00045),(.001*i,0,.0003+.00051*i),"paper",.0002,(0,0,2-i))
+    text("Title","WEEKLY PLANNER",.014,(-.088,.125,.00165),(0,0,0),"glaze_band","LEFT")
+    for i, day in enumerate(("MON","TUE","WED","THU","FRI","SAT","SUN")):
+        y = .101-i*.033
+        box("Rule",(.18,.0007,.0001),(0,y,.00165),"ink_grey",0)
+        text("Day",day,.007,(-.086,y-.009,.0018),(0,0,0),"ink","LEFT")
+        for j in range(3):
+            box("Rule",(.139,.00028,.0001),(.02,y-.009-j*.009,.00167),"gloss_dark",0)
 
 
 def save(name):
     """Join parts into one mesh with a surface per material. Moving parts stay separate."""
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
-    groups = {"Body": [o for o in parts if not o.get("part")], **{o.name: [o] for o in parts if o.get("part")}}
+    groups = {}
+    for obj in parts:
+        group = obj.name if obj.get("part") else obj.get("group", "Body")
+        groups.setdefault(group, []).append(obj)
     graph = bpy.context.evaluated_depsgraph_get()
     results = {}
     for group, members in groups.items():
@@ -695,7 +904,9 @@ def save(name):
     print("MODEL", name, triangles, "triangles", target.stat().st_size // 1024, "KiB")
 
 
-MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street)}
+MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street,
+          calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
+          band, address_book, paperwork)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

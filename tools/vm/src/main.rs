@@ -92,7 +92,7 @@ fn run() -> Result<()> {
         return Ok(());
     }
     let _lock = profile.lock(&id)?;
-    let file = storage::head(&id, &dep)?;
+    let file = storage::disk(&profile, &id, &dep)?;
     let (mut vm, mut display) = machine::Machine::boot(&file, &hw, &profile)?;
     println!(
         "{}",

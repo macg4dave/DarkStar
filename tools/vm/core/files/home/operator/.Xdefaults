@@ -1,0 +1,6 @@
+xterm*background: #101418
+xterm*foreground: #d8d8d0
+xterm*faceName: DejaVu Sans Mono
+xterm*faceSize: 10
+xterm*geometry: 76x22
+Xmessage*font: -misc-fixed-medium-r-*-*-15-*-*-*-*-*-*-*

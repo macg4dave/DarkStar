@@ -15,7 +15,7 @@ Last updated 2026-12-19.
 - layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.
 - Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
 - The desk lamp bends by its shade and the light follows. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
-- The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. See [computers](../../docs/computers.md).
+- The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
 - controls.cfg is the key map and view settings, edited in the menu. See [settings](../../docs/interaction.md#settings-and-keys).
 - E opens six trays, operates the locked handle, draws the curtains or sits at the desk. Move to stand. Books, plant, bin and boxes use LooseProp. The top desk drawer contains sticky notes.
 - electrics.gd connects the wall and lamp rockers, outlet switches and plugs. E drops a plug or reconnects it to its own outlet. Disconnecting the tower requests hard power-off. Unplugging just the monitor leaves the guest running.
@@ -26,13 +26,14 @@ Last updated 2026-12-19.
 
 ## Measured
 
-Before furnishing, the RTX 5060 at 1920 x 1080 held 60 frames per second and took 6 to 9 ms of graphics time, without the virtual machine. The developer console session reports lower rates and is not a benchmark.
+The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
 On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. There the room takes 23 to 30 ms, about 33 to 43 frames per second. Drawing the 3D view at 67% with FSR 1 takes 11 to 15 ms and 60 is reached. Not adopted: the user decides. All without the virtual machine.
 
 ## Choices
 
 - Bounced light is VoxelGI. SDFGI was 1 ms faster but lost the warm light from the lamp. LightmapGI was ruled out without a trial, because baked light cannot follow lamps being switched.
+- Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
 - Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
 - Use Godot rigid bodies for falling plugs and a drawn cable with a length limit. Verlet Rope 4 requires .NET. The two-gang tevy switch does not match the single light control. Use native AudioStreamWAV for the phone tones. No matching GDScript phone implementation surfaced on GitHub.
@@ -74,5 +75,4 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 - Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer has a power indicator but no print transport.
 - The chair uses a seated view and does not roll. The media stacks, frames and shelf are fixed. Book spines repeat. Paperwork, smaller desk accessories and most object sounds remain open.
 - Curtain weave shimmers slightly at a distance.
-- The ceiling is a little too blue.
 - The street is bare: no cars, garden detail or lit lamp in view.

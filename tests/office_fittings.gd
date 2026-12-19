@@ -49,11 +49,27 @@ func _run() -> void:
 	_aim("Layout/Door/Handle", Vector3(0.85, 1.62, 1.6))
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
+	var shade := room.get_node("Layout/Pendant/Shade")
+	var fixture := shade.find_child("Body", true, false) as MeshInstance3D
+	var glow: Array[StandardMaterial3D] = []
+	for i in fixture.mesh.get_surface_count():
+		var finish := fixture.mesh.surface_get_material(i).resource_name
+		if finish in ["glaze", "curtain"]:
+			var local := fixture.get_active_material(i) as StandardMaterial3D
+			_check(local != Finish.named(finish), "Pendant changed the shared " + finish)
+			_check(not local.emission_enabled, "Unlit pendant emits light")
+			glow.append(local)
+	_check(glow.size() == 2, "Missing bulb or fabric")
 	var dusk := room.get_node("Lighting/Dusk") as Light3D
 	var energy := dusk.light_energy
 	_use("Curtains/LeftCurtain")
 	_use("Electrics/CeilingSwitch")
 	_check(light.visible, "Wall rocker must light the ceiling")
+	for surface in glow:
+		_check(surface.emission_enabled, "Pendant stayed dark")
+	_use("Electrics/CeilingSwitch")
+	for surface in glow:
+		_check(not surface.emission_enabled, "Pendant stayed lit")
 	var lamp := room.get_node("Lighting/Lamp") as Light3D
 	_use("Electrics/LampPlug")
 	_check(not lamp.visible, "Unplugged lamp stayed on")
@@ -92,7 +108,8 @@ func _run() -> void:
 	_use("Telephone/Receiver")
 	var player := room.get_node("Player") as Player
 	var standing := player.eyes.global_position
-	_use("Layout/Chair/Seat")
+	var chair := room.get_node("Furnishings/RollingChair/Interactable") as Interactable
+	chair.commit(chair.actions[0], {})
 	_check(player.eyes.global_position.y < 1.2, "Failed to sit")
 	player.stand()
 	_check(player.eyes.global_position.is_equal_approx(standing), "Failed to stand")

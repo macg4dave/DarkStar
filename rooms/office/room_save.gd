@@ -15,6 +15,7 @@ var campaign := "home_office"
 var development := false
 var printer: OfficePrinter
 
+
 func _ready() -> void:
 	printer = electrics.get_node("Inkjet") as OfficePrinter
 	var buttons := menu.get_node("%Resume").get_parent()
@@ -25,12 +26,14 @@ func _ready() -> void:
 		buttons.add_child(button)
 		buttons.move_child(button, buttons.get_child_count() - 2)
 
+
 func _request(writing: bool) -> void:
 	var result := save_room() if writing else load_room()
 	if result.has("error"):
 		menu.note.text = result.error
 	else:
 		menu.note.text = "Room saved" if writing else "Room loaded"
+
 
 func _items() -> Array[Interactable]:
 	var items: Array[Interactable] = []
@@ -42,6 +45,7 @@ func _items() -> Array[Interactable]:
 		items.append(item)
 	return items
 
+
 func _store(items: Array[Interactable]) -> Store:
 	var store := Store.new(campaign, development)
 	store.world.component("pose", 1, World.valid_pose)
@@ -49,6 +53,7 @@ func _store(items: Array[Interactable]) -> Store:
 	for item in items:
 		store.world.definitions[item.definition_id] = 1
 	return store
+
 
 static func _valid_state(value: Variant) -> bool:
 	if not value is Dictionary:
@@ -71,6 +76,7 @@ static func _valid_state(value: Variant) -> bool:
 				return false
 	return true
 
+
 func _busy(items: Array[Interactable]) -> String:
 	if computer.machine.is_on():
 		return "Shut down the computer first. Room saves exclude its disk."
@@ -80,6 +86,7 @@ func _busy(items: Array[Interactable]) -> String:
 		if item.get_parent() is OfficeDrawer and item.get_parent().is_physics_processing():
 			return "Wait for the drawers to stop."
 	return ""
+
 
 func save_room() -> Dictionary:
 	var items := _items()
@@ -92,6 +99,7 @@ func save_room() -> Dictionary:
 		if store.world.records.has(item.entity_id) or not store.world.capture(item, SLOT):
 			return {"error": "Cannot save " + item.entity_id}
 	return store.save(SLOT)
+
 
 func load_room() -> Dictionary:
 	var items := _items()
@@ -120,7 +128,10 @@ func load_room() -> Dictionary:
 		return mismatch
 	for i in count:
 		var row: Dictionary = records.get("office_sheet_%d" % i, {})
-		if row.get("definition") != "office_loose" or not row.parts.has_all(["interaction","pose"]):
+		if (
+				row.get("definition") != "office_loose"
+				or not row.parts.has_all(["interaction", "pose"])
+		):
 			return mismatch
 	player.stand()
 	printer.set_sheet_count(count)
@@ -143,6 +154,7 @@ func load_room() -> Dictionary:
 			if body is OfficePlug and not body.freeze:
 				store.world.restore(item)
 	return result
+
 
 func _matches(item: Interactable, records: Dictionary) -> bool:
 	var row: Dictionary = records.get(item.entity_id, {})

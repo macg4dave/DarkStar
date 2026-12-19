@@ -15,6 +15,7 @@ const THINNEST := 0.006
 @export var upright := false
 @export var slips := false
 
+
 func _ready() -> void:
 	collision_layer = PropHandle.LOOSE
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
@@ -40,6 +41,7 @@ func _ready() -> void:
 	add_child(handle)
 	sleeping = true
 
+
 func _bounds() -> AABB:
 	var box := AABB()
 	var into := global_transform.affine_inverse()
@@ -47,6 +49,7 @@ func _bounds() -> AABB:
 		var part := into * mesh.global_transform * mesh.get_aabb()
 		box = box.merge(part) if box.has_volume() else part
 	return box
+
 
 ## A floor and a ring of staves, so things can stand inside.
 func _cup(box: AABB) -> void:
@@ -68,10 +71,12 @@ func _cup(box: AABB) -> void:
 	if spare > 0.01:
 		_add_box(Vector3(hollow + spare / 2, height / 2, 0), Vector3(spare, height * 0.6, 0.014))
 
+
 func _add_box(at: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
 	var shape := BoxShape3D.new()
 	shape.size = size
 	_add(shape, Transform3D(turned, at))
+
 
 func _add(shape: Shape3D, at: Transform3D) -> void:
 	var node := CollisionShape3D.new()

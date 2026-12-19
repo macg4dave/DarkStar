@@ -18,6 +18,7 @@ var keys: Array[Interactable] = []
 @onready var lead := MeshInstance3D.new()
 @onready var jack := OfficePlug.new()
 
+
 func _ready() -> void:
 	transform = phone.transform
 	proxy.solid = false
@@ -42,7 +43,7 @@ func _ready() -> void:
 	tip.material_override = Finish.named("phone")
 	jack.add_child(tip)
 	line = OfficeControl.make(jack, "Phone line", "Plug in", "Unplug", true)
-	for item in [hook, line]:
+	for item: Interactable in [hook, line]:
 		item.changed.connect(_changed)
 		item.restored.connect(_refresh)
 	for i in 12:
@@ -64,6 +65,7 @@ func _ready() -> void:
 	_wire()
 	_refresh()
 
+
 func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = id
@@ -76,8 +78,10 @@ func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	add_child(body)
 	return body
 
+
 func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	_refresh()
+
 
 func _refresh() -> void:
 	var up: bool = hook.state.on
@@ -88,6 +92,7 @@ func _refresh() -> void:
 	jack.connect_power(line.state.on)
 	_update_line(up and line.state.on)
 
+
 func _wire() -> void:
 	var start := to_global(Vector3(-0.05, 0.0022, -0.3))
 	var points := PackedVector3Array([
@@ -97,6 +102,7 @@ func _wire() -> void:
 	points.append_array(OfficeLead.flex(jack.guide, end, jack.length))
 	lead.mesh = OfficeLead.tube(points, 0.002)
 
+
 func _update_line(connected: bool) -> void:
 	for key in keys:
 		key.state.disabled = not connected
@@ -105,8 +111,10 @@ func _update_line(connected: bool) -> void:
 	else:
 		audio.stop()
 
+
 func _dial(_action: InteractionAction, _decision: Dictionary, index: int) -> void:
 	_play(ROWS[floori(index / 3.0)], COLUMNS[index % 3], false)
+
 
 func _play(low: int, high: int, repeat: bool) -> void:
 	var tone := AudioStreamWAV.new()

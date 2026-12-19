@@ -21,63 +21,63 @@ size = Vector3(10.000000, 0.120000, 8.000000)
 material = SubResource("floor")
 size = Vector3(10.000000, 0.120000, 8.000000)
 
-[sub_resource type="BoxShape3D" id="east_0"]
+[sub_resource type="BoxShape3D" id="East0"]
 size = Vector3(0.140000, 3.200000, 3.400000)
 
-[sub_resource type="BoxMesh" id="east_0_mesh"]
+[sub_resource type="BoxMesh" id="East0_mesh"]
 material = SubResource("wall")
 size = Vector3(0.140000, 3.200000, 3.400000)
 
-[sub_resource type="BoxShape3D" id="Lintel_east_0"]
+[sub_resource type="BoxShape3D" id="LintelEast0"]
 size = Vector3(0.140000, 0.730000, 1.200000)
 
-[sub_resource type="BoxMesh" id="Lintel_east_0_mesh"]
-material = SubResource("wall")
-size = Vector3(0.140000, 0.730000, 1.200000)
-
-[sub_resource type="BoxShape3D" id="east_1"]
-size = Vector3(0.140000, 3.200000, 3.400000)
-
-[sub_resource type="BoxMesh" id="east_1_mesh"]
-material = SubResource("wall")
-size = Vector3(0.140000, 3.200000, 3.400000)
-
-[sub_resource type="BoxShape3D" id="north_0"]
-size = Vector3(10.000000, 3.200000, 0.140000)
-
-[sub_resource type="BoxMesh" id="north_0_mesh"]
-material = SubResource("wall")
-size = Vector3(10.000000, 3.200000, 0.140000)
-
-[sub_resource type="BoxShape3D" id="south_0"]
-size = Vector3(10.000000, 3.200000, 0.140000)
-
-[sub_resource type="BoxMesh" id="south_0_mesh"]
-material = SubResource("wall")
-size = Vector3(10.000000, 3.200000, 0.140000)
-
-[sub_resource type="BoxShape3D" id="west_0"]
-size = Vector3(0.140000, 3.200000, 3.400000)
-
-[sub_resource type="BoxMesh" id="west_0_mesh"]
-material = SubResource("wall")
-size = Vector3(0.140000, 3.200000, 3.400000)
-
-[sub_resource type="BoxShape3D" id="Lintel_west_0"]
-size = Vector3(0.140000, 0.730000, 1.200000)
-
-[sub_resource type="BoxMesh" id="Lintel_west_0_mesh"]
+[sub_resource type="BoxMesh" id="LintelEast0_mesh"]
 material = SubResource("wall")
 size = Vector3(0.140000, 0.730000, 1.200000)
 
-[sub_resource type="BoxShape3D" id="west_1"]
+[sub_resource type="BoxShape3D" id="East1"]
 size = Vector3(0.140000, 3.200000, 3.400000)
 
-[sub_resource type="BoxMesh" id="west_1_mesh"]
+[sub_resource type="BoxMesh" id="East1_mesh"]
 material = SubResource("wall")
 size = Vector3(0.140000, 3.200000, 3.400000)
 
-[node name="office" type="Node3D"]
+[sub_resource type="BoxShape3D" id="North0"]
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="North0_mesh"]
+material = SubResource("wall")
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="South0"]
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxMesh" id="South0_mesh"]
+material = SubResource("wall")
+size = Vector3(10.000000, 3.200000, 0.140000)
+
+[sub_resource type="BoxShape3D" id="West0"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="West0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxShape3D" id="LintelWest0"]
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxMesh" id="LintelWest0_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 0.730000, 1.200000)
+
+[sub_resource type="BoxShape3D" id="West1"]
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[sub_resource type="BoxMesh" id="West1_mesh"]
+material = SubResource("wall")
+size = Vector3(0.140000, 3.200000, 3.400000)
+
+[node name="Office" type="Node3D"]
 
 [node name="Floor" type="StaticBody3D" parent="."]
 position = Vector3(0.000000, -0.060000, 0.000000)
@@ -88,93 +88,93 @@ shape = SubResource("Floor")
 [node name="Surface" type="MeshInstance3D" parent="Floor"]
 mesh = SubResource("Floor_mesh")
 
-[node name="east_0" type="StaticBody3D" parent="."]
+[node name="East0" type="StaticBody3D" parent="."]
 position = Vector3(5.000000, 1.600000, -2.300000)
 
-[node name="Shape" type="CollisionShape3D" parent="east_0"]
-shape = SubResource("east_0")
+[node name="Shape" type="CollisionShape3D" parent="East0"]
+shape = SubResource("East0")
 
-[node name="Surface" type="MeshInstance3D" parent="east_0"]
-mesh = SubResource("east_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="East0"]
+mesh = SubResource("East0_mesh")
 
-[node name="Lintel_east_0" type="StaticBody3D" parent="."]
+[node name="LintelEast0" type="StaticBody3D" parent="."]
 position = Vector3(5.000000, 2.835000, 0.000000)
 
-[node name="Shape" type="CollisionShape3D" parent="Lintel_east_0"]
-shape = SubResource("Lintel_east_0")
+[node name="Shape" type="CollisionShape3D" parent="LintelEast0"]
+shape = SubResource("LintelEast0")
 
-[node name="Surface" type="MeshInstance3D" parent="Lintel_east_0"]
-mesh = SubResource("Lintel_east_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="LintelEast0"]
+mesh = SubResource("LintelEast0_mesh")
 
-[node name="Socket_east_0" type="Marker3D" parent="."]
+[node name="SocketEast0" type="Marker3D" parent="."]
 position = Vector3(5.000000, 0.000000, 0.000000)
 rotation = Vector3(0.000000, -1.570796, 0.000000)
 
-[node name="east_1" type="StaticBody3D" parent="."]
+[node name="East1" type="StaticBody3D" parent="."]
 position = Vector3(5.000000, 1.600000, 2.300000)
 
-[node name="Shape" type="CollisionShape3D" parent="east_1"]
-shape = SubResource("east_1")
+[node name="Shape" type="CollisionShape3D" parent="East1"]
+shape = SubResource("East1")
 
-[node name="Surface" type="MeshInstance3D" parent="east_1"]
-mesh = SubResource("east_1_mesh")
+[node name="Surface" type="MeshInstance3D" parent="East1"]
+mesh = SubResource("East1_mesh")
 
-[node name="north_0" type="StaticBody3D" parent="."]
+[node name="North0" type="StaticBody3D" parent="."]
 position = Vector3(0.000000, 1.600000, -4.000000)
 
-[node name="Shape" type="CollisionShape3D" parent="north_0"]
-shape = SubResource("north_0")
+[node name="Shape" type="CollisionShape3D" parent="North0"]
+shape = SubResource("North0")
 
-[node name="Surface" type="MeshInstance3D" parent="north_0"]
-mesh = SubResource("north_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="North0"]
+mesh = SubResource("North0_mesh")
 
-[node name="south_0" type="StaticBody3D" parent="."]
+[node name="South0" type="StaticBody3D" parent="."]
 position = Vector3(0.000000, 1.600000, 4.000000)
 
-[node name="Shape" type="CollisionShape3D" parent="south_0"]
-shape = SubResource("south_0")
+[node name="Shape" type="CollisionShape3D" parent="South0"]
+shape = SubResource("South0")
 
-[node name="Surface" type="MeshInstance3D" parent="south_0"]
-mesh = SubResource("south_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="South0"]
+mesh = SubResource("South0_mesh")
 layers = 2
 
-[node name="west_0" type="StaticBody3D" parent="."]
+[node name="West0" type="StaticBody3D" parent="."]
 position = Vector3(-5.000000, 1.600000, -2.300000)
 
-[node name="Shape" type="CollisionShape3D" parent="west_0"]
-shape = SubResource("west_0")
+[node name="Shape" type="CollisionShape3D" parent="West0"]
+shape = SubResource("West0")
 
-[node name="Surface" type="MeshInstance3D" parent="west_0"]
-mesh = SubResource("west_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="West0"]
+mesh = SubResource("West0_mesh")
 
-[node name="Lintel_west_0" type="StaticBody3D" parent="."]
+[node name="LintelWest0" type="StaticBody3D" parent="."]
 position = Vector3(-5.000000, 2.835000, 0.000000)
 
-[node name="Shape" type="CollisionShape3D" parent="Lintel_west_0"]
-shape = SubResource("Lintel_west_0")
+[node name="Shape" type="CollisionShape3D" parent="LintelWest0"]
+shape = SubResource("LintelWest0")
 
-[node name="Surface" type="MeshInstance3D" parent="Lintel_west_0"]
-mesh = SubResource("Lintel_west_0_mesh")
+[node name="Surface" type="MeshInstance3D" parent="LintelWest0"]
+mesh = SubResource("LintelWest0_mesh")
 
-[node name="Socket_west_0" type="Marker3D" parent="."]
+[node name="SocketWest0" type="Marker3D" parent="."]
 position = Vector3(-5.000000, 0.000000, 0.000000)
 rotation = Vector3(0.000000, 1.570796, 0.000000)
 
-[node name="west_1" type="StaticBody3D" parent="."]
+[node name="West1" type="StaticBody3D" parent="."]
 position = Vector3(-5.000000, 1.600000, 2.300000)
 
-[node name="Shape" type="CollisionShape3D" parent="west_1"]
-shape = SubResource("west_1")
+[node name="Shape" type="CollisionShape3D" parent="West1"]
+shape = SubResource("West1")
 
-[node name="Surface" type="MeshInstance3D" parent="west_1"]
-mesh = SubResource("west_1_mesh")
+[node name="Surface" type="MeshInstance3D" parent="West1"]
+mesh = SubResource("West1_mesh")
 
-[node name="Door_east_0" parent="." instance=ExtResource("1")]
+[node name="DoorEast0" parent="." instance=ExtResource("1")]
 position = Vector3(5.000000, 0.000000, 0.000000)
 rotation = Vector3(0.000000, -1.570796, 0.000000)
 scale = Vector3(1.000000, 1.000000, 1.000000)
 
-[node name="Door_west_0" parent="." instance=ExtResource("1")]
+[node name="DoorWest0" parent="." instance=ExtResource("1")]
 position = Vector3(-5.000000, 0.000000, 0.000000)
 rotation = Vector3(0.000000, 1.570796, 0.000000)
 scale = Vector3(1.000000, 1.000000, 1.000000)

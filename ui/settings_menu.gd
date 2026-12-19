@@ -19,9 +19,10 @@ var _keys: Dictionary[StringName, Button] = {}
 @onready var invert: CheckButton = %Invert
 @onready var fullscreen: CheckButton = %Fullscreen
 
+
 func _ready() -> void:
 	hide()
-	settings = GameSettings.new(path)
+	settings = GameSettings.new(GameSettings.writable(path))
 	settings.load_file()
 	for action in GameSettings.ACTIONS:
 		var title := Label.new()
@@ -42,9 +43,11 @@ func _ready() -> void:
 	(%Quit as Button).pressed.connect(get_tree().quit)
 	_apply()
 
+
 func _exit_tree() -> void:
 	if visible:
 		get_tree().paused = false
+
 
 ## Runs before the buttons, so a key being chosen does not also press one.
 func _input(event: InputEvent) -> void:
@@ -56,11 +59,13 @@ func _input(event: InputEvent) -> void:
 		close()
 		get_viewport().set_input_as_handled()
 
+
 ## Whatever is in use handles Escape first, so leaving the computer does not open the menu.
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible and event.is_action_pressed("menu") and not player.interactor.active:
 		open()
 		get_viewport().set_input_as_handled()
+
 
 func open() -> void:
 	if visible:
@@ -72,6 +77,7 @@ func open() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(%Resume as Button).grab_focus()
 
+
 func close() -> void:
 	if not visible:
 		return
@@ -81,12 +87,14 @@ func close() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+
 func _listen(action: StringName) -> void:
 	_waiting = action
 	_refresh()
 	_keys[action].text = "..."
 	note.text = "Press a key or mouse button for %s. Escape keeps the old one." % (
 		GameSettings.ACTIONS[action].to_lower())
+
 
 func _choose(event: InputEvent) -> void:
 	if not (event is InputEventKey or event is InputEventMouseButton):
@@ -110,21 +118,26 @@ func _choose(event: InputEvent) -> void:
 	_waiting = &""
 	_refresh()
 
+
 func _change_speed(value: float) -> void:
 	settings.sensitivity = value
 	_save()
+
 
 func _change_view(value: float) -> void:
 	settings.fov = value
 	_save()
 
+
 func _change_invert(on: bool) -> void:
 	settings.invert = on
 	_save()
 
+
 func _change_fullscreen(on: bool) -> void:
 	settings.fullscreen = on
 	_save()
+
 
 func _reset() -> void:
 	settings.reset()
@@ -132,17 +145,20 @@ func _reset() -> void:
 	_save()
 	_refresh()
 
+
 func _save() -> void:
 	if settings.save_file():
 		note.text = "The settings could not be saved. They last until you quit."
 	_apply()
 	_show_values()
 
+
 func _apply() -> void:
 	player.sensitivity = settings.sensitivity
 	player.invert = settings.invert
 	player.set_fov(settings.fov)
 	_apply_window()
+
 
 ## Follow the full screen setting, except where the window belongs to someone else: AI sessions
 ## start with --small, and the editor shows the game inside itself.
@@ -156,8 +172,9 @@ func _apply_window() -> void:
 		DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 	if full != settings.fullscreen:
 		DisplayServer.window_set_mode(
-			DisplayServer.WINDOW_MODE_FULLSCREEN if settings.fullscreen
+			DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if settings.fullscreen
 			else DisplayServer.WINDOW_MODE_WINDOWED)
+
 
 func _refresh() -> void:
 	for action in _keys:
@@ -167,6 +184,7 @@ func _refresh() -> void:
 	invert.set_pressed_no_signal(settings.invert)
 	fullscreen.set_pressed_no_signal(settings.fullscreen)
 	_show_values()
+
 
 func _show_values() -> void:
 	speed_value.text = "%.1f" % (settings.sensitivity * 1000)

@@ -46,6 +46,6 @@
 
 ## Status and open work
 
-Existing code has typed variables throughout, but also about 15 calls by name, a few repeated lookups and 75 lines over 140 characters. Correct these when changing the surrounding code. Open: no automatic style check.
+On 2026-12-19 all scripts were brought to the official style guide: spacing, line length, blank lines and enums. They have no warnings with every GDScript warning on except unsafe access and inferred types. Open: no automatic style check.
 
 [GDScript Formatter](https://github.com/GDQuest/GDScript-formatter) 0.28.0 (MIT, Rust) was tried on a copy on 2026-12-19. It changed 73 of 77 files, about 2,400 more lines, mostly blank lines and wrapping. The unit suites still passed. Its structure check refused npc_actions.gd, where only added brackets differ, and 15 files changed again on a second pass. It is not adopted. If the user wants it, use it on new or edited files and repeat until nothing changes. [GDScript Toolkit](https://github.com/Scony/godot-gdscript-toolkit) (MIT, Python) has not been tried.

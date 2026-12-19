@@ -24,6 +24,7 @@ extends Node3D
 		rebuild()
 var content: Node3D
 
+
 func rebuild() -> void:
 	if content:
 		remove_child(content)
@@ -46,7 +47,8 @@ func rebuild() -> void:
 		content.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
 		source.free()
 	add_child(content)
-	for mesh: VisualInstance3D in content.find_children("*", "VisualInstance3D", true, false) + ([content] if content is VisualInstance3D else []):
+	for mesh: VisualInstance3D in content.find_children("*", "VisualInstance3D", true,
+			false) + ([content] if content is VisualInstance3D else []):
 		mesh.layers = layers
 	if finished:
 		Finish.dress(self)

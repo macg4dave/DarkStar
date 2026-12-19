@@ -4,7 +4,18 @@ extends AnimatableBody3D
 ## it is taken apart when the room loads. Two pairs of parallel rods keep the shade level, like
 ## the real thing. The arm bends in the plane x = 0 of the model and the post turns.
 
-enum Part { CLAMP, POST, LOW_SPRING, LOW_ROD, LOW_STAY, ELBOW, TOP_SPRING, TOP_ROD, TOP_STAY, HEAD }
+enum Part {
+	CLAMP,
+	POST,
+	LOW_SPRING,
+	LOW_ROD,
+	LOW_STAY,
+	ELBOW,
+	TOP_SPRING,
+	TOP_ROD,
+	TOP_STAY,
+	HEAD,
+}
 
 ## Pins of the model in metres. A stay runs beside its rod.
 const LOW_PIN := Vector3(0, 0.024, 0)
@@ -30,10 +41,11 @@ const NEAREST := 0.13
 var pose := Vector3.ZERO
 var _parts: Array[MeshInstance3D] = []
 var _rest: Array[Transform3D] = []
-var _low_shape := CollisionShape3D.new()
-var _top_shape := CollisionShape3D.new()
-var _head_shape := CollisionShape3D.new()
+var _low_shape: CollisionShape3D
+var _top_shape: CollisionShape3D
+var _head_shape: CollisionShape3D
 @onready var item: Interactable = $Interactable
+
 
 func _ready() -> void:
 	sync_to_physics = false
@@ -50,12 +62,15 @@ func _ready() -> void:
 			bend(Vector3(saved[0], saved[1], saved[2])))
 	bend(pose)
 
+
 ## Middle of the shade in the world.
 func shade(at := pose) -> Vector3:
 	return global_transform * (_turn(at) * (SHADE + _wrist_shift(at)))
 
+
 func elbow(at := pose) -> Vector3:
 	return global_transform * (_turn(at) * (ELBOW_PIN + _elbow_shift(at)))
+
 
 ## The pose that brings the shade closest to a point in the world.
 func solve(goal: Vector3) -> Vector3:
@@ -77,6 +92,7 @@ func solve(goal: Vector3) -> Vector3:
 	var rest := wrist - Vector2(sin(low_angle), cos(low_angle)) * long
 	var top_angle := low_angle - clampf(low_angle - _lean(rest), BEND_RANGE.x, BEND_RANGE.y)
 	return Vector3(turn, low_angle - _lean(low), top_angle - _lean(top))
+
 
 func bend(to: Vector3) -> void:
 	pose = to
@@ -104,50 +120,64 @@ func bend(to: Vector3) -> void:
 	for i in lights.size():
 		lights[i].global_transform = global_transform * head * _rest[i]
 
+
 ## Remember the pose for saving.
 func keep() -> void:
 	item.state.pose = [pose.x, pose.y, pose.z]
 
+
 func _add_shapes() -> void:
-	var foot := CollisionShape3D.new()
-	var block := BoxShape3D.new()
-	block.size = Vector3(0.03, 0.09, 0.05)
-	foot.shape = block
-	foot.position = Vector3(0, 0.046, 0.018)
-	add_child(foot)
-	for row: Array in [[_low_shape, ELBOW_PIN - LOW_PIN], [_top_shape, WRIST_PIN - ELBOW_PIN]]:
-		var rod := BoxShape3D.new()
-		rod.size = Vector3(0.045, 0.045, (row[1] as Vector3).length())
-		(row[0] as CollisionShape3D).shape = rod
-		add_child(row[0] as CollisionShape3D)
+	_add_box(Vector3(0.03, 0.09, 0.05)).position = Vector3(0, 0.046, 0.018)
+	_low_shape = _add_box(Vector3(0.045, 0.045, LOW_PIN.distance_to(ELBOW_PIN)))
+	_top_shape = _add_box(Vector3(0.045, 0.045, ELBOW_PIN.distance_to(WRIST_PIN)))
 	var ball := SphereShape3D.new()
 	ball.radius = SHADE_RADIUS
-	_head_shape.shape = ball
-	add_child(_head_shape)
+	_head_shape = _add_shape(ball)
+
+
+func _add_box(size: Vector3) -> CollisionShape3D:
+	var box := BoxShape3D.new()
+	box.size = size
+	return _add_shape(box)
+
+
+func _add_shape(form: Shape3D) -> CollisionShape3D:
+	var node := CollisionShape3D.new()
+	node.shape = form
+	add_child(node)
+	return node
+
 
 static func _turn(at: Vector3) -> Basis:
 	return Basis(Vector3.UP, at.x)
+
 
 static func _elbow_shift(at: Vector3) -> Vector3:
 	var rod := ELBOW_PIN - LOW_PIN
 	return Basis(Vector3.RIGHT, at.y) * rod - rod
 
+
 static func _wrist_shift(at: Vector3) -> Vector3:
 	var rod := WRIST_PIN - ELBOW_PIN
 	return _elbow_shift(at) + Basis(Vector3.RIGHT, at.z) * rod - rod
 
+
 static func _flat(way: Vector3) -> Vector2:
 	return Vector2(way.z, way.y)
 
+
 static func _lean(way: Vector2) -> float:
 	return atan2(way.x, way.y)
+
 
 ## A turn about a pin, then a move.
 static func _about(pin: Vector3, turned: Basis, shift := Vector3.ZERO) -> Transform3D:
 	return Transform3D(turned, pin - turned * pin + shift)
 
+
 static func _along(from: Vector3, to: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(to - from, Vector3.UP), (from + to) / 2)
+
 
 ## Carry a spring from its own two ends to new ones.
 static func _stretch(ends: Array[Vector3], from: Vector3, to: Vector3) -> Transform3D:
@@ -156,6 +186,7 @@ static func _stretch(ends: Array[Vector3], from: Vector3, to: Vector3) -> Transf
 	var longer := from.distance_to(to) / ends[0].distance_to(ends[1])
 	var turned := now * Basis.from_scale(Vector3(1, 1, longer)) * was.inverse()
 	return Transform3D(turned, from - turned * ends[0])
+
 
 ## Which part a piece belongs to, from the middle of its box.
 static func _sort(middle: Vector3, size: Vector3) -> Part:
@@ -177,6 +208,7 @@ static func _sort(middle: Vector3, size: Vector3) -> Part:
 		return Part.LOW_SPRING
 	return Part.POST if middle.y > 0.005 else Part.CLAMP
 
+
 func _take_apart(whole: MeshInstance3D) -> void:
 	var meshes: Array[ArrayMesh] = []
 	for part in Part.size():
@@ -184,7 +216,8 @@ func _take_apart(whole: MeshInstance3D) -> void:
 	for surface in whole.mesh.get_surface_count():
 		var arrays := whole.mesh.surface_get_arrays(surface)
 		var sorted := _sort_triangles(
-			arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array, arrays[Mesh.ARRAY_INDEX] as PackedInt32Array)
+			arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array,
+			arrays[Mesh.ARRAY_INDEX] as PackedInt32Array)
 		for part: int in sorted:
 			var tool := SurfaceTool.new()
 			var mesh := ArrayMesh.new()
@@ -207,6 +240,7 @@ func _take_apart(whole: MeshInstance3D) -> void:
 		_parts.append(node)
 	whole.hide()
 
+
 ## Group triangles into connected pieces, then pieces into parts.
 func _sort_triangles(points: PackedVector3Array, index: PackedInt32Array) -> Dictionary:
 	var seen: Dictionary[Vector3i, int] = {}
@@ -218,13 +252,15 @@ func _sort_triangles(points: PackedVector3Array, index: PackedInt32Array) -> Dic
 		joined[i] = seen.get_or_add(place, i)
 	for t in range(0, index.size(), 3):
 		var first := _root(joined, index[t])
-		for side in [1, 2]:
+		for side: int in [1, 2]:
 			var other := _root(joined, index[t + side])
 			joined[other] = first
 	var boxes: Dictionary[int, AABB] = {}
 	for i in points.size():
 		var root := _root(joined, i)
-		boxes[root] = boxes[root].expand(points[i]) if boxes.has(root) else AABB(points[i], Vector3.ZERO)
+		boxes[root] = (
+				boxes[root].expand(points[i]) if boxes.has(root) else AABB(points[i], Vector3.ZERO)
+		)
 	var parts: Dictionary[int, Part] = {}
 	for root in boxes:
 		parts[root] = _sort(boxes[root].get_center(), boxes[root].size)
@@ -237,6 +273,7 @@ func _sort_triangles(points: PackedVector3Array, index: PackedInt32Array) -> Dic
 	for part: int in sorted:
 		sorted[part] = PackedInt32Array(sorted[part] as Array)
 	return sorted
+
 
 static func _root(joined: PackedInt32Array, i: int) -> int:
 	while joined[i] != i:

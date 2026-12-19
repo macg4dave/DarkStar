@@ -4,6 +4,7 @@ const STEP := 0.05
 ## The player radius, with a little comfort.
 const BODY := 0.22
 
+
 func world(node: Node3D, root: Node) -> Transform3D:
 	var frame := node.transform
 	var parent := node.get_parent()
@@ -12,8 +13,10 @@ func world(node: Node3D, root: Node) -> Transform3D:
 		parent = parent.get_parent()
 	return frame
 
+
 func cell(x: float, z: float) -> Vector2i:
 	return Vector2i(roundi(x / STEP), roundi(z / STEP))
+
 
 func run(check: Callable) -> void:
 	var root := (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
@@ -24,9 +27,11 @@ func run(check: Callable) -> void:
 	var room := AABB(Vector3(-1.5, 0, -2), Vector3(3, 2.4, 4)).grow(0.001)
 	var blocks := 0
 	for block: LayoutBlock in root.find_children("*", "LayoutBlock", true, false):
-		var box := world(block, root) * AABB(Vector3(-block.size.x / 2, 0, -block.size.z / 2), block.size)
+		var box := world(block, root) * AABB(Vector3(-block.size.x / 2, 0, -block.size.z / 2),
+				block.size)
 		if block.get_parent().name not in [&"Shell", &"Door", &"Window", &"Outside"]:
-			check.call(room.encloses(box), "%s/%s leaves the room" % [block.get_parent().name, block.name])
+			check.call(room.encloses(box), "%s/%s leaves the room"
+					% [block.get_parent().name, block.name])
 			blocks += 1
 		if not block.solid or box.end.y < 0.01 or box.position.y > Player.STAND:
 			continue
@@ -43,7 +48,8 @@ func run(check: Callable) -> void:
 		for mesh: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
 			bottom = minf(bottom, (world(mesh, prop) * mesh.get_aabb()).position.y)
 			for surface in mesh.mesh.get_surface_count():
-				check.call(mesh.get_surface_override_material(surface) != null, "%s has an unfinished surface %d" % [prop.name, surface])
+				check.call(mesh.get_surface_override_material(surface) != null,
+						"%s has an unfinished surface %d" % [prop.name, surface])
 		if is_equal_approx(snappedf(prop.position.y, 0.01), 0.73):
 			check.call(absf(bottom) < 0.004, "%s floats or sinks by %.4f m" % [prop.name, bottom])
 	check.call(props > 10, "Finished models missing")
@@ -51,11 +57,14 @@ func run(check: Callable) -> void:
 	var door := cell(start.x, start.z)
 	check.call(not grid.is_point_solid(door), "Player starts inside something")
 	check.call(grid.is_point_solid(cell(-1.1, -1)), "Desk must block walking")
-	var places := {"shelf":cell(0.9, -0.7), "window":cell(0.6, -1.5), "printer":cell(-0.7, 0.1), "boxes":cell(-0.7, 1.5), "chair":cell(0.35, -1.1)}
+	var places := {"shelf": cell(0.9, -0.7), "window": cell(0.6, -1.5), "printer": cell(-0.7, 0.1),
+		"boxes": cell(-0.7, 1.5), "chair": cell(0.35, -1.1)}
 	for place: String in places:
-		check.call(not grid.get_id_path(door, places[place]).is_empty(), "Cannot reach the " + place)
+		check.call(not grid.get_id_path(door, places[place]).is_empty(),
+				"Cannot reach the " + place)
 	computer(root, check)
 	root.free()
+
 
 ## The computer prefab must line up with the monitor and tower models that it follows.
 func computer(root: Node, check: Callable) -> void:
@@ -64,13 +73,16 @@ func computer(root: Node, check: Callable) -> void:
 	var screen := DeskComputer._surface(corner.get_node("Monitor") as Node3D, "screen")
 	check.call(screen.size() == 2, "The monitor has no screen")
 	for title: String in ["led_green", "led_amber"]:
-		check.call(DeskComputer._surface(corner.get_node("Tower") as Node3D, title).size() == 2, "The tower has no " + title)
-	var glass := (screen[0] as MeshInstance3D).mesh.surface_get_arrays(screen[1])[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		check.call(DeskComputer._surface(corner.get_node("Tower") as Node3D, title).size() == 2,
+				"The tower has no " + title)
+	var glass := (screen[0] as MeshInstance3D).mesh.surface_get_arrays(screen[1])[
+			Mesh.ARRAY_VERTEX] as PackedVector3Array
 	var box := AABB(glass[0], Vector3.ZERO)
 	for corner_point in glass:
 		box = box.expand(corner_point)
 	var body := desk.get_node("Monitor/Screen") as Node3D
-	check.call(body.position.distance_to(box.get_center()) < 0.03, "The screen body is not on the glass")
+	check.call(body.position.distance_to(box.get_center()) < 0.03,
+			"The screen body is not on the glass")
 	var ids := {}
 	for item: Interactable in desk.find_children("*", "Interactable", true, false):
 		ids[item.entity_id] = true

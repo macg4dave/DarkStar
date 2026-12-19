@@ -30,6 +30,7 @@ var _up: AudioStreamWAV
 var _run: AudioStreamWAV
 var _park: AudioStreamWAV
 
+
 func _ready() -> void:
 	_random.seed = 5400
 	for reach in REACH:
@@ -51,10 +52,12 @@ func _ready() -> void:
 	machine.changed.connect(_power)
 	_power()
 
+
 ## How many head movements stand for this many reads and writes. Most in a burst are neighbours,
 ## which a real disk reads without moving.
 static func movements(operations: int) -> int:
 	return clampi(ceili(sqrt(operations) * 0.8), 0, MOST)
+
 
 func _process(delta: float) -> void:
 	_clock += delta
@@ -71,6 +74,7 @@ func _process(delta: float) -> void:
 		_due.pop_front()
 		_move()
 
+
 func _move() -> void:
 	seeks += 1
 	# A busy disk chatters between near tracks. A lone request often crosses the disk.
@@ -78,6 +82,7 @@ func _move() -> void:
 	var pick := mini(int(far * _short.size()), _short.size() - 1)
 	var loud := SEEK_DB + 5.0 * far + _random.randf_range(-2.0, 1.0)
 	_voices.play_stream(_short[pick], 0, loud, _random.randf_range(0.94, 1.07))
+
 
 func _power() -> void:
 	var on := machine.is_on()
@@ -95,9 +100,11 @@ func _power() -> void:
 	else:
 		_voices.play_stream(_short[-1], 0, SEEK_DB + 4.0, 0.7)
 
+
 func _settle(start: int) -> void:
 	if _spinning and start == _starts:
 		_idle = _voices.play_stream(_run, 0, IDLE_DB)
+
 
 ## The arm starts with one knock and stops with another. The gap between them is the distance.
 func _seek(reach: float) -> AudioStreamWAV:
@@ -115,6 +122,7 @@ func _seek(reach: float) -> AudioStreamWAV:
 			samples[i] += (body + arm + tick + grit) * knock[1] * 0.55
 	return _wave(samples)
 
+
 ## The spindle at 5400 turns a minute, with its bearing whine, moving between two speeds.
 func _spin(seconds: float, from: float, to: float) -> AudioStreamWAV:
 	var samples := PackedFloat32Array()
@@ -130,6 +138,7 @@ func _spin(seconds: float, from: float, to: float) -> AudioStreamWAV:
 		samples[i] = speed * edge * (0.3 * sin(TAU * turn) + 0.12 * sin(TAU * turn * 4) \
 				+ 0.07 * sin(TAU * turn * 12) + 0.35 * air)
 	return _wave(samples)
+
 
 func _wave(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var data := PackedByteArray()

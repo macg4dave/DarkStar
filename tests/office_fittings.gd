@@ -4,13 +4,16 @@ extends SceneTree
 var room: Node
 var failed := false
 
+
 func _initialize() -> void:
 	_run.call_deferred()
+
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:
 		push_error(message)
 		failed = true
+
 
 func _use(path: String) -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
@@ -18,6 +21,7 @@ func _use(path: String) -> void:
 	_check(actions.size() == 1, "Expected one action for " + path)
 	if actions.size() == 1:
 		item.commit(actions[0], {})
+
 
 func _aim(path: String, at: Vector3) -> void:
 	var player := room.get_node("Player") as Player
@@ -30,6 +34,7 @@ func _aim(path: String, at: Vector3) -> void:
 	var hit := actor.probe.scan(eyes, -eyes.global_basis.z, null, actor.distance, actor.mask)
 	_check(hit == target, "%s blocked by %s" % [path, hit.entity_id if hit else "geometry"])
 	eyes.transform = rest
+
 
 func _run() -> void:
 	print("STAGE load office")
@@ -128,7 +133,8 @@ func _run() -> void:
 	for path: String in ["Electrics/MonitorPlug", "Telephone/PhonePlug"]:
 		var plug := room.get_node(path) as OfficePlug
 		_check(plug.global_position.y < 0.09, "Plug did not drop " + path)
-		_check(plug.global_position.distance_to(plug.guide) < plug.length + 0.01, "Flex overstretched")
+		_check(plug.global_position.distance_to(plug.guide) < plug.length + 0.01,
+				"Flex overstretched")
 		_aim(path, Vector3(-0.65, 0.87, 0.58))
 		_use(path)
 		_check(plug.global_transform.is_equal_approx(plug.socket), "Failed to reconnect " + path)

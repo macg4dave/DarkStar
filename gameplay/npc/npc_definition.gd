@@ -25,6 +25,7 @@ extends ContentDefinition
 @export var spots: PackedStringArray
 @export var schedule: Array[Dictionary] = []
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if display_name.strip_edges().is_empty() or age < 18 or age > 120:

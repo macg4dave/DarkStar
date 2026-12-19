@@ -10,6 +10,7 @@ extends ContentDefinition
 # Common animation interface: idle, walk, sit and use map to clips in the scene.
 @export var clips: Dictionary = {}
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if not scene:

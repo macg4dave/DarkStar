@@ -6,6 +6,7 @@ extends Resource
 @export var tags: PackedStringArray
 @export var dependencies: PackedStringArray
 
+
 func validate() -> PackedStringArray:
 	var errors := PackedStringArray()
 	if id.is_empty() or not String(id).is_valid_ascii_identifier():

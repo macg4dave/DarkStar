@@ -11,6 +11,7 @@ var powered := false
 var tray: StaticBody3D
 var pages: Array[LooseProp] = []
 
+
 func setup(printer: LayoutBlock) -> void:
 	position = printer.position
 	lid = printer.find_child("Lid", true, false) as MeshInstance3D
@@ -39,6 +40,7 @@ func setup(printer: LayoutBlock) -> void:
 	remove.changed.connect(_remove)
 	_position_lid()
 
+
 func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
 	body.name = id
@@ -51,9 +53,11 @@ func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	add_child(body)
 	return body
 
+
 func supply(live: bool) -> void:
 	powered = live
 	_refresh()
+
 
 func _refresh() -> void:
 	var running: bool = powered and not cover.state.on
@@ -64,8 +68,10 @@ func _refresh() -> void:
 		else:
 			carriage.pause()
 
+
 func _cover_changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	_position_lid()
+
 
 func _position_lid() -> void:
 	var hinge := Vector3(0, 0.18, -0.094)
@@ -75,6 +81,7 @@ func _position_lid() -> void:
 	body.position = Vector3(-0.058, 0.29, 0) if cover.state.on else Vector3(0.016, 0.2, 0)
 	body.rotation.z = 1.14 if cover.state.on else 0.0
 	_refresh()
+
 
 func _feed(_action: InteractionAction, _decision: Dictionary) -> void:
 	if feed.state.disabled or pages.size() >= 30:
@@ -87,6 +94,7 @@ func _feed(_action: InteractionAction, _decision: Dictionary) -> void:
 	carriage.tween_property(page, "position:x", 0.165, 1.6)
 	carriage.tween_callback(func() -> void: tray.collision_layer = PropHandle.FIXED)
 
+
 func _remove(_action: InteractionAction, _decision: Dictionary) -> void:
 	_spawn()
 	feed.state.count = pages.size()
@@ -94,6 +102,7 @@ func _remove(_action: InteractionAction, _decision: Dictionary) -> void:
 	page.visible = false
 	tray.collision_layer = 0
 	_refresh()
+
 
 func _restore() -> void:
 	if carriage:
@@ -103,6 +112,7 @@ func _restore() -> void:
 	tray.collision_layer = PropHandle.FIXED if page.visible else 0
 	_refresh()
 
+
 func set_sheet_count(count: int) -> void:
 	while pages.size() > count:
 		var extra: LooseProp = pages.pop_back()
@@ -110,6 +120,7 @@ func set_sheet_count(count: int) -> void:
 		extra.queue_free()
 	while pages.size() < count:
 		_spawn()
+
 
 func _spawn() -> void:
 	var loose := LooseProp.new()

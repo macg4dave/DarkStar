@@ -5,7 +5,7 @@
 [sub_resource type="BoxShape3D" id="Body"]
 size = Vector3(1.189793, 0.414000, 0.720000)
 
-[node name="coffee" type="Node3D"]
+[node name="Coffee" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1")]
 position = Vector3(0.234896, 0.000000, 0.180000)

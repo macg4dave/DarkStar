@@ -1,7 +1,8 @@
 class_name NpcDevices
 extends RefCounted
 
-# One access path to interactable state. Loaded devices use the live Interactable, others its world record.
+# One access path to interactable state. Loaded devices use the live Interactable, others its world
+# record.
 signal changed(id: String)
 
 const World = preload("res://core/world_state.gd")
@@ -10,6 +11,7 @@ var world: World
 var registry: ContentRegistry
 var _live := {}
 var _places := {}
+
 
 # Row: place, position, region, definition, actions (IDs), normal (expected observable values).
 func add(id: String, row: Dictionary) -> bool:
@@ -21,8 +23,10 @@ func add(id: String, row: Dictionary) -> bool:
 	_places[row.place].append(id)
 	return true
 
+
 func at(place: String) -> Array:
 	return _places.get(place, [])
+
 
 func bind(item: Interactable, region: String) -> bool:
 	if world.records.has(item.entity_id):
@@ -35,12 +39,15 @@ func bind(item: Interactable, region: String) -> bool:
 		item.changed.connect(_notify.bind(item.entity_id))
 	return true
 
+
 func _notify(_action: InteractionAction, _decision: Dictionary, id: String) -> void:
 	changed.emit(id)
+
 
 func live(id: String) -> Interactable:
 	var item: Variant = _live.get(id)
 	return item if is_instance_valid(item) else null
+
 
 func capture() -> String:
 	for id: String in _live:
@@ -49,12 +56,14 @@ func capture() -> String:
 			return "Device busy " + id
 	return ""
 
+
 func unbind_all() -> void:
 	for id: String in _live:
 		var item := live(id)
 		if item and item.changed.is_connected(_notify):
 			item.changed.disconnect(_notify)
 	_live.clear()
+
 
 # Reapply records to loaded devices after a world restore.
 func rebind(source: World) -> bool:
@@ -65,12 +74,14 @@ func rebind(source: World) -> bool:
 			return false
 	return true
 
+
 func state(id: String) -> Dictionary:
 	var item := live(id)
 	if item:
 		return item.state
 	var row: Dictionary = world.records.get(id, {})
 	return row.get("parts", {}).get("interaction", {}).get("data", {})
+
 
 func available(id: String) -> Array[InteractionAction]:
 	var result: Array[InteractionAction] = []
@@ -83,12 +94,14 @@ func available(id: String) -> Array[InteractionAction]:
 			result.append(action)
 	return result
 
+
 # Shared by NPCs and any player policy. Unknown requirements fail closed.
 static func permit(permissions: Dictionary, action: InteractionAction) -> String:
 	for key: Variant in action.requirements:
 		if key != "access" or not permissions.has(String(action.requirements[key])):
 			return "Requirements unmet"
 	return ""
+
 
 func operate(id: String, action_id: String, permissions: Dictionary) -> Error:
 	for action in available(id):
@@ -108,6 +121,7 @@ func operate(id: String, action_id: String, permissions: Dictionary) -> Error:
 			changed.emit(id)
 		return OK
 	return ERR_UNAVAILABLE
+
 
 # Scenario and event input such as equipment failure.
 func set_state(id: String, values: Dictionary) -> Error:

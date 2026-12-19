@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://prefabs/demo/objects/laptop.tscn" id="1"]
 
-[node name="terminal" type="Node3D"]
+[node name="Terminal" type="Node3D"]
 
 [node name="Visual" parent="." instance=ExtResource("1")]
 position = Vector3(0.000000, 0.000000, 0.000000)

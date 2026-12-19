@@ -6,6 +6,7 @@ var demo: Demo
 var stage: NpcStage
 var generation := ""
 
+
 func _ready() -> void:
 	var registry := ContentRegistry.new()
 	var errors := registry.discover("res://tests/content")
@@ -31,14 +32,17 @@ func _ready() -> void:
 	if error:
 		push_error(error)
 
+
 func save() -> Dictionary:
 	var result := demo.session.save("demo")
 	if not result.has("error"):
 		generation = result.generation
 	return result
 
+
 func load_latest() -> String:
 	return demo.session.restore(generation) if generation else "Save first"
+
 
 # Extra bodies for measurements. They share definitions but own no possessions or desks.
 func crowd(count: int) -> int:
@@ -53,5 +57,7 @@ func crowd(count: int) -> int:
 			source.id = key
 			demo.registry._entries[key] = source
 			service.world.definitions[String(key)] = 1
-		service.spawn(id, key, {"place": "office", "position": Vector3(-4 + (i % 9), 0, -0.6 + 0.6 * (i / 9 % 3))})
+		@warning_ignore("integer_division") # Rows of nine.
+		service.spawn(id, key, {"place": "office",
+			"position": Vector3(-4 + (i % 9), 0, -0.6 + 0.6 * (i / 9 % 3))})
 	return service.npcs.size()

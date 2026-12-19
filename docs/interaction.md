@@ -37,7 +37,7 @@ Hold interaction_pointer (Alt) to stop the view turning and show the mouse point
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
 - PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up, slips lets pens leave a cup.
-- Fixed things are on physics layer 1, loose things on layer 2. The player walks through loose things and can target both.
+- Fixed things are on physics layer 1, loose things on layer 2. Project Settings names these and the render layers. The player walks through loose things and can target both.
 - rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
 - The prompt stands in the bottom right corner.
 - A body made of many shapes needs contact_monitor on. Without it Jolt merges their contacts and a cup with a handle stands at a slant.
@@ -51,7 +51,9 @@ gameplay/settings/game_settings.gd stores the key map and view settings in a rea
 - The menu pauses the game and saves each change at once. Choosing a key that is in use swaps the two.
 - Escape always reaches the menu through its own menu action, which cannot be changed. An action or screen in use takes Escape first.
 - To add a setting for a new action, add it to project.godot and to ACTIONS. Show key names with GameSettings.label.
-- F10 and the mouse wheel cannot be chosen. Exported games cannot write beside the room, so choose a user:// path before the first release.
+- F10 and the mouse wheel cannot be chosen. Exported games cannot write beside the room, so GameSettings.writable keeps their file under user://.
+- Look speed follows mouse counts, not the window size. Full screen is exclusive. Godot's own Alt+Enter shortcut is off, since Alt frees the pointer and Enter goes to the computer.
+- A tap shorter than one physics tick still counts.
 - Checks: cargo dev unit settings, then tests/ui/menu.gd, which cargo dev test runs.
 - Choice, 2026-12-19: [KoBeWi Input Remap](https://github.com/KoBeWi/Godot-Input-Remap) (MIT) does not support physical keys, which all our actions use. The [Maaack](https://github.com/Maaack/Godot-Input-Remapping) and [seloc0des](https://github.com/seloc0des/godot-settings-menus) menus (MIT) are much larger frameworks. We use the native InputMap and ConfigFile.
 

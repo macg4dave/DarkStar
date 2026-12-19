@@ -12,6 +12,7 @@ var powered := false
 var previous := false
 var startup: Tween
 
+
 func setup(corner: Node3D) -> void:
 	var strip := OfficeProp.new()
 	strip.model = preload("models/strip.glb")
@@ -40,10 +41,11 @@ func setup(corner: Node3D) -> void:
 	_body("Modem", modem.position + Vector3.UP * 0.02, Vector3(0.118, 0.04, 0.178))
 	for part: MeshInstance3D in modem.find_children("LED*", "MeshInstance3D", true, false):
 		lamps.append(part)
-	for id in ["SpeakerNear", "SpeakerFar"]:
+	for id: String in ["SpeakerNear", "SpeakerFar"]:
 		var part := corner.get_node(id).find_child("Body", true, false) as MeshInstance3D
 		speakers.append(part)
 	_refresh()
+
 
 func _body(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	var body := StaticBody3D.new()
@@ -56,6 +58,7 @@ func _body(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
 	body.add_child(hit)
 	add_child(body)
 	return body
+
 
 func _plug(i: int, at: Vector3) -> void:
 	var plug := OfficePlug.new()
@@ -82,6 +85,7 @@ func _plug(i: int, at: Vector3) -> void:
 	plug.moved.connect(_wire.bind(plug, wire, i))
 	_wire(plug, wire, i)
 
+
 func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
 	var points := OfficeLead.flex(start, plug.guide, plug.length)
@@ -92,16 +96,20 @@ func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	points.append(end)
 	wire.mesh = OfficeLead.tube(points, 0.0023)
 
+
 func _listen(item: Interactable) -> void:
 	item.changed.connect(_changed)
 	item.restored.connect(_refresh)
 
+
 func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	_refresh()
+
 
 func supply(live: bool) -> void:
 	powered = live
 	_refresh()
+
 
 func _refresh() -> void:
 	for control in switches:
@@ -113,7 +121,8 @@ func _refresh() -> void:
 	for speaker in speakers:
 		for i in speaker.mesh.get_surface_count():
 			if speaker.mesh.surface_get_material(i).resource_name == "led_green":
-				speaker.set_surface_override_material(i, Finish.named("led_green" if live else "led_off"))
+				speaker.set_surface_override_material(i,
+						Finish.named("led_green" if live else "led_off"))
 	var modem_on: bool = powered and plugs[0].state.on and switches[0].state.on
 	if previous == modem_on:
 		return
@@ -125,6 +134,7 @@ func _refresh() -> void:
 		startup = create_tween()
 		startup.tween_interval(0.6)
 		startup.tween_callback(_indicators.bind(true, false))
+
 
 func _indicators(on: bool, test: bool) -> void:
 	for i in lamps.size():

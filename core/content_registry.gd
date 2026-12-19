@@ -3,13 +3,16 @@ extends RefCounted
 
 var _entries: Dictionary[StringName, ContentDefinition] = {}
 
+
 func get_definition(id: StringName) -> ContentDefinition:
 	return _entries.get(id)
+
 
 func ids() -> Array[StringName]:
 	var keys := _entries.keys()
 	keys.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	return keys
+
 
 func discover(folder: String = "res://resources/definitions") -> PackedStringArray:
 	var definitions: Array[ContentDefinition] = []
@@ -19,7 +22,9 @@ func discover(folder: String = "res://resources/definitions") -> PackedStringArr
 		return errors
 	return build(definitions)
 
-func _collect(folder: String, definitions: Array[ContentDefinition], errors: PackedStringArray) -> void:
+
+func _collect(folder: String, definitions: Array[ContentDefinition],
+		errors: PackedStringArray) -> void:
 	for entry in ResourceLoader.list_directory(folder):
 		var path := folder.path_join(entry)
 		if entry.ends_with("/"):
@@ -30,6 +35,7 @@ func _collect(folder: String, definitions: Array[ContentDefinition], errors: Pac
 				definitions.append(definition)
 			else:
 				errors.append(path + ": expected ContentDefinition")
+
 
 func build(definitions: Array[ContentDefinition]) -> PackedStringArray:
 	var pending: Dictionary[StringName, ContentDefinition] = {}
@@ -50,6 +56,7 @@ func build(definitions: Array[ContentDefinition]) -> PackedStringArray:
 	if errors.is_empty():
 		_entries = pending
 	return errors
+
 
 func _visit(id: StringName, entries: Dictionary[StringName, ContentDefinition],
 		visited: Dictionary, errors: PackedStringArray) -> void:

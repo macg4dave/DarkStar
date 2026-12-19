@@ -14,6 +14,7 @@ extends Resource
 # State required of the Interactable inside the prefab before use.
 @export var needs: Dictionary = {}
 
+
 func problems() -> PackedStringArray:
 	var errors := PackedStringArray()
 	if prefab.is_empty() or marker.is_empty() or capabilities.is_empty() or capacity < 1:

@@ -6,6 +6,7 @@ extends ContentDefinition
 # Role to department, reports_to (role), permissions and responsibilities.
 @export var roles: Dictionary = {}
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if title.strip_edges().is_empty():
@@ -24,8 +25,10 @@ func validate() -> PackedStringArray:
 			cursor = roles[cursor].get("reports_to", "")
 	return errors
 
+
 func grants(role: StringName, field: String) -> Array:
 	return Array(roles.get(String(role), {}).get(field, []))
+
 
 func manages(senior: StringName, junior: StringName) -> bool:
 	var cursor: String = roles.get(String(junior), {}).get("reports_to", "")

@@ -2,11 +2,13 @@ extends RefCounted
 
 const FILE := "user://settings_check.cfg"
 
+
 func key(code: Key) -> InputEventKey:
 	var event := InputEventKey.new()
 	event.physical_keycode = code
 	event.pressed = true
 	return event
+
 
 func run(check: Callable) -> void:
 	var settings := GameSettings.new(FILE)
@@ -17,9 +19,11 @@ func run(check: Callable) -> void:
 		var again := GameSettings.parse(GameSettings.written(event))
 		check.call(again != null and again.is_match(event), "%s does not survive the file" % action)
 	check.call(settings.bind(&"interact", key(KEY_F)) == &"", "F was free")
-	check.call(key(KEY_F).is_action("interact") and not key(KEY_E).is_action("interact"), "Key not changed")
+	check.call(key(KEY_F).is_action("interact") and not key(KEY_E).is_action("interact"),
+			"Key not changed")
 	check.call(settings.bind(&"crouch", key(KEY_F)) == &"interact", "Conflict not found")
-	check.call(key(KEY_F).is_action("crouch") and key(KEY_CTRL).is_action("interact"), "Keys not swapped")
+	check.call(key(KEY_F).is_action("crouch") and key(KEY_CTRL).is_action("interact"),
+			"Keys not swapped")
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_RIGHT
 	settings.bind(&"interact", click)
@@ -44,3 +48,9 @@ func run(check: Callable) -> void:
 	check.call(settings.fov == GameSettings.FOV.y, "Field of view not limited")
 	DirAccess.remove_absolute(FILE)
 	settings.reset()
+	var kept := "res://rooms/office/controls.cfg"
+	check.call(GameSettings.writable(kept, false) == kept,
+			"The editor must use the file beside the room")
+	check.call(GameSettings.writable(kept, true) == "user://rooms_office_controls.cfg",
+			"An exported game cannot write there")
+	check.call(GameSettings.writable(FILE, true) == FILE, "A user:// file must stay")

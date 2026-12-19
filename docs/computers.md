@@ -94,7 +94,6 @@ In the [console](console.md), load scene office, then use vm east status. Other 
 - Move the atrium computers to the shared core, then delete the Debian build. Nothing uses its home image in .local/vm_home any more.
 - Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
 - CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
-- tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.
 - The QEMU path and the overlay naming are fixed in code.
 - Quitting the game cuts the power to a running computer. Shut it down first.
 - There is no shared guest network or file-change check across save and restore.

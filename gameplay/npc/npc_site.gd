@@ -13,6 +13,7 @@ extends ContentDefinition
 @export var observable: Dictionary = {}
 @export var profiles: Array[NpcSpotProfile] = []
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if region.is_empty() or places.is_empty():
@@ -25,9 +26,9 @@ func validate() -> PackedStringArray:
 		seen[link.id] = true
 		if not places.has(link.a) or not places.has(link.b) or link.a == link.b or link.metres < 0:
 			errors.append("Link %s joins invalid places" % link.id)
-	for id: Variant in spots:
-		if not places.has(spots[id].get("place", "")):
-			errors.append("Spot %s is nowhere" % id)
+	for spot: Variant in spots:
+		if not places.has(spots[spot].get("place", "")):
+			errors.append("Spot %s is nowhere" % spot)
 	for profile in profiles:
 		if not profile:
 			errors.append("Null profile")

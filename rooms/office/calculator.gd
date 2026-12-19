@@ -6,6 +6,7 @@ const KEYS := "789/456*123-0C=+"
 var screen := Label3D.new()
 var item: Interactable
 
+
 func fit(body: LooseProp) -> void:
 	item = body.get_node("Interactable") as Interactable
 	screen.position = Vector3(0, 0.0172, -0.051)
@@ -31,8 +32,10 @@ func fit(body: LooseProp) -> void:
 	item.restored.connect(_show)
 	_show()
 
+
 func _show() -> void:
 	screen.text = item.state.display
+
 
 func _press(action: InteractionAction, _decision: Dictionary) -> void:
 	if not action.point:
@@ -51,10 +54,14 @@ func _press(action: InteractionAction, _decision: Dictionary) -> void:
 		var value := float(state.display)
 		if not state.fresh:
 			match state.op:
-				"+": value = state.lhs + value
-				"-": value = state.lhs - value
-				"*": value = state.lhs * value
-				"/": value = state.lhs / value if value != 0.0 else INF
+				"+":
+					value = state.lhs + value
+				"-":
+					value = state.lhs - value
+				"*":
+					value = state.lhs * value
+				"/":
+					value = state.lhs / value if value != 0.0 else INF
 		state.lhs = value if is_finite(value) else 0.0
 		state.display = String.num(value, 6).left(10) if absf(value) < 1e9 else "Error"
 		state.op = "" if key == "=" else key

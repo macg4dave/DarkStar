@@ -4,13 +4,16 @@ extends SceneTree
 var room: Node
 var failed := false
 
+
 func _initialize() -> void:
 	_run.call_deferred()
+
 
 func _check(ok: bool, message: String) -> void:
 	if not ok:
 		push_error(message)
 		failed = true
+
 
 func _use(path: String, index := 0) -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
@@ -18,6 +21,7 @@ func _use(path: String, index := 0) -> void:
 	_check(choices.size() > index, "Action not available on " + path)
 	if choices.size() > index:
 		item.commit(choices[index], {})
+
 
 func _run() -> void:
 	print("STAGE load")
@@ -46,7 +50,7 @@ func _run() -> void:
 				"%s fell from %s to %s" % [body.name, placed[body], body.position])
 	print("STAGE calculator and printer")
 	var calc := room.get_node("Clutter/Calculator/Interactable") as Interactable
-	for digit in ["2", "+", "3", "="]:
+	for digit: String in ["2", "+", "3", "="]:
 		var point := StringName("Button%d" % DeskCalculator.KEYS.find(digit))
 		var key := calc.available(point)[0]
 		calc.commit(key, {})
@@ -101,7 +105,8 @@ func _run() -> void:
 	_check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")
 	print("STAGE shelf contents")
 	var rested := {}
-	for id in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17", "Pack1"]:
+	for id: String in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17",
+		"Pack1"]:
 		var body := room.get_node("Furnishings/" + id) as LooseProp
 		rested[body] = body.position
 		body.sleeping = false
@@ -118,7 +123,7 @@ func _run() -> void:
 	made.append(disk.seeks)
 	pc.machine.state = VirtualMachine.State.RUNNING
 	pc.machine.changed.emit()
-	for operations in [0, 1, 400]:
+	for operations: int in [0, 1, 400]:
 		var sofar := disk.seeks
 		pc.machine.disk += operations
 		await create_timer(0.4).timeout

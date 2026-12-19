@@ -1,5 +1,6 @@
 extends RefCounted
 
+
 func run(check: Callable) -> void:
 	var action := preload("res://tests/content/open.tres") as InteractionAction
 	var body := StaticBody3D.new()
@@ -12,14 +13,15 @@ func run(check: Callable) -> void:
 	check.call(item.available(&"") == [action], "Open omitted")
 	var actor := Interactor.new()
 	actor.policy = func(_item: Interactable, _action: InteractionAction) -> Dictionary:
-		return {"reason":"Denied", "seconds":2.0, "suspicious":true}
+		return {"reason": "Denied", "seconds": 2.0, "suspicious": true}
 	check.call(actor.evaluate(item, action).reason == "Denied", "Ignored policy")
 	body.position = Vector3(1, 2, 3)
 	var record: Dictionary = JSON.parse_string(JSON.stringify(item.snapshot()))
 	body.position = Vector3.ZERO
 	item.state.open = true
 	check.call(item.available(&"").is_empty(), "Repeated open")
-	check.call(item.restore(record) and not item.state.open and body.position == Vector3(1,2,3), "JSON restore")
+	check.call(item.restore(record) and not item.state.open and body.position == Vector3(1, 2, 3),
+			"JSON restore")
 	record.state.open = true
 	check.call(not item.state.open, "Shared snapshot")
 	record.version = 2

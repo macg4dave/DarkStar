@@ -8,15 +8,19 @@ var player: Interactor
 var until := 0
 var _shape := Input.CURSOR_ARROW
 
+
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	player.lifecycle.connect(func(_id: String, _action: StringName, _phase: String, _reason: String) -> void:
+	player.lifecycle.connect(
+			func(_id: String, _action: StringName, _phase: String, _reason: String) -> void:
 		until = Time.get_ticks_msec() + 1600
 	)
 
+
 func _exit_tree() -> void:
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
 
 func _process(_delta: float) -> void:
 	var usable := player.pointing and (player.active or player.choices)
@@ -26,8 +30,10 @@ func _process(_delta: float) -> void:
 		Input.set_default_cursor_shape(shape)
 	queue_redraw()
 
+
 func binding(key: StringName) -> String:
 	return GameSettings.label(key)
+
 
 func _draw() -> void:
 	var item := player.target
@@ -38,7 +44,8 @@ func _draw() -> void:
 	if player.captured and is_instance_valid(item):
 		draw_rect(Rect2(Vector2.ZERO, size), Color("14212c"))
 		var words: String = item.state.get("text", item.get_meta("preview", item.title))
-		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words, HORIZONTAL_ALIGNMENT_CENTER, size.x)
+		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words,
+				HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif not player.pointing:
 		draw_circle(size / 2, 2, Color.WHITE)
 	var lines: Array[String] = []
@@ -51,6 +58,7 @@ func _draw() -> void:
 	if Time.get_ticks_msec() < until and player.message:
 		lines.append(player.message)
 	_write(lines)
+
 
 func _describe_active(lines: Array[String]) -> void:
 	var use := "Click" if player.pointing else binding("interact")
@@ -67,6 +75,7 @@ func _describe_active(lines: Array[String]) -> void:
 		var turn := binding("interaction_rotate") + " rotate   " if player.turns() else ""
 		lines.append(turn + use + (" place" if player.turns() else " let go"))
 
+
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var use := "Click" if player.pointing else binding("interact")
 	var action := player.choices[player.selected]
@@ -76,6 +85,7 @@ func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:
 		lines.append(reason)
+
 
 func _draw_debug(lines: Array[String], item: Interactable) -> void:
 	var center := size / 2
@@ -87,6 +97,7 @@ func _draw_debug(lines: Array[String], item: Interactable) -> void:
 	var away := player.camera.global_position.distance_to(player.probe.hit_position)
 	var reach := item.reach if is_instance_valid(item) else player.distance
 	lines.append("%s  %.2f m / %.2f m  %d us" % [player.probe.reason, away, reach, player.cost_us])
+
 
 ## Lines end at the bottom right corner. Each is as wide as its words.
 func _write(lines: Array[String]) -> void:

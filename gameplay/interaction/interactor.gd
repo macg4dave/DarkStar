@@ -52,38 +52,51 @@ var _handle: MoveHandle
 var _reach := 0.0
 var _dragging := false
 
+
 func _ready() -> void:
 	add_to_group("interactor")
 	if not Performance.has_custom_monitor("interaction/us"):
 		Performance.add_custom_monitor("interaction/us", read_cost)
 
+
 func read_cost() -> int:
 	return cost_us
+
 
 func _exit_tree() -> void:
 	_set_pointing(false)
 	cancel("Scene exit")
-	if Performance.has_custom_monitor("interaction/us") and get_tree().get_first_node_in_group("interactor") == self:
+	if (
+			Performance.has_custom_monitor("interaction/us")
+			and get_tree().get_first_node_in_group("interactor") == self
+	):
 		Performance.remove_custom_monitor("interaction/us")
+
 
 func evaluate(item: Interactable, action: InteractionAction) -> Dictionary:
 	if policy.is_valid():
 		var decision: Dictionary = policy.call(item, action)
 		if not decision.get("reason") is String:
-			return {"reason":"Missing policy decision"}
+			return {"reason": "Missing policy decision"}
 		return decision
-	return {"reason":"" if action.requirements.is_empty() else "Requirements unmet", "seconds":action.seconds}
+	return {"reason": "" if action.requirements.is_empty() else "Requirements unmet",
+		"seconds": action.seconds}
+
 
 func _physics_process(delta: float) -> void:
 	var start := Time.get_ticks_usec()
 	_tick(delta)
 	cost_us = Time.get_ticks_usec() - start
 
+
+## Whether an action began since the last tick, also when it was let go again between two ticks.
 func _edge(key: String) -> bool:
 	var pressed := Input.is_action_pressed(key)
-	var fresh: bool = pressed and not down.get(key, false)
+	var began := pressed or Input.is_action_just_pressed(key)
+	var fresh: bool = began and not down.get(key, false)
 	down[key] = pressed
 	return fresh
+
 
 func _set_pointing(on: bool) -> void:
 	if pointing == on:
@@ -104,6 +117,7 @@ func _set_pointing(on: bool) -> void:
 	else:
 		Input.mouse_mode = _pointer_mouse
 
+
 ## Left uses, right cancels and the wheel changes the choice.
 func _use_pointer(event: InputEventMouse) -> void:
 	pointer = event.position
@@ -121,6 +135,7 @@ func _use_pointer(event: InputEventMouse) -> void:
 		MOUSE_BUTTON_WHEEL_UP:
 			_scrolled -= int(button.pressed)
 
+
 func _take_grip() -> void:
 	var body := target.get_parent_node_3d()
 	gripped = true
@@ -129,9 +144,11 @@ func _take_grip() -> void:
 	if active.mode != InteractionAction.Mode.MOVE:
 		_grip = body.to_local(probe.hit_position)
 
+
 ## Where the player is pointing: under the mouse, or the middle of the view.
 func _ahead() -> Vector3:
 	return camera.project_ray_normal(pointer) if pointing else -camera.global_basis.z
+
 
 ## Where to look for the target.
 func _direction() -> Vector3:
@@ -139,6 +156,7 @@ func _direction() -> Vector3:
 		var spot := target.get_parent_node_3d().to_global(_grip)
 		return camera.global_position.direction_to(spot)
 	return _ahead()
+
 
 func _tick(delta: float) -> void:
 	var use := _edge("interact") or _clicked
@@ -148,7 +166,10 @@ func _tick(delta: float) -> void:
 	_dismissed = false
 	var scroll := _scrolled
 	_scrolled = 0
-	if suspended or not camera.current or get_viewport().gui_get_focus_owner() or (captured and Input.mouse_mode != used_mouse):
+	if (
+			suspended or not camera.current or get_viewport().gui_get_focus_owner()
+			or (captured and Input.mouse_mode != used_mouse)
+	):
 		_set_pointing(false)
 		cancel("Input lost")
 		return
@@ -183,6 +204,7 @@ func _tick(delta: float) -> void:
 	if use and not leave:
 		_request(choices[selected])
 
+
 func _request(action: InteractionAction) -> void:
 	_report(action.id, "requested", "")
 	var decision := evaluate(target, action)
@@ -214,7 +236,9 @@ func _request(action: InteractionAction) -> void:
 		saved_fov = camera.fov
 		if action.mode == InteractionAction.Mode.FOCUS and not target.in_place:
 			camera.fov = minf(45, saved_fov)
-		used_mouse = Input.MOUSE_MODE_CONFINED_HIDDEN if target.in_place else Input.MOUSE_MODE_VISIBLE
+		used_mouse = (
+				Input.MOUSE_MODE_CONFINED_HIDDEN if target.in_place else Input.MOUSE_MODE_VISIBLE
+		)
 		Input.mouse_mode = used_mouse
 		# Some displays, such as the headless one, keep their own mode.
 		used_mouse = Input.mouse_mode
@@ -223,6 +247,7 @@ func _request(action: InteractionAction) -> void:
 		target.begin(action)
 	if active and action.mode == InteractionAction.Mode.INSTANT:
 		_finish(true, action.feedback, decision)
+
 
 func _update(delta: float, use: bool) -> void:
 	var decision := evaluate(target, active)
@@ -257,6 +282,7 @@ func _update(delta: float, use: bool) -> void:
 	if done and active:
 		_finish(true, active.feedback, decision)
 
+
 ## Move the item in hand. Returns true when a drag ends.
 func _move(delta: float) -> bool:
 	if Input.is_action_pressed("interaction_rotate"):
@@ -269,13 +295,16 @@ func _move(delta: float) -> bool:
 	_dragging = false
 	return elapsed > DRAG_SECONDS
 
+
 ## Whether the turn key does anything to the item in hand.
 func turns() -> bool:
 	return not _handle or _handle.turns
 
+
 func cancel(reason := "Interrupted") -> void:
 	if active:
 		_finish(false, reason, {})
+
 
 func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	var action := active
@@ -296,13 +325,15 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 		selected = 0
 	_report(action.id, "completed" if success else "cancelled", feedback)
 
+
 func _report(id: StringName, stage: String, reason: String) -> void:
 	phase = stage
 	message = reason
-	history.append({"entity":entity,"action":id,"phase":phase,"reason":reason})
+	history.append({"entity": entity, "action": id, "phase": phase, "reason": reason})
 	if history.size() > 6:
 		history.pop_front()
 	lifecycle.emit(entity, id, phase, reason)
+
 
 func _input(event: InputEvent) -> void:
 	if pointing and event is InputEventMouse:
@@ -324,6 +355,7 @@ func _input(event: InputEvent) -> void:
 				mapped.relative = event.relative * ratio
 		target.routed.emit(mapped)
 
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_set_pointing(false)
@@ -331,11 +363,15 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_PAUSED:
 		_set_pointing(false)
 
+
 func describe() -> Dictionary:
 	var rows := []
 	if is_instance_valid(target):
 		for action in target.available(point):
-			rows.append({"id":action.id,"mode":InteractionAction.Mode.keys()[action.mode],"requirements":action.requirements,"decision":evaluate(target, action)})
-	return {"target":entity,"point":point,"actions":rows,"selected":selected,"phase":phase,
-		"active":active.id if active else &"","pointing":pointing,"owner":entity if captured else "player",
-		"reason":probe.reason,"message":message,"history":history,"elapsed":elapsed,"us":cost_us,"rays":probe.rays}
+			rows.append({"id": action.id, "mode": InteractionAction.Mode.keys()[action.mode],
+				"requirements": action.requirements, "decision": evaluate(target, action)})
+	return {"target": entity, "point": point, "actions": rows, "selected": selected, "phase": phase,
+		"active": active.id if active else &"", "pointing": pointing,
+		"owner": entity if captured else "player",
+		"reason": probe.reason, "message": message, "history": history, "elapsed": elapsed,
+		"us": cost_us, "rays": probe.rays}

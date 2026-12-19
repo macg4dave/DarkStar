@@ -10,16 +10,24 @@ signal drawn(light: Color)
 ## A fixed status line from the guest, such as "desktop".
 signal reported(words: PackedStringArray)
 
-enum State { OFF, STARTING, RUNNING, STOPPING, FAILED }
+enum State {
+	OFF,
+	STARTING,
+	RUNNING,
+	STOPPING,
+	FAILED,
+}
 
 const SERVICE := "res://tools/vm/target/release/darkvm.exe"
 const SPECIAL := {
 	KEY_SHIFT: 0xffe1, KEY_CTRL: 0xffe3, KEY_ALT: 0xffe9, KEY_CAPSLOCK: 0xffe5,
-	KEY_ESCAPE: 0xff1b, KEY_TAB: 0xff09, KEY_ENTER: 0xff0d, KEY_KP_ENTER: 0xff0d, KEY_BACKSPACE: 0xff08,
+	KEY_ESCAPE: 0xff1b, KEY_TAB: 0xff09, KEY_ENTER: 0xff0d, KEY_KP_ENTER: 0xff0d,
+	KEY_BACKSPACE: 0xff08,
 	KEY_INSERT: 0xff63, KEY_DELETE: 0xffff, KEY_HOME: 0xff50, KEY_END: 0xff57,
 	KEY_PAGEUP: 0xff55, KEY_PAGEDOWN: 0xff56,
 	KEY_LEFT: 0xff51, KEY_UP: 0xff52, KEY_RIGHT: 0xff53, KEY_DOWN: 0xff54,
-	KEY_KP_ADD: 0x2b, KEY_KP_SUBTRACT: 0x2d, KEY_KP_MULTIPLY: 0x2a, KEY_KP_DIVIDE: 0x2f, KEY_KP_PERIOD: 0x2e,
+	KEY_KP_ADD: 0x2b, KEY_KP_SUBTRACT: 0x2d, KEY_KP_MULTIPLY: 0x2a, KEY_KP_DIVIDE: 0x2f,
+	KEY_KP_PERIOD: 0x2e,
 	# Godot names physical keys after the US layout. These two sit elsewhere on a UK keyboard.
 	KEY_BACKSLASH: 0x23, KEY_SECTION: 0x5c,
 }
@@ -48,23 +56,24 @@ var _waiting := false
 var _next := 0
 var _buttons := 0
 
+
 func _process(_delta: float) -> void:
 	if not _reader.is_started():
 		return
-	if not _reader.is_alive():
-		_finish()
-	elif not _waiting and interval >= 0 and Time.get_ticks_msec() >= _next:
+	if not _waiting and interval >= 0 and Time.get_ticks_msec() >= _next:
 		_waiting = true
 		_next = Time.get_ticks_msec() + interval
 		_send({"op": "frame"})
 
+
 func _exit_tree() -> void:
 	cut_power()
-	if _reader.is_started():
-		_reader.wait_to_finish()
+	_finish()
+
 
 func is_on() -> bool:
 	return state != State.OFF and state != State.FAILED
+
 
 func start() -> void:
 	if is_on():
@@ -77,18 +86,21 @@ func start() -> void:
 	var folder := OS.get_environment("DARKVM_HOME")
 	if folder.is_empty():
 		folder = ProjectSettings.globalize_path(images)
-	var process := OS.execute_with_pipe(ProjectSettings.globalize_path(SERVICE), ["--images", folder, station])
+	var process := OS.execute_with_pipe(ProjectSettings.globalize_path(SERVICE),
+			["--images", folder, station])
 	if process.is_empty():
 		_fail("the darkvm service is missing. Build tools/vm")
 		return
 	_pipe = process.stdio
-	_reader.start(_read.bind(_pipe))
+	_reader.start(_follow.bind(_pipe))
 	_enter(State.STARTING)
+
 
 ## Forget a failure, as switching off a broken computer does.
 func clear() -> void:
 	if state == State.FAILED:
 		_enter(State.OFF)
+
 
 ## Press the power button of a running computer, so it closes its files and switches itself off.
 func shut_down() -> void:
@@ -96,11 +108,13 @@ func shut_down() -> void:
 		_send({"op": "shutdown"})
 		_enter(State.STOPPING)
 
+
 ## Switch off at once. Unsaved work in the guest is lost.
 func cut_power() -> void:
 	if is_on():
 		_send({"op": "off"})
 		_enter(State.STOPPING)
+
 
 func press_key(event: InputEventKey) -> void:
 	if event.echo:
@@ -118,6 +132,7 @@ func press_key(event: InputEventKey) -> void:
 	if code:
 		_send({"op": "key", "code": code, "down": event.pressed})
 
+
 ## Move the guest pointer to a place on its display, pressing or releasing a button if given.
 func point(place: Vector2i, event: InputEventMouseButton = null) -> void:
 	if event:
@@ -125,32 +140,42 @@ func point(place: Vector2i, event: InputEventMouseButton = null) -> void:
 		_buttons = _buttons | mask if event.pressed else _buttons & ~mask
 	_send({"op": "pointer", "x": maxi(0, place.x), "y": maxi(0, place.y), "buttons": _buttons})
 
+
 ## Let go of every key and button.
 func release() -> void:
 	_buttons = 0
 	_send({"op": "release"})
 
+
 func describe() -> Dictionary:
 	return {
-		"state": State.find_key(state), "station": station, "frames": frames, "disk": disk, "error": _error,
+		"state": State.find_key(state), "station": station, "frames": frames, "disk": disk,
+		"error": _error,
 	}
+
 
 func _send(message: Dictionary) -> void:
 	if _pipe:
 		_pipe.store_line(JSON.stringify(message))
 		_pipe.flush()
 
+
 func _enter(next: State) -> void:
 	if state != next:
 		state = next
 		changed.emit()
+
 
 func _fail(reason: String) -> void:
 	_error = reason
 	push_error("Computer %s: %s" % [station, reason])
 	_enter(State.FAILED)
 
+
+## Runs after everything the service sent, unless the node left the tree first.
 func _finish() -> void:
+	if not _reader.is_started():
+		return
 	var switched_off: bool = _reader.wait_to_finish()
 	_pipe = null
 	texture = null
@@ -158,6 +183,7 @@ func _finish() -> void:
 		_enter(State.OFF)
 	else:
 		_fail(_error if _error else "the service ended without a reason")
+
 
 func _report(packet: Dictionary) -> void:
 	if packet.has("error"):
@@ -169,6 +195,7 @@ func _report(packet: Dictionary) -> void:
 	if packet.get("guest") is String:
 		reported.emit((packet.guest as String).trim_prefix("ATRIUM_TEST ").split(" "))
 
+
 func _show(image: Image, light: Color) -> void:
 	_waiting = false
 	frames += 1
@@ -178,7 +205,16 @@ func _show(image: Image, light: Color) -> void:
 		texture = ImageTexture.create_from_image(image)
 	drawn.emit(light)
 
-## Runs on its own thread until the service ends. Returns whether the guest switched itself off.
+
+## Runs on its own thread. The end is queued like every reply, so the last picture or error is
+## handled before it.
+func _follow(pipe: FileAccess) -> bool:
+	var switched_off := _read(pipe)
+	_finish.call_deferred()
+	return switched_off
+
+
+## Read replies until the service ends. Returns whether the guest switched itself off.
 func _read(pipe: FileAccess) -> bool:
 	while true:
 		var line := pipe.get_line()

@@ -33,13 +33,17 @@ extends ContentDefinition
 
 const NEEDS: Array[String] = ["permission", "responsibility", "without", "item", "lacks"]
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if label.strip_edges().is_empty() or goal.is_empty():
 		errors.append("Missing label or goal")
 	if steps.is_empty():
 		errors.append("Missing steps")
-	if minutes.x <= 0 or minutes.y < minutes.x or hours.x < 0 or hours.y > 1440 or hours.x >= hours.y:
+	if (
+			minutes.x <= 0 or minutes.y < minutes.x or hours.x < 0 or hours.y > 1440
+			or hours.x >= hours.y
+	):
 		errors.append("Invalid minutes or hours")
 	if not is_finite(priority) or attention < 0 or attention > 1 or quorum < 1:
 		errors.append("Invalid priority, attention or quorum")

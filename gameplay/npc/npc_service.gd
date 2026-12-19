@@ -45,11 +45,12 @@ var skipping := false
 var journal: Array[Dictionary] = []
 var costs := {"decide": 0, "sense": 0, "step": 0, "digital": 0}
 var calls := {"decide": 0, "sense": 0, "step": 0, "digital": 0}
-# Node with the NpcStage methods, or null when nothing is loaded.
-var stage: Node
+# Null when nothing is loaded.
+var stage: NpcStage
 var _occupants := {}
 var _fallback := NpcActivity.new()
 var _cause := 0
+
 
 func _init(session: Scope, content: ContentRegistry, records: World, seed_value := 0) -> void:
 	scope = session
@@ -67,9 +68,12 @@ func _init(session: Scope, content: ContentRegistry, records: World, seed_value 
 	_fallback.commitment_minutes = 0
 	NpcActions.install(self)
 	scope.clock.register("npc", _wake)
-	scope.register(OWNER, summary, ["spawn", "observe", "disturb", "set_device", "assign", "cancel_block", "cancel_group"],
-		[activity_changed, place_changed, fact_learned, message_attempted, message_received, group_changed])
+	scope.register(OWNER, summary, ["spawn", "observe", "disturb", "set_device", "assign",
+		"cancel_block", "cancel_group"],
+		[activity_changed, place_changed, fact_learned, message_attempted, message_received,
+			group_changed])
 	bind_schema(records)
+
 
 static func bind_schema(records: World) -> void:
 	records.component("npc", NpcState.VERSION, NpcState.valid)
@@ -80,11 +84,13 @@ static func bind_schema(records: World) -> void:
 
 # Setup
 
+
 func register_step(kind: String, start: Callable, finish: Callable) -> bool:
 	if steps.has(kind) or not start.is_valid() or not finish.is_valid():
 		return false
 	steps[kind] = [start, finish]
 	return true
+
 
 # Pass an instance of the region scene, in the tree or not, to read its spots and devices.
 func add_site(site: NpcSite, scene: Node3D = null) -> PackedStringArray:
@@ -108,6 +114,7 @@ func add_site(site: NpcSite, scene: Node3D = null) -> PackedStringArray:
 		if link.get("door", "") and not devices.rows.has(link.door):
 			found.errors.append("Link %s has no door %s" % [link.id, link.door])
 	return found.errors
+
 
 # Cross-references that single definitions cannot check.
 func audit(definition: NpcDefinition) -> PackedStringArray:
@@ -142,15 +149,25 @@ func audit(definition: NpcDefinition) -> PackedStringArray:
 			errors.append("%s: unknown organisation or role" % definition.id)
 	return errors
 
+
 # Options override scenario state: place, position, facts, relations and changes.
 func spawn(entity: String, definition_id: StringName, options := {}) -> bool:
 	var definition := registry.get_definition(definition_id) as NpcDefinition
-	if not definition or npcs.has(entity) or npcs.size() >= CAPACITY or not audit(definition).is_empty():
+	if (
+			not definition or npcs.has(entity) or npcs.size() >= CAPACITY
+			or not audit(definition).is_empty()
+	):
 		return false
 	for item: String in definition.possessions:
-		if world.records.has(item) or not world.definitions.has(String(definition.possessions[item])):
+		if (
+				world.records.has(item) or not world.definitions.has(
+						String(definition.possessions[item]))
+		):
 			return false
-	if not routes.places.has(String(options.get("place", definition.home))) or not world.add(entity, String(definition_id), REGION, {}):
+	if (
+			not routes.places.has(String(options.get("place", definition.home)))
+			or not world.add(entity, String(definition_id), REGION, {})
+	):
 		return false
 	for item: String in definition.possessions:
 		var kind := String(definition.possessions[item])
@@ -170,11 +187,13 @@ func spawn(entity: String, definition_id: StringName, options := {}) -> bool:
 	_book(npc)
 	return true
 
+
 func _build(entity: String, definition: NpcDefinition) -> NpcState:
 	var npc := NpcState.new()
 	npc.configure(entity, definition, registry.get_definition(definition.archetype) as NpcArchetype,
 		registry.get_definition(definition.organisation) as NpcOrganisation)
 	return npc
+
 
 func _admit(npc: NpcState) -> void:
 	npcs[npc.id] = npc
@@ -183,11 +202,16 @@ func _admit(npc: NpcState) -> void:
 	npc.detail = NpcState.Detail.REDUCED if loaded.has(npc.place) else NpcState.Detail.ABSTRACT
 	npc.sense_at = _next_sense(npc)
 
+
 func add_item(item: String, definition: String, spot: String) -> bool:
-	if not spots.rows.has(spot) or not world.add(item, definition, REGION, {"npc_spot": {"v": 1, "data": spot}}):
+	if (
+			not spots.rows.has(spot) or not world.add(item, definition, REGION,
+					{"npc_spot": {"v": 1, "data": spot}})
+	):
 		return false
 	items[item] = {"definition": definition, "npc": "", "spot": spot}
 	return true
+
 
 # The caller must move possessions first, as with any world record.
 func remove(entity: String) -> bool:
@@ -208,17 +232,22 @@ func remove(entity: String) -> bool:
 
 # Queries
 
+
 func now() -> int:
 	return scope.clock.tick
+
 
 func activity(id: StringName) -> NpcActivity:
 	return _fallback if id == FALLBACK else registry.get_definition(id) as NpcActivity
 
+
 func step_of(npc: NpcState) -> String:
 	return activity(npc.plan.activity).steps[npc.plan.step] if npc.plan else ""
 
+
 func occupants(place: String) -> Array:
 	return _occupants.get(place, {}).keys()
+
 
 func carries(entity: String, definition: String) -> bool:
 	for item: String in items:
@@ -226,16 +255,22 @@ func carries(entity: String, definition: String) -> bool:
 			return true
 	return false
 
+
 # How absorbed an NPC is. Someone walking is not yet absorbed by what they are walking to.
 func attention(npc: NpcState) -> float:
 	return activity(npc.plan.activity).attention if npc.plan and step_of(npc) != "travel" else 0.0
 
+
 # Who this NPC believes handles something.
 func contact(npc: NpcState, duty: String) -> String:
 	for entry: String in npc.facts:
-		if NpcMemory.property(entry) == "handles" and NpcMemory.same(npc.facts[entry].v, duty) and npcs.has(NpcMemory.subject(entry)):
+		if (
+				NpcMemory.property(entry) == "handles" and NpcMemory.same(npc.facts[entry].v, duty)
+				and npcs.has(NpcMemory.subject(entry))
+		):
 			return NpcMemory.subject(entry)
 	return ""
+
 
 func whereabouts(subject: String) -> Dictionary:
 	if events.has(subject):
@@ -247,6 +282,7 @@ func whereabouts(subject: String) -> Dictionary:
 		return {"place": devices.rows[subject].place, "position": devices.rows[subject].position}
 	return {}
 
+
 # Uses only links this NPC may use and has no reason to think are closed.
 func route(npc: NpcState, to: String) -> Dictionary:
 	if npc.place == to:
@@ -256,43 +292,54 @@ func route(npc: NpcState, to: String) -> Dictionary:
 		var link := routes.links[i]
 		if (link.permission and not npc.permissions.has(link.permission)) \
 				or NpcMemory.recall(npc, link.id + ":blocked", now(), DOUBT) == true \
-				or (link.door and NpcMemory.recall(npc, link.door + ":locked", now(), DOUBT) == true):
+				or (link.door and NpcMemory.recall(npc, link.door + ":locked", now(), DOUBT)
+						== true):
 			avoid.append(i)
 	return routes.path(npc.place, to, avoid)
+
 
 # Repeatable per NPC, decision and purpose, so no generator state needs saving.
 func roll(npc: NpcState, purpose: String) -> float:
 	return (hash([random_seed, npc.id, npc.serial, purpose]) % 100000) / 100000.0
 
+
 static func vector(value: Variant) -> Vector3:
 	return value if value is Vector3 else Vector3(value[0], value[1], value[2])
+
 
 func position_of(entity: String) -> Vector3:
 	var npc := npcs[entity]
 	if npc.detail == NpcState.Detail.FULL and is_instance_valid(stage):
-		npc.position = stage.call("locate", entity)
+		npc.position = stage.locate(entity)
 	return npc.position
 
+
 func facing(npc: NpcState) -> Vector3:
-	return stage.call("facing", npc.id) if is_instance_valid(stage) else Vector3.FORWARD
+	return stage.facing(npc.id) if is_instance_valid(stage) else Vector3.FORWARD
+
 
 func clear_view(npc: NpcState, from: Vector3, to: Vector3) -> bool:
-	return not is_instance_valid(stage) or stage.call("clear_view", npc.id, from, to)
+	return not is_instance_valid(stage) or stage.clear_view(npc.id, from, to)
+
 
 func summary() -> Dictionary:
 	var counts := [0, 0, 0]
 	for npc: NpcState in npcs.values():
 		counts[npc.detail] += 1
-	return {"population": npcs.size(), "full": counts[0], "reduced": counts[1], "abstract": counts[2],
-		"time": NpcSchedule.stamp(now()), "cost_us": costs.duplicate(), "calls": calls.duplicate(), "searches": routes.searches}
+	return {"population": npcs.size(), "full": counts[0], "reduced": counts[1],
+		"abstract": counts[2],
+		"time": NpcSchedule.stamp(now()), "cost_us": costs.duplicate(), "calls": calls.duplicate(),
+		"searches": routes.searches}
 
 # Commands
+
 
 func _enter() -> bool:
 	if not scope.enter(OWNER):
 		return false
 	_cause = 0
 	return true
+
 
 func disturb(kind: String, place: String, position: Vector3, loudness: float) -> String:
 	if not routes.places.has(place) or loudness <= 0 or not _enter():
@@ -309,6 +356,7 @@ func disturb(kind: String, place: String, position: Vector3, loudness: float) ->
 	scope.leave(OWNER)
 	return id
 
+
 func set_device(id: String, values: Dictionary) -> Error:
 	if not _enter():
 		return ERR_BUSY
@@ -317,13 +365,18 @@ func set_device(id: String, values: Dictionary) -> Error:
 	scope.leave(OWNER)
 	return result
 
+
 func assign(entity: String, block: Dictionary) -> bool:
 	var npc: NpcState = npcs.get(entity)
-	if not npc or not NpcSchedule.problems(npc.changes + [block]).is_empty() or not activity(block.activity):
+	if (
+			not npc or not NpcSchedule.problems(npc.changes + [block]).is_empty()
+			or not activity(block.activity)
+	):
 		return false
 	npc.changes.append(block.duplicate(true))
 	_replan(npc)
 	return true
+
 
 func cancel_block(entity: String, block: String, day: int) -> bool:
 	var npc: NpcState = npcs.get(entity)
@@ -333,11 +386,13 @@ func cancel_block(entity: String, block: String, day: int) -> bool:
 	_replan(npc)
 	return true
 
+
 func _replan(npc: NpcState) -> void:
 	npc.compile()
 	groups.enrol(npc)
 	npc.think_at = now() + 1
 	_book(npc)
+
 
 func cancel_group(group: String) -> bool:
 	if not groups.members.has(group) or not _enter():
@@ -350,14 +405,17 @@ func cancel_group(group: String) -> bool:
 	scope.leave(OWNER)
 	return open
 
+
 # Controlled evidence from tests, scenarios and other systems that decide what reaches an NPC.
-func observe(entity: String, entry: String, value: Variant, source := "observed", confidence := 1.0) -> bool:
+func observe(entity: String, entry: String, value: Variant, source := "observed",
+		confidence := 1.0) -> bool:
 	if not npcs.has(entity) or entry.get_slice_count(":") != 2 or not _enter():
 		return false
 	learn(npcs[entity], entry, value, source, confidence)
 	_book(npcs[entity])
 	scope.leave(OWNER)
 	return true
+
 
 # Advance game time in slices small enough for the clock's dispatch budget.
 func advance(milliseconds: int) -> Error:
@@ -375,7 +433,9 @@ func advance(milliseconds: int) -> Error:
 		remaining -= slice
 	return OK
 
-# Jump ahead. Bodies cannot keep up, so nobody is fully simulated until the stage promotes them again.
+
+# Jump ahead. Bodies cannot keep up, so nobody is fully simulated until the stage promotes them
+# again.
 func skip(milliseconds: int) -> Error:
 	for entity: String in npcs:
 		if npcs[entity].detail == NpcState.Detail.FULL:
@@ -386,6 +446,7 @@ func skip(milliseconds: int) -> Error:
 	return result
 
 # Waking
+
 
 func _wake(entity: String, cause: int) -> Error:
 	var npc: NpcState = npcs.get(entity)
@@ -398,6 +459,7 @@ func _wake(entity: String, cause: int) -> Error:
 		scope.leave(OWNER)
 	_book(npc)
 	return OK
+
 
 func _run(npc: NpcState) -> void:
 	var start := Time.get_ticks_usec()
@@ -414,11 +476,13 @@ func _run(npc: NpcState) -> void:
 		_think(npc)
 		_spent("decide", start)
 
+
 func _spent(kind: String, start: int) -> int:
 	var end := Time.get_ticks_usec()
 	costs[kind] += end - start
 	calls[kind] += 1
 	return end
+
 
 # Keep exactly one job at the earliest deadline.
 func _book(npc: NpcState) -> void:
@@ -436,16 +500,22 @@ func _book(npc: NpcState) -> void:
 	if not npc.job:
 		push_error("Clock refused a job for " + npc.id)
 
+
 func _next_sense(npc: NpcState) -> int:
 	var interval: int = SENSE[npc.detail]
+	@warning_ignore("integer_division") # Half a millisecond does not matter.
 	return now() + interval / 2 + int(roll(npc, "sense") * interval / 2) if interval else 0
+
 
 func _next_think(npc: NpcState) -> int:
 	var interval: int = THINK[npc.detail]
+	@warning_ignore("integer_division") # Half a millisecond does not matter.
 	var next := now() + interval / 2 + int(roll(npc, "think") * interval / 2)
-	return mini(next, NpcSchedule.boundary(npc.blocks, now(), npc.cancelled) + int(roll(npc, "edge") * 20000))
+	return mini(next, NpcSchedule.boundary(npc.blocks, now(), npc.cancelled)
+			+ int(roll(npc, "edge") * 20000))
 
 # Decisions
+
 
 func _think(npc: NpcState) -> void:
 	for attempt in 5:
@@ -456,11 +526,13 @@ func _think(npc: NpcState) -> void:
 				break
 			stop(npc, "Interrupted by " + best.activity)
 		if attempt == 4:
-			best = rows.filter(func(row: Dictionary) -> bool: return row.activity == String(FALLBACK))[0]
+			best = rows.filter(
+					func(row: Dictionary) -> bool: return row.activity == String(FALLBACK))[0]
 		if _start(npc, best, rows):
 			break
 	# A plan that finished inside this decision needs another soon, not in this call.
 	npc.think_at = _next_think(npc) if npc.plan else now() + 1000
+
 
 func _should_switch(npc: NpcState, rows: Array[Dictionary], best: Dictionary) -> bool:
 	var plan := npc.plan
@@ -470,13 +542,19 @@ func _should_switch(npc: NpcState, rows: Array[Dictionary], best: Dictionary) ->
 	for row in rows:
 		if row.activity == plan.activity:
 			current = row
-	# Failing only the target search is normal mid-plan. Steps handle lost spots and routes themselves.
-	if current.is_empty() or (current.reason and not current.reason.begins_with("No usable") and current.reason != "No known route"):
+	# Failing only the target search is normal mid-plan. Steps handle lost spots and routes
+	# themselves.
+	if (
+			current.is_empty() or (current.reason and not current.reason.begins_with("No usable")
+					and current.reason != "No known route")
+	):
 		return true
 	if activity(best.activity).urgent and not activity(plan.activity).urgent:
 		return true
-	var committed: bool = now() - plan.since < activity(plan.activity).commitment_minutes * NpcSchedule.MINUTE
+	var committed: bool = now() - plan.since < activity(
+			plan.activity).commitment_minutes * NpcSchedule.MINUTE
 	return best.score > current.score + (COMMITTED if committed else SETTLED)
+
 
 # Returns false when the plan failed, so the caller can choose again.
 func _start(npc: NpcState, row: Dictionary, rows: Array[Dictionary]) -> bool:
@@ -486,8 +564,10 @@ func _start(npc: NpcState, row: Dictionary, rows: Array[Dictionary]) -> bool:
 	npc.serial += 1
 	var point: Vector3 = row.position + (spots.offset(spot, npc.id) if spot else Vector3.ZERO)
 	npc.plan = {"activity": row.activity, "spot": spot, "subject": row.subject, "place": row.place,
-		"position": [point.x, point.y, point.z], "step": 0, "serial": npc.serial, "since": now(), "score": row.score,
-		"group": row.block.get("group", ""), "until": 0, "slot": spots.slot_of(spot, npc.id) if spot else 0}
+		"position": [point.x, point.y, point.z], "step": 0, "serial": npc.serial, "since": now(),
+		"score": row.score,
+		"group": row.block.get("group", ""), "until": 0,
+		"slot": spots.slot_of(spot, npc.id) if spot else 0}
 	if row.block:
 		npc.plan.until = now() - now() % NpcSchedule.DAY + row.block.to
 	if npc.suspended:
@@ -500,9 +580,11 @@ func _start(npc: NpcState, row: Dictionary, rows: Array[Dictionary]) -> bool:
 		for other in rows:
 			if other.reason:
 				rejected[other.activity] = other.reason
-		note(npc, "started", row.activity, "%.2f at %s" % [row.score, spot if spot else row.place], rejected)
+		note(npc, "started", row.activity, "%.2f at %s" % [row.score, spot if spot else row.place],
+				rejected)
 	_announce(npc, activity_changed)
 	return _progress(npc, false)
+
 
 func _progress(npc: NpcState, finishing: bool) -> bool:
 	for guard in 32:
@@ -529,6 +611,7 @@ func _progress(npc: NpcState, finishing: bool) -> bool:
 	_fail(npc, "Step limit")
 	return false
 
+
 func _complete(npc: NpcState) -> void:
 	var id: String = npc.plan.activity
 	npc.counts[id] = npc.counts.get(id, 0) + 1
@@ -536,6 +619,7 @@ func _complete(npc: NpcState) -> void:
 		_cool(npc, id, activity(id).cooldown_minutes)
 	note(npc, "completed", id, "")
 	_clear_plan(npc)
+
 
 func _fail(npc: NpcState, why: String) -> void:
 	var id: String = npc.plan.activity
@@ -546,17 +630,21 @@ func _fail(npc: NpcState, why: String) -> void:
 	note(npc, "failed", id, why)
 	_clear_plan(npc)
 
+
 func _cool(npc: NpcState, id: String, minutes: float) -> void:
 	for old: String in npc.cooldowns.keys():
 		if npc.cooldowns[old] <= now():
 			npc.cooldowns.erase(old)
 	npc.cooldowns[id] = now() + int(minutes * NpcSchedule.MINUTE)
 
+
 func stop(npc: NpcState, why: String) -> void:
 	if activity(npc.plan.activity).resumable and npc.step_at > now() and step_of(npc) == "perform":
-		npc.suspended = {"activity": npc.plan.activity, "left": npc.step_at - now(), "expires": now() + 120 * NpcSchedule.MINUTE}
+		npc.suspended = {"activity": npc.plan.activity, "left": npc.step_at - now(),
+			"expires": now() + 120 * NpcSchedule.MINUTE}
 	note(npc, "interrupted", npc.plan.activity, why)
 	_clear_plan(npc)
+
 
 func _clear_plan(npc: NpcState) -> void:
 	_leave_group(npc)
@@ -566,6 +654,7 @@ func _clear_plan(npc: NpcState) -> void:
 	npc.step_at = 0
 	npc.think_at = now()
 	_announce(npc, activity_changed)
+
 
 func _leave_group(npc: NpcState) -> void:
 	if not npc.plan or not npc.plan.group:
@@ -577,23 +666,28 @@ func _leave_group(npc: NpcState) -> void:
 			run.status = "done"
 			end_group(run)
 
+
 func _announce(npc: NpcState, channel: Signal) -> void:
 	_cause = scope.record(OWNER, "npc", npc.id, _cause)
 	scope.dispatch(OWNER, channel, npc.id, _cause)
+
 
 func note(npc: NpcState, kind: String, id: String, why: String, rejected := {}) -> void:
 	if not diagnostics:
 		return
 	if journal.size() >= 256:
 		journal.pop_front()
-	journal.append({"tick": now(), "time": NpcSchedule.stamp(now()), "npc": npc.id, "kind": kind, "activity": id, "why": why, "rejected": rejected})
+	journal.append({"tick": now(), "time": NpcSchedule.stamp(now()), "npc": npc.id, "kind": kind,
+		"activity": id, "why": why, "rejected": rejected})
 
 # Used by steps
+
 
 func operate(npc: NpcState, device: String, action: String) -> Error:
 	var result := devices.operate(device, action, npc.permissions)
 	scope.record(OWNER, action, device, _cause, result)
 	return result
+
 
 func compute(npc: NpcState, operation: String, subject: String) -> String:
 	var start := Time.get_ticks_usec()
@@ -601,14 +695,17 @@ func compute(npc: NpcState, operation: String, subject: String) -> String:
 	var user: String = npc.account.get("user", "")
 	var error := "Digital service unavailable"
 	if operation in NpcDigital.OPERATIONS and user and digital.available(user, station):
-		error = digital.perform({"op": operation, "account": user, "station": station, "npc": npc.id,
+		error = digital.perform({"op": operation, "account": user, "station": station,
+			"npc": npc.id,
 			"activity": npc.plan.activity, "subject": subject, "at": now(),
 			"key": "%s_%d_%s" % [npc.id, npc.serial, operation]})
 	scope.record(OWNER, operation, npc.id, _cause, ERR_UNAVAILABLE if error else OK)
 	_spent("digital", start)
 	return error
 
-func learn(npc: NpcState, entry: String, value: Variant, source: String, confidence := 1.0, at := -1) -> bool:
+
+func learn(npc: NpcState, entry: String, value: Variant, source: String, confidence := 1.0,
+		at := -1) -> bool:
 	if not NpcMemory.learn(npc, entry, value, now() if at < 0 else at, source, confidence):
 		return false
 	# React after a short human delay instead of instantly.
@@ -618,6 +715,7 @@ func learn(npc: NpcState, entry: String, value: Variant, source: String, confide
 		note(npc, "learned", "", "%s=%s from %s" % [entry, value, source])
 	_announce(npc, fact_learned)
 	return true
+
 
 # Returns queued, received or failed.
 func send(npc: NpcState, to: String, channel: String, entry: String) -> String:
@@ -630,7 +728,10 @@ func send(npc: NpcState, to: String, channel: String, entry: String) -> String:
 			_told(npc, entry, to)
 		return row.status
 	var listener := npcs[to]
-	if listener.place != npc.place or attention(listener) >= 0.9 or position_of(to).distance_to(position_of(npc.id)) > SPEECH_METRES:
+	if (
+			listener.place != npc.place or attention(listener) >= 0.9
+			or position_of(to).distance_to(position_of(npc.id)) > SPEECH_METRES
+	):
 		row.status = "failed"
 		return row.status
 	_receive(listener, row)
@@ -638,9 +739,11 @@ func send(npc: NpcState, to: String, channel: String, entry: String) -> String:
 	_book(listener)
 	return row.status
 
+
 func _told(npc: NpcState, entry: String, to: String) -> void:
 	if not to in npc.facts[entry].told:
 		npc.facts[entry].told.append(to)
+
 
 func _receive(npc: NpcState, row: Dictionary) -> void:
 	var trust: float = npc.relations.get(row.from, {}).get("trust", 0.3)
@@ -650,12 +753,15 @@ func _receive(npc: NpcState, row: Dictionary) -> void:
 	for receipt: Dictionary in messages.receipts:
 		if receipt.id == row.id:
 			receipt.merge(row, true)
-	learn(npc, row.entry, row.v, "%s:%s" % [row.channel, row.from], row.c * (0.5 + trust / 2), row.at)
+	learn(npc, row.entry, row.v, "%s:%s" % [row.channel, row.from], row.c * (0.5 + trust / 2),
+			row.at)
 	_announce(npc, message_received)
+
 
 func read_inbox(npc: NpcState) -> void:
 	for row: Dictionary in messages.take(npc.id):
 		_receive(npc, row)
+
 
 func transfer_item(item: String, entity: String, spot := "") -> bool:
 	if not items.has(item) or (entity == "") == (spot == "") or (spot and not spots.rows.has(spot)):
@@ -671,30 +777,40 @@ func transfer_item(item: String, entity: String, spot := "") -> bool:
 	scope.record(OWNER, "item_moved", item, _cause)
 	return true
 
+
 func resume_step(entity: String) -> void:
 	npcs[entity].step_at = now() + 1
 	_book(npcs[entity])
 
+
 # Equipment that fails during use ends the step early, which then inspects it.
 func recheck(npc: NpcState, device: String) -> void:
 	var spot: Dictionary = spots.rows.get(spots.held(npc.id), {})
-	if not spot or spot.device != device or step_of(npc) != "perform" or npc.step_at <= now() + 2000:
+	if (
+			not spot or spot.device != device or step_of(npc) != "perform"
+			or npc.step_at <= now() + 2000
+	):
 		return
 	for property: Variant in spot.needs:
 		if devices.state(device).get(property) != spot.needs[property]:
 			npc.step_at = now() + 1000
 			return
 
+
 func end_group(run: Dictionary) -> void:
 	for entity: String in groups.members.get(run.group, {}):
 		var npc := npcs[entity]
 		if npc.think_at > now():
 			npc.think_at = now() + 1
-		if run.status == "cancelled" and npc.plan.get("group", "") == run.group and npc.step_at > now() and step_of(npc) == "gather":
+		if (
+				run.status == "cancelled" and npc.plan.get("group", "") == run.group
+				and npc.step_at > now() and step_of(npc) == "gather"
+		):
 			npc.step_at = now() + 1
 		_book(npc)
 	_cause = scope.record(OWNER, "group", run.group, _cause)
 	scope.dispatch(OWNER, group_changed, run.group, _cause)
+
 
 func _device_changed(id: String) -> void:
 	# Let occupants notice soon through normal perception. Nobody else is told.
@@ -706,10 +822,12 @@ func _device_changed(id: String) -> void:
 
 # Places and levels of detail
 
+
 func _occupy(place: String, entity: String) -> void:
 	if not _occupants.has(place):
 		_occupants[place] = {}
 	_occupants[place][entity] = true
+
 
 func enter_place(npc: NpcState, place: String) -> void:
 	position_of(npc.id)
@@ -722,6 +840,7 @@ func enter_place(npc: NpcState, place: String) -> void:
 		_detail(npc, NpcState.Detail.REDUCED)
 	_announce(npc, place_changed)
 
+
 func _detail(npc: NpcState, level: NpcState.Detail) -> bool:
 	if npc.detail == level:
 		return false
@@ -729,13 +848,15 @@ func _detail(npc: NpcState, level: NpcState.Detail) -> bool:
 	npc.detail = level
 	npc.sense_at = _next_sense(npc)
 	if level == NpcState.Detail.FULL:
-		stage.call("spawn", npc)
+		stage.spawn(npc)
 	return true
+
 
 func _despawn(npc: NpcState) -> void:
 	if npc.detail == NpcState.Detail.FULL and is_instance_valid(stage):
-		npc.position = stage.call("locate", npc.id)
-		stage.call("despawn", npc.id)
+		npc.position = stage.locate(npc.id)
+		stage.despawn(npc.id)
+
 
 func set_detail(entity: String, level: NpcState.Detail) -> bool:
 	var npc: NpcState = npcs.get(entity)
@@ -748,12 +869,15 @@ func set_detail(entity: String, level: NpcState.Detail) -> bool:
 	scope.leave(OWNER)
 	return true
 
-# Continue the current step in the new representation. Travel restarts its leg from the current position.
+
+# Continue the current step in the new representation. Travel restarts its leg from the current
+# position.
 func _resume(npc: NpcState) -> void:
 	if step_of(npc) == "travel" and npc.step_at:
 		_progress(npc, false)
 	elif npc.plan and npc.detail == NpcState.Detail.FULL:
 		pose(npc, activity(npc.plan.activity).posture)
+
 
 func load_places(region: String, active: bool) -> void:
 	for id: String in routes.places:
@@ -766,16 +890,20 @@ func load_places(region: String, active: bool) -> void:
 		for entity: String in occupants(id):
 			set_detail(entity, NpcState.Detail.REDUCED if active else NpcState.Detail.ABSTRACT)
 
+
 func walk(npc: NpcState, point: Vector3) -> bool:
-	return is_instance_valid(stage) and stage.call("walk", npc.id, point)
+	return is_instance_valid(stage) and stage.walk(npc.id, point)
+
 
 func halt(npc: NpcState) -> void:
 	if npc.detail == NpcState.Detail.FULL and is_instance_valid(stage):
-		stage.call("halt", npc.id)
+		stage.halt(npc.id)
+
 
 func pose(npc: NpcState, posture: String) -> void:
 	if npc.detail == NpcState.Detail.FULL and is_instance_valid(stage):
-		stage.call("pose", npc.id, posture, spots.rows.get(npc.plan.get("spot", ""), {}))
+		stage.pose(npc.id, posture, spots.rows.get(npc.plan.get("spot", ""), {}))
+
 
 # Called by the stage when a body reaches its target or gives up.
 func arrived(entity: String, success: bool) -> void:
@@ -787,6 +915,7 @@ func arrived(entity: String, success: bool) -> void:
 
 # Persistence
 
+
 func capture(records: World) -> String:
 	if records != world or not scope.idle():
 		return "NPC state is busy or belongs to another world"
@@ -796,9 +925,11 @@ func capture(records: World) -> String:
 	for entity: String in npcs:
 		position_of(entity)
 		records.records[entity].parts.npc = {"v": NpcState.VERSION, "data": npcs[entity].snapshot()}
-	records.globals.npc_session = {"v": 1, "data": {"seed": random_seed, "events": events.duplicate(true),
+	records.globals.npc_session = {"v": 1, "data": {"seed": random_seed,
+		"events": events.duplicate(true),
 		"messages": messages.snapshot(), "groups": groups.runs.duplicate(true)}}
 	return ""
+
 
 # Builds every NPC in a staged world without touching current state. Returns npcs or error.
 func preflight(records: World) -> Dictionary:
@@ -827,6 +958,7 @@ func preflight(records: World) -> Dictionary:
 		return {"error": "Orphaned NPC job"}
 	return {"npcs": staged}
 
+
 # Call after scope.load_state. Replaces every NPC only when all of them are valid.
 func load_state(records: World) -> String:
 	if not scope.idle():
@@ -846,7 +978,8 @@ func load_state(records: World) -> String:
 	journal.clear()
 	if not devices.rebind(records):
 		return "Device restore failed"
-	var session: Dictionary = NpcState.whole(records.globals.get("npc_session", {"data": {"seed": 0, "events": {},
+	var session: Dictionary = NpcState.whole(
+			records.globals.get("npc_session", {"data": {"seed": 0, "events": {},
 		"messages": {"serial": 0, "inbox": {}, "receipts": []}, "groups": {}}}).data)
 	random_seed = session.seed
 	events = session.events
@@ -855,10 +988,12 @@ func load_state(records: World) -> String:
 	for entity: String in records.records:
 		var row: Dictionary = records.records[entity]
 		if not row.removed and (staged.has(row.owner) or row.parts.has("npc_spot")):
-			items[entity] = {"definition": row.definition, "npc": row.owner, "spot": row.parts.get("npc_spot", {}).get("data", "")}
+			items[entity] = {"definition": row.definition, "npc": row.owner,
+				"spot": row.parts.get("npc_spot", {}).get("data", "")}
 	for entity: String in staged:
 		_readmit(staged[entity])
 	return ""
+
 
 func _reject(npc: NpcState, jobs: Dictionary) -> String:
 	if not routes.places.has(npc.place):
@@ -867,9 +1002,13 @@ func _reject(npc: NpcState, jobs: Dictionary) -> String:
 		return "Missing or mismatched job"
 	if npc.plan:
 		var current := activity(npc.plan.activity)
-		if not current or npc.plan.step >= current.steps.size() or (npc.plan.spot and not spots.rows.has(npc.plan.spot)):
+		if (
+				not current or npc.plan.step >= current.steps.size()
+				or (npc.plan.spot and not spots.rows.has(npc.plan.spot))
+		):
 			return "Unknown activity, step or spot"
 	return ""
+
 
 # Reservations are derived from plans, so a loaded world cannot hold a seat twice.
 func _readmit(npc: NpcState) -> void:
@@ -886,6 +1025,7 @@ func _readmit(npc: NpcState) -> void:
 		_resume(npc)
 		scope.leave(OWNER)
 	_book(npc)
+
 
 func close() -> void:
 	for entity: String in npcs:

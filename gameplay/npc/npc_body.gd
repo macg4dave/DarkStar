@@ -20,6 +20,7 @@ var cost_us := 0
 var _checked := 0.0
 var _last := Vector3.ZERO
 
+
 func setup(id: String, look: NpcAppearance, pace: float) -> void:
 	entity_id = id
 	name = id
@@ -48,6 +49,7 @@ func setup(id: String, look: NpcAppearance, pace: float) -> void:
 	dress(look)
 	set_physics_process(false)
 
+
 # Safe to call again when an NPC changes clothes.
 func dress(look: NpcAppearance) -> void:
 	if model:
@@ -74,9 +76,14 @@ func dress(look: NpcAppearance) -> void:
 				animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	play("idle")
 
+
 func play(key: String) -> void:
-	if animator and animator.has_animation(clips.get(key, "")) and animator.current_animation != clips[key]:
+	if (
+			animator and animator.has_animation(clips.get(key, ""))
+			and animator.current_animation != clips[key]
+	):
 		animator.play(clips[key], 0.2)
+
 
 func walk(point: Vector3) -> void:
 	goal = point
@@ -89,12 +96,14 @@ func walk(point: Vector3) -> void:
 	play("walk")
 	set_physics_process(true)
 
+
 func halt() -> void:
 	moving = false
 	agent.avoidance_enabled = true
 	agent.velocity = Vector3.ZERO
 	set_physics_process(false)
 	play("idle")
+
 
 func settle(point: Vector3, facing: float, posture: String) -> void:
 	halt()
@@ -105,10 +114,12 @@ func settle(point: Vector3, facing: float, posture: String) -> void:
 	rotation.y = facing
 	play({"sit": "sit", "use": "use"}.get(posture, "idle"))
 
+
 func _physics_process(delta: float) -> void:
 	var start := Time.get_ticks_usec()
 	_step(delta)
 	cost_us += Time.get_ticks_usec() - start
+
 
 func _step(delta: float) -> void:
 	var gap := Vector2(goal.x - global_position.x, goal.z - global_position.z).length()
@@ -129,20 +140,29 @@ func _step(delta: float) -> void:
 	direction.y = 0
 	agent.velocity = direction.normalized() * speed
 
+
 func _move(safe: Vector3) -> void:
 	if not moving:
 		return
 	var start := Time.get_ticks_usec()
-	velocity = Vector3(safe.x, 0.0 if is_on_floor() else velocity.y - 0.2, safe.z)
+	var fall := (
+			0.0 if is_on_floor() else velocity.y
+			+ get_gravity().y * get_physics_process_delta_time()
+	)
+	velocity = Vector3(safe.x, fall, safe.z)
 	move_and_slide()
 	if Vector2(safe.x, safe.z).length() > 0.1:
 		rotation.y = lerp_angle(rotation.y, atan2(safe.x, safe.z), 0.2)
 	cost_us += Time.get_ticks_usec() - start
 
+
 func _finish(success: bool) -> void:
 	halt()
 	arrived.emit(success)
 
+
 func inspect() -> Dictionary:
-	return {"moving": moving, "seated": seated, "goal": goal, "retries": retries, "speed": velocity.length(),
-		"reachable": agent.is_target_reachable() if moving else true, "clip": animator.current_animation if animator else ""}
+	return {"moving": moving, "seated": seated, "goal": goal, "retries": retries,
+		"speed": velocity.length(),
+		"reachable": agent.is_target_reachable() if moving else true,
+		"clip": String(animator.current_animation) if animator else ""}

@@ -4,7 +4,8 @@ extends Node3D
 ## the live picture on the glass, the light it casts, and leaning in to use it.
 ##
 ## The models must name their surfaces screen, led_green and led_amber. The screen material needs
-## the shader parameters picture, lines, span and power. Bodies under Monitor and Tower follow the models.
+## the shader parameters picture, lines, span and power. Bodies under Monitor and Tower follow the
+## models.
 
 ## Part of the glass that the picture covers. The rest is the dark edge of the tube.
 const SPAN := Vector2(0.955, 0.95)
@@ -44,6 +45,7 @@ var _monitor_light: StandardMaterial3D
 @onready var notice: SubViewport = $Notice
 @onready var notice_text: Label = $Notice/Text
 
+
 func _ready() -> void:
 	($Monitor as Node3D).global_transform = monitor.global_transform
 	($Tower as Node3D).global_transform = tower.global_transform
@@ -62,6 +64,7 @@ func _ready() -> void:
 	screen_item.routed.connect(_route)
 	_refresh()
 
+
 func _process(delta: float) -> void:
 	var lit := _has_picture()
 	_warmth = move_toward(_warmth, float(lit), delta / (WARM if lit else COOL))
@@ -77,6 +80,7 @@ func _process(delta: float) -> void:
 	var reading := tower_supply and machine.is_on() and Time.get_ticks_msec() < _disk_until
 	_shine(_disk_light, LIGHT_AMBER, reading)
 
+
 func describe() -> Dictionary:
 	var data := machine.describe()
 	data.merge({"monitor": monitor_on and monitor_supply, "used": screen_item.busy,
@@ -85,13 +89,16 @@ func describe() -> Dictionary:
 		"light": _light.to_html(false)})
 	return data
 
+
 ## Switched on as far as the player can tell. A machine that failed keeps its lights on.
 func _running() -> bool:
 	return machine.state != VirtualMachine.State.OFF
 
+
 func _has_picture() -> bool:
 	return monitor_on and monitor_supply and tower_supply and (
 			machine.state == VirtualMachine.State.FAILED or machine.texture != null)
+
 
 func supply(tower_live: bool, monitor_live: bool) -> void:
 	if tower_supply and not tower_live and machine.is_on():
@@ -99,6 +106,7 @@ func supply(tower_live: bool, monitor_live: bool) -> void:
 	tower_supply = tower_live
 	monitor_supply = monitor_live
 	_refresh()
+
 
 func _refresh() -> void:
 	var running := tower_supply and _running()
@@ -114,11 +122,13 @@ func _refresh() -> void:
 	elif not running:
 		_light = Color.BLACK
 
+
 func _show(light: Color) -> void:
 	_light = light.srgb_to_linear()
 	_screen.set_shader_parameter("picture", machine.texture)
 	_screen.set_shader_parameter("lines", machine.texture.get_size())
 	screen_item.surface_size = machine.texture.get_size()
+
 
 func _show_notice(words: String) -> void:
 	notice_text.text = words
@@ -126,6 +136,7 @@ func _show_notice(words: String) -> void:
 	_screen.set_shader_parameter("picture", notice.get_texture())
 	_screen.set_shader_parameter("lines", Vector2(notice.size))
 	_light = Color(0.01, 0.01, 0.01)
+
 
 func _press_tower(action: InteractionAction, _decision: Dictionary) -> void:
 	if not tower_supply:
@@ -141,13 +152,16 @@ func _press_tower(action: InteractionAction, _decision: Dictionary) -> void:
 		&"computer_cut_power":
 			machine.cut_power()
 
+
 func _press_monitor(_action: InteractionAction, _decision: Dictionary) -> void:
 	monitor_on = not monitor_on
 	_refresh()
 
+
 func _restore_monitor() -> void:
 	monitor_on = monitor_item.state.on
 	_refresh()
+
 
 func _use(_action: InteractionAction, phase: String, _elapsed: float) -> void:
 	if phase == "started":
@@ -157,6 +171,7 @@ func _use(_action: InteractionAction, phase: String, _elapsed: float) -> void:
 	elif phase in ["completed", "cancelled"]:
 		machine.release()
 
+
 func _route(event: InputEvent) -> void:
 	if event is InputEventKey:
 		machine.press_key(event)
@@ -164,6 +179,7 @@ func _route(event: InputEvent) -> void:
 		var window := get_viewport().get_visible_rect().size
 		var place := _touch(event.position * window / screen_item.surface_size)
 		machine.point(place, event as InputEventMouseButton)
+
 
 ## The guest pixel under a place in the window, following the curve of the glass.
 func _touch(at: Vector2) -> Vector2i:
@@ -180,10 +196,13 @@ func _touch(at: Vector2) -> Vector2i:
 	if hit.is_empty():
 		return Vector2i(screen_item.surface_size / 2)
 	var first: int = hit.face_index * 3
-	var part := Geometry3D.get_triangle_barycentric_coords(hit.position, _faces[first], _faces[first + 1], _faces[first + 2])
+	var part := Geometry3D.get_triangle_barycentric_coords(hit.position, _faces[first],
+			_faces[first + 1], _faces[first + 2])
 	var place := _places[first] * part.x + _places[first + 1] * part.y + _places[first + 2] * part.z
-	place = ((place - Vector2(0.5, 0.5)) / SPAN + Vector2(0.5, 0.5)).clamp(Vector2.ZERO, Vector2.ONE)
+	place = ((place - Vector2(0.5, 0.5)) / SPAN + Vector2(0.5, 0.5)).clamp(Vector2.ZERO,
+			Vector2.ONE)
 	return Vector2i((place * screen_item.surface_size).min(screen_item.surface_size - Vector2.ONE))
+
 
 func _read_glass() -> void:
 	var found := _surface(monitor, "screen")
@@ -200,6 +219,7 @@ func _read_glass() -> void:
 	_glass = TriangleMesh.new()
 	_glass.create_from_faces(_faces)
 
+
 ## Find a named surface. Returns its mesh instance and index.
 static func _surface(model: Node3D, title: String) -> Array:
 	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
@@ -210,6 +230,7 @@ static func _surface(model: Node3D, title: String) -> Array:
 	push_error("%s has no surface named %s" % [model.name, title])
 	return []
 
+
 ## Give a named surface its own copy of its material, so changing it affects nothing else.
 static func _own(model: Node3D, title: String) -> Material:
 	var found := _surface(model, title)
@@ -217,6 +238,7 @@ static func _own(model: Node3D, title: String) -> Material:
 	var copy := part.get_active_material(found[1]).duplicate() as Material
 	part.set_surface_override_material(found[1], copy)
 	return copy
+
 
 static func _shine(light: StandardMaterial3D, color: Color, on: bool) -> void:
 	light.albedo_color = color if on else color.darkened(0.8)

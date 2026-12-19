@@ -7,6 +7,7 @@ var hit_position: Vector3
 var rays := 0
 var exclude: Array[RID] = []
 
+
 ## Look along forward, a unit vector, for the nearest usable item.
 func scan(
 	camera: Camera3D, forward: Vector3, previous: Interactable, distance: float, mask: int
@@ -21,7 +22,8 @@ func scan(
 	var score := INF
 	var limit := distance
 	for offset: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
-		var end := start + forward * distance + camera.global_basis * Vector3(offset.x, offset.y, 0) * distance * 0.022
+		var end := start + forward * distance + camera.global_basis * Vector3(offset.x, offset.y,
+				0) * distance * 0.022
 		var query := PhysicsRayQueryParameters3D.create(start, end, mask, exclude)
 		query.hit_from_inside = true
 		var hit := space.intersect_ray(query)
@@ -34,12 +36,16 @@ func scan(
 			reason = "Blocked"
 			hit_position = hit.position
 		var item := hit.collider.get_node_or_null("Interactable") as Interactable
-		if not item or item.is_queued_for_deletion() or hit.collider.is_queued_for_deletion() or depth > limit:
+		if (
+				not item or item.is_queued_for_deletion() or hit.collider.is_queued_for_deletion()
+				or depth > limit
+		):
 			continue
 		if depth > item.reach:
 			reason = "Out of reach"
 			continue
-		var candidate := depth + (0.0 if offset == Vector2.ZERO else 0.06) - (0.035 if item == previous else 0.0)
+		var candidate := depth + (0.0 if offset == Vector2.ZERO else 0.06) - (0.035
+				if item == previous else 0.0)
 		if candidate >= score:
 			continue
 		score = candidate

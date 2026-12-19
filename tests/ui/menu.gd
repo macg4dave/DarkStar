@@ -7,10 +7,12 @@ var failures := 0
 var menu: SettingsMenu
 var player: Player
 
+
 func check(passed: bool, context: String) -> void:
 	if not passed:
 		failures += 1
 		push_error(context)
+
 
 func _initialize() -> void:
 	DirAccess.remove_absolute(FILE)
@@ -29,10 +31,12 @@ func _initialize() -> void:
 		root.get_texture().get_image().save_png("res://.local/menu.png")
 	menu._keys[&"walk_forward"].pressed.emit()
 	await press(KEY_ESCAPE)
-	check(menu.visible and GameSettings.written(GameSettings.current(&"walk_forward")) == "W", "Escape must keep the old key")
+	check(menu.visible and GameSettings.written(GameSettings.current(&"walk_forward")) == "W",
+			"Escape must keep the old key")
 	menu._keys[&"walk_forward"].pressed.emit()
 	await press(KEY_I)
-	check(GameSettings.written(GameSettings.current(&"walk_forward")) == "I", "The new key was not taken")
+	check(GameSettings.written(GameSettings.current(&"walk_forward")) == "I",
+			"The new key was not taken")
 	menu.view.value = 85
 	await press(KEY_ESCAPE)
 	check(not menu.visible and not paused, "Escape must close the menu")
@@ -45,7 +49,8 @@ func _initialize() -> void:
 	send(KEY_I, false)
 	check(player.position.distance_to(start) > 0.1, "The new key does not walk")
 	var stored := ConfigFile.new()
-	check(stored.load(FILE) == OK and stored.get_value("keys", "walk_forward") == "I", "The key was not stored")
+	check(stored.load(FILE) == OK and stored.get_value("keys", "walk_forward") == "I",
+			"The key was not stored")
 	# An action in progress uses Escape itself.
 	var action := InteractionAction.new()
 	player.interactor.active = action
@@ -53,6 +58,8 @@ func _initialize() -> void:
 	check(not menu.visible, "Escape must cancel an action before opening the menu")
 	player.interactor.active = null
 	send(KEY_ESCAPE, false)
+	await check_tap()
+	check_look()
 	await check_pointer()
 	await check_lean()
 	DirAccess.remove_absolute(FILE)
@@ -60,6 +67,34 @@ func _initialize() -> void:
 	await process_frame
 	print("MENU_READY" if failures == 0 else "MENU_FAILED")
 	quit(int(failures > 0))
+
+
+## A key pressed and let go between two ticks still counts, and only once.
+func check_tap() -> void:
+	var tries := []
+	var count := func(_entity: String, _action: StringName, phase: String, _reason: String) -> void:
+		if phase in ["requested", "failed"]:
+			tries.append(phase)
+	player.interactor.lifecycle.connect(count)
+	send(KEY_E, true)
+	send(KEY_E, false)
+	for i in 4:
+		await physics_frame
+	player.interactor.lifecycle.disconnect(count)
+	check(tries.size() == 1, "A short tap gave %s" % [tries])
+	player.interactor.cancel("Checked")
+
+
+## The view turns by window pixels, whatever the window is scaled to.
+func check_look() -> void:
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	var yaw := player.rotation.y
+	move_mouse()
+	var turned := angle_difference(player.rotation.y, yaw)
+	check(is_equal_approx(turned, 100 * player.sensitivity),
+			"The mouse turned the view by %.3f" % turned)
+
 
 ## Holding the pointer key keeps the view still, and the menu takes the mouse away from it.
 func check_pointer() -> void:
@@ -86,15 +121,19 @@ func check_pointer() -> void:
 	check(not player.interactor.pointing, "Pointing outlasted its key")
 	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Looking did not return")
 
+
 func move_mouse() -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = Vector2(300, 200)
 	event.relative = Vector2(50, 0)
+	event.screen_relative = Vector2(100, 0)
 	root.push_input(event, true)
+
 
 ## Open the computer screen with a click to one side of the view. No guest is needed.
 func check_lean() -> void:
-	var item := (root.find_children("*", "DeskComputer", true, false)[0] as DeskComputer).screen_item
+	var item := (root.find_children("*", "DeskComputer", true,
+			false)[0] as DeskComputer).screen_item
 	var glass := item.get_parent_node_3d().global_position
 	var front := item.get_parent_node_3d().global_basis.z.normalized()
 	var actor := player.interactor
@@ -128,6 +167,7 @@ func check_lean() -> void:
 		await physics_frame
 	check(not player._place and not actor.pointing, "The player did not lean back")
 
+
 func send(key: Key, down: bool) -> void:
 	var event := InputEventKey.new()
 	event.physical_keycode = key
@@ -135,6 +175,7 @@ func send(key: Key, down: bool) -> void:
 	event.pressed = down
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
 
 func press(key: Key) -> void:
 	send(key, true)

@@ -11,7 +11,7 @@ use std::{
 
 const ROOT_WORDS: usize = 550;
 const LOCAL_WORDS: usize = 150;
-const PATHS: &str = r"(?:^|[^\w/.-])((?:core|docs|gameplay|prefabs|resources|source_assets|tests|tools|ui)/[\w./-]+)";
+const PATHS: &str = r"(?:^|[^\w/.-])((?:assets|core|docs|gameplay|prefabs|resources|rooms|source_assets|tests|tools|ui)/[\w./-]+)";
 
 type Notes = BTreeMap<String, String>;
 
@@ -240,6 +240,10 @@ mod tests {
         expect(
             &[("AGENTS.md", "Run core/gone.gd.")],
             "missing path core/gone.gd",
+        );
+        expect(
+            &[("AGENTS.md", "Edit rooms/gone.tscn.")],
+            "missing path rooms/gone.tscn",
         );
     }
 

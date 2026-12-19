@@ -52,7 +52,8 @@ const GLOWING := {
 	"window_dim": [Color("b8713c"), 0.4],
 	"sodium": [Color("ff9a3a"), 9.0],
 }
-## Photographed surfaces: texture set, tint, texture repeats per metre, normal strength, and whether to map from world space.
+## Photographed surfaces: texture set, tint, texture repeats per metre, normal strength, and whether
+## to map from world space.
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
 	"carpet": ["carpet", Color("b9bdc9"), 1.6, 1.0, true],
@@ -65,10 +66,12 @@ const PHOTO := {
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood"]
 static var made := {}
 
+
 static func named(id: String) -> Material:
 	if not made.has(id):
 		made[id] = build(id)
 	return made[id]
+
 
 static func build(id: String) -> Material:
 	if id in WORN:
@@ -107,12 +110,13 @@ static func build(id: String) -> Material:
 		plain.set_shader_parameter(fields[i], row[i])
 	return plain
 
+
 static func worn(id: String) -> ShaderMaterial:
 	var kind := WORN.find(id)
 	var row: Array = PHOTO["desk_wood" if kind == 0 else id]
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://rooms/office/wear.gdshader")
-	for map in ["color", "normal", "rough"]:
+	for map: String in ["color", "normal", "rough"]:
 		surface.set_shader_parameter(map + "_map", load(ART % [row[0], map]))
 	surface.set_shader_parameter("grain_map", grain())
 	surface.set_shader_parameter("surface_kind", kind)
@@ -120,6 +124,7 @@ static func worn(id: String) -> ShaderMaterial:
 	surface.set_shader_parameter("repeats", row[2])
 	surface.set_shader_parameter("strength", row[3])
 	return surface
+
 
 static func photo(id: String) -> Material:
 	var row: Array = PHOTO[id]
@@ -141,6 +146,7 @@ static func photo(id: String) -> Material:
 		surface.backlight = Color(0.12, 0.13, 0.12)
 	return surface
 
+
 ## One soft tiling noise shared by every plain surface.
 static func grain() -> Texture2D:
 	if not made.has("noise"):
@@ -152,9 +158,11 @@ static func grain() -> Texture2D:
 		made["noise"] = texture
 	return made["noise"]
 
+
 static func mipped(image: Image) -> Image:
 	image.generate_mipmaps()
 	return image
+
 
 ## Give every surface under a model the material its name asks for.
 static func dress(root: Node) -> void:

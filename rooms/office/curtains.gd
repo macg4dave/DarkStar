@@ -9,9 +9,10 @@ var opening := 1.0
 var daylight: float
 var motion: Tween
 
+
 func _ready() -> void:
 	daylight = dusk.light_energy
-	for side in [-1, 1]:
+	for side: int in [-1, 1]:
 		var mesh := window_model.find_child("Curtain%d" % side, true, false) as MeshInstance3D
 		panels.append(mesh)
 		# A slight draught at the sill. Keep the header against the rail.
@@ -33,14 +34,17 @@ func _ready() -> void:
 		item.restored.connect(_restore.bind(item))
 	_set_opening(1.0)
 
+
 func _sway(angle: float, mesh: MeshInstance3D) -> void:
 	mesh.rotation.x = -angle
 	mesh.position.z = 2.165 * sin(angle)
+
 
 func _restore(item: Interactable) -> void:
 	if motion:
 		motion.kill()
 	_set_opening(float(item.state.on))
+
 
 func _move(_action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
 	for target in targets:
@@ -49,6 +53,7 @@ func _move(_action: InteractionAction, _decision: Dictionary, item: Interactable
 		motion.kill()
 	motion = create_tween().set_trans(Tween.TRANS_SINE)
 	motion.tween_method(_set_opening, opening, float(item.state.on), 0.7)
+
 
 func _set_opening(value: float) -> void:
 	opening = value

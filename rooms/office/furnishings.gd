@@ -22,6 +22,7 @@ const BOWED := {"Board2": 0.82, "Board3": 1.18}
 var handle: OfficeProp
 var hands: Array[Node3D] = []
 
+
 func _ready() -> void:
 	_chair()
 	_fit("Door/Leaf", preload("models/panel_door.glb"))
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_decor()
 	_storage()
 
+
 func _chair() -> void:
 	var chair := RigidBody3D.new()
 	chair.name = "RollingChair"
@@ -61,7 +63,7 @@ func _chair() -> void:
 		part.shown = false
 		part.solid = false
 		var shape := CollisionShape3D.new()
-		shape.name = "Cushion" if part.name == &"Seat" else part.name
+		shape.name = &"Cushion" if part.name == &"Seat" else part.name
 		shape.shape = part.shape.shape
 		shape.position = part.position + part.shape.position
 		if part.name == &"Back":
@@ -80,13 +82,16 @@ func _chair() -> void:
 	chair.add_child(grip)
 	add_child(chair)
 
+
 func _try_door(_action: InteractionAction, _decision: Dictionary) -> void:
 	var tween := create_tween()
 	tween.tween_property(handle, "rotation:z", -0.3, 0.12)
 	tween.tween_property(handle, "rotation:z", 0.0, 0.18)
 
+
 func _block(path: String) -> LayoutBlock:
 	return layout.get_node(path) as LayoutBlock
+
 
 func _fit(path: String, model: PackedScene, angle := 0.0) -> OfficeProp:
 	var block := _block(path)
@@ -96,6 +101,7 @@ func _fit(path: String, model: PackedScene, angle := 0.0) -> OfficeProp:
 	prop.model = model
 	block.add_child(prop)
 	return prop
+
 
 func _pendant() -> void:
 	var shade := _fit("Pendant/Shade", preload("models/pendant.glb"))
@@ -117,14 +123,15 @@ func _pendant() -> void:
 		ceiling.visibility_changed.connect(func() -> void:
 			local.emission_enabled = ceiling.visible)
 
+
 func _drawers() -> void:
 	var desk := _block("Desk/Drawers")
 	desk.solid = false
 	var cabinet := _block("Cabinet/Case")
 	cabinet.solid = false
-	for side in [-0.242, 0.242]:
+	for side: float in [-0.242, 0.242]:
 		_support(cabinet, Vector3(-0.01, 0.3, side), Vector3(0.44, 0.6, 0.016))
-	for height in [0.008, 0.592]:
+	for height: float in [0.008, 0.592]:
 		_support(cabinet, Vector3(-0.01, height, 0), Vector3(0.44, 0.016, 0.468))
 	_support(cabinet, Vector3(-0.222, 0.3, 0), Vector3(0.016, 0.568, 0.468))
 	_support(desk, Vector3(-0.01, 0.01, 0), Vector3(0.66, 0.02, 0.41))
@@ -152,6 +159,7 @@ func _drawers() -> void:
 	notes.add_child(stack)
 	add_child(notes)
 
+
 func _support(parent: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	var box := BoxShape3D.new()
 	box.size = size
@@ -159,6 +167,7 @@ func _support(parent: StaticBody3D, at: Vector3, size: Vector3) -> void:
 	shape.shape = box
 	shape.position = at
 	parent.add_child(shape)
+
 
 func _loose(block: LayoutBlock, title: String, weight: float) -> LooseProp:
 	block.shown = false
@@ -169,6 +178,7 @@ func _loose(block: LayoutBlock, title: String, weight: float) -> LooseProp:
 	body.mass = weight
 	body.transform = block.transform
 	return body
+
 
 func _shelf() -> void:
 	for board: LayoutBlock in layout.get_node("Shelf").get_children():
@@ -191,7 +201,8 @@ func _shelf() -> void:
 		var lower := not block.name.begins_with("Book4_")
 		if index % 5 in [0, 2] or (lower and index % 3 == 1):
 			_variant(book, PAPERBACK, block.size, "Paperback")
-			(book.get_child(0) as MeshInstance3D).material_override = cloths[lent * 3 % cloths.size()]
+			(book.get_child(0) as MeshInstance3D).material_override = cloths[lent * 3
+					% cloths.size()]
 			lent += 1
 			index += 1
 			continue
@@ -206,6 +217,7 @@ func _shelf() -> void:
 		add_child(book)
 		index += 1
 	set_model.free()
+
 
 ## One material for each colour, shared by the books that use it.
 func _cloths() -> Array[ShaderMaterial]:
@@ -223,6 +235,7 @@ func _cloths() -> Array[ShaderMaterial]:
 		made.append(cloth)
 	model.free()
 	return made
+
 
 func _bow() -> void:
 	var middle: float = _block("Shelf/Board2").position.z
@@ -244,6 +257,7 @@ func _bow() -> void:
 	tired.position += Vector3(0, 0.0027, 0.0464)
 	tired.rotation_degrees.x = -12
 
+
 func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String) -> void:
 	var source := model.instantiate()
 	var part := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
@@ -259,6 +273,7 @@ func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String)
 	body.add_child(mesh)
 	add_child(body)
 
+
 ## Most discs stand on edge against the side of the shelf, the last four lie beside them. The
 ## physics cannot hold up all eighteen in one pile.
 func _rack() -> void:
@@ -267,10 +282,12 @@ func _rack() -> void:
 	for i in 18:
 		var disc := get_node("Case%d" % i) as LooseProp
 		if i < 14:
-			disc.transform = Transform3D(upright, Vector3(foot.x, foot.y + 0.07, -0.2815 - i * 0.0102))
+			disc.transform = Transform3D(upright,
+					Vector3(foot.x, foot.y + 0.07, -0.2815 - i * 0.0102))
 		else:
 			disc.position = Vector3(foot.x, foot.y + (i - 14) * 0.0102, -0.525)
 			disc.rotate_y([0.05, -0.04, 0.11, -0.02][i - 14])
+
 
 ## Turn each part of a stacked model into its own loose thing.
 func _split(path: String, model: PackedScene, title: String, weight: float) -> void:
@@ -296,8 +313,10 @@ func _split(path: String, model: PackedScene, title: String, weight: float) -> v
 		add_child(body)
 	stack.free()
 
+
 func _storage() -> void:
-	for path in ["Cabinet/BoxLow", "Cabinet/BoxHigh", "Contents/TopBox", "Contents/Storage"]:
+	for path: String in ["Cabinet/BoxLow", "Cabinet/BoxHigh", "Contents/TopBox",
+		"Contents/Storage"]:
 		var block := _block(path)
 		var body := _loose(block, "Cardboard box", 2.0)
 		var carton := BOX.instantiate() as Node3D
@@ -311,6 +330,7 @@ func _storage() -> void:
 	basket.model = preload("models/waste.glb")
 	bin.add_child(basket)
 	add_child(bin)
+
 
 func _decor() -> void:
 	_split("Contents/Discs", preload("models/media.glb"), "Disc case", 0.09)
@@ -334,7 +354,7 @@ func _decor() -> void:
 	face.scale = Vector3.ONE * 0.81
 	face.position = Vector3(0.014, 0.13, 0)
 	clock.add_child(face)
-	for hand in ["second", "minute", "hours"]:
+	for hand: String in ["second", "minute", "hours"]:
 		hands.append(face.find_child("wall_clock_" + hand + "_hand", true, false) as Node3D)
 	var tick := Timer.new()
 	tick.timeout.connect(_tick)
@@ -346,6 +366,7 @@ func _decor() -> void:
 	pot.scale = Vector3.ONE * 0.206
 	plant.add_child(pot)
 	add_child(plant)
+
 
 func _tick() -> void:
 	# Advance from the time modelled on the dial while the office is running.

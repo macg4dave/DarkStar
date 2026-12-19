@@ -12,6 +12,7 @@ extends ContentDefinition
 @export_range(10, 360) var sight_degrees := 140.0
 @export var hearing := 1.0
 
+
 func validate() -> PackedStringArray:
 	var errors := super.validate()
 	if activities.is_empty():

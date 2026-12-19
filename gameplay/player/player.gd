@@ -27,6 +27,7 @@ var _leaning := 0.0
 var _seated := false
 var _standing_view: Transform3D
 
+
 func _ready() -> void:
 	interactor.probe.exclude = [get_rid()]
 	var prompt := preload("res://ui/interaction_prompt.gd").new()
@@ -34,36 +35,45 @@ func _ready() -> void:
 	($Hud as CanvasLayer).add_child(prompt)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+
 func _exit_tree() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _place:
+	elif (
+			event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+			and not _place
+	):
+		# Window pixels, so the size of the window does not change the speed.
+		var turn: Vector2 = event.screen_relative * sensitivity
 		if _seated:
-			eyes.rotation.y -= event.relative.x * sensitivity
+			eyes.rotation.y -= turn.x
 		else:
-			rotation.y -= event.relative.x * sensitivity
-		var tilt: float = event.relative.y * sensitivity * (-1 if invert else 1)
+			rotation.y -= turn.x
+		var tilt := -turn.y if invert else turn.y
 		eyes.rotation.x = clampf(eyes.rotation.x - tilt, -1.5, 1.5)
+
 
 func _process(delta: float) -> void:
 	if not _place:
 		return
 	var wanted := float(interactor.captured)
 	_leaning = move_toward(_leaning, wanted, delta / LEAN)
-	var ease := smoothstep(0.0, 1.0, _leaning)
+	var along := smoothstep(0.0, 1.0, _leaning)
 	var from := global_transform * _rest
 	var to := _place.global_transform
 	# Keep looking at the thing while moving, so that it stays the target.
-	var spot := from.origin.lerp(to.origin, ease)
-	var aim := _aim.lerp(to.origin - to.basis.z * 0.35, ease)
+	var spot := from.origin.lerp(to.origin, along)
+	var aim := _aim.lerp(to.origin - to.basis.z * 0.35, along)
 	eyes.global_transform = Transform3D(Basis.looking_at(aim - spot), spot)
-	eyes.fov = lerpf(_rest_fov, _place.fov, ease)
+	eyes.fov = lerpf(_rest_fov, _place.fov, along)
 	if not _leaning and not wanted:
 		eyes.transform = _rest
 		_place = null
+
 
 ## Lean in to a place while an item is in use. The player leans back when the use ends.
 func lean(place: Camera3D) -> void:
@@ -77,6 +87,7 @@ func lean(place: Camera3D) -> void:
 			_aim = eyes.global_position - eyes.global_basis.z * reach
 	_place = place
 
+
 ## Keep the standing capsule at the approach point while the eyes are at the seat.
 func sit(view: Camera3D) -> void:
 	if _seated or _place:
@@ -86,16 +97,19 @@ func sit(view: Camera3D) -> void:
 	velocity = Vector3.ZERO
 	_seated = true
 
+
 func stand() -> void:
 	if _seated:
 		eyes.transform = _standing_view
 		_seated = false
+
 
 ## Change the normal field of view, also while leaning in.
 func set_fov(degrees: float) -> void:
 	_rest_fov = degrees
 	if not _place:
 		eyes.fov = degrees
+
 
 func _physics_process(delta: float) -> void:
 	if _place:
@@ -108,13 +122,17 @@ func _physics_process(delta: float) -> void:
 		stand()
 	var typing := get_viewport().gui_get_focus_owner() != null
 	stoop(Input.is_action_pressed("crouch") and not typing, delta)
-	var wish := Vector2.ZERO if typing else Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
+	var wish := (
+			Vector2.ZERO if typing else Input.get_vector("walk_left", "walk_right", "walk_forward",
+					"walk_back")
+	)
 	var pace := crouch_speed if height < STAND - 0.1 else speed
 	var goal := basis * Vector3(wish.x, 0, wish.y) * pace
 	var flat := Vector3(velocity.x, 0, velocity.z).move_toward(goal, acceleration * delta)
 	var fall := 0.0 if is_on_floor() else velocity.y + get_gravity().y * delta
 	velocity = Vector3(flat.x, fall, flat.z)
 	move_and_slide()
+
 
 ## Ease towards the wanted height, staying low while something is overhead.
 func stoop(low: bool, delta: float) -> void:

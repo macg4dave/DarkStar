@@ -4,6 +4,7 @@ extends RefCounted
 # Utility scoring. Each activity either has a reason it cannot run or a score and target.
 const SCHEDULE_BONUS := 0.5
 
+
 static func rank(service: NpcService, npc: NpcState) -> Array[Dictionary]:
 	var now := service.now()
 	var block := NpcSchedule.current(npc.blocks, now, npc.cancelled)
@@ -15,7 +16,8 @@ static func rank(service: NpcService, npc: NpcState) -> Array[Dictionary]:
 	var rows: Array[Dictionary] = []
 	for id: String in ids:
 		rows.append(evaluate(service, npc, id, block, now))
-	rows.append({"activity": String(NpcService.FALLBACK), "score": 0.0, "reason": "", "spot": "", "subject": "",
+	rows.append({"activity": String(NpcService.FALLBACK), "score": 0.0, "reason": "", "spot": "",
+		"subject": "",
 		"place": npc.place, "position": npc.position, "block": {}})
 	rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if (a.reason == "") != (b.reason == ""):
@@ -23,8 +25,11 @@ static func rank(service: NpcService, npc: NpcState) -> Array[Dictionary]:
 		return a.score > b.score if a.score != b.score else a.activity < b.activity)
 	return rows
 
-static func evaluate(service: NpcService, npc: NpcState, id: String, block: Dictionary, now: int) -> Dictionary:
-	var row := {"activity": id, "score": 0.0, "reason": "", "spot": "", "subject": "", "place": npc.place,
+
+static func evaluate(service: NpcService, npc: NpcState, id: String, block: Dictionary,
+		now: int) -> Dictionary:
+	var row := {"activity": id, "score": 0.0, "reason": "", "spot": "", "subject": "",
+		"place": npc.place,
 		"position": npc.position, "block": block if block and block.activity == id else {}}
 	var activity := service.activity(id)
 	if not activity:
@@ -40,7 +45,9 @@ static func evaluate(service: NpcService, npc: NpcState, id: String, block: Dict
 		row.reason = _target(service, npc, activity, row, now)
 	return row
 
-static func _blocker(service: NpcService, npc: NpcState, activity: NpcActivity, row: Dictionary, now: int) -> String:
+
+static func _blocker(service: NpcService, npc: NpcState, activity: NpcActivity, row: Dictionary,
+		now: int) -> String:
 	var minute := (now % NpcSchedule.DAY) / float(NpcSchedule.MINUTE)
 	if activity.scheduled and not row.block:
 		return "Not scheduled"
@@ -72,11 +79,16 @@ static func _blocker(service: NpcService, npc: NpcState, activity: NpcActivity, 
 				return "No known contact"
 			if contact in npc.facts[entry].told:
 				return "Already reported"
-	if row.block and row.block.group and service.groups.status(row.block.group, now) in ["done", "cancelled"]:
+	if (
+			row.block and row.block.group and service.groups.status(row.block.group,
+					now) in ["done", "cancelled"]
+	):
 		return "Group " + service.groups.status(row.block.group, now)
 	return ""
 
-static func _target(service: NpcService, npc: NpcState, activity: NpcActivity, row: Dictionary, now: int) -> String:
+
+static func _target(service: NpcService, npc: NpcState, activity: NpcActivity, row: Dictionary,
+		now: int) -> String:
 	if activity.at_subject:
 		var target := service.whereabouts(row.subject)
 		if target.is_empty():
@@ -92,7 +104,9 @@ static func _target(service: NpcService, npc: NpcState, activity: NpcActivity, r
 		only = npc.definition.workplace
 	if row.block and row.block.place:
 		only = row.block.place
-	var region: String = service.routes.places[npc.place].region if activity.where == "nearby" else ""
+	var region: String = (
+			service.routes.places[npc.place].region if activity.where == "nearby" else ""
+	)
 	if region and not service.routes.places[npc.place].has("min"):
 		return "Nowhere nearby"
 	row.spot = _choose(service, npc, String(activity.capability), only, region, now)
@@ -102,9 +116,11 @@ static func _target(service: NpcService, npc: NpcState, activity: NpcActivity, r
 	row.position = service.spots.rows[row.spot].position
 	return ""
 
+
 # Assigned spots first, then the current one, then the nearest believed to work.
-static func _choose(service: NpcService, npc: NpcState, capability: String, only: String, region: String, now: int) -> String:
-	for id in Array(npc.definition.spots) + [service.spots.held(npc.id)]:
+static func _choose(service: NpcService, npc: NpcState, capability: String, only: String,
+		region: String, now: int) -> String:
+	for id: String in Array(npc.definition.spots) + [service.spots.held(npc.id)]:
 		if service.spots.offers(id, capability) and _suits(service, npc, id, only, region, now):
 			return id
 	var best := ""
@@ -119,13 +135,21 @@ static func _choose(service: NpcService, npc: NpcState, capability: String, only
 			best = id
 	return best
 
-static func _suits(service: NpcService, npc: NpcState, id: String, only: String, region: String, now: int) -> bool:
+
+static func _suits(service: NpcService, npc: NpcState, id: String, only: String, region: String,
+		now: int) -> bool:
 	var spot: Dictionary = service.spots.rows.get(id, {})
-	if spot.is_empty() or (only and spot.place != only) or (spot.permission and not npc.permissions.has(spot.permission)):
+	if (
+			spot.is_empty() or (only and spot.place != only)
+			or (spot.permission and not npc.permissions.has(spot.permission))
+	):
 		return false
 	if region and service.routes.places[spot.place].region != region:
 		return false
 	# Reservations are visible arrangements between colleagues. Faults must be discovered.
-	if not service.spots.free_for(id, npc.id) or NpcMemory.recall(npc, id + ":usable", now, NpcService.DOUBT) == false:
+	if (
+			not service.spots.free_for(id, npc.id)
+			or NpcMemory.recall(npc, id + ":usable", now, NpcService.DOUBT) == false
+	):
 		return false
 	return service.route(npc, spot.place).ok

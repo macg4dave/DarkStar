@@ -7,8 +7,10 @@ const SPEED := 1.2
 var _offset := Vector3.ZERO
 @onready var lamp := get_parent() as DeskLamp
 
+
 func take(at: Vector3) -> void:
 	_offset = lamp.shade() - at
+
 
 func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var now := lamp.shade()
@@ -23,8 +25,10 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 			break
 	return true
 
+
 func let_go() -> void:
 	lamp.keep()
+
 
 ## Never let the lamp go further into something than it already is.
 func _clear(pose: Vector3) -> bool:
@@ -38,6 +42,7 @@ func _clear(pose: Vector3) -> bool:
 	if space.intersect_shape(query, 1):
 		return false
 	return _buried(lamp.elbow(pose)) <= _buried(lamp.elbow()) + 0.0001
+
 
 ## How far a point lies behind a surface, seen from above the post.
 func _buried(point: Vector3) -> float:

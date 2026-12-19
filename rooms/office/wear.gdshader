@@ -46,9 +46,9 @@ void fragment() {
 		float rim = stain(point.xz - vec2(-0.808, -1.66), 0.035, grain);
 		rim += 0.45 * stain(point.xz - vec2(-0.816, -1.657), 0.036, grain);
 		float scuff = smoothstep(-0.709, -0.68, point.x) * (0.3 + fine);
-		float scratch = smoothstep(0.71, 0.86, texture(grain_map, point.xz * vec2(2.1, 18.)).r);
+		float scratch = smoothstep(0.71, 0.86, texture(grain_map, point.xz * vec2(2.1, 18.0)).r);
 		float patina = max(facing.y, 0.0) * (1.0 - smoothstep(-1.4, -1.21, point.x));
-		color *= mix(vec3(1.), vec3(0.44, 0.19, 0.09), clamp(rim, 0., 1.));
+		color *= mix(vec3(1.0), vec3(0.44, 0.19, 0.09), clamp(rim, 0.0, 1.0));
 		color = mix(color, vec3(0.46, 0.29, 0.14), scuff * 0.48 + scratch * 0.18);
 		color = mix(color, vec3(0.38, 0.32, 0.27), patina * grain * 0.16);
 		rough += 0.22 * rim + patina * 0.2 - scuff * 0.28;

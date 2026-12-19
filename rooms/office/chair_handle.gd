@@ -12,6 +12,7 @@ var height := 0.0
 var item: Interactable
 var chair: RigidBody3D
 
+
 func setup(body: RigidBody3D) -> void:
 	chair = body
 	item = OfficeControl.press(chair, "Office chair", "Sit")
@@ -30,6 +31,7 @@ func setup(body: RigidBody3D) -> void:
 	item.changed.connect(_use)
 	item.restored.connect(_restore)
 
+
 func _use(action: InteractionAction, _decision: Dictionary) -> void:
 	if action == item.actions[0]:
 		chair.linear_velocity = Vector3.ZERO
@@ -38,14 +40,17 @@ func _use(action: InteractionAction, _decision: Dictionary) -> void:
 		height = 0.065 if height == 0.0 else 0.0
 		_apply()
 
+
 func take(at: Vector3) -> void:
 	offset = chair.global_position - at
+
 
 func follow(from: Vector3, ahead: Vector3, reach: float, _delta: float) -> bool:
 	var step := from + ahead * reach + offset - chair.global_position
 	step.y = 0
 	chair.linear_velocity = (step * 7).limit_length(1.15)
 	return true
+
 
 func turn(angle: float) -> void:
 	var next := wrapf(swivel + angle, -PI, PI)
@@ -57,9 +62,11 @@ func turn(angle: float) -> void:
 		swivel = next
 		_apply()
 
+
 func _back_pose(angle: float) -> Transform3D:
 	var yaw := Basis(Vector3.UP, angle)
 	return Transform3D(yaw, yaw * Vector3(0.23, 0.82 + height, 0))
+
 
 func _apply() -> void:
 	upper.rotation.y = swivel
@@ -70,6 +77,7 @@ func _apply() -> void:
 	seat.position.y = 1.15 + height
 	item.state.swivel = swivel
 	item.state.height = height
+
 
 func _restore() -> void:
 	swivel = item.state.get("swivel", 0.0)

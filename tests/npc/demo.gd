@@ -2,10 +2,10 @@ extends RefCounted
 
 # Builds the demonstration population. Works with or without the office scene loaded.
 const Digital = preload("digital.gd")
-const PEOPLE: Array[String] = ["npc_analyst_one", "npc_analyst_two", "npc_coordinator", "npc_technician", "npc_guard"]
+const PEOPLE: Array[String] = ["npc_analyst_one", "npc_analyst_two", "npc_coordinator",
+	"npc_technician", "npc_guard"]
 const SUITE := preload("res://prefabs/demo/environments/suite.tscn")
 const HOUR := 60 * NpcSchedule.MINUTE
-const MONDAY := NpcSchedule.DAY
 var registry := ContentRegistry.new()
 var session: NpcSession
 var service: NpcService
@@ -13,12 +13,15 @@ var digital := Digital.new()
 var site: NpcSite
 var errors := PackedStringArray()
 
-func _init(scene: Node3D = null, random_seed := 7, campaign := "npc_demo", people := PEOPLE) -> void:
+
+func _init(scene: Node3D = null, random_seed := 7, campaign := "npc_demo",
+		people := PEOPLE) -> void:
 	errors = registry.discover("res://tests/content")
 	if errors:
 		return
 	session = NpcSession.new(registry, campaign, true, random_seed)
-	session.store.world.component("demo_digital", 1, func(data: Variant) -> bool: return data is Array)
+	session.store.world.component("demo_digital", 1,
+			func(data: Variant) -> bool: return data is Array)
 	service = session.service
 	service.digital = digital
 	session.capturing.connect(digital.capture)
@@ -36,10 +39,11 @@ func _init(scene: Node3D = null, random_seed := 7, campaign := "npc_demo", peopl
 		if not service.spawn(id, id):
 			errors.append("Cannot spawn " + id)
 
+
 # The prefab suite plus the interactions its doors and monitors need.
 static func build(content: ContentRegistry) -> Node3D:
 	var suite := SUITE.instantiate() as Node3D
-	for path: String in ["Office/Door_west_0", "Office/Door_east_0", "Reception/Door_south_0"]:
+	for path: String in ["Office/DoorWest0", "Office/DoorEast0", "Reception/DoorSouth0"]:
 		var door := suite.get_node(path) as Node3D
 		var leaf := door.get_node("Leaf") as StaticBody3D
 		var art := door.get_node("Visual/Model/doorway(Clone)/door") as Node3D
@@ -48,8 +52,10 @@ static func build(content: ContentRegistry) -> Node3D:
 		art.get_parent().remove_child(art)
 		leaf.add_child(art)
 		art.transform = pose
-		var id: String = {"Office/Door_west_0": "door_office", "Office/Door_east_0": "door_it", "Reception/Door_south_0": "door_main"}[path]
-		equip(leaf, id, "door", ["open", "close", "secure", "unlock"], {"open": true, "locked": false}, content)
+		var id: String = {"Office/DoorWest0": "door_office", "Office/DoorEast0": "door_it",
+			"Reception/DoorSouth0": "door_main"}[path]
+		equip(leaf, id, "door", ["open", "close", "secure", "unlock"],
+				{"open": true, "locked": false}, content)
 		var drive := StateMotion.new()
 		drive.turn = Vector3(0, -PI / 2, 0)
 		drive.pivot = Vector3(0, -1.2, -0.526)
@@ -64,10 +70,13 @@ static func build(content: ContentRegistry) -> Node3D:
 		shape.shape = box
 		body.add_child(shape)
 		screen.add_child(body)
-		equip(body, "screen_" + path.to_lower(), "monitor", ["power", "off", "npc_repair"], {"on": true, "faulty": false}, content)
+		equip(body, "screen_" + path.to_lower(), "monitor", ["power", "off", "npc_repair"],
+				{"on": true, "faulty": false}, content)
 	return suite
 
-static func equip(body: Node3D, id: String, definition: String, actions: Array, state: Dictionary, content: ContentRegistry) -> void:
+
+static func equip(body: Node3D, id: String, definition: String, actions: Array, state: Dictionary,
+		content: ContentRegistry) -> void:
 	var item := Interactable.new()
 	item.name = "Interactable"
 	item.entity_id = id
@@ -78,15 +87,19 @@ static func equip(body: Node3D, id: String, definition: String, actions: Array, 
 		item.actions.append(content.get_definition(key) as InteractionAction)
 	body.add_child(item)
 
+
 # Skip to a time on the first working day.
 func until(clock: String, day := 1) -> Error:
 	return service.skip(day * NpcSchedule.DAY + NpcSchedule.clock(clock) - service.now())
 
+
 func doing(id: String) -> String:
 	return service.npcs[id].plan.get("activity", "")
 
+
 func spot(id: String) -> String:
 	return service.npcs[id].plan.get("spot", "")
+
 
 func fact(id: String, entry: String) -> Variant:
 	return service.npcs[id].facts.get(entry, {}).get("v")

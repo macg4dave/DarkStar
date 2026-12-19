@@ -6,18 +6,22 @@ extends Node
 ## Whether the turn key does anything.
 @export var turns := true
 
+
 ## Begin at the world point that was grabbed.
 func take(_at: Vector3) -> void:
 	pass
+
 
 ## Move towards the line of sight from the eyes. Reach is the distance wanted along it.
 ## Returns false when the item can no longer be held.
 func follow(_from: Vector3, _ahead: Vector3, _reach: float, _delta: float) -> bool:
 	return true
 
+
 ## Turn by an angle in radians.
 func turn(_angle: float) -> void:
 	pass
+
 
 func let_go() -> void:
 	pass

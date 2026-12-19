@@ -10,6 +10,7 @@ var searches := 0
 var _edges := {}
 var _cache := {}
 
+
 func add(site: NpcSite) -> bool:
 	for id: Variant in site.places:
 		if places.has(id):
@@ -27,31 +28,39 @@ func add(site: NpcSite) -> bool:
 	_cache.clear()
 	return true
 
+
 func neighbours(place: String) -> Array:
 	return _edges.get(place, []).map(func(i: int) -> String: return other(i, place))
+
 
 func other(index: int, place: String) -> String:
 	var link := links[index]
 	return link.b if link.a == place else link.a
+
 
 # Where a link meets a place. Remote ends have no coordinates.
 func entry(index: int, place: String) -> Variant:
 	var link := links[index]
 	return link.get("at_a" if link.a == place else "at_b")
 
+
 func locate(point: Vector3, region: String) -> String:
 	for id: String in places:
 		var place: Dictionary = places[id]
-		if place.region == region and place.has("min") and point.x >= place.min.x and point.y >= place.min.y and point.z >= place.min.z \
-				and point.x <= place.max.x and point.y <= place.max.y and point.z <= place.max.z:
+		if (
+				place.region == region and place.has("min")
+				and point.x >= place.min.x and point.y >= place.min.y and point.z >= place.min.z
+				and point.x <= place.max.x and point.y <= place.max.y and point.z <= place.max.z
+		):
 			return id
 	return ""
+
 
 # Shortest path avoiding the given link indices. Results are shared, so treat them as read-only.
 func path(from: String, to: String, avoid: Array = []) -> Dictionary:
 	if not places.has(from) or not places.has(to):
 		return {"ok": false, "links": [], "metres": INF}
-	var key := "%s>%s%s" % [from, to, avoid if avoid else ""]
+	var key := "%s>%s%s" % [from, to, str(avoid) if avoid else ""]
 	if _cache.has(key):
 		return _cache[key]
 	searches += 1

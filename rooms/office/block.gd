@@ -38,6 +38,7 @@ var shape := CollisionShape3D.new()
 var mesh := MeshInstance3D.new()
 var material := StandardMaterial3D.new()
 
+
 func _init() -> void:
 	shape.shape = BoxShape3D.new()
 	mesh.mesh = BoxMesh.new()

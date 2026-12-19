@@ -11,7 +11,9 @@ var scope := Scope.new()
 var store: Store
 var service: NpcService
 
-func _init(registry: ContentRegistry, campaign: String, development := false, random_seed := 0) -> void:
+
+func _init(registry: ContentRegistry, campaign: String, development := false,
+		random_seed := 0) -> void:
 	store = Store.new(campaign, development)
 	store.world.register_content(registry, 1)
 	store.world.component("pose", 1, Store.World.valid_pose)
@@ -19,6 +21,7 @@ func _init(registry: ContentRegistry, campaign: String, development := false, ra
 	scope.bind(store.world)
 	service = NpcService.new(scope, registry, store.world, random_seed)
 	store.capture = _capture
+
 
 func _capture(world: Store.World) -> String:
 	var error := scope.capture(world)
@@ -28,8 +31,10 @@ func _capture(world: Store.World) -> String:
 		capturing.emit(world)
 	return error
 
+
 func save(slot: String) -> Dictionary:
 	return store.save(slot)
+
 
 # Everything is checked before the running campaign is touched.
 func restore(generation: String) -> String:

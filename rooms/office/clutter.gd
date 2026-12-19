@@ -17,6 +17,7 @@ const FLAT := Vector3(-90, 0, 0)
 @export var bin: Node3D
 @onready var calculator := DeskCalculator.new()
 
+
 func _ready() -> void:
 	_walls()
 	_paperwork()
@@ -24,6 +25,7 @@ func _ready() -> void:
 	_drawers()
 	_bin()
 	_street()
+
 
 func _walls() -> void:
 	var board := _fitted(BOARD, Vector3(0.82, 0.52, 0.065))
@@ -38,6 +40,7 @@ func _walls() -> void:
 	planner.position = Vector3(-1.494, 1.32, -0.51)
 	planner.rotation_degrees = Vector3(0, 90, -2)
 	add_child(planner)
+
 
 func _paperwork() -> void:
 	_place("Envelope", _fitted(ENVELOPE, Vector3(0.18, 0.137, 0.006), FLAT),
@@ -59,9 +62,10 @@ func _paperwork() -> void:
 	_place("Disc", _original(preload("models/disc.glb")),
 			Vector3(-1.14, 0.23, -0.01), 66, 0.016)
 
+
 func _stationery() -> void:
 	var tool := STAPLER.instantiate() as Node3D
-	for part in ["vintage_stapler_staple_single", "vintage_stapler_staples"]:
+	for part: String in ["vintage_stapler_staple_single", "vintage_stapler_staples"]:
 		tool.find_child(part, true, false).free()
 	tool.position.y = 0.0128
 	var stand := Node3D.new()
@@ -91,6 +95,7 @@ func _stationery() -> void:
 	_place("RubberBand", _original(preload("models/band.glb")),
 			Vector3(-0.951, DESK, -0.446), -28, 0.003)
 
+
 func _drawers() -> void:
 	_place("AddressBook", _original(preload("models/address_book.glb")),
 			Vector3(-0.89, 0.325, -0.59), 94, 0.105)
@@ -107,6 +112,7 @@ func _drawers() -> void:
 	_place("SpareDisc", _original(preload("models/disc.glb")),
 			Vector3(-1.177, 0.424, 0.04), 38, 0.016)
 
+
 func _bin() -> void:
 	for layer in 2:
 		for i in 4:
@@ -116,9 +122,11 @@ func _bin() -> void:
 			_place("Scrap%d" % (i + layer * 4), _original(preload("models/scrap.glb")),
 					at, 47 * i, 0.009)
 
+
 func _street() -> void:
 	_park(-1.7, PI / 2, Color.WHITE)
 	_park(8.9, PI / 2 + 0.03, Color(0.5, 0.62, 0.95))
+
 
 ## A car by the far kerb. The tint repaints a copy of its material.
 func _park(x: float, angle: float, tint: Color) -> void:
@@ -134,10 +142,12 @@ func _park(x: float, angle: float, tint: Color) -> void:
 			shell.set_surface_override_material(i, paint)
 	add_child(car)
 
+
 func _original(model: PackedScene) -> OfficeProp:
 	var prop := OfficeProp.new()
 	prop.model = model
 	return prop
+
 
 func _fitted(model: PackedScene, size: Vector3, angle := Vector3.ZERO) -> Node3D:
 	var source := model.instantiate()
@@ -152,6 +162,7 @@ func _fitted(model: PackedScene, size: Vector3, angle := Vector3.ZERO) -> Node3D
 	var holder := Node3D.new()
 	holder.add_child(part)
 	return holder
+
 
 func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float) -> void:
 	var body := LooseProp.new()

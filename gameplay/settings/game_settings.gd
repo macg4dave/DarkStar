@@ -34,8 +34,18 @@ var invert := false
 var fov := 70.0
 var fullscreen := true
 
+
 func _init(file := "") -> void:
 	path = file
+
+
+## Where a settings file is kept. An exported game cannot write to res://, so each file has its own
+## name in user:// there.
+static func writable(file: String, exported := not OS.has_feature("editor")) -> String:
+	if not exported or not file.begins_with("res://"):
+		return file
+	return "user://" + file.trim_prefix("res://").replace("/", "_")
+
 
 ## Read the file and apply its keys. A missing file leaves the defaults. Bad entries are reported
 ## and skipped.
@@ -62,6 +72,7 @@ func load_file() -> Error:
 	fullscreen = file.get_value("view", "fullscreen", true) == true
 	return OK
 
+
 func save_file() -> Error:
 	var file := ConfigFile.new()
 	for action in ACTIONS:
@@ -75,6 +86,7 @@ func save_file() -> Error:
 		push_error("Cannot save settings %s: %s" % [path, error_string(error)])
 	return error
 
+
 ## Go back to the keys in the project settings and the standard view.
 func reset() -> void:
 	for action in ACTIONS:
@@ -84,6 +96,7 @@ func reset() -> void:
 	invert = false
 	fov = 70.0
 	fullscreen = true
+
 
 ## Give an action a key or mouse button. Returns the action that had it, which takes the old key
 ## in exchange, or an empty name.
@@ -99,13 +112,16 @@ func bind(action: StringName, event: InputEvent) -> StringName:
 	_set_event(action, plain)
 	return other
 
+
 ## Whether a key or button may be used for an action.
 static func accepts(event: InputEvent) -> bool:
 	return parse(written(event)) != null
 
+
 static func current(action: StringName) -> InputEvent:
 	var events := InputMap.action_get_events(action)
 	return events[0] if events else null
+
 
 ## Name of an action's key as printed on the player's keyboard.
 static func label(action: StringName) -> String:
@@ -117,6 +133,7 @@ static func label(action: StringName) -> String:
 			return OS.get_keycode_string(printed)
 	return written(event)
 
+
 ## Text for the file.
 static func written(event: InputEvent) -> String:
 	if event is InputEventKey:
@@ -126,6 +143,7 @@ static func written(event: InputEvent) -> String:
 		var title: Variant = BUTTONS.find_key((event as InputEventMouseButton).button_index)
 		return title if title else ""
 	return ""
+
 
 ## Event for text from the file, or null.
 static func parse(text: String) -> InputEvent:
@@ -140,11 +158,13 @@ static func parse(text: String) -> InputEvent:
 	key.physical_keycode = code
 	return key
 
+
 static func _set_event(action: StringName, event: InputEvent) -> void:
 	# Let go first, or a key that is held while it changes stays down.
 	Input.action_release(action)
 	InputMap.action_erase_events(action)
 	InputMap.action_add_event(action, event)
+
 
 func _number(file: ConfigFile, key: String, standard: float, limits: Vector2) -> float:
 	var value: Variant = file.get_value("view", key, standard)

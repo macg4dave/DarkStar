@@ -7,10 +7,12 @@ var failures := 0
 var player: Player
 var corner: Node3D
 
+
 func check(passed: bool, context: String) -> void:
 	if not passed:
 		failures += 1
 		push_error(context)
+
 
 func _initialize() -> void:
 	DirAccess.remove_absolute(FILE)
@@ -22,7 +24,8 @@ func _initialize() -> void:
 	await process_frame
 	player = room.get_node("Player")
 	corner = room.get_node("Corner")
-	check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics", "Jolt is off")
+	check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics",
+			"Jolt is off")
 	await check_rest()
 	place(Vector3(-0.3, 0, -1.2), Vector3(-1.1, 0.8, -1.2))
 	await picture("before")
@@ -40,6 +43,7 @@ func _initialize() -> void:
 	print("HANDLING_READY" if failures == 0 else "HANDLING_FAILED")
 	quit(int(failures > 0))
 
+
 ## Everything must lie where the scene puts it, also once woken.
 func check_rest() -> void:
 	var was := {}
@@ -52,16 +56,20 @@ func check_rest() -> void:
 		var before: Transform3D = was[prop]
 		var now := prop.global_transform
 		var moved := now.origin.distance_to(before.origin)
-		var turned := now.basis.get_rotation_quaternion().angle_to(before.basis.get_rotation_quaternion())
+		var turned := now.basis.get_rotation_quaternion().angle_to(
+				before.basis.get_rotation_quaternion())
 		if moved > 0.004 or turned > 0.06:
-			print("SETTLED %s by %.4f m %.2f rad at %s rot %s" % [prop.name, moved, turned, now.origin, prop.rotation_degrees])
+			print("SETTLED %s by %.4f m %.2f rad at %s rot %s"
+					% [prop.name, moved, turned, now.origin, prop.rotation_degrees])
 		check(moved < 0.01 and turned < 0.2, "%s does not lie still" % prop.name)
+
 
 func check_mug() -> void:
 	var mug: LooseProp = corner.get_node("Mug")
 	var goal := Vector3(-0.965, 0.73, -1.2)
 	await click(mug.global_position + Vector3(0, 0.05, 0))
-	check(player.interactor.target == mug.get_node("Interactable"), "The mug was not picked: %s" % player.interactor.describe())
+	check(player.interactor.target == mug.get_node("Interactable"),
+			"The mug was not picked: %s" % player.interactor.describe())
 	aim(goal)
 	await arrive(mug, goal)
 	check(player.interactor.active != null, "The mug slipped: " + player.interactor.message)
@@ -71,7 +79,9 @@ func check_mug() -> void:
 	await ticks(90)
 	var off := Vector2(mug.position.x - goal.x, mug.position.z - goal.z).length()
 	check(off < 0.07, "The mug is %.2f m from its place, at %s" % [off, mug.position])
-	check(mug.global_basis.y.y > 0.99 and absf(mug.position.y - 0.73) < 0.02, "The mug does not stand: %s" % mug.position)
+	check(mug.global_basis.y.y > 0.99 and absf(mug.position.y - 0.73) < 0.02,
+			"The mug does not stand: %s" % mug.position)
+
 
 ## Pens travel with their cup, and a button held down drags.
 func check_cup() -> void:
@@ -83,7 +93,8 @@ func check_cup() -> void:
 	await ticks(3)
 	button(cup.global_position + Vector3(0, 0.03, 0), true)
 	await ticks(20)
-	check(player.interactor.target == cup.get_node("Interactable") and player.interactor.active, "The cup was not picked: %s" % player.interactor.describe())
+	check(player.interactor.target == cup.get_node("Interactable") and player.interactor.active,
+			"The cup was not picked: %s" % player.interactor.describe())
 	aim(goal)
 	await arrive(cup, goal)
 	await picture("cup")
@@ -94,7 +105,9 @@ func check_cup() -> void:
 	check(cup.position.distance_to(goal) < 0.12, "The cup is at %s" % cup.position)
 	for title: String in ["Pencil1", "Pencil2", "Pen1", "Pen2"]:
 		var pen: LooseProp = corner.get_node(title)
-		check(pen.position.distance_to(cup.position) < 0.16, "%s fell out, to %s" % [title, pen.position])
+		check(pen.position.distance_to(cup.position) < 0.16,
+				"%s fell out, to %s" % [title, pen.position])
+
 
 func check_pen() -> void:
 	var pen: LooseProp = corner.get_node("Pen1")
@@ -115,6 +128,7 @@ func check_pen() -> void:
 		check(flat < 0.2 and held.position.y > 0.7, "The pen is at %s" % held.position)
 		check(held.collision_layer == 2 and held.collision_mask == 3, "The pen stayed a ghost")
 
+
 func check_lamp(lamp: DeskLamp) -> void:
 	place(Vector3(-0.3, 0, -0.2), lamp.shade())
 	await ticks(3)
@@ -123,7 +137,8 @@ func check_lamp(lamp: DeskLamp) -> void:
 	var began := lamp.shade()
 	await picture("lamp_before")
 	await click(began)
-	check(player.interactor.target == lamp.item, "The lamp was not picked: %s" % player.interactor.describe())
+	check(player.interactor.target == lamp.item,
+			"The lamp was not picked: %s" % player.interactor.describe())
 	aim(began + Vector3(0.12, -0.15, 0.2))
 	await ticks(90)
 	await picture("lamp")
@@ -133,20 +148,24 @@ func check_lamp(lamp: DeskLamp) -> void:
 	# Pull it down into the desk. It must stop on top.
 	aim(Vector3(now.x, 0.6, now.z))
 	await ticks(120)
-	check(lamp.shade().y > 0.73 + DeskLamp.SHADE_RADIUS - 0.01, "The shade went into the desk: %s" % lamp.shade())
+	check(lamp.shade().y > 0.73 + DeskLamp.SHADE_RADIUS - 0.01,
+			"The shade went into the desk: %s" % lamp.shade())
 	await click(Vector3(now.x, 0.6, now.z))
 	check(player.interactor.active == null, "The lamp was not let go")
 	var kept := lamp.pose
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(lamp.item.snapshot()))
 	lamp.bend(Vector3.ZERO)
 	check(lamp.shade().distance_to(began) < 0.001, "The lamp does not bend back")
-	check(lamp.item.restore(saved) and lamp.pose.distance_to(kept) < 0.001, "The pose was not restored")
+	check(lamp.item.restore(saved) and lamp.pose.distance_to(kept) < 0.001,
+			"The pose was not restored")
+
 
 func place(at: Vector3, look: Vector3) -> void:
 	player.global_position = at
 	var way := look - (at + Vector3(0, 1.62, 0))
 	player.rotation.y = atan2(-way.x, -way.z)
 	player.eyes.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
+
 
 func hold(down: bool) -> void:
 	var event := InputEventKey.new()
@@ -155,10 +174,12 @@ func hold(down: bool) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
 
+
 func aim(at: Vector3) -> void:
 	var event := InputEventMouseMotion.new()
 	event.position = player.eyes.unproject_position(at)
 	root.push_input(event, true)
+
 
 func button(at: Vector3, down: bool) -> void:
 	var event := InputEventMouseButton.new()
@@ -167,12 +188,14 @@ func button(at: Vector3, down: bool) -> void:
 	event.position = player.eyes.unproject_position(at)
 	root.push_input(event, true)
 
+
 func click(at: Vector3) -> void:
 	aim(at)
 	await ticks(3)
 	button(at, true)
 	button(at, false)
 	await ticks(3)
+
 
 ## Wait until a carried item is over its place and has come to a stop. The checks that follow
 ## report one that never gets there.
@@ -183,9 +206,11 @@ func arrive(prop: LooseProp, goal: Vector3) -> void:
 		if off < 0.05 and prop.linear_velocity.length() < 0.01:
 			return
 
+
 func ticks(count: int) -> void:
 	for i in count:
 		await physics_frame
+
 
 func picture(title: String) -> void:
 	if "--keep-pictures" in OS.get_cmdline_user_args():

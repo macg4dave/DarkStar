@@ -28,6 +28,7 @@ var walked := 0.0
 var step := 0
 var random := RandomNumberGenerator.new()
 
+
 func _ready() -> void:
 	previous = player.position
 	for item: Interactable in get_tree().get_nodes_in_group("interactable"):
@@ -49,6 +50,7 @@ func _ready() -> void:
 	_source(_hum(50, 0.08), Vector3(0, 2, 0), -41).play()
 	_source(_hum(33, 0.015), Vector3(0, 1.6, -2.2), -28).play()
 
+
 func _physics_process(_delta: float) -> void:
 	var moved := player.position - previous
 	previous = player.position
@@ -59,14 +61,17 @@ func _physics_process(_delta: float) -> void:
 		_once(STEP[step], player.position, -16 if player.height > 1.4 else -23)
 		step = (step + 1) % STEP.size()
 
+
 func _tick() -> void:
 	_once(KEY, clock.global_position, -33, 1.45)
+
 
 func _power() -> void:
 	if pc.machine.is_on() and not fan.playing:
 		fan.play()
 	elif not pc.machine.is_on():
 		fan.stop()
+
 
 func _changed(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
 	var body := item.get_parent_node_3d()
@@ -102,6 +107,7 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 	else:
 		_once(ON if item.state.get("on", false) else OFF, at, -18)
 
+
 func _source(stream: AudioStream, at: Vector3, db: float) -> AudioStreamPlayer3D:
 	var speaker := AudioStreamPlayer3D.new()
 	speaker.stream = stream
@@ -112,11 +118,13 @@ func _source(stream: AudioStream, at: Vector3, db: float) -> AudioStreamPlayer3D
 	add_child(speaker)
 	return speaker
 
+
 func _once(stream: AudioStream, at: Vector3, db: float, pitch := 1.0) -> void:
 	var speaker := _source(stream, at, db)
 	speaker.pitch_scale = pitch * random.randf_range(0.96, 1.04)
 	speaker.finished.connect(speaker.queue_free)
 	speaker.play()
+
 
 func _hum(hz: int, motor: float) -> AudioStreamWAV:
 	var sound := AudioStreamWAV.new()

@@ -1,5 +1,6 @@
 extends RefCounted
 
+
 func run(check: Callable) -> void:
 	var registry := ContentRegistry.new()
 	check.call(registry.discover().is_empty(), "Production definitions")
@@ -43,7 +44,8 @@ func run(check: Callable) -> void:
 	check.call(states[1].value == saved.value, "Seeded replay")
 	states[0].get_parent().free()
 	var restored := SampleState.new()
-	check.call(restored.configure(registry.get_definition(saved.definition), saved.entity), "Rebind")
+	check.call(restored.configure(registry.get_definition(saved.definition), saved.entity),
+			"Rebind")
 	restored.value = int(saved.value)
 	check.call(restored.entity_id == "entity_0" and restored.value == states[1].value
 		and saved.version == 1, "Persistent identity and state")

@@ -1,10 +1,12 @@
 extends SceneTree
-## Boots one frozen computer, the home office one or any built system, and uses it through its real keyboard and mouse, twice. The
-## image is frozen, so a file written in the first start must be gone in the second. Run by cargo dev vm.
+## Boots one frozen computer, the home office one or any built system, and uses it through its real
+## keyboard and mouse, twice. The image is frozen, so a file written in the first start must be gone
+## in the second. Run by cargo dev vm.
 
 const DESKTOP_TIME := 90.0
 var machine: VirtualMachine
 var heard := {}
+
 
 func _initialize() -> void:
 	machine = VirtualMachine.new()
@@ -34,19 +36,22 @@ func _initialize() -> void:
 		await create_timer(3).timeout
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
-			await type_text("test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
+			await type_text(
+					"test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")
 		await create_timer(1).timeout
 		if not round_number:
 			machine.shut_down()
-		if not await reach(func() -> bool: return machine.state == VirtualMachine.State.OFF, 30, "shutdown"):
+		if not await reach(
+				func() -> bool: return machine.state == VirtualMachine.State.OFF, 30, "shutdown"):
 			return
 		if not round_number and not refuses_seal():
 			stop("a frozen computer accepted a save")
 			return
 	print("HOME_READY")
 	quit()
+
 
 ## Keep the desktop for a person to look at.
 func keep_picture() -> void:
@@ -58,11 +63,13 @@ func keep_picture() -> void:
 	if machine.texture:
 		machine.texture.get_image().save_png("res://.local/desktop.png")
 
+
 ## A frozen computer has no changes for a world save to seal.
 func refuses_seal() -> bool:
 	var provider := preload("res://tests/vm/checkpoint.gd").new()
 	provider.invoke(["seal"])
 	return "keeps no changes" in str(provider.last.get("error"))
+
 
 func reach(done: Callable, seconds: float, stage: String) -> bool:
 	var began := Time.get_ticks_msec()
@@ -77,10 +84,12 @@ func reach(done: Callable, seconds: float, stage: String) -> bool:
 	print("STAGE %s after %.1f s" % [stage, (Time.get_ticks_msec() - began) / 1000.0])
 	return true
 
+
 func stop(reason: String) -> void:
 	print("HOME_FAILED ", reason)
 	machine.cut_power()
 	quit(1)
+
 
 ## Time from moving the mouse until the moved pointer arrives in a picture.
 func measure() -> void:
@@ -98,7 +107,9 @@ func measure() -> void:
 	for i in 120:
 		machine.point(Vector2i(300 + i * 3, 300 + i))
 		await create_timer(1.0 / 60).timeout
-	print("DELAY median %.0f ms, worst %.0f ms, %d pictures in two seconds of movement" % [times[10], times[19], machine.frames - start])
+	print("DELAY median %.0f ms, worst %.0f ms, %d pictures in two seconds of movement"
+			% [times[10], times[19], machine.frames - start])
+
 
 func press(key: Key, down: bool) -> void:
 	var event := InputEventKey.new()
@@ -107,6 +118,7 @@ func press(key: Key, down: bool) -> void:
 	machine.press_key(event)
 	await create_timer(0.02).timeout
 
+
 func type_key(key: Key, held: Array[Key] = []) -> void:
 	for modifier in held:
 		await press(modifier, true)
@@ -114,6 +126,7 @@ func type_key(key: Key, held: Array[Key] = []) -> void:
 	await press(key, false)
 	for modifier in held:
 		await press(modifier, false)
+
 
 ## Type on a UK keyboard, as the player does.
 func type_text(text: String) -> void:

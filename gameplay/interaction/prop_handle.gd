@@ -31,11 +31,13 @@ var _wanted: Basis
 var _waited := 0
 @onready var body := get_parent() as RigidBody3D
 
+
 func _ready() -> void:
 	set_physics_process(false)
 	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
 		var part := shape.transform * shape.shape.get_debug_mesh().get_aabb()
 		_box = _box.merge(part) if _box.has_volume() else part
+
 
 func take(_at: Vector3) -> void:
 	_wanted = body.global_basis.orthonormalized()
@@ -49,11 +51,13 @@ func take(_at: Vector3) -> void:
 		body.collision_mask = FIXED
 		body.collision_layer = 0
 
+
 func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var middle := body.global_transform * _box.get_center()
 	if middle.distance_to(from) > ARM + 1.0:
 		return false
-	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * ARM, FIXED | LOOSE if slips else FIXED)
+	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * ARM,
+			FIXED | LOOSE if slips else FIXED)
 	ray.exclude = [body.get_rid()]
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 	var goal := from + ahead * reach
@@ -78,17 +82,21 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var pace := minf(minf(way.length() * PULL, sqrt(MAX_PUSH * way.length())), MAX_SPEED)
 	body.linear_velocity = body.linear_velocity.move_toward(
 		way.normalized() * pace, MAX_PUSH * delta)
-	var turned := (_wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	var turned := (
+			_wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turned.w < 0:
 		turned = -turned
 	var angle := turned.get_angle()
 	body.angular_velocity = Vector3.ZERO
 	if angle > 0.001:
-		body.angular_velocity = turned.get_axis() * minf(angle * PULL, minf(MAX_SPIN, angle / delta))
+		body.angular_velocity = turned.get_axis() * minf(angle * PULL,
+				minf(MAX_SPIN, angle / delta))
 	return true
+
 
 func turn(angle: float) -> void:
 	_wanted = Basis(Vector3.UP, angle) * _wanted
+
 
 func let_go() -> void:
 	body.gravity_scale = 1
@@ -97,6 +105,7 @@ func let_go() -> void:
 	if slips:
 		_waited = 0
 		set_physics_process(true)
+
 
 ## Become solid to loose things again once clear of them.
 func _physics_process(_delta: float) -> void:
@@ -115,6 +124,7 @@ func _physics_process(_delta: float) -> void:
 	body.collision_layer = LOOSE
 	body.collision_mask = FIXED | LOOSE
 	set_physics_process(false)
+
 
 ## Half the size of the item as it stands, measured along a direction.
 func _extent(along: Vector3) -> float:

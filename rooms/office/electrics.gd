@@ -21,6 +21,7 @@ var controls: Dictionary[String, Interactable] = {}
 var leads: Dictionary[String, MeshInstance3D] = {}
 var printer_led: MeshInstance3D
 
+
 func _ready() -> void:
 	var plate := walls.get_node("Switch") as LayoutBlock
 	_switch("CeilingSwitch", "Ceiling light", plate.position + Vector3(0, 0.043, -0.009),
@@ -48,6 +49,7 @@ func _ready() -> void:
 	_printer()
 	_refresh()
 
+
 func _printer() -> void:
 	inkjet = OfficePrinter.new()
 	inkjet.name = "Inkjet"
@@ -70,6 +72,7 @@ func _printer() -> void:
 	lens.height = 0.002
 	printer_led.mesh = lens
 	button.add_child(printer_led)
+
 
 func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 	var face := OfficeProp.new()
@@ -95,10 +98,13 @@ func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 		add_child(lead)
 		var end := TERMINALS[device]
 		var low := at.y < 0.5
-		var guide := Vector3(-1.49, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
+		var guide := (
+				Vector3(-1.49, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
+		)
 		plug.attach(guide)
 		plug.moved.connect(_wire.bind(device))
 		_wire(device)
+
 
 func _body(body: PhysicsBody3D, id: String, at: Vector3, angle: float,
 		model: PackedScene, size: Vector3) -> void:
@@ -115,24 +121,30 @@ func _body(body: PhysicsBody3D, id: String, at: Vector3, angle: float,
 	body.add_child(prop)
 	add_child(body)
 
+
 func _switch(id: String, title: String, at: Vector3, angle: float, initial: bool) -> void:
 	var body := StaticBody3D.new()
 	_body(body, id, at, angle, preload("models/rocker.glb"), Vector3(0.022, 0.029, 0.014))
 	_connect(OfficeControl.make(body, title, "Switch on", "Switch off", initial))
+
 
 func _connect(item: Interactable) -> void:
 	controls[String(item.get_parent().name)] = item
 	item.changed.connect(_changed)
 	item.restored.connect(_refresh)
 
+
 func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	_refresh()
+
 
 func _on(id: String) -> bool:
 	return controls[id].state.on
 
+
 func _live(device: String) -> bool:
 	return _on(device + "Outlet") and _on(device + "Plug")
+
 
 func _refresh() -> void:
 	for id in controls:
@@ -141,14 +153,15 @@ func _refresh() -> void:
 			body.connect_power(_on(id))
 		elif id != "PrinterPower":
 			(body.get_child(1) as OfficeProp).rotation.x = -0.27 if _on(id) else 0.27
-	var ready := _on("PrinterPower") and _live("Printer")
-	inkjet.supply(ready)
+	var live := _on("PrinterPower") and _live("Printer")
+	inkjet.supply(live)
 	accessories.supply(_live("Extension"))
-	printer_led.material_override = Finish.named("led_green" if ready else "led_off")
+	printer_led.material_override = Finish.named("led_green" if live else "led_off")
 	ceiling.visible = _on("CeilingSwitch")
 	for light in lamp.lights:
 		light.visible = _on("LampSwitch") and _live("Lamp")
 	computer.supply(_live("Tower"), _live("Monitor"))
+
 
 func _wire(device: String) -> void:
 	var end := TERMINALS[device]

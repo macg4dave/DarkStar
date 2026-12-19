@@ -12,7 +12,7 @@
 
 [ext_resource type="PackedScene" path="res://prefabs/demo/objects/mouse.tscn" id="5"]
 
-[node name="workstation" type="Node3D"]
+[node name="Workstation" type="Node3D"]
 
 [node name="Desk" parent="." instance=ExtResource("1")]
 position = Vector3(0.000000, 0.000000, 0.000000)

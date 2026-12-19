@@ -5,6 +5,7 @@ extends SceneTree
 const ROOM := "res://rooms/office/office.tscn"
 const DATA := "res://rooms/office/bounce.res"
 
+
 func _initialize() -> void:
 	print("STAGE load")
 	var scene := load(ROOM) as PackedScene
@@ -20,6 +21,9 @@ func _initialize() -> void:
 	print("STAGE bake")
 	bounce.data = null
 	bounce.bake(room)
-	var error := ResourceSaver.save(bounce.data, DATA, ResourceSaver.FLAG_COMPRESS) if bounce.data else ERR_CANT_CREATE
+	var error := (
+			ResourceSaver.save(bounce.data, DATA, ResourceSaver.FLAG_COMPRESS) if bounce.data
+			else ERR_CANT_CREATE
+	)
 	print("BAKED" if error == OK else "BAKE_FAILED %s" % error_string(error))
 	quit(int(error != OK))

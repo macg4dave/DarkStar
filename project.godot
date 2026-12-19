@@ -22,6 +22,7 @@ gdscript/warnings/untyped_declaration=1
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
+window/size/enable_toggle_fullscreen_shortcut=false
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 
@@ -264,6 +265,14 @@ menu={
 "script": null
 )]
 }
+
+[layer_names]
+
+3d_render/layer_2="Own light"
+3d_render/layer_3="Street"
+3d_render/layer_4="Ceiling shade"
+3d_physics/layer_1="Fixed"
+3d_physics/layer_2="Loose and people"
 
 [physics]
 

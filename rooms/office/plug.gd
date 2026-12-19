@@ -10,6 +10,7 @@ var socket: Transform3D
 var guide: Vector3
 var length: float
 
+
 func _init() -> void:
 	freeze = true
 	mass = 0.065
@@ -18,11 +19,13 @@ func _init() -> void:
 	collision_layer = PropHandle.LOOSE
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 
+
 func attach(at: Vector3) -> void:
 	socket = global_transform
 	guide = at
 	length = socket.origin.distance_to(guide) + SLACK
 	set_notify_transform(true)
+
 
 func connect_power(connected: bool) -> void:
 	if connected == freeze:
@@ -39,9 +42,11 @@ func connect_power(connected: bool) -> void:
 		linear_velocity = socket.basis.z * 0.2
 		angular_velocity = socket.basis.x * 1.5
 
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree():
 		moved.emit()
+
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	var delta := state.transform.origin - guide

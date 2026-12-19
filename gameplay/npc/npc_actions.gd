@@ -6,6 +6,7 @@ extends RefCounted
 const AGAIN := "again"
 const REROUTES := 4
 
+
 static func install(service: NpcService) -> void:
 	service.register_step("travel", travel, arrive)
 	service.register_step("perform", perform, usable)
@@ -19,15 +20,22 @@ static func install(service: NpcService) -> void:
 	service.register_step("give", ready, give)
 	service.register_step("inspect", ready, inspect)
 
+
 static func ready(_service: NpcService, _npc: NpcState) -> String:
 	return ""
 
+
 static func _gap(service: NpcService, place: String, from: Vector3, to: Variant) -> float:
-	return from.distance_to(to) if to is Vector3 and service.routes.places[place].has("min") else 0.0
+	return (
+			from.distance_to(to) if to is Vector3 and service.routes.places[place].has("min")
+			else 0.0
+	)
+
 
 # The plan position is plain data so it can be saved.
-static func _goal(service: NpcService, npc: NpcState) -> Vector3:
-	return service.vector(npc.plan.position)
+static func _goal(npc: NpcState) -> Vector3:
+	return NpcService.vector(npc.plan.position)
+
 
 static func travel(service: NpcService, npc: NpcState) -> String:
 	var plan := npc.plan
@@ -42,7 +50,7 @@ static func travel(service: NpcService, npc: NpcState) -> String:
 	var place := npc.place
 	var point := npc.position
 	var metres := 0.0
-	var target: Variant = _goal(service, npc)
+	var target: Variant = _goal(npc)
 	var last: bool = plan.leg >= plan.links.size()
 	for leg: int in range(plan.leg, plan.links.size()):
 		var index: int = plan.links[leg]
@@ -55,7 +63,7 @@ static func travel(service: NpcService, npc: NpcState) -> String:
 			break
 		last = leg == plan.links.size() - 1
 	if last:
-		target = _goal(service, npc)
+		target = _goal(npc)
 		metres += _gap(service, place, point, target)
 	if metres < 0.05:
 		plan.arrived = true
@@ -72,12 +80,15 @@ static func travel(service: NpcService, npc: NpcState) -> String:
 	npc.step_at = service.now() + maxi(1, duration)
 	return ""
 
+
 static func _sweeps(service: NpcService, npc: NpcState, next: String) -> bool:
 	return npc.detail == NpcState.Detail.ABSTRACT and not service.loaded.has(next)
+
 
 static func _entry(service: NpcService, index: int, place: String, fallback: Vector3) -> Vector3:
 	var point: Variant = service.routes.entry(index, place)
 	return point if point is Vector3 else fallback
+
 
 static func arrive(service: NpcService, npc: NpcState) -> String:
 	var plan := npc.plan
@@ -97,20 +108,23 @@ static func arrive(service: NpcService, npc: NpcState) -> String:
 		if not abstract or service.loaded.has(npc.place):
 			return AGAIN
 	if not walking:
-		npc.position = _goal(service, npc)
+		npc.position = _goal(npc)
 	return ""
+
 
 static func _blocked(service: NpcService, npc: NpcState) -> String:
 	var plan := npc.plan
 	plan.reroutes = plan.get("reroutes", 0) + 1
 	if plan.leg < plan.links.size():
-		service.learn(npc, service.routes.links[plan.links[plan.leg]].id + ":blocked", true, "observed")
+		service.learn(npc, service.routes.links[plan.links[plan.leg]].id + ":blocked", true,
+				"observed")
 		plan.erase("links")
 		return AGAIN if plan.reroutes <= REROUTES else "Route blocked"
 	if plan.spot:
 		service.learn(npc, plan.spot + ":usable", false, "observed")
 		plan.retry = true
 	return "Destination blocked"
+
 
 static func cross(service: NpcService, npc: NpcState, index: int) -> String:
 	var link := service.routes.links[index]
@@ -131,12 +145,16 @@ static func cross(service: NpcService, npc: NpcState, index: int) -> String:
 	service.enter_place(npc, place)
 	return ""
 
+
 # Checks the reserved spot physically. Discovering a fault changes only this NPC's beliefs.
 static func usable(service: NpcService, npc: NpcState) -> String:
 	var id: String = npc.plan.spot
 	if id == "":
 		return ""
-	if not service.spots.rows.has(id) or service.spots.held(npc.id) != id or npc.place != service.spots.rows[id].place:
+	if (
+			not service.spots.rows.has(id) or service.spots.held(npc.id) != id
+			or npc.place != service.spots.rows[id].place
+	):
 		npc.plan.retry = true
 		return "Spot lost"
 	var spot: Dictionary = service.spots.rows[id]
@@ -153,12 +171,15 @@ static func usable(service: NpcService, npc: NpcState) -> String:
 	npc.facts.erase(id + ":usable")
 	return ""
 
+
 # Anyone may do what an action tagged routine does, such as switching a screen on.
-static func _routine_fix(service: NpcService, npc: NpcState, device: String, property: String, value: Variant) -> void:
+static func _routine_fix(service: NpcService, npc: NpcState, device: String, property: String,
+		value: Variant) -> void:
 	for action in service.devices.available(device):
 		if "routine" in action.tags and action.changes.get(property) == value:
 			service.operate(npc, device, action.id)
 			return
+
 
 static func perform(service: NpcService, npc: NpcState) -> String:
 	var error := usable(service, npc)
@@ -169,14 +190,21 @@ static func perform(service: NpcService, npc: NpcState) -> String:
 	var minutes := lerpf(activity.minutes.x, activity.minutes.y, service.roll(npc, "minutes"))
 	var duration := int(plan.get("left", minutes * NpcSchedule.MINUTE))
 	if plan.get("until", 0):
-		duration = plan.until - service.now() if plan.group else mini(duration, plan.until - service.now())
+		duration = (
+				plan.until - service.now() if plan.group
+				else mini(duration, plan.until - service.now())
+		)
 	npc.step_at = service.now() + maxi(1000, duration)
 	service.pose(npc, activity.posture)
 	return ""
 
+
 static func operate(service: NpcService, npc: NpcState) -> String:
 	var plan := npc.plan
-	var device: String = plan.subject if service.devices.rows.has(plan.subject) else service.spots.rows.get(plan.spot, {}).get("device", "")
+	var device: String = (
+			plan.subject if service.devices.rows.has(plan.subject)
+			else service.spots.rows.get(plan.spot, {}).get("device", "")
+	)
 	for action in service.activity(plan.activity).operates:
 		var result := service.operate(npc, device, action)
 		if result == ERR_BUSY:
@@ -185,9 +213,11 @@ static func operate(service: NpcService, npc: NpcState) -> String:
 		if result != OK and result != ERR_UNAVAILABLE:
 			return "Not permitted"
 	for property: Variant in service.devices.rows.get(device, {}).get("normal", {}):
-		service.learn(npc, NpcMemory.key(device, property), service.devices.state(device).get(property), "observed")
+		service.learn(npc, NpcMemory.key(device, property),
+				service.devices.state(device).get(property), "observed")
 	npc.facts.erase(service.spots.for_device(device) + ":usable")
 	return ""
+
 
 static func compute(service: NpcService, npc: NpcState) -> String:
 	var error := usable(service, npc)
@@ -200,6 +230,7 @@ static func compute(service: NpcService, npc: NpcState) -> String:
 		if operation == "read_messages":
 			service.read_inbox(npc)
 	return ""
+
 
 static func report(service: NpcService, npc: NpcState) -> String:
 	var activity := service.activity(npc.plan.activity)
@@ -216,6 +247,7 @@ static func report(service: NpcService, npc: NpcState) -> String:
 		return error
 	return "" if service.send(npc, contact, "message", entry) == "queued" else "Delivery failed"
 
+
 # One exchange with the most trusted acquaintance present.
 static func talk(service: NpcService, npc: NpcState) -> String:
 	var partner := ""
@@ -229,6 +261,7 @@ static func talk(service: NpcService, npc: NpcState) -> String:
 		if entry and npc.relations[partner].trust >= 0.3:
 			service.send(npc, partner, "speech", entry)
 	return ""
+
 
 static func gather(service: NpcService, npc: NpcState) -> String:
 	if not npc.plan.group:
@@ -247,10 +280,12 @@ static func gather(service: NpcService, npc: NpcState) -> String:
 				service.resume_step(other)
 	if run.status == "gathering":
 		var block := NpcSchedule.current(npc.blocks, service.now(), npc.cancelled)
-		npc.step_at = maxi(service.now() + 1, service.now() - service.now() % NpcSchedule.DAY + int(block.get("from", 0))
+		npc.step_at = maxi(service.now() + 1,
+				service.now() - service.now() % NpcSchedule.DAY + int(block.get("from", 0))
 			+ int(activity.grace_minutes * NpcSchedule.MINUTE))
 	service.pose(npc, activity.posture)
 	return ""
+
 
 static func gathered(service: NpcService, npc: NpcState) -> String:
 	var run := service.groups.fetch(npc.plan.group, service.now())
@@ -260,7 +295,9 @@ static func gathered(service: NpcService, npc: NpcState) -> String:
 	service.end_group(run)
 	return "No quorum"
 
-# Everyone present tells the others one thing, then leaves. The first to finish closes the occurrence.
+
+# Everyone present tells the others one thing, then leaves. The first to finish closes the
+# occurrence.
 static func discuss(service: NpcService, npc: NpcState) -> String:
 	var run := service.groups.fetch(npc.plan.group, service.now())
 	# Everyone finishes on the same tick, so whoever was processed first is still in earshot.
@@ -276,6 +313,7 @@ static func discuss(service: NpcService, npc: NpcState) -> String:
 		service.end_group(run)
 	return ""
 
+
 static func take(service: NpcService, npc: NpcState) -> String:
 	var wanted := String(service.activity(npc.plan.activity).item)
 	for item: String in service.items:
@@ -286,12 +324,14 @@ static func take(service: NpcService, npc: NpcState) -> String:
 	npc.plan.retry = true
 	return "Item missing"
 
+
 static func give(service: NpcService, npc: NpcState) -> String:
 	var wanted := String(service.activity(npc.plan.activity).item)
 	for item: String in service.items:
 		if service.items[item].definition == wanted and service.items[item].npc == npc.id:
 			return "" if service.transfer_item(item, "", npc.plan.spot) else "Cannot put item down"
 	return "Item missing"
+
 
 static func inspect(service: NpcService, npc: NpcState) -> String:
 	var event: Dictionary = service.events.get(npc.plan.subject, {})

@@ -38,6 +38,7 @@ const PLAIN := {
 	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
 	"asphalt": [Color("2b2b2d"), 0.75, 0.0, 0.4, 0.0],
 	"lawn": [Color("26331c"), 0.95, 0.0, 0.5, 0.0],
+	"bark": [Color("40362c"), 0.95, 0.0, 0.5, 0.0],
 	"hedge": [Color("1c2a16"), 0.95, 0.0, 0.5, 0.0],
 	"door_paint": [Color("27403a"), 0.4, 0.0, 0.2, 0.0],
 	"window_dark": [Color("0b0f16"), 0.08, 0.0, 0.0, 0.0],
@@ -60,6 +61,8 @@ const PHOTO := {
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
+## Surfaces drawn by wear.gdshader. The order gives surface_kind.
+const WORN := ["desktop", "carpet", "wallpaper", "desk_wood"]
 static var made := {}
 
 static func named(id: String) -> Material:
@@ -68,7 +71,7 @@ static func named(id: String) -> Material:
 	return made[id]
 
 static func build(id: String) -> Material:
-	if id in ["desktop", "carpet", "wallpaper"]:
+	if id in WORN:
 		return worn(id)
 	if PHOTO.has(id):
 		return photo(id)
@@ -105,7 +108,7 @@ static func build(id: String) -> Material:
 	return plain
 
 static func worn(id: String) -> ShaderMaterial:
-	var kind := ["desktop", "carpet", "wallpaper"].find(id)
+	var kind := WORN.find(id)
 	var row: Array = PHOTO["desk_wood" if kind == 0 else id]
 	var surface := ShaderMaterial.new()
 	surface.shader = preload("res://rooms/office/wear.gdshader")

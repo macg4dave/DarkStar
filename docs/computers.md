@@ -1,6 +1,6 @@
 | cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
 | cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
-| cargo dev office --system NAME | Open the office with that system on the desk |
+| cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
 # Virtual computers
 
 - Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
@@ -14,6 +14,7 @@ DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the
 | --- | --- |
 | gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |
 | gameplay/computer/desk_computer.gd | Power buttons, lights, live glass, leaning in and the fault screen |
+| gameplay/computer/disk_sound.gd | Hard disk sounds, driven by the count of reads and writes |
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
 | tools/vm/src/machine.rs | QEMU arguments, QMP and VNC connection |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
@@ -34,7 +35,7 @@ Each image folder holds an ignored kernel, initrd, base.qcow2 and images.sha256.
 
 keep_changes in machine.json decides where guest writes go:
 
-- false, or absent — the home office computer, in .local/vm_home with one station called home. QEMU writes to a temporary file that is dropped at power-off, so every start is the frozen image. A restart from inside the guest keeps the changes. Sealing is refused.
+- false, or absent — the home office computer, the continuity system in .local/images/continuity with one station called home. QEMU writes to a temporary file that is dropped at power-off, so every start is the frozen image. A restart from inside the guest keeps the changes. Sealing is refused.
 - true — the east and west demonstration, in .local/vm, which has no machine.json. Each station writes to its own qcow2 overlay.
 
 Decided: when the office gets its save game, a save will attach a snapshot of what the player changed, as an overlay on the frozen image. Rebuilding an image therefore invalidates its snapshots. Reuse the overlays and seal below for this.
@@ -68,7 +69,7 @@ Files under home/operator belong to the user, all others to root. Files starting
 
 The Alpine release and checksum are fixed in build.sh and packages are signed, but Alpine replaces packages within a release, so a rebuilt core can differ. The core folder lists the versions used. Rebuild it only on purpose.
 
-The home and atrium computers still use the older Debian build in tools/vm/build.sh.
+The office boots continuity unless told otherwise. Only the atrium computers still use the older Debian build in tools/vm/build.sh.
 
 ## Isolation
 
@@ -82,7 +83,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio and e2
 | --- | --- |
 | cargo build --release --locked --manifest-path tools/vm/Cargo.toml | Build the service |
 | bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the home or atrium image| Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
-| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs both image folders |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 
@@ -90,7 +91,7 @@ In the [console](console.md), load scene office, then use vm east status. Other 
 
 ## Open work
 
-- Move the home and atrium computers to the shared core, then delete the Debian build.
+- Move the atrium computers to the shared core, then delete the Debian build. Nothing uses its home image in .local/vm_home any more.
 - Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
 - CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
 - tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.

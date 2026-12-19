@@ -1,5 +1,5 @@
 extends Node3D
-## The player hears sounds at the originating object, including the real machine's disk activity.
+## The player hears sounds at the originating object, including the disk of the real machine.
 
 const STEP := [
 	preload("res://assets/office/office_footstep_carpet_000.ogg"),
@@ -26,8 +26,6 @@ var fan: AudioStreamPlayer3D
 var previous: Vector3
 var walked := 0.0
 var step := 0
-var disk := 0
-var quiet_until := 0
 var random := RandomNumberGenerator.new()
 
 func _ready() -> void:
@@ -41,6 +39,11 @@ func _ready() -> void:
 	ticks.timeout.connect(_tick)
 	ticks.start(1)
 	fan = _source(_hum(85, 0.27), pc.tower.global_position, -30)
+	var disk := DiskSound.new()
+	disk.name = "Disk"
+	disk.machine = pc.machine
+	disk.position = pc.tower.global_position
+	add_child(disk)
 	pc.machine.changed.connect(_power)
 	_power()
 	_source(_hum(50, 0.08), Vector3(0, 2, 0), -41).play()
@@ -55,10 +58,6 @@ func _physics_process(_delta: float) -> void:
 		walked = 0
 		_once(STEP[step], player.position, -16 if player.height > 1.4 else -23)
 		step = (step + 1) % STEP.size()
-	if pc.machine.disk != disk and Time.get_ticks_msec() > quiet_until:
-		disk = pc.machine.disk
-		quiet_until = Time.get_ticks_msec() + 180
-		_once(KEY, pc.tower.global_position, -29, 1.55)
 
 func _tick() -> void:
 	_once(KEY, clock.global_position, -33, 1.45)

@@ -363,11 +363,15 @@ fn vm() -> Result<()> {
     let home = [
         "kernel",
         "initrd",
+        "core.qcow2",
         "base.qcow2",
         "images.sha256",
         "machine.json",
     ];
-    for (folder, files) in [(".local/vm", &atrium[..]), (".local/vm_home", &home[..])] {
+    for (folder, files) in [
+        (".local/vm", &atrium[..]),
+        (".local/images/continuity", &home[..]),
+    ] {
         let missing: Vec<_> = files
             .iter()
             .filter(|name| !Path::new(folder).join(name).exists())
@@ -391,14 +395,14 @@ fn vm() -> Result<()> {
     let script = |path| ["--script", path];
     boot(
         "vm_home",
-        ".local/vm_home",
+        ".local/images/continuity",
         &home,
         &script("tests/vm/home.gd"),
         "HOME_READY",
     )?;
     boot(
         "vm_room",
-        ".local/vm_home",
+        ".local/images/continuity",
         &home,
         &script("tests/vm/home_room.gd"),
         "ROOM_READY",

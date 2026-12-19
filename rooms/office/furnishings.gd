@@ -8,6 +8,9 @@ const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
+## Cloth colours of the paperbacks.
+const CLOTHS: Array[Color] = [Color("24504b"), Color("7a2b22"), Color("2c3a5e"), Color("b08a3c"),
+		Color("4a3350"), Color("5d6b3a"), Color("8c8674")]
 ## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
 const SAG := 0.007
 ## Shelves bowed by books, with the height of their upper face.
@@ -129,10 +132,12 @@ func _drawers() -> void:
 	for i in 3:
 		var tray := OfficeDrawer.new()
 		tray.name = "DeskDrawer%d" % i
+		tray.variation = i * 0.37
 		tray.fit(Vector3(-0.759, 0.6 - i * 0.2, -0.58), Vector3.ONE)
 		add_child(tray)
 		var file := OfficeDrawer.new()
 		file.name = "FileDrawer%d" % i
+		file.variation = 1.3 + i * 0.41
 		file.fit(Vector3(-1.03, 0.488 - i * 0.188, 0.05), Vector3(0.68, 0.94, 1.2))
 		add_child(file)
 	var notes := LooseProp.new()
@@ -171,6 +176,8 @@ func _shelf() -> void:
 	_bow()
 	var set_model := BOOKS.instantiate()
 	var index := 0
+	var cloths := _cloths()
+	var lent := 0
 	for block: LayoutBlock in layout.get_node("Contents").get_children():
 		if not block.name.begins_with("Book"):
 			continue
@@ -181,8 +188,11 @@ func _shelf() -> void:
 			_variant(book, BINDER, block.size, "Ring binder")
 			index += 1
 			continue
-		if index % 5 in [0, 2]:
+		var lower := not block.name.begins_with("Book4_")
+		if index % 5 in [0, 2] or (lower and index % 3 == 1):
 			_variant(book, PAPERBACK, block.size, "Paperback")
+			(book.get_child(0) as MeshInstance3D).material_override = cloths[lent * 3 % cloths.size()]
+			lent += 1
 			index += 1
 			continue
 		var mesh := MeshInstance3D.new()
@@ -196,6 +206,23 @@ func _shelf() -> void:
 		add_child(book)
 		index += 1
 	set_model.free()
+
+## One material for each colour, shared by the books that use it.
+func _cloths() -> Array[ShaderMaterial]:
+	var model := PAPERBACK.instantiate()
+	var part := model.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var source := part.mesh.surface_get_material(0) as BaseMaterial3D
+	var made: Array[ShaderMaterial] = []
+	for color in CLOTHS:
+		var cloth := ShaderMaterial.new()
+		cloth.shader = preload("cover.gdshader")
+		cloth.set_shader_parameter("color_map", source.albedo_texture)
+		cloth.set_shader_parameter("normal_map", source.normal_texture)
+		cloth.set_shader_parameter("rough_map", source.roughness_texture)
+		cloth.set_shader_parameter("tint", color)
+		made.append(cloth)
+	model.free()
+	return made
 
 func _bow() -> void:
 	var middle: float = _block("Shelf/Board2").position.z
@@ -232,6 +259,43 @@ func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String)
 	body.add_child(mesh)
 	add_child(body)
 
+## Most discs stand on edge against the side of the shelf, the last four lie beside them. The
+## physics cannot hold up all eighteen in one pile.
+func _rack() -> void:
+	var foot := _block("Contents/Discs").position
+	var upright := Basis(Vector3.RIGHT, QUARTER) * Basis(Vector3.UP, -QUARTER)
+	for i in 18:
+		var disc := get_node("Case%d" % i) as LooseProp
+		if i < 14:
+			disc.transform = Transform3D(upright, Vector3(foot.x, foot.y + 0.07, -0.2815 - i * 0.0102))
+		else:
+			disc.position = Vector3(foot.x, foot.y + (i - 14) * 0.0102, -0.525)
+			disc.rotate_y([0.05, -0.04, 0.11, -0.02][i - 14])
+
+## Turn each part of a stacked model into its own loose thing.
+func _split(path: String, model: PackedScene, title: String, weight: float) -> void:
+	var block := _block(path)
+	block.shown = false
+	block.solid = false
+	var stack := OfficeProp.new()
+	stack.model = model
+	var turned := Transform3D(Basis(Vector3.UP, -QUARTER), block.position)
+	for part: MeshInstance3D in stack.find_children("*", "MeshInstance3D", true, false):
+		var bounds := part.transform * part.get_aabb()
+		var base := bounds.get_center()
+		base.y = bounds.position.y
+		var body := LooseProp.new()
+		body.name = part.name
+		body.title = title
+		body.mass = weight
+		body.transform = turned * Transform3D(Basis.IDENTITY, base)
+		part.get_parent().remove_child(part)
+		part.owner = null
+		part.position -= base
+		body.add_child(part)
+		add_child(body)
+	stack.free()
+
 func _storage() -> void:
 	for path in ["Cabinet/BoxLow", "Cabinet/BoxHigh", "Contents/TopBox", "Contents/Storage"]:
 		var block := _block(path)
@@ -249,11 +313,20 @@ func _storage() -> void:
 	add_child(bin)
 
 func _decor() -> void:
-	_fit("Contents/Discs", preload("models/media.glb"), -QUARTER)
-	_fit("Contents/Software", preload("models/software.glb"), -QUARTER)
+	_split("Contents/Discs", preload("models/media.glb"), "Disc case", 0.09)
+	_rack()
+	_split("Contents/Software", preload("models/software.glb"), "Software box", 0.35)
 	_fit("Walls/Picture", preload("models/frame.glb"), QUARTER)
-	_fit("Contents/Picture", preload("models/frame.glb"), -QUARTER)
-	_block("Contents/Picture").get_child(-1).scale = Vector3(0.3, 0.5, 1)
+	var frame := _loose(_block("Contents/Picture"), "Picture frame", 0.3)
+	# It leans on the back of the shelf.
+	frame.position = Vector3(1.4383, 1.5416, -0.95)
+	frame.rotation_degrees.z = -12
+	var picture := OfficeProp.new()
+	picture.model = preload("models/frame.glb")
+	picture.rotation.y = -QUARTER
+	picture.scale = Vector3(0.3, 0.5, 1)
+	frame.add_child(picture)
+	add_child(frame)
 	var clock := _block("Walls/Clock")
 	clock.shown = false
 	var face := CLOCK.instantiate() as Node3D

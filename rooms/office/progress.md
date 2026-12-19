@@ -13,21 +13,26 @@ Last updated 2026-12-19.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.
+- Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal.
+- Disc cases, software boxes and the shelf picture are separate loose things. Fourteen discs stand on edge, because the physics cannot hold up a pile of eighteen.
 - Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
 - Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
 - The desk lamp bends by its shade and the light follows. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
-- The computer works. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
+- The computer works and starts the continuity system. Its tower and monitor buttons switch it on and off. E on the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
 - controls.cfg is the key map and view settings, edited in the menu. See [settings](../../docs/interaction.md#settings-and-keys).
 - E opens six trays, operates the locked handle, draws the curtains or sits at the desk. Move to stand. Books, plant, bin and boxes use LooseProp. The top desk drawer contains sticky notes.
 - electrics.gd connects the wall and lamp rockers, outlet switches and plugs. E drops a plug or reconnects it to its own outlet. Disconnecting the tower requests hard power-off. Unplugging just the monitor leaves the guest running.
+- The hard disk spins up, hums, chatters and parks through gameplay/computer/disk_sound.gd. Its head sounds follow the same 200 ms count of real guest reads and writes as the light: a lone request knocks once, a burst rattles. The sounds are generated, because two searches on 2026-12-19 found no CC0 hard disk recording.
 - telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. No calls.
-- Checks: cargo dev unit home_office, cargo dev play run home_office, cargo dev play run office_switch and godot --headless --path . --script tests/office_fittings.gd, plus the same for tests/office_lived.gd, which covers saves and the bowed shelves. Both use a simulated running state without opening a guest disk.
+- Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, saves and disk sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd.
 
 ## Measured
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
+
+Book colours, worn wood, separate shelf items and the fuller street added at most 0.3 ms to any of the five fixed views on 2026-12-19.
 
 On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. There the room takes 23 to 30 ms, about 33 to 43 frames per second. Drawing the 3D view at 67% with FSR 1 takes 11 to 15 ms and 60 is reached. Not adopted: the user decides. All without the virtual machine.
 
@@ -75,6 +80,6 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 - The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
 - Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds blank sheets and does not print from the guest.
-- The media stacks, software boxes, frames and shelf are fixed. Book spines repeat.
+- The wall picture and shelf are fixed. The encyclopedia volumes still repeat.
 - Curtain weave shimmers slightly at a distance.
-- The street has one car and bare garden detail.
+- The street has no people or moving traffic, and its hedges and trees are plain shapes.

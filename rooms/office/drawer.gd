@@ -6,6 +6,8 @@ const SPEED := 0.42
 var item: Interactable
 var closed: Vector3
 var extension: float
+## Moves the wear marks, so that the drawers do not look copied.
+var variation := 0.0
 
 func fit(at: Vector3, dimensions: Vector3) -> void:
 	position = at
@@ -16,6 +18,9 @@ func fit(at: Vector3, dimensions: Vector3) -> void:
 	prop.rotation.y = PI / 2
 	prop.scale = Vector3(dimensions.z, dimensions.y, dimensions.x)
 	add_child(prop)
+	for part: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
+		part.set_instance_shader_parameter("variation", variation)
+		part.set_instance_shader_parameter("handled", Vector4(0, 0.04, 0.0095, 0.1))
 	_panel(Vector3.ZERO, Vector3(0.019, 0.193, 0.401), dimensions)
 	_panel(Vector3(-0.31, -0.082, 0), Vector3(0.6, 0.012, 0.362), dimensions)
 	_panel(Vector3(-0.604, 0, 0), Vector3(0.012, 0.153, 0.338), dimensions)

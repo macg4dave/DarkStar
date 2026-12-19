@@ -10,6 +10,8 @@ uniform float bump : hint_range(0.0, 1.0) = 0.15;
 uniform float uneven : hint_range(0.0, 1.0) = 0.2;
 uniform float grime : hint_range(0.0, 1.0) = 0.2;
 uniform float dust : hint_range(0.0, 1.0) = 0.2;
+// Rubbing on rounded edges. Paint and plastic pale slightly and turn glossy, metal brightens.
+uniform float rub : hint_range(0.0, 1.0) = 0.5;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 spot;
@@ -26,6 +28,8 @@ float sample_noise(vec3 p, vec3 w) {
 	return texture(noise, p.yz).r * w.x + texture(noise, p.xz).r * w.y + texture(noise, p.xy).r * w.z;
 }
 
+#include "edge.gdshaderinc"
+
 void fragment() {
 	vec3 w = pow(abs(normalize(facing)), vec3(4.0));
 	w /= w.x + w.y + w.z;
@@ -33,9 +37,10 @@ void fragment() {
 	float broad = sample_noise(spot * 2.3 + 0.37, w);
 	float marks = smoothstep(0.35, 0.95, sample_noise(spot * 1.3 + 0.71, w)) * grime;
 	float settled = smoothstep(0.7, 0.98, lift) * dust * (0.6 + 0.4 * broad);
-	ALBEDO = mix(tint * (1.0 - marks * 0.3), vec3(0.42, 0.38, 0.31), settled * 0.3);
+	float rubbed = edge(VERTEX, normalize(NORMAL)) * smoothstep(0.3, 0.62, sample_noise(spot * 5.3 + 0.19, w)) * rub;
+	ALBEDO = mix(mix(tint * (1.0 - marks * 0.3), tint * 1.25 + 0.03, rubbed * 0.55), vec3(0.42, 0.38, 0.31), settled * 0.3);
 	METALLIC = metal * (1.0 - settled);
-	ROUGHNESS = clamp(rough + (fine - 0.5) * 0.12 + (broad - 0.5) * uneven * 0.6 + marks * 0.15 + settled * 0.4, 0.04, 1.0);
+	ROUGHNESS = clamp(rough + (fine - 0.5) * 0.12 + (broad - 0.5) * uneven * 0.6 + marks * 0.15 + settled * 0.4 - rubbed * 0.14, 0.04, 1.0);
 	// Bump from screen derivatives, faded out before the grain drops below a pixel.
 	float texel = length(fwidth(spot)) * grain;
 	float strength = bump * 0.0016 * (1.0 - smoothstep(0.02, 0.2, texel));

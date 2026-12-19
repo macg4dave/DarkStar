@@ -1,5 +1,5 @@
 shader_type spatial;
-// Metre-scale contact marks on fixed surfaces. Sample the original PBR textures.
+// Metre-scale contact marks on fixed surfaces, and worn edges on wooden furniture. Sample the original PBR textures.
 uniform sampler2D grain_map : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D color_map : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -8,10 +8,20 @@ uniform vec3 tint : source_color;
 uniform float repeats;
 uniform float strength;
 uniform int surface_kind;
+// Shifts the marks, so that repeated parts differ.
+instance uniform float variation = 0.0;
+// Where hands leave marks, in model space. The last number is the radius.
+instance uniform vec4 handled = vec4(0.0);
 varying vec3 point;
 varying vec3 facing;
+varying vec3 spot;
+varying vec3 side;
+varying vec3 local;
 
 void vertex() {
+	spot = VERTEX + variation * vec3(1.7, 0.9, 2.3);
+	side = NORMAL;
+	local = VERTEX;
 	point = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	facing = MODEL_NORMAL_MATRIX * NORMAL;
 }
@@ -22,10 +32,12 @@ float stain(vec2 pos, float radius, float grain) {
 	return (1.0 - smoothstep(0.001, 0.002 + blur, distance_to_rim)) * smoothstep(0.27, 0.7, grain);
 }
 
+#include "edge.gdshaderinc"
+
 void fragment() {
 	vec2 planar = surface_kind == 1 ? point.xz : vec2(
 		abs(facing.x) > 0.5 ? point.z : point.x, -point.y);
-	vec2 uv = (surface_kind == 0 ? UV : planar) * repeats;
+	vec2 uv = (surface_kind == 0 || surface_kind == 3 ? UV : planar) * repeats;
 	vec3 color = texture(color_map, uv).rgb * tint;
 	float rough = texture(rough_map, uv).g;
 	float fine = texture(grain_map, planar * 4.1).r;
@@ -40,6 +52,20 @@ void fragment() {
 		color = mix(color, vec3(0.46, 0.29, 0.14), scuff * 0.48 + scratch * 0.18);
 		color = mix(color, vec3(0.38, 0.32, 0.27), patina * grain * 0.16);
 		rough += 0.22 * rim + patina * 0.2 - scuff * 0.28;
+	} else if (surface_kind == 3) {
+		vec3 turned = abs(side);
+		vec2 flat_spot = turned.x > turned.y && turned.x > turned.z ? spot.zy : (turned.y > turned.z ? spot.xz : spot.xy);
+		float broad = texture(grain_map, flat_spot * 0.9).r;
+		float marks = texture(grain_map, flat_spot * 5.3).r;
+		float scratch = smoothstep(0.7, 0.84, texture(grain_map, flat_spot * vec2(1.9, 21.0)).r);
+		float worn = edge(VERTEX, normalize(NORMAL)) * smoothstep(0.34, 0.6, marks);
+		float dust = smoothstep(0.8, 0.98, normalize(facing).y) * (0.4 + broad);
+		color *= 0.86 + 0.28 * broad;
+		color = mix(color, vec3(0.5, 0.35, 0.2), worn * 0.75 + scratch * 0.14);
+		color = mix(color, vec3(0.4, 0.36, 0.3), dust * 0.12);
+		float hands = handled.w > 0.0 ? (1.0 - smoothstep(0.35, 1.0, distance(local, handled.xyz) / handled.w)) * (0.35 + marks) : 0.0;
+		color *= 1.0 - hands * 0.34;
+		rough += (broad - 0.5) * 0.24 + worn * 0.18 + dust * 0.12 - hands * 0.16;
 	} else if (surface_kind == 1) {
 		float track = length((point.xz - vec2(-0.25, -1.12)) * vec2(0.83, 1.0));
 		float wear = 1.0 - smoothstep(0.29, 0.57, track + 0.08 * fine);

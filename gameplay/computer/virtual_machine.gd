@@ -30,8 +30,8 @@ const BUTTONS := {
 
 ## Name of the computer inside its image folder.
 @export var station := "home"
-## Folder with the disk images. DARKVM_HOME replaces it in checks.
-@export_dir var images := "res://.local/vm_home"
+## Folder with the disk images, made by cargo dev image. DARKVM_HOME replaces it in checks.
+@export_dir var images := "res://.local/images/continuity"
 
 var state := State.OFF
 var texture: ImageTexture

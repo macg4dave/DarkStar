@@ -117,10 +117,21 @@ func _bin() -> void:
 					at, 47 * i, 0.009)
 
 func _street() -> void:
+	_park(-1.7, PI / 2, Color.WHITE)
+	_park(8.9, PI / 2 + 0.03, Color(0.5, 0.62, 0.95))
+
+## A car by the far kerb. The tint repaints a copy of its material.
+func _park(x: float, angle: float, tint: Color) -> void:
 	var car := _fitted(CAR, Vector3(1.75, 1.42, 4.42))
-	car.position = Vector3(-1.7, -2.795, -10.21)
-	car.rotation.y = PI / 2
-	(car.get_child(0) as MeshInstance3D).layers = 4
+	car.position = Vector3(x, -2.795, -10.21)
+	car.rotation.y = angle
+	var shell := car.get_child(0) as MeshInstance3D
+	shell.layers = 4
+	if tint != Color.WHITE:
+		for i in shell.mesh.get_surface_count():
+			var paint := shell.mesh.surface_get_material(i).duplicate() as BaseMaterial3D
+			paint.albedo_color *= tint
+			shell.set_surface_override_material(i, paint)
 	add_child(car)
 
 func _original(model: PackedScene) -> OfficeProp:

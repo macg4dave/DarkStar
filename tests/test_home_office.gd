@@ -76,3 +76,6 @@ func computer(root: Node, check: Callable) -> void:
 		ids[item.entity_id] = true
 		check.call(not item.actions.is_empty(), item.entity_id + " has no actions")
 	check.call(ids.size() == 3, "The computer needs a screen and two power buttons")
+	var system := (desk.get_node("Machine") as VirtualMachine).images.get_file()
+	check.call(FileAccess.file_exists("res://tools/vm/systems/%s/system.json" % system),
+			"The office boots %s, which is not a system in tools/vm/systems" % system)

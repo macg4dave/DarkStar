@@ -574,20 +574,23 @@ def frame():
 
 def media():
     for i in range(18):
-        z = .005+i*.0105
-        box("Case", (.14,.125,.01), (0,0,z), "ink_grey", .0008)
-        box("Inlay", (.13,.126,.007), (0,0,z), ("glaze_band","paper","ink","beige")[i%4], .0003)
-        box("Spine", (.014,.127,.007), (-.055,0,z), "rubber")
+        z = .005+i*.0102
+        parts = [box("Case", (.14,.125,.01), (0,0,z), "ink_grey", .0008),
+                 box("Inlay", (.13,.126,.007), (0,0,z), ("glaze_band","paper","ink","beige")[i%4], .0003),
+                 box("Spine", (.014,.127,.007), (-.055,0,z), "rubber")]
+        for obj in parts:
+            obj["group"] = f"Case{i}"
 
 
 def software():
     for i in range(3):
         x = (i-1)*.059
-        box("Box", (.057,.19,.244), (x,0,.122), ("glaze_band","door_paint","ink")[i])
-        box("Band", (.058,.191,.04), (x,0,.187), "beige")
-        box("Label", (.037,.001,.026), (x,-.096,.031), "paper")
-        for k in range(5):
-            box("Print", (.024,.001,.001), (x,-.097,.024+.003*k), "ink_grey")
+        parts = [box("Box", (.057,.19,.244), (x,0,.122), ("glaze_band","door_paint","ink")[i]),
+                 box("Band", (.058,.191,.04), (x,0,.187), "beige"),
+                 box("Label", (.037,.001,.026), (x,-.096,.031), "paper")]
+        parts += [box("Print", (.024,.001,.001), (x,-.097,.024+.003*k), "ink_grey") for k in range(5)]
+        for obj in parts:
+            obj["group"] = f"Pack{i}"
 
 
 def window():
@@ -691,19 +694,43 @@ def street():
                 for name, size, dx, dz in (("l", (0.08, 0.1, h + 0.08), -w / 2, 0), ("r", (0.08, 0.1, h + 0.08), w / 2, 0), ("t", (w, 0.1, 0.08), 0, h / 2),
                                            ("b", (w + 0.2, 0.18, 0.08), 0, -h / 2), ("m", (0.06, 0.09, h), w / 6, 0), ("h", (w / 3, 0.09, 0.06), w / 3, h * 0.2)):
                     box(f"Bar{n}{side}{k}{name}", size, (px + dx, 4.95, z + dz), "gloss_dark", 0)
-        loft(f"Hedge{n}", [lying(8.2, 0.7, 0.2, z, 0.1, cx - 0.6) for z in (0, 0.5, 0.95, 1.05)], "hedge")
+        for side in (-1, 1):
+            x = cx + side * 3.0
+            height = random.uniform(0.75, 1.15)
+            loft(f"Hedge{n}{side}", [lying(2.7, 0.7, 0.2, z * height, 0.15, x) for z in (0, 0.5, 0.95, 1.05)], "hedge")
+            box(f"Wall{n}{side}", (2.9, 0.2, 0.55), (x, -0.45, 0.27), "brick", 0)
+            box(f"Coping{n}{side}", (3.0, 0.28, 0.06), (x, -0.45, 0.57), "concrete", 0.01)
+            box(f"Path{n}{side}", (0.95, 5.4, 0.03), (cx + side, 2.1, 0.035), "paving", 0)
+            if random.random() < 0.6:
+                bx = cx + side * 1.85
+                box(f"Bin{n}{side}", (0.55, 0.6, 0.95), (bx, 4.4, 0.52), "door_paint", 0.04)
+                box(f"Lid{n}{side}", (0.6, 0.68, 0.07), (bx, 4.38, 1.03), "rubber", 0.03)
+        if n % 2 == 0:
+            tube(f"Mast{n}", [(cx - 0.3, 8.5, 8.6), (cx - 0.3, 8.5, 10.1)], 0.025, "gloss_dark", 6, False)
+            tube(f"Boom{n}", [(cx - 0.95, 8.2, 10.0), (cx + 0.35, 8.8, 10.0)], 0.02, "gloss_dark", 6, False)
+            for k in range(6):
+                ax, ay = cx - 0.85 + k * 0.2, 8.25 + k * 0.092
+                tube(f"Rod{n}{k}", [(ax - 0.1, ay + 0.22, 10.0), (ax + 0.1, ay - 0.22, 10.0)], 0.014, "gloss_dark", 5, False)
     for x in (-9.5, 1.92, 20):
         lathe(f"Post{x}", [(0.09, 0), (0.09, 1.1), (0.05, 1.2), (0.045, 5.2)], "gloss_dark", (x, -2.3, 0), steps=14)
         tube(f"Arm{x}", [(x, -2.3, 5.15), (x, -2.4, 5.5), (x, -2.8, 5.65), (x, -3.2, 5.66)], 0.035, "gloss_dark", 8)
         box(f"Head{x}", (0.22, 0.6, 0.12), (x, -3.4, 5.68), "gloss_dark", 0.04)
         box(f"Bulb{x}", (0.16, 0.45, 0.05), (x, -3.42, 5.6), "sodium", 0.02)
+    poles = (-24, 6.6, 37)
+    for x in poles:
+        lathe(f"Pole{x}", [(0.14, 0), (0.1, 7.4)], "bark", (x, -0.9, 0), steps=12)
+        box(f"Crossbar{x}", (0.1, 1.2, 0.1), (x, -0.9, 7.1), "bark", 0)
+    for a, b in zip(poles, poles[1:]):
+        for y in (-1.4, -0.4):
+            wire = [(a + (b - a) * i / 20, y, 7.2 - 2.4 * (i / 20) * (1 - i / 20)) for i in range(21)]
+            tube("Wire", wire, 0.016, "cable", 5, False)
     for x in (-4.1, -1.25, 1.6, 4.5):
-        lathe("Trunk", [(.17,0),(.095,2.8)], "desk_wood",(x,2.8,0),steps=10)
+        lathe("Trunk", [(.17,0),(.095,2.8)], "bark",(x,2.8,0),steps=10)
         for i in range(12):
             a = i*2.4
             r = random.uniform(.22, .74)
             pos = (x+r*math.cos(a), 2.8+r*math.sin(a), 3.7-r*1.9+random.uniform(-.35,.35))
-            tube("Twig",[(x,2.8,1.4),pos],.042,"desk_wood",5,False)
+            tube("Twig",[(x,2.8,1.4),pos],.042,"bark",5,False)
             bm = bmesh.new()
             bmesh.ops.create_icosphere(bm,subdivisions=2,radius=random.uniform(.44,.78))
             for v in bm.verts:
@@ -935,7 +962,7 @@ def board():
         e = .0012
         rings.append([(x, y, z + drop) for y, z in ((-d/2, e), (-d/2 + e, 0), (d/2 - e, 0), (d/2, e),
                                                   (d/2, t - e), (d/2 - e, t), (-d/2 + e, t), (-d/2, t - e))])
-    loft("Board", rings, "desk_wood", smooth=30)
+    loft("Board", rings, "desk_wood", smooth=50)
 
 
 def strike():

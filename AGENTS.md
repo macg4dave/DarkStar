@@ -6,7 +6,7 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 
 - Use [the index](docs/index.md) to select only the subsystem notes the task needs. Read the AGENTS.md in each directory you change, since not every agent loads it automatically.
 - Search definitions and references with rg, then read narrow ranges. Do not reread unchanged files or notes.
-- Filter logs and command output to the failure. Avoid complete scene trees, whole log files and repeated equivalent checks.
+- Filter logs and command output to the failure. Avoid complete scene trees and whole log files.
 - Keep replies and notes short and factual. Omit routine narration, session histories and anything Git already records.
 
 ## Work
@@ -21,8 +21,9 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 ## Verification
 
 - Use the cheapest decisive check: source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem. Add regression coverage that fails for the defect.
-- Reserve cargo dev test for broad changes and integration. Continue independent work during long runs.
-- Never wait blindly on a command. Run long work in the background with a log and stage markers, watch for progress, and diagnose a stall from evidence. A time limit is only the last safety net. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).
+- Test once. Finish related edits, then run only the check that covers them. Never repeat a passed check unless later edits could break it. Measure performance only when affected.
+- Reserve cargo dev test for broad changes and integration.
+- Never wait blindly on a command. Run long work in the background with a log and stage markers, watch for progress, and diagnose a stall from evidence. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).
 - Capture screenshots only for visual defects, significant appearance changes or questions code and runtime data cannot resolve.
 - Start the game small: cargo dev office --small, or cargo dev debug start --window to control it. Full screen is for the user. See [starting the game](docs/verification.md#starting-the-game).
 

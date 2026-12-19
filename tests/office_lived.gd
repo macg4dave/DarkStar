@@ -23,6 +23,11 @@ func _run() -> void:
 	print("STAGE load")
 	room = preload("res://rooms/office/office.tscn").instantiate()
 	root.add_child(room)
+	# Where things were put, before physics can move them.
+	var placed := {}
+	for body: Node in room.get_node("Furnishings").get_children():
+		if body is LooseProp:
+			placed[body] = body.position
 	var save := room.get_node("RoomSave") as OfficeSave
 	save.development = true
 	save.campaign = "fixture_%d" % Time.get_ticks_usec()
@@ -33,6 +38,12 @@ func _run() -> void:
 	pc.machine.state = VirtualMachine.State.OFF
 	for i in 5:
 		await physics_frame
+	print("STAGE settled")
+	for i in 90:
+		await physics_frame
+	for body: LooseProp in placed:
+		_check(body.position.distance_to(placed[body]) < 0.01,
+				"%s fell from %s to %s" % [body.name, placed[body], body.position])
 	print("STAGE calculator and printer")
 	var calc := room.get_node("Clutter/Calculator/Interactable") as Interactable
 	for digit in ["2", "+", "3", "="]:
@@ -88,9 +99,9 @@ func _run() -> void:
 	_check(not pc.monitor_supply and not jack.freeze, "Plug state lost")
 	_check(jack.global_position.distance_to(plug_at) < 0.03, "Plug moved on load")
 	_check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")
-	print("STAGE bowed shelves")
+	print("STAGE shelf contents")
 	var rested := {}
-	for id in ["Book3_8", "Book4_5", "Book4_9", "Plant"]:
+	for id in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17", "Pack1"]:
 		var body := room.get_node("Furnishings/" + id) as LooseProp
 		rested[body] = body.position
 		body.sleeping = false
@@ -99,5 +110,21 @@ func _run() -> void:
 	for body: LooseProp in rested:
 		_check(body.position.distance_to(rested[body]) < 0.01,
 				"%s moved from %s to %s" % [body.name, rested[body], body.position])
+	print("STAGE disk sounds")
+	var disk := room.get_node("Sound/Disk") as DiskSound
+	var made: Array[int] = []
+	pc.machine.disk += 5
+	await create_timer(0.4).timeout
+	made.append(disk.seeks)
+	pc.machine.state = VirtualMachine.State.RUNNING
+	pc.machine.changed.emit()
+	for operations in [0, 1, 400]:
+		var sofar := disk.seeks
+		pc.machine.disk += operations
+		await create_timer(0.4).timeout
+		made.append(disk.seeks - sofar)
+	pc.machine.state = VirtualMachine.State.OFF
+	pc.machine.changed.emit()
+	_check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])
 	print("FAILED" if failed else "LIVED OFFICE OK")
 	quit(int(failed))

@@ -1,0 +1,142 @@
+extends SceneTree
+## Uses the computer in the home office as the player does: press the power button, lean in, open the
+## terminal, type, lean back and shut down. Run by cargo dev vm. Pass --keep-pictures for screenshots.
+
+var pictures := "--keep-pictures" in OS.get_cmdline_user_args()
+var room: Node3D
+var computer: DeskComputer
+var player: Player
+var heard := {}
+
+func _initialize() -> void:
+	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
+	root.add_child(room)
+	await process_frame
+	computer = room.get_node("Computer")
+	player = room.get_node("Player")
+	computer.machine.reported.connect(func(words: PackedStringArray) -> void: heard[words[0]] = true)
+	var passed := await play()
+	print("ROOM_READY" if passed else "ROOM_FAILED %s %s" % [computer.describe(), player.interactor.describe()])
+	computer.machine.cut_power()
+	await until(func() -> bool: return not computer.machine.is_on(), 5)
+	quit(int(not passed))
+
+func play() -> bool:
+	player.position = Vector3(-0.25, 0, -1.3)
+	print("STAGE off")
+	await keep("off")
+	if not await use(computer.tower_item) or not computer.machine.is_on():
+		return failed("the power button did nothing")
+	print("STAGE starting")
+	if not await until(func() -> bool: return computer.machine.texture != null and computer._warmth == 1.0, 30):
+		return failed("no picture")
+	await create_timer(2).timeout
+	await keep("starting")
+	if not await until(func() -> bool: return heard.has("desktop"), 90):
+		return failed("no desktop")
+	await create_timer(5).timeout
+	await keep("desktop")
+	if not await use(computer.screen_item) or not player.interactor.captured:
+		return failed("cannot use the screen")
+	await create_timer(1).timeout
+	if not player.interactor.captured:
+		return failed("leaning in lost the screen")
+	await keep("seated")
+	print("STAGE pointer")
+	var size := computer.screen_item.surface_size
+	for place: Vector2 in [Vector2(100, 100), Vector2(900, 100), Vector2(512, 384), Vector2(100, 700), Vector2(900, 700)]:
+		var got := Vector2(computer._touch(on_glass(place / size)))
+		if got.distance_to(place) > 3:
+			return failed("pointing at %s gave %s" % [place, got])
+	print("STAGE typing")
+	await chord([KEY_CTRL, KEY_ALT], KEY_T)
+	await create_timer(3).timeout
+	for key in [KEY_L, KEY_S, KEY_SPACE, KEY_MINUS, KEY_L, KEY_ENTER]:
+		await chord([], key)
+	var move := InputEventMouseMotion.new()
+	move.position = on_glass(Vector2(0.6, 0.7))
+	root.push_input(move)
+	await create_timer(1).timeout
+	await keep("typed")
+	print("STAGE leaving")
+	Input.action_press("interaction_cancel")
+	await physics_frame
+	await physics_frame
+	Input.action_release("interaction_cancel")
+	if not await until(func() -> bool: return player._place == null, 3) or player.interactor.captured:
+		return failed("cannot leave")
+	if absf(player.eyes.position.y - 1.62) > 0.01 or absf(player.eyes.fov - 70) > 0.1:
+		return failed("the view did not return")
+	if not await use(computer.monitor_item) or not await until(func() -> bool: return computer._warmth == 0.0, 2):
+		return failed("the monitor did not switch off")
+	await keep("monitor_off")
+	await use(computer.monitor_item)
+	print("STAGE shutting down")
+	if not await use(computer.tower_item):
+		return failed("cannot shut down")
+	if not await until(func() -> bool: return computer.machine.state == VirtualMachine.State.OFF, 30):
+		return failed("did not shut down")
+	print("STAGE fault")
+	computer.machine.station = "missing"
+	await use(computer.tower_item)
+	if not await until(func() -> bool: return computer.machine.state == VirtualMachine.State.FAILED, 10):
+		return failed("a missing computer did not fail")
+	await create_timer(2).timeout
+	await keep("fault")
+	return true
+
+func failed(reason: String) -> bool:
+	print("REASON ", reason)
+	return false
+
+func until(done: Callable, seconds: float) -> bool:
+	var began := Time.get_ticks_msec()
+	while not done.call():
+		if Time.get_ticks_msec() - began > seconds * 1000:
+			return false
+		await process_frame
+	return true
+
+## Look at something and press the interact key.
+func use(item: Interactable) -> bool:
+	var eyes := player.eyes.global_position
+	var way := item.global_position - eyes
+	player.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
+	player.eyes.rotation = Vector3(atan2(way.y, Vector2(way.x, way.z).length()), 0, 0)
+	if not await until(func() -> bool: return player.interactor.target == item, 2):
+		return failed("%s is not the target but %s, %s" % [item.entity_id, player.interactor.entity, player.interactor.probe.reason])
+	Input.action_press("interact")
+	await physics_frame
+	await physics_frame
+	Input.action_release("interact")
+	await physics_frame
+	return true
+
+## Window position over a part of the picture, given as 0 to 1.
+func on_glass(part: Vector2) -> Vector2:
+	var spot := (part - Vector2(0.5, 0.5)) * DeskComputer.SPAN
+	var curve := 0.0125 * ((2 * spot.x) ** 2 + (2 * spot.y) ** 2)
+	return root.get_camera_3d().unproject_position(computer.monitor.global_transform * Vector3(spot.x * 0.334, 0.284 - spot.y * 0.254, -0.013 - curve))
+
+func chord(held: Array, key: Key) -> void:
+	for code: Key in held:
+		await press(code, true)
+	await press(key, true)
+	await press(key, false)
+	for code: Key in held:
+		await press(code, false)
+
+func press(key: Key, down: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = down
+	root.push_input(event)
+	await create_timer(0.03).timeout
+
+func keep(title: String) -> void:
+	if not pictures or DisplayServer.get_name() == "headless":
+		return
+	for i in 20:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://.local/room_%s.png" % title)

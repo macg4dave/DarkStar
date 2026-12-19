@@ -1,4 +1,5 @@
-use crate::storage::BIN;
+use crate::storage::{Profile, BIN};
+use crate::Hardware;
 use anyhow::{bail, ensure, Result};
 use serde_json::{json, Value};
 use std::{
@@ -22,11 +23,23 @@ impl Drop for Machine {
     }
 }
 impl Machine {
-    pub fn boot(file: &str, ram: u32, cores: u32) -> Result<(Self, Client)> {
+    pub fn boot(file: &str, hw: &Hardware, profile: &Profile) -> Result<(Self, Client)> {
         let listener = TcpListener::bind("127.0.0.1:0")?;
         listener.set_nonblocking(true)?;
         let port = listener.local_addr()?.port();
-        let mut process = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"))
+        let console = if profile.boot_text {
+            "console=tty0 video=1024x768"
+        } else {
+            "console=ttyS0 quiet video=1024x768"
+        };
+        let mut command = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"));
+        if let Some(clock) = &profile.clock {
+            command.args(["-rtc", &format!("base={clock},clock=vm")]);
+        }
+        if let Some(keyboard) = &profile.keyboard {
+            command.args(["-k", keyboard]);
+        }
+        let mut process = command
             .args([
                 "-nodefaults",
                 "-no-user-config",
@@ -35,13 +48,13 @@ impl Machine {
                 "-accel",
                 "whpx",
                 "-m",
-                &ram.to_string(),
+                &hw.ram.to_string(),
                 "-smp",
-                &cores.to_string(),
+                &hw.cores.to_string(),
                 "-nic",
                 "none",
                 "-device",
-                "VGA",
+                &format!("VGA,xres={},yres={}", hw.width, hw.height),
                 "-device",
                 "virtio-tablet-pci",
                 "-kernel",
@@ -49,7 +62,7 @@ impl Machine {
                 "-initrd",
                 "initrd",
                 "-append",
-                "console=ttyS0 quiet video=1024x768",
+                console,
                 "-drive",
                 &format!("file={file},format=qcow2,if=virtio"),
                 "-qmp",
@@ -61,7 +74,7 @@ impl Machine {
                 "-display",
                 "none",
                 "-vnc",
-                &format!("127.0.0.1:{},reverse=on", port),
+                &format!("127.0.0.1:{},reverse=on,lock-key-sync=off", port),
             ])
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -99,6 +112,28 @@ impl Machine {
     }
     fn read(&self) -> Result<Value> {
         Ok(self.replies.recv_timeout(Duration::from_secs(8))?)
+    }
+    /// Whether the guest has switched itself off. Its connections can close just before it exits.
+    pub fn switched_off(&mut self) -> bool {
+        let start = Instant::now();
+        while start.elapsed().as_secs() < 3 {
+            if let Ok(Some(exit)) = self.process.try_wait() {
+                return exit.success();
+            }
+            thread::sleep(Duration::from_millis(20))
+        }
+        false
+    }
+    /// Reads and writes so far, for the disk light.
+    pub fn disk_operations(&mut self) -> Result<u64> {
+        let drives = self.call("query-blockstats", json!({}))?;
+        let count = |drive: &Value, key: &str| drive["stats"][key].as_u64().unwrap_or(0);
+        Ok(drives
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|drive| count(drive, "rd_operations") + count(drive, "wr_operations"))
+            .sum())
     }
     pub fn call(&mut self, name: &str, args: Value) -> Result<Value> {
         writeln!(

@@ -1,7 +1,7 @@
 mod host;
 mod machine;
 mod storage;
-use anyhow::{bail, ensure, Result};
+use anyhow::{ensure, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::io::Write;
@@ -33,7 +33,7 @@ impl Hardware {
             self.arch == "x86_64"
                 && (512..=1536).contains(&self.ram)
                 && (1..=2).contains(&self.cores)
-                && (1..=30).contains(&self.fps)
+                && (1..=60).contains(&self.fps)
                 && self.image == "base.qcow2"
                 && self.devices == ["VGA", "virtio-tablet-pci"]
                 && self.width == 1024
@@ -67,29 +67,33 @@ fn main() {
 fn run() -> Result<()> {
     host::contain()?;
     let start = Instant::now();
-    let id = std::env::args().nth(1).unwrap_or_default();
+    let mut args = std::env::args().skip(1).peekable();
+    let images = match args.next_if(|a| a == "--images") {
+        Some(_) => args.next().map(Into::into),
+        None => std::env::var_os("DARKVM_HOME"),
+    };
+    let id = args.next().unwrap_or_default();
     let hw: Hardware = serde_json::from_str(include_str!("../hardware.json"))?;
     hw.validate()?;
-    std::env::set_current_dir(
-        std::env::var_os("DARKVM_HOME").unwrap_or_else(|| ".local/vm".into()),
-    )?;
+    std::env::set_current_dir(images.unwrap_or_else(|| ".local/vm".into()))?;
+    let profile = storage::Profile::load()?;
     let dep = storage::verify()?;
     if matches!(id.as_str(), "seal" | "restore") {
-        let key = std::env::args().nth(2);
+        let key = args.next();
         ensure!(
             (id == "restore") == key.is_some(),
             "expected seal or restore KEY"
         );
-        let token = storage::branch(&dep, key.as_deref())?;
+        let token = storage::branch(&profile, &dep, key.as_deref())?;
         println!(
             "{}",
             json!({"checkpoint":token,"dependency":dep,"ms":start.elapsed().as_millis()})
         );
         return Ok(());
     }
-    let _lock = storage::lock(&id)?;
+    let _lock = profile.lock(&id)?;
     let file = storage::head(&id, &dep)?;
-    let (mut vm, mut display) = machine::Machine::boot(&file, hw.ram, hw.cores)?;
+    let (mut vm, mut display) = machine::Machine::boot(&file, &hw, &profile)?;
     println!(
         "{}",
         json!({"version":1,"id":id,"pid":vm.process.id(),"hardware":hw,"disk":file,"startup_ms":start.elapsed().as_millis(),"format":format!("{:?}",display.format())})
@@ -103,6 +107,7 @@ fn run() -> Result<()> {
         }
     });
     let mut held = HashSet::new();
+    let mut pointer = (0, 0);
     let mut pixels = Vec::new();
     let mut pending = false;
     let mut dirty = false;
@@ -112,12 +117,19 @@ fn run() -> Result<()> {
     let mut serial = String::new();
     let mut frames = 0u64;
     let mut bytes = 0u64;
+    let mut disk = 0u64;
     loop {
         if let Some(exit) = vm.process.try_wait()? {
-            bail!("QEMU exited {exit}")
+            ensure!(exit.success(), "QEMU exited {exit}");
+            // The guest switched itself off.
+            println!("{{\"stopped\":true}}");
+            return Ok(());
         }
         if Instant::now() >= poll {
-            let chunk = vm.call("ringbuf-read", json!({"device":"events","size":8192}))?;
+            let chunk = match vm.call("ringbuf-read", json!({"device":"events","size":8192})) {
+                Err(_) if vm.switched_off() => continue,
+                reply => reply?,
+            };
             serial.push_str(chunk.as_str().unwrap_or_default());
             while let Some(end) = serial.find('\n') {
                 let line = serial[..end].trim();
@@ -132,7 +144,12 @@ fn run() -> Result<()> {
             if serial.len() > 1024 {
                 serial.clear()
             }
-            poll = Instant::now() + Duration::from_millis(400);
+            let used = vm.disk_operations()?;
+            if used != disk {
+                println!("{{\"disk\":{used}}}");
+                disk = used;
+            }
+            poll = Instant::now() + Duration::from_millis(200);
         }
         while let Some(ev) = display.poll_event() {
             let (w, h) = display.size();
@@ -142,7 +159,11 @@ fn run() -> Result<()> {
                     pixels.clear();
                     dirty = false
                 }
-                Event::Disconnected(e) => bail!("VNC lost {e:?}"),
+                Event::Disconnected(e) => {
+                    ensure!(vm.switched_off(), "VNC lost {e:?}");
+                    println!("{{\"stopped\":true}}");
+                    return Ok(());
+                }
                 Event::PutPixels(r, data) => {
                     pixels.resize(w as usize * h as usize * 3, 0);
                     ensure!(
@@ -168,7 +189,8 @@ fn run() -> Result<()> {
                 _ => (),
             }
         }
-        if want && !pending && Instant::now() >= next {
+        // Pace only the requests. A finished picture leaves at once.
+        if want && !pending && (dirty || Instant::now() >= next) {
             let (w, h) = display.size();
             if dirty {
                 bytes += pixels.len() as u64;
@@ -189,10 +211,10 @@ fn run() -> Result<()> {
                     !pixels.is_empty(),
                 )?;
                 pending = true;
+                next = Instant::now() + Duration::from_millis(1000 / hw.fps as u64);
             }
-            next = Instant::now() + Duration::from_millis(1000 / hw.fps as u64);
         }
-        let line = match rx.recv_timeout(Duration::from_millis(5)) {
+        let line = match rx.recv_timeout(Duration::from_millis(2)) {
             Ok(v) => v,
             Err(mpsc::RecvTimeoutError::Timeout) => continue,
             Err(_) => break,
@@ -207,7 +229,7 @@ fn run() -> Result<()> {
                 for k in held.drain() {
                     display.send_key_event(false, k)?
                 }
-                display.send_pointer_event(0, 0, 0)?
+                display.send_pointer_event(0, pointer.0, pointer.1)?
             }
             Request::Key { code, down } => {
                 if down {
@@ -219,7 +241,8 @@ fn run() -> Result<()> {
             }
             Request::Pointer { x, y, buttons } => {
                 let (w, h) = display.size();
-                display.send_pointer_event(buttons & 31, x.min(w - 1), y.min(h - 1))?
+                pointer = (x.min(w - 1), y.min(h - 1));
+                display.send_pointer_event(buttons & 31, pointer.0, pointer.1)?
             }
             Request::Off {} => break,
             _ => {

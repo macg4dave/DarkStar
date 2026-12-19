@@ -21,6 +21,7 @@ var entity := ""
 var point: StringName
 var cost_us := 0
 var previous_mouse: Input.MouseMode
+var used_mouse := Input.MOUSE_MODE_VISIBLE
 var saved_fov := 0.0
 var captured := false
 var down := {}
@@ -64,7 +65,7 @@ func _tick(delta: float) -> void:
 	var use := _edge("interact")
 	var cycle := _edge("interaction_next")
 	var leave := _edge("interaction_cancel")
-	if suspended or not camera.current or get_viewport().gui_get_focus_owner() or (captured and Input.mouse_mode != Input.MOUSE_MODE_VISIBLE):
+	if suspended or not camera.current or get_viewport().gui_get_focus_owner() or (captured and Input.mouse_mode != used_mouse):
 		cancel("Input lost")
 		return
 	var found := probe.scan(camera, target, distance, mask)
@@ -114,9 +115,12 @@ func _request(action: InteractionAction) -> void:
 		captured = true
 		previous_mouse = Input.mouse_mode
 		saved_fov = camera.fov
-		if action.mode == InteractionAction.Mode.FOCUS:
+		if action.mode == InteractionAction.Mode.FOCUS and not target.in_place:
 			camera.fov = minf(45, saved_fov)
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		used_mouse = Input.MOUSE_MODE_CONFINED_HIDDEN if target.in_place else Input.MOUSE_MODE_VISIBLE
+		Input.mouse_mode = used_mouse
+		# Some displays, such as the headless one, keep their own mode.
+		used_mouse = Input.mouse_mode
 	_report(action.id, "started", "")
 	if active:
 		target.begin(action)
@@ -161,7 +165,8 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	if captured:
 		captured = false
 		Input.mouse_mode = previous_mouse
-		camera.fov = saved_fov
+		if not (is_instance_valid(target) and target.in_place):
+			camera.fov = saved_fov
 	if is_instance_valid(target):
 		target.end(action, success, decision, elapsed)
 	if is_instance_valid(target):

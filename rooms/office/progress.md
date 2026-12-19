@@ -35,8 +35,8 @@ Status is one of: not started, in progress, waiting for review, approved. Detail
 | Stage | Status |
 | --- | --- |
 | 1. Layout | Approved |
-| 2. Look test | Waiting for review |
-| 3. Computer | Not started |
+| 2. Look test | Approved |
+| 3. Computer | In progress |
 | 4. Full room | Not started |
 | 5. Interactions and sound | Not started |
 | 6. Lived-in pass | Not started |

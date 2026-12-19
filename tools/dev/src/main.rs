@@ -318,18 +318,26 @@ fn vm() -> Result<()> {
     if !cfg!(windows) {
         bail!("Virtual computers need a Windows host");
     }
-    const FILES: [&str; 4] = ["kernel", "initrd", "base.qcow2", "images.sha256"];
-    let images = Path::new(".local/vm");
-    let missing: Vec<_> = FILES
-        .into_iter()
-        .filter(|name| !images.join(name).exists())
-        .collect();
-    if !missing.is_empty() {
-        let names = missing.join(", ");
-        bail!(
-            "Missing {names} in {}. See docs/computers.md",
-            images.display()
-        );
+    let atrium = ["kernel", "initrd", "base.qcow2", "images.sha256"];
+    let home = [
+        "kernel",
+        "initrd",
+        "base.qcow2",
+        "images.sha256",
+        "machine.json",
+    ];
+    for (folder, files) in [(".local/vm", &atrium[..]), (".local/vm_home", &home[..])] {
+        let missing: Vec<_> = files
+            .iter()
+            .filter(|name| !Path::new(folder).join(name).exists())
+            .copied()
+            .collect();
+        if !missing.is_empty() {
+            bail!(
+                "Missing {} in {folder}. See docs/computers.md",
+                missing.join(", ")
+            );
+        }
     }
     service_tests()?;
     check(
@@ -337,24 +345,37 @@ fn vm() -> Result<()> {
         &mut cargo("build", VM, &["--release"]),
         "Finished",
     )?;
-    // Disposable overlays keep the developer's own disks and saves unchanged.
+    let scene = ["res://tests/vm/office.tscn", "--", "--vm-test"];
+    boot("vm", ".local/vm", &atrium, &scene, "VM_READY")?;
+    let script = |path| ["--script", path];
+    boot(
+        "vm_home",
+        ".local/vm_home",
+        &home,
+        &script("tests/vm/home.gd"),
+        "HOME_READY",
+    )?;
+    boot(
+        "vm_room",
+        ".local/vm_home",
+        &home,
+        &script("tests/vm/home_room.gd"),
+        "ROOM_READY",
+    )
+}
+
+/// Run a check on disposable disks, so the developer's own disks and saves stay unchanged.
+fn boot(name: &str, images: &str, files: &[&str], args: &[&str], marker: &str) -> Result<()> {
     let home = std::path::absolute(".local/vm_test")?;
     if home.exists() {
         fs::remove_dir_all(&home)?;
     }
     fs::create_dir(&home)?;
-    for name in FILES {
-        fs::hard_link(images.join(name), home.join(name))?;
+    for file in files {
+        fs::hard_link(Path::new(images).join(file), home.join(file))?;
     }
-    let args = [
-        "--headless",
-        "--path",
-        ".",
-        "res://tests/vm/office.tscn",
-        "--",
-        "--vm-test",
-    ];
-    check("vm", godot(args).env("DARKVM_HOME", &home), "VM_READY")?;
+    let mut command = godot(["--headless", "--path", "."]);
+    check(name, command.args(args).env("DARKVM_HOME", &home), marker)?;
     fs::remove_dir_all(&home)?;
     Ok(())
 }

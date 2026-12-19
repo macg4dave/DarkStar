@@ -1,4 +1,5 @@
 use anyhow::{ensure, Result};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
@@ -7,6 +8,83 @@ use std::{
     process::Command,
 };
 pub const BIN: &str = r"C:\Program Files\qemu";
+
+/// What differs between sets of computers. Read from machine.json in the image folder,
+/// which only the host can write.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Profile {
+    /// Computers whose disks are saved and restored together.
+    pub stations: Vec<String>,
+    /// Date and time shown by the clock at every start.
+    pub clock: Option<String>,
+    pub keyboard: Option<String>,
+    /// Show kernel messages on the display while starting.
+    pub boot_text: bool,
+}
+impl Profile {
+    pub fn load() -> Result<Self> {
+        let path = Path::new("machine.json");
+        if !path.try_exists()? {
+            return Ok(Self {
+                stations: vec!["east".into(), "west".into()],
+                clock: None,
+                keyboard: None,
+                boot_text: false,
+            });
+        }
+        Self::parse(&fs::read_to_string(path)?)
+    }
+    fn parse(text: &str) -> Result<Self> {
+        let profile: Self = serde_json::from_str(text)?;
+        let names = &profile.stations;
+        ensure!(
+            (1..=4).contains(&names.len())
+                && names.iter().all(|n| {
+                    (1..=16).contains(&n.len()) && n.bytes().all(|c| c.is_ascii_lowercase())
+                })
+                && (1..names.len()).all(|i| !names[..i].contains(&names[i])),
+            "bad station names"
+        );
+        // Both values become QEMU arguments, so accept only exact shapes.
+        ensure!(
+            profile.clock.as_deref().is_none_or(|clock| {
+                clock.len() == 19
+                    && clock
+                        .bytes()
+                        .zip(*b"0000-00-00T00:00:00")
+                        .all(|(c, shape)| {
+                            if shape == b'0' {
+                                c.is_ascii_digit()
+                            } else {
+                                c == shape
+                            }
+                        })
+            }),
+            "bad clock"
+        );
+        ensure!(
+            matches!(
+                profile.keyboard.as_deref(),
+                None | Some("en-gb") | Some("en-us")
+            ),
+            "bad keyboard"
+        );
+        Ok(profile)
+    }
+    /// Claim one computer. Two processes must never write to the same disk.
+    pub fn lock(&self, id: &str) -> Result<File> {
+        ensure!(self.stations.iter().any(|n| n == id), "unknown station");
+        let file = File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(format!("{id}.lock"))?;
+        file.try_lock().map_err(|_| anyhow::anyhow!("{id} busy"))?;
+        Ok(file)
+    }
+}
 pub fn verify() -> Result<String> {
     let manifest = fs::read_to_string("images.sha256")?;
     for name in ["kernel", "initrd", "base.qcow2"] {
@@ -20,17 +98,6 @@ pub fn verify() -> Result<String> {
         );
     }
     Ok(format!("{:x}", Sha256::digest(manifest)))
-}
-pub fn lock(id: &str) -> Result<File> {
-    ensure!(matches!(id, "east" | "west"), "unknown station");
-    let file = File::options()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(format!("{id}.lock"))?;
-    file.try_lock().map_err(|_| anyhow::anyhow!("{id} busy"))?;
-    Ok(file)
 }
 fn valid(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit())
@@ -70,9 +137,12 @@ pub fn head(id: &str, dep: &str) -> Result<String> {
     regular(&file)?;
     Ok(file)
 }
-pub fn branch(dep: &str, restore: Option<&str>) -> Result<String> {
-    let _east = lock("east")?;
-    let _west = lock("west")?;
+pub fn branch(profile: &Profile, dep: &str, restore: Option<&str>) -> Result<String> {
+    let _locks = profile
+        .stations
+        .iter()
+        .map(|id| profile.lock(id))
+        .collect::<Result<Vec<_>>>()?;
     let active = current(dep)?;
     let parent = restore.unwrap_or(&active);
     ensure!(valid(parent), "invalid checkpoint");
@@ -88,7 +158,7 @@ pub fn branch(dep: &str, restore: Option<&str>) -> Result<String> {
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos()
     );
-    for id in ["east", "west"] {
+    for id in &profile.stations {
         let source = if restore.is_none() {
             head(id, dep)?
         } else {
@@ -119,8 +189,29 @@ mod tests {
     }
     #[test]
     fn unknown_station_has_no_lock() {
-        assert!(lock("../east").is_err());
-        assert!(lock("north").is_err());
+        let profile = Profile::parse(
+            r#"{"stations":["home"],"clock":null,"keyboard":null,"boot_text":true}"#,
+        )
+        .unwrap();
+        assert!(profile.lock("../home").is_err());
+        assert!(profile.lock("east").is_err());
+    }
+    #[test]
+    fn profiles_are_strict() {
+        let accepts = |stations: &str, clock: &str, keyboard: &str| {
+            Profile::parse(&format!(
+                r#"{{"stations":{stations},"clock":"{clock}","keyboard":"{keyboard}","boot_text":false}}"#
+            ))
+            .is_ok()
+        };
+        let time = "2002-10-17T17:42:00";
+        assert!(accepts(r#"["home"]"#, time, "en-gb"));
+        for stations in ["[]", r#"["../x"]"#, r#"["a","a"]"#, r#"["Home"]"#] {
+            assert!(!accepts(stations, time, "en-gb"), "accepted {stations}");
+        }
+        assert!(!accepts(r#"["home"]"#, "2002-10-17T17:42,x=1", "en-gb"));
+        assert!(!accepts(r#"["home"]"#, time, "../en-gb"));
+        assert!(Profile::parse(r#"{"stations":["home"],"boot_text":true,"x":1}"#).is_err());
     }
     #[test]
     fn overlays_differ_by_station_base_and_key() {

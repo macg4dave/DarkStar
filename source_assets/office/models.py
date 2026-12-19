@@ -312,11 +312,11 @@ def keyboard():
 
 
 def mouse():
-    # Cross-sections from the palm to the buttons: y, width, height.
+    # Cross-sections from the palm to the buttons: y, width, height. The buttons face away from the user.
     spine = [(0.0595, 0.018, 0.010), (0.058, 0.034, 0.018), (0.05, 0.05, 0.028), (0.034, 0.059, 0.0355), (0.012, 0.062, 0.038),
              (-0.012, 0.061, 0.0355), (-0.034, 0.059, 0.029), (-0.05, 0.056, 0.0215), (-0.057, 0.05, 0.016), (-0.0595, 0.04, 0.011)]
     rings = []
-    for y, w, h in spine:
+    for y, w, h in ((-y, w, h) for y, w, h in spine):
         loop = []
         for i in range(32):
             c, s = math.cos(TAU * i / 32), math.sin(TAU * i / 32)
@@ -324,8 +324,8 @@ def mouse():
             loop.append((math.copysign(abs(c) ** 0.75, c) * w / 2, y, h * 0.35 + math.copysign(abs(s) ** 0.8, s) * rise))
         rings.append(loop)
     loft("Body", rings, "beige", smooth=70)
-    box("Split", (0.0009, 0.044, 0.002), (0, -0.032, 0.0297), "void", 0, (16, 0, 0))
-    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, -0.034, 0.0222), (0, 90, 0), 24)
+    box("Split", (0.0009, 0.044, 0.002), (0, 0.032, 0.0297), "void", 0, (-16, 0, 0))
+    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, 0.034, 0.0222), (0, 90, 0), 24)
     tube("Lead", [(0, 0.058, 0.008), (0, 0.08, 0.005), (0.01, 0.12, 0.0022), (-0.02, 0.17, 0.0022), (-0.09, 0.21, 0.0022), (-0.12, 0.28, 0.0022)], 0.0019, "cable_beige")
 
 

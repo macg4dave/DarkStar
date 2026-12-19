@@ -6,6 +6,8 @@ const STAND := 1.75
 const CROUCH := 1.0
 ## Eyes sit this far below the top of the body.
 const BROW := 0.13
+## Seconds to lean in to something, or back.
+const LEAN := 0.45
 
 @export var speed := 1.6
 @export var crouch_speed := 0.8
@@ -14,9 +16,19 @@ const BROW := 0.13
 @onready var eyes: Camera3D = $Eyes
 @onready var collider: CollisionShape3D = $Shape
 @onready var capsule: CapsuleShape3D = collider.shape
+@onready var interactor: Interactor = $Eyes/Interactor
 var height := STAND
+var _place: Camera3D
+var _rest: Transform3D
+var _rest_fov := 0.0
+var _aim: Vector3
+var _leaning := 0.0
 
 func _ready() -> void:
+	interactor.probe.exclude = [get_rid()]
+	var prompt := preload("res://ui/interaction_prompt.gd").new()
+	prompt.player = interactor
+	($Hud as CanvasLayer).add_child(prompt)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _exit_tree() -> void:
@@ -27,11 +39,39 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventMouseButton and event.pressed:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and not _place:
 		rotation.y -= event.relative.x * sensitivity
 		eyes.rotation.x = clampf(eyes.rotation.x - event.relative.y * sensitivity, -1.5, 1.5)
 
+func _process(delta: float) -> void:
+	if not _place:
+		return
+	var wanted := float(interactor.captured)
+	_leaning = move_toward(_leaning, wanted, delta / LEAN)
+	var ease := smoothstep(0.0, 1.0, _leaning)
+	var from := global_transform * _rest
+	var to := _place.global_transform
+	# Keep looking at the thing while moving, so that it stays the target.
+	var spot := from.origin.lerp(to.origin, ease)
+	var aim := _aim.lerp(to.origin - to.basis.z * 0.35, ease)
+	eyes.global_transform = Transform3D(Basis.looking_at(aim - spot), spot)
+	eyes.fov = lerpf(_rest_fov, _place.fov, ease)
+	if not _leaning and not wanted:
+		eyes.transform = _rest
+		_place = null
+
+## Lean in to a place while an item is in use. The player leans back when the use ends.
+func lean(place: Camera3D) -> void:
+	if not _place:
+		_rest = eyes.transform
+		_rest_fov = eyes.fov
+		_aim = interactor.probe.hit_position
+	_place = place
+
 func _physics_process(delta: float) -> void:
+	if _place:
+		velocity = Vector3.ZERO
+		return
 	var typing := get_viewport().gui_get_focus_owner() != null
 	stoop(Input.is_action_pressed("crouch") and not typing, delta)
 	var wish := Vector2.ZERO if typing else Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")

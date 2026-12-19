@@ -5,7 +5,7 @@
 
 ## Language boundaries
 
-- **GDScript** — the game and tools that need engine APIs.
+- **GDScript** — the game and tools that need engine APIs. Follow the [GDScript standards](gdscript.md).
 - **Rust** — services, command-line tools, validation, automation and their tests.
 - **Python** — only tools/export.py and tools/prepare.py and asset generators, because Blender accepts nothing else.
 - **Shell** — only small steps whose format another system sets, such as CI steps and the Debian guest image build in tools/vm. No validation or state handling. Do not wrap a Rust program in a script.

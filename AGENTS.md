@@ -14,8 +14,8 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 - Work autonomously within scope. Check Git status, preserve unrelated changes and ask only for missing decisions or access. Do not publish without approval.
 - Trace the execution path, reproduce the issue and fix the root cause narrowly. No workarounds or compatibility layers that hide it.
 - Write GDScript for the game and engine tools, and Rust for services and command-line tools. Use Python only where a host requires it, currently Blender scripts. This includes throwaway scripts. Follow the [Rust standards](docs/rust.md). Do not add other languages without approval.
-- Reuse existing owners and components. Prefer small composed scenes, native Godot 4.8 APIs and typed GDScript with explicit signatures. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants. Avoid speculative abstractions and dependencies.
-- Before building a major system, compare native features with established free open-source options on compatibility, maintenance, licence, performance and quality. Record significant decisions in the owning note.
+- Follow the [GDScript standards](docs/gdscript.md) for every script. Reuse existing owners and components, and prefer small composed scenes and native Godot 4.8 APIs. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants. Avoid speculative abstractions and dependencies.
+- Look before you make. For any object, sound, shader, tool or game system, search our project, then Godot 4.8, then online for free open-source code or assets. Make your own only when nothing fits. Compare and record the choice as set out in [find before making](docs/assets.md#find-before-making).
 - Update the affected note when behaviour, interfaces, status or decisions change.
 
 ## Verification

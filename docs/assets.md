@@ -2,6 +2,19 @@
 
 **Owner** — cargo dev assets manages [the catalogue](../source_assets/catalogue.json), source_assets/originals/ and runtime files under assets/. Run from the root. Start with [prefab search](environments.md). Demo art lives in assets/demo.
 
+## Find before making
+
+Applies to objects, textures, sounds, shaders, tools and any game system larger than a small piece of glue code. Search before designing or writing it.
+
+1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits.
+2. **Godot 4.8** — check whether the engine already does it.
+3. **Online** — search at least two suitable sources below with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
+4. **Compare** — inspect the best candidates themselves, not only their listings. For code read the source and check version support, last release, licence, tests and dependencies. For art check [the criteria below](#decide-before-building).
+5. **Choose** — use it as it is, adapt part of it, or make our own. Make our own only when nothing fits, and say why.
+6. **Record** — put the sources searched, the choice and the reason in one or two lines in the owning note. Pin the version and keep the licence of anything adopted.
+
+Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. Ask the user before adding an add-on, a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
+
 ## Decide before building
 
 1. Search locally by category and synonyms. Inspect nearby scenes and generator sources. Reuse modular pieces through shared scenes and resources.
@@ -31,6 +44,7 @@ Local search matches all terms in IDs, paths and tags. Remote requests are expli
 | [Blend Swap](https://blendswap.com/about) and [Poly Pizza](https://poly.pizza/) | Use links for individual models. Check the actual edition and any embedded textures. |
 | [Sketchfab](https://sketchfab.com/developers/download-api) | Filter downloadable models, check creator rights and licence. Use authorised downloads. |
 | [Freesound](https://freesound.org/docs/api/terms_of_use.html) | Search by link. Sound rights and commercial API access are separate. |
+| [Godot Asset Store](https://store.godotengine.org/) | Add-ons, shaders and models. No CLI search. Open https://store.godotengine.org/?query=TERM and read the item page. Licences vary, and some forbid redistribution, which rules them out because originals are stored here. |
 | [Godot](https://godotengine.org/asset-library/asset) and [GitHub](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository) | API search. Inspect upstream files at a pinned revision. Repository licences may exclude bundled art. |
 
 ## Review and register

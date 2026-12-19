@@ -127,7 +127,7 @@ func smoke() -> void:
 		if station.details.has("ATRIUM_TEST desktop") and station.texture:
 			for mask in [0,1,0]:
 				var click := InputEventMouseButton.new()
-				click.position = station.panel.size/2 + Vector2(-520,-150)*minf(station.panel.size.x/1280,station.panel.size.y/800)
+				click.position = station.panel.size/2 + Vector2(-392,-134)*minf(station.panel.size.x/1024,station.panel.size.y/768)
 				click.button_index = MOUSE_BUTTON_LEFT
 				click.pressed = mask == 1
 				get_viewport().push_input(click,true)

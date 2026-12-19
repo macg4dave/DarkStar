@@ -14,6 +14,7 @@
 | Asset discovery, licensing, import or export | [Assets](assets.md) | tools/dev/src/assets.rs | cargo dev import |
 | Live commands, logs, spatial queries and scenarios | [Developer console](console.md) | tools/dev/src/debug.rs | cargo dev unit commands |
 | Gameplay scenarios, replay, performance and soak | [Testing](testing.md) | tools/dev/src/play.rs | cargo dev play run NAME |
+| GDScript standards, typing and structure | [GDScript](gdscript.md) | project.godot | cargo dev unit NAME |
 | Rust standards, language choice and dependencies | [Rust](rust.md) | tools/dev/src/process.rs | cargo dev lint |
 | Tests, MCP, debugging, profiling or CI | [Verification](verification.md) | tools/dev/src/main.rs | cargo dev docs |
 

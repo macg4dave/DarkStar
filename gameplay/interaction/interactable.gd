@@ -14,6 +14,9 @@ signal activity(action: InteractionAction, phase: String, elapsed: float)
 @export var state: Dictionary = {}
 @export var points: Array[Marker3D]
 @export var surface_size := Vector2(640, 360)
+## Used where it stands, such as a screen in the room. The prompt leaves the view clear, the
+## window pointer is hidden and the owner moves the camera.
+@export var in_place := false
 var busy := false
 
 func _ready() -> void:

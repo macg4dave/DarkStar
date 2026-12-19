@@ -26,7 +26,8 @@ chmod +x www/cgi-bin/open
 cat > home/operator/.jwmrc <<'EOF'
 <JWM><RootMenu onroot="123"><Program label="Terminal">xterm</Program><Program label="Files">pcmanfm</Program><Program label="Editor">mousepad</Program><Program label="Atrium">netsurf-gtk http://atrium.test/</Program></RootMenu><Tray height="32"><TrayButton label="Applications">root:1</TrayButton><TaskList/></Tray><Desktops width="1" height="1"/></JWM>
 EOF
-cp "$src/desktop" desktop
+[ "$profile" = atrium ] || source "$src/$profile/pack.sh"
+cp "$script" desktop
 chmod +x desktop
 k=$(basename usr/lib/modules/*)
 depmod -b . "$k"
@@ -35,7 +36,7 @@ mkdir -p ../early/bin
 cp usr/bin/busybox ../early/bin/
 xzcat usr/lib/modules/*/kernel/drivers/block/virtio_blk.ko.xz > ../early/disk.ko
 modprobe -d . -S "$k" --show-depends ext4 | awk '{print $2}' | while read -r f; do xzcat "$f" > "../early/$(basename "$f" .xz)"; done
-cp "$src/desktop" ../early/desktop
+cp "$script" ../early/desktop
 cd ../early
 cat > init <<'EOF'
 #!/bin/busybox sh
@@ -61,3 +62,4 @@ mkfs.ext4 -q -F -d root disk 2048M
 sha256sum deb/*.deb > "$out/packages.sha256"
 cd "$out"
 sha256sum kernel initrd base.qcow2 > images.sha256
+[ "$profile" = atrium ] || cp "$src/$profile/machine.json" .

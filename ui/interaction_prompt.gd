@@ -21,6 +21,13 @@ func _draw() -> void:
 	var center := size / 2
 	var lines := PackedStringArray()
 	var item := player.target
+	if player.captured and is_instance_valid(item) and item.in_place:
+		if Time.get_ticks_msec() < until + 2000:
+			var hint := binding("interaction_cancel") + " to leave"
+			var place := Vector2(center.x - 100, size.y - 24)
+			draw_rect(Rect2(place - Vector2(0, 20), Vector2(200, 28)), Color(0, 0, 0, 0.75))
+			draw_string(ThemeDB.fallback_font, place, hint, HORIZONTAL_ALIGNMENT_CENTER, 200)
+		return
 	if player.captured and is_instance_valid(item):
 		draw_rect(Rect2(Vector2.ZERO, size), Color("14212c"))
 		lines.append(item.state.get("text", item.get_meta("preview", item.title)))

@@ -54,4 +54,25 @@ func run(check: Callable) -> void:
 	var places := {"shelf":cell(0.9, -0.7), "window":cell(0.6, -1.5), "printer":cell(-0.7, 0.1), "boxes":cell(-0.7, 1.5), "chair":cell(0.35, -1.1)}
 	for place: String in places:
 		check.call(not grid.get_id_path(door, places[place]).is_empty(), "Cannot reach the " + place)
+	computer(root, check)
 	root.free()
+
+## The computer prefab must line up with the monitor and tower models that it follows.
+func computer(root: Node, check: Callable) -> void:
+	var desk := root.get_node("Computer") as DeskComputer
+	var corner := root.get_node("Corner")
+	var screen := DeskComputer._surface(corner.get_node("Monitor") as Node3D, "screen")
+	check.call(screen.size() == 2, "The monitor has no screen")
+	for title: String in ["led_green", "led_amber"]:
+		check.call(DeskComputer._surface(corner.get_node("Tower") as Node3D, title).size() == 2, "The tower has no " + title)
+	var glass := (screen[0] as MeshInstance3D).mesh.surface_get_arrays(screen[1])[Mesh.ARRAY_VERTEX] as PackedVector3Array
+	var box := AABB(glass[0], Vector3.ZERO)
+	for corner_point in glass:
+		box = box.expand(corner_point)
+	var body := desk.get_node("Monitor/Screen") as Node3D
+	check.call(body.position.distance_to(box.get_center()) < 0.03, "The screen body is not on the glass")
+	var ids := {}
+	for item: Interactable in desk.find_children("*", "Interactable", true, false):
+		ids[item.entity_id] = true
+		check.call(not item.actions.is_empty(), item.entity_id + " has no actions")
+	check.call(ids.size() == 3, "The computer needs a screen and two power buttons")

@@ -1,6 +1,7 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://gameplay/player/player.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/interaction/interactor.gd" id="2"]
 
 [sub_resource type="CapsuleShape3D" id="shape"]
 resource_local_to_scene = true
@@ -19,3 +20,8 @@ position = Vector3(0, 1.62, 0)
 current = true
 fov = 70.0
 near = 0.03
+
+[node name="Interactor" type="Node" parent="Eyes"]
+script = ExtResource("2")
+
+[node name="Hud" type="CanvasLayer" parent="."]

@@ -6,8 +6,8 @@ extends RefCounted
 const ART := "res://assets/office/%s_%s.jpg"
 ## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
 const PLAIN := {
-	"beige": [Color("c9b27c"), 0.46, 0.0, 0.35, 0.35, 0.5, 45.0],
-	"beige_dark": [Color("ab966a"), 0.5, 0.0, 0.4, 0.2, 0.4, 45.0],
+	"beige": [Color("c9b27c"), 0.46, 0.0, 0.35, 0.35, 0.16, 130.0],
+	"beige_dark": [Color("ab966a"), 0.5, 0.0, 0.4, 0.2, 0.14, 130.0],
 	"steel_beige": [Color("c2ad7c"), 0.42, 0.0, 0.3, 0.4, 0.25, 70.0],
 	"key": [Color("d6c597"), 0.42, 0.0, 0.45, 0.1, 0.3, 80.0],
 	"key_dark": [Color("a8976f"), 0.45, 0.0, 0.45, 0.1, 0.3, 80.0],
@@ -85,7 +85,6 @@ static func build(id: String) -> Material:
 		var tube := ShaderMaterial.new()
 		tube.shader = preload("res://rooms/office/crt.gdshader")
 		tube.set_shader_parameter("noise", grain())
-		tube.set_shader_parameter("picture", load("res://rooms/office/stand_in.png"))
 		return tube
 	if not PLAIN.has(id):
 		push_error("No finish named " + id)

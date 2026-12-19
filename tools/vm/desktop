@@ -1,0 +1,33 @@
+#!/bin/sh
+export PATH=/usr/bin:/usr/sbin
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mkdir /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mount -o remount,rw /
+mkdir -p /var/log /var/tmp /root
+update-mime-database /usr/share/mime
+glib-compile-schemas /usr/share/glib-2.0/schemas
+/usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache
+chown -R operator /home/operator
+ip link set lo up
+ip addr add 10.77.0.1/32 dev lo
+httpd -h /www -p 10.77.0.1:80
+dbus-uuidgen --ensure
+/usr/lib/systemd/systemd-udevd --daemon
+udevadm trigger
+modprobe bochs
+modprobe virtio_input
+udevadm settle
+export DISPLAY=:0 LANG=C
+/usr/lib/xorg/Xorg :0 -nolisten tcp -noreset &
+sleep 2
+su operator -c 'cd; dbus-run-session -- sh -c "xterm -geometry 65x16 & netsurf-gtk http://atrium.test/ & exec jwm"' &
+sleep 4
+if wget -qO- http://atrium.test/ | grep -q Atrium && ! ip route get 192.0.2.1 && ! ip -6 route get 2001:db8::1 && [ "$(ls /sys/class/net)" = lo ]; then echo ATRIUM_TEST isolated; fi
+pidof netsurf-gtk && pidof jwm && pidof xterm && echo ATRIUM_TEST desktop
+ps
+while true; do sleep 5; sync; done

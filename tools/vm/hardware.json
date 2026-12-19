@@ -1,0 +1,1 @@
+{"model":"atrium","arch":"x86_64","ram":768,"cores":1,"fps":12,"image":"base.qcow2","devices":["VGA","virtio-tablet-pci"],"width":1024,"height":768}

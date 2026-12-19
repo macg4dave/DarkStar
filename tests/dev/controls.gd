@@ -1,6 +1,6 @@
 extends RefCounted
 
-const SCENES := {"room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
+const SCENES := {"office":"res://tests/vm/office.tscn","room":"res://tests/interaction/room.tscn","lab":"res://tests/dev/lab.tscn","main":"res://core/main.tscn","suite":"res://prefabs/demo/environments/suite.tscn"}
 var simulation := preload("simulation.gd").new()
 var saves: RefCounted
 var world: DevWorld
@@ -15,13 +15,14 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	world = source
 	simulation.register(bus)
 	saves = preload("save_commands.gd").new(bus,source.tree)
+	bus.register("vm","Office desktop and paired checkpoints",[["station","east|west"],["operation","status|start|pause|resume|restart|release|shutdown|off|save|load"]],"snapshot","vm",true,vm)
 	bus.register("fixture","Interaction room checks",[["case","screen|unplug|remove|small|far|hundred|thousand"]],"ready","interaction",true,fixture)
 	bus.register("interaction","Target, actions and ownership",[],"snapshot","interaction",false,interaction)
 	bus.register("aim","Face entity in room",[["entity","text"]],"entity","interaction",true,aim)
 	bus.register("item","Inspect interaction entity",[["entity","text"]],"state","interaction",false,item)
 	bus.register("rays","Toggle interaction diagnostics",[["visible","bool"]],"visible","interaction",true,rays)
 	tree = world.tree
-	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|reload"]],"requested","runtime",true,change)
+	bus.register("scene","Load registered scene",[["name","main|suite|lab|room|office|reload"]],"requested","runtime",true,change)
 	bus.register("status","Active scene and simulation",[],"state","runtime",false,status)
 	bus.register("pause","Set pause state",[["paused","bool","true"]],"paused","runtime",true,pause)
 	bus.register("step","Advance one physics tick",[],"requested","runtime",true,step,"paused only")
@@ -32,6 +33,11 @@ func _init(bus: DevCommands,source: DevWorld) -> void:
 	bus.register("reset","Clear temporary state and resume",[],"state","runtime",true,reset)
 	bus.register("capture","Save .local/debug.png",[],"path","runtime",true,capture,"graphical only")
 	bus.register("stop","Quit debug session",[],"stopping","runtime",true,stop)
+
+func vm(id: String, operation: String) -> Variant:
+	if scene != "office" or not tree.current_scene.has_method("manage"):
+		return DevCommands.fail("Load office first")
+	return tree.current_scene.call("manage",id,operation)
 
 func status() -> Dictionary:
 	return {"engine":Engine.get_version_info().string,"display":DisplayServer.get_name(),"scene":tree.current_scene.scene_file_path if tree.current_scene else "", "paused":tree.paused,
@@ -97,6 +103,8 @@ func metrics() -> Dictionary:
 		"nodes":Performance.get_monitor(Performance.OBJECT_NODE_COUNT),
 		"resources":Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)}
 	data.merge(simulation.scope.metrics())
+	if scene == "office" and tree.current_scene.has_method("vm_metrics"):
+		data.merge(tree.current_scene.call("vm_metrics"))
 	if frame_ms>0:
 		data.frame_interval_ms = frame_ms
 	if DisplayServer.get_name()!="headless":
@@ -148,7 +156,7 @@ func item(id: String) -> Dictionary:
 
 func aim(id: String) -> Variant:
 	var component := lookup(id)
-	if scene != "room" or not component:
+	if scene not in ["room","office"] or not component:
 		return DevCommands.fail("Expected room entity")
 	tree.root.get_camera_3d().look_at(component.global_position)
 	return id

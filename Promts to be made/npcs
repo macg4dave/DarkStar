@@ -1,0 +1,720 @@
+
+# Objective
+
+Design and implement a modular, data-driven living NPC simulation system for our Godot 3D espionage RPG.
+
+NPCs should exist as believable individuals within a persistent world rather than static characters waiting for the player to interact with them.
+
+They should have identities, occupations, responsibilities, routines, relationships, possessions, knowledge and individual motivations.
+
+Their behaviour should respond naturally to changes in the physical and digital game world.
+
+The architecture should support emergent gameplay, allowing players to observe people, investigate their activities, discover information and exploit opportunities without requiring every possible scenario to be explicitly scripted.
+
+Integrate with our existing data-driven architecture, interaction system, event-driven simulation, persistent world, virtual computers, developer console and automated testing infrastructure.
+
+## 1. Review existing infrastructure
+
+Inspect the repository and established architecture before implementing changes.
+
+Review:
+
+- Entity identity and component systems.
+- Content definitions.
+- Event-driven simulation.
+- World time and scheduling.
+- Persistence and save formats.
+- Navigation and character movement.
+- Interaction components.
+- Asset and prefab catalogue.
+- Virtual computer infrastructure.
+- Automated testing and performance monitoring.
+
+Investigate appropriate open-source Godot NPC behaviour systems, navigation tools, animation solutions and planning frameworks.
+
+Use existing solutions wherever they meet our requirements.
+
+Avoid creating a monolithic NPC controller responsible for every aspect of character behaviour.
+
+## 2. NPC identity and definitions
+
+Establish data-driven NPC definitions.
+
+Each individual should support relevant information such as:
+
+- Persistent identity.
+- Name.
+- Age.
+- Appearance.
+- Occupation.
+- Employer.
+- Organisational membership.
+- Home location.
+- Workplace.
+- Personal characteristics.
+- Skills and experience.
+- Responsibilities.
+- Relationships.
+- Possessions.
+- Access permissions.
+- Relevant personal knowledge.
+
+Separate reusable character archetypes from individual NPC definitions and mutable runtime state.
+
+Multiple employees may share a professional archetype while retaining distinct identities, responsibilities, possessions and behaviours.
+
+NPCs must remain identifiable across scene transitions, save operations and changes to their appearance.
+
+## 3. Character appearance and asset reuse
+
+Integrate NPC creation with our existing asset and prefab system.
+
+Investigate openly licensed character models, animation packs and modular character assets before creating original assets.
+
+Support appropriate variation through:
+
+- Character models.
+- Clothing.
+- Hairstyles.
+- Accessories.
+- Uniforms.
+- Body proportions.
+- Material and texture variants.
+- Animation sets.
+
+Separate appearance from NPC behaviour and identity.
+
+Avoid requiring every NPC to have a completely unique model or animation rig.
+
+Prepare a common character animation interface where existing assets permit it.
+
+Do not use likenesses of real individuals without appropriate permission.
+
+Do not establish the game's final artistic direction until specifically requested.
+
+## 4. Behaviour architecture
+
+Design NPC behaviour around composable goals, actions, conditions and priorities.
+
+Investigate suitable approaches, including:
+
+- Behaviour trees.
+- Hierarchical state machines.
+- Utility-based decision-making.
+- Goal-oriented action planning.
+
+Select an approach based on practical requirements, maintainability, performance and debuggability.
+
+Do not combine multiple sophisticated AI architectures without a demonstrated need.
+
+NPC behaviour should be configurable through reusable definitions rather than bespoke scripts for individual characters.
+
+For example, a security employee and an office employee might share movement, conversation and object interaction capabilities while having different goals and professional responsibilities.
+
+## 5. Goals and motivations
+
+Establish a flexible goal system.
+
+Future goals may include:
+
+- Travelling to work.
+- Performing assigned duties.
+- Taking breaks.
+- Obtaining food or drink.
+- Maintaining equipment.
+- Communicating with colleagues.
+- Responding to unexpected events.
+- Returning home.
+- Avoiding perceived danger.
+- Investigating relevant disturbances.
+
+Allow goals to have:
+
+- Preconditions.
+- Priorities.
+- Completion conditions.
+- Applicable locations.
+- Required resources.
+- Time constraints.
+- Interruption rules.
+- Failure consequences.
+
+Avoid giving every NPC identical priorities.
+
+Allow character attributes, relationships, circumstances and professional duties to influence behaviour.
+
+Do not implement unnecessary psychological complexity without gameplay value.
+
+## 6. Daily routines and schedules
+
+Create a reusable scheduling system integrated with world time.
+
+NPCs should be capable of following data-driven routines involving:
+
+- Working hours.
+- Breaks.
+- Meetings.
+- Appointments.
+- Travel.
+- Assigned duties.
+- Personal activities.
+- Rest periods.
+
+Support repeating schedules, exceptions and temporary changes.
+
+Schedules should express intended activities rather than rigid animation sequences.
+
+For example, an employee scheduled to work at a computer should identify an appropriate available workstation, travel to it and perform the relevant activity.
+
+Handle situations where:
+
+- A destination is inaccessible.
+- Equipment is unavailable.
+- Another NPC occupies the required location.
+- An unexpected event interrupts an activity.
+- The NPC arrives late.
+- An alternative activity becomes more appropriate.
+
+NPCs should not become permanently stuck because their original routine cannot be completed.
+
+## 7. Activity and action library
+
+Create reusable NPC actions that can be registered and discovered through the existing data-driven architecture.
+
+Examples may include:
+
+- Move to a destination.
+- Sit or stand.
+- Wait.
+- Open or close a door.
+- Operate equipment.
+- Examine an object.
+- Collect or transfer an item.
+- Use a computer.
+- Communicate with another character.
+- Perform an assigned task.
+- Respond to a disturbance.
+
+Actions should define relevant requirements, execution behaviour, completion criteria and interruption handling.
+
+Reuse the universal interaction system wherever practical.
+
+An NPC should operate an interactable object through the same underlying functionality used by the player, rather than through an unrelated implementation.
+
+Direct state manipulation is acceptable for reduced-detail off-screen simulation when its outcomes remain equivalent.
+
+## 8. Navigation and movement
+
+Integrate appropriate Godot navigation capabilities.
+
+Support foundations for:
+
+- Indoor navigation.
+- Movement between rooms.
+- Door traversal.
+- Multiple floors.
+- Dynamic obstacles.
+- Navigation between buildings.
+- Destination selection.
+- Local avoidance.
+- Route failure recovery.
+
+NPC movement should respect the current physical environment.
+
+Characters should not walk through locked doors, solid walls or inaccessible areas.
+
+Handle blocked destinations gracefully.
+
+Avoid expensive pathfinding recalculations every frame.
+
+Use appropriate caching, staggered updates and path invalidation when the environment changes.
+
+## 9. Smart objects and activity locations
+
+Establish a reusable method for objects and locations to advertise capabilities relevant to NPCs.
+
+For example:
+
+- A chair provides a sitting location.
+- A workstation provides a computer-use activity.
+- A break room supports rest activities.
+- A meeting room supports group activities.
+- A maintenance object advertises a relevant work task.
+
+Integrate these capabilities with existing prefabs and interaction components.
+
+NPCs should discover suitable nearby objects through programmatic queries instead of relying on individually hardcoded scene paths.
+
+Support appropriate reservation and occupancy mechanisms so multiple characters do not attempt to use the same exclusive location simultaneously.
+
+Ensure reservations are released after interruption, failure or entity removal.
+
+## 10. Occupations and organisations
+
+Prepare data-driven organisation and employment definitions.
+
+Organisations may eventually contain:
+
+- Departments.
+- Workplaces.
+- Professional roles.
+- Management structures.
+- Employees.
+- Responsibilities.
+- Equipment assignments.
+- Access policies.
+- Relationships with other organisations.
+
+Occupations should influence schedules, available activities, knowledge and responsibilities.
+
+For example, an office employee, maintenance technician and security employee should behave differently because of their responsibilities, not because each uses an entirely separate NPC implementation.
+
+Avoid implementing a full economic or workforce simulation unless justified by gameplay requirements.
+
+## 11. Perception
+
+Implement a modular perception architecture.
+
+Support appropriate foundations for:
+
+- Visual perception.
+- Hearing.
+- Direct observation.
+- Relevant object recognition.
+- Recognition of unusual environmental states.
+- Information received through communication.
+
+Perception should consider relevant conditions, including visibility, distance, obstruction, attention and environmental context.
+
+Do not grant NPCs automatic awareness of every event occurring in the game world.
+
+Avoid unrealistic abilities to perceive through walls or instantly recognise every disturbance.
+
+Use spatial queries and configurable evaluation frequencies rather than continuously checking every entity against every NPC.
+
+Keep individual perception capabilities configurable.
+
+## 12. Knowledge and memory
+
+Distinguish authoritative world state from individual NPC knowledge.
+
+A character should only know information they have observed, been told or obtained through another valid in-world mechanism.
+
+Establish an efficient data model for relevant knowledge and observations.
+
+Potential records include:
+
+- Known individuals.
+- Observed events.
+- Familiar locations.
+- Known possessions.
+- Work responsibilities.
+- Received messages.
+- Information learned from documents.
+- Relevant suspicions.
+- Previously observed environmental conditions.
+
+Support appropriate source identification and observation timestamps.
+
+Allow information to become outdated, incomplete or uncertain where gameplay requires it.
+
+Do not give NPCs access to omniscient world-state queries when making decisions based on personal knowledge.
+
+Avoid storing excessive historical detail that has no meaningful gameplay purpose.
+
+## 13. Relationships
+
+Establish a configurable relationship model.
+
+Relationships may involve:
+
+- Familiarity.
+- Trust.
+- Professional authority.
+- Friendship.
+- Family connections.
+- Organisational loyalty.
+- Rivalry.
+- Prior interactions.
+
+Avoid reducing every possible relationship to a single universal numerical statistic.
+
+Use appropriate relationship properties where they provide practical gameplay value.
+
+Prepare interfaces allowing relationships to influence decisions, communication and cooperation.
+
+Do not invent final relationship mechanics or progression rules prematurely.
+
+Store relationships efficiently without requiring a complete all-to-all relationship matrix.
+
+## 14. Communication
+
+Create foundations for NPCs to exchange information through appropriate in-world mechanisms.
+
+Future mechanisms may include:
+
+- Direct conversation.
+- Workplace messages.
+- Email.
+- Telephone communication.
+- Organisational notifications.
+- Shared records.
+
+Information should propagate through deliberate communication rather than being instantly copied to every character.
+
+Support events that distinguish an attempted communication from information successfully received.
+
+Integrate with the existing event-driven architecture.
+
+Do not use real-world communication services or personal information.
+
+Do not require online language model APIs for ordinary NPC behaviour.
+
+## 15. Virtual computer integration
+
+Our game contains real virtual Linux computers operating within an isolated game-owned network.
+
+NPCs should eventually be associated with:
+
+- Fictional user accounts.
+- Assigned workstations.
+- Personal or professional files.
+- Internal email addresses.
+- Shared resources.
+- Relevant computer access permissions.
+- Digital activities associated with their routines.
+
+Prepare a clearly defined integration interface between NPC simulation and game-owned digital services.
+
+For example, an office employee may have an activity representing reading incoming fictional messages, updating a document or accessing an internal application.
+
+When a computer is unavailable, the NPC should be capable of selecting another appropriate activity or responding to the failure.
+
+Do not require a separate live virtual machine for every NPC.
+
+Avoid generating graphical mouse and keyboard activity for off-screen characters when an authorised game-owned service operation can represent the same fictional activity.
+
+Maintain consistency between visible computer activity, underlying digital records and NPC knowledge.
+
+Do not permit NPC automation to access the player's actual files, external network or unrelated services.
+
+## 16. Digital footprints
+
+Prepare integration points allowing NPC activities to produce persistent fictional digital records.
+
+Examples include:
+
+- Emails.
+- Calendar entries.
+- Documents.
+- Appointment records.
+- Workplace messages.
+- Access logs.
+- File modification records.
+
+These records should correspond to the character's actual identity, relationships, occupation and activities.
+
+Avoid randomly generating contradictory information.
+
+Separate the underlying facts of an NPC's life from the presentation of those facts through fictional documents and communications.
+
+Do not implement a complete procedural content-generation system during this task. Provide the interfaces it will require.
+
+## 17. Reactions and interruptions
+
+NPC behaviour should respond to relevant changes in their environment.
+
+Future reactions may include:
+
+- Equipment failure.
+- Unexpected access restrictions.
+- Changes to assignments.
+- Missed appointments.
+- Unavailable locations.
+- Communications from colleagues.
+- Observed disturbances.
+- Relevant security notifications.
+
+Use prioritised interruptions and appropriate action cancellation.
+
+Characters should resume, replace or abandon interrupted activities according to their current circumstances.
+
+Avoid frequent switching between competing behaviours.
+
+Use configurable decision intervals, commitment periods or other practical techniques to preserve coherent behaviour.
+
+## 18. Group activities
+
+Prepare support for activities involving multiple NPCs.
+
+Examples include:
+
+- Meetings.
+- Conversations.
+- Shared work assignments.
+- Shift changes.
+- Coordinated responses.
+
+Support appropriate participation, scheduling, location reservation and completion conditions.
+
+Handle late arrival, interruption, cancellation and absent participants.
+
+Avoid requiring perfectly synchronised per-frame updates between every participating NPC.
+
+Keep group behaviour manageable and observable through debugging tools.
+
+## 19. Dialogue integration
+
+Prepare interfaces between NPC behaviour, knowledge and future dialogue systems.
+
+Dialogue should be capable of accessing relevant context, including:
+
+- Character identity.
+- Current activity.
+- Known information.
+- Relationships.
+- Recent relevant observations.
+- Current circumstances.
+- Previously exchanged information.
+
+Do not require all dialogue to be generated by a language model.
+
+Prefer reliable, authored or data-driven dialogue systems for foundational interactions.
+
+Local generative models may be investigated later for appropriate optional functionality, but must not become a dependency of the core simulation.
+
+Do not implement the actual dialogue system or narrative content during this task.
+
+## 20. Simulation levels of detail
+
+Design the NPC system to support environments containing large numbers of characters.
+
+Distinguish between:
+
+**Fully simulated NPCs**
+
+Nearby characters requiring rendering, navigation, animation, perception and physical interaction.
+
+**Reduced-detail NPCs**
+
+Characters who require meaningful behavioural updates but do not need full graphical or physical simulation.
+
+**Abstract NPCs**
+
+Characters represented through schedules, activities and persistent state while outside relevant loaded environments.
+
+Allow appropriate transitions between these levels.
+
+A character should retain its identity, activity, knowledge and possessions when transitioning between simulation levels.
+
+Do not instantiate every NPC as a fully active Godot character.
+
+Avoid processing every NPC every frame.
+
+## 21. Persistent NPC state
+
+Integrate with the versioned save-game architecture.
+
+Persist meaningful information such as:
+
+- Identity.
+- Current or last relevant location.
+- Current activity.
+- Schedule modifications.
+- Knowledge.
+- Relationships.
+- Possessions.
+- Relevant character conditions.
+- Assigned responsibilities.
+- Associated computer accounts.
+- Outstanding scheduled actions.
+
+Distinguish persistent state from temporary animation, navigation and presentation state.
+
+Define how interrupted or partially completed activities are restored.
+
+Prevent duplicated items, repeated completed actions and contradictory NPC locations after loading a save.
+
+## 22. Reproducibility and autonomous testing
+
+Support deterministic scenario setup wherever practical.
+
+Allow developers to configure:
+
+- Initial NPC state.
+- Schedule.
+- Known information.
+- Relationships.
+- Available locations.
+- Environmental conditions.
+- Random seed.
+- Relevant interruptions.
+
+The AI should be able to reproduce behavioural problems without manually observing an NPC for an entire simulated day.
+
+Record useful behavioural decisions and event chains when diagnostics are enabled.
+
+Do not claim complete simulation determinism when physics, timing or external systems prevent it.
+
+## 23. Developer console integration
+
+Expose NPC inspection and manipulation through the existing development tools.
+
+Allow AI agents to:
+
+- Discover NPCs.
+- Inspect persistent identity.
+- Query current goals.
+- Inspect active actions.
+- Inspect scheduled activities.
+- Identify available alternatives.
+- Examine decision priorities.
+- Inspect knowledge and relationships.
+- Query navigation status.
+- Identify blocked activities.
+- Inspect reserved objects.
+- Simulate relevant observations.
+- Apply controlled scenario interruptions.
+- Advance world time.
+- Inspect simulation detail levels.
+- Measure NPC processing costs.
+
+Provide concise, structured output.
+
+Support targeted explanations of why an NPC selected, rejected or interrupted an activity.
+
+Avoid dumping the complete state of every NPC into the AI's context.
+
+## 24. Performance and scalability
+
+Integrate NPC simulation measurements with the existing profiling infrastructure.
+
+Measure relevant costs associated with:
+
+- Decision-making.
+- Pathfinding.
+- Perception.
+- Animation.
+- Action execution.
+- Scheduling.
+- Memory usage.
+- Active simulated entities.
+- Reduced-detail entities.
+- Abstract entities.
+
+Establish repeatable benchmarks with increasing NPC populations.
+
+Investigate:
+
+- Staggered updates.
+- Spatial indexing.
+- Event-driven reactions.
+- Shared immutable definitions.
+- Cached queries.
+- Appropriate simulation frequencies.
+- Selective animation and navigation processing.
+
+Do not introduce complex parallel processing unless profiling establishes a need.
+
+Optimise based on measurable behaviour.
+
+## 25. Automated verification
+
+Implement meaningful tests covering:
+
+- NPC identity and independent state.
+- Schedule execution.
+- Activity selection.
+- Goal prioritisation.
+- Action completion.
+- Action interruption.
+- Navigation failure recovery.
+- Object reservations.
+- Occupancy management.
+- Knowledge acquisition.
+- Information boundaries.
+- Relationship queries.
+- Communication delivery.
+- Simulation-level transitions.
+- Save and restore.
+- Scalability.
+
+Verify that NPCs do not automatically know information they have not obtained.
+
+Verify that alternative activities can be selected when required objects or locations become unavailable.
+
+Review the logic of the tests themselves.
+
+Use headless and programmatic testing wherever practical.
+
+Do not rely on watching NPCs through repeated screenshots to establish behavioural correctness.
+
+## 26. Demonstration environment
+
+Build an isolated demonstration office using the existing prefab library.
+
+Include a small population of distinct NPCs representing generic employees with different responsibilities.
+
+Demonstrate:
+
+- Arrival and departure schedules.
+- Workstation selection.
+- Object reservations.
+- Movement between rooms.
+- Break periods.
+- A scheduled meeting.
+- A temporary equipment failure.
+- Alternative activity selection.
+- Exchange of fictional information.
+- Persistent individual knowledge.
+- Save and restore.
+- Transition between active and reduced-detail simulation.
+
+Use existing virtual computer APIs where available.
+
+If those APIs are not yet operational, use a clearly identified test adapter rather than implementing fake production computer functionality.
+
+Use programmatic scenario tests to verify the demonstration.
+
+Keep all demonstration content separate from the game's eventual narrative and production environments.
+
+## 27. AI development instructions
+
+Update `AGENTS.md`, `CLAUDE.md` and the relevant subsystem documentation.
+
+Establish a standard workflow for adding future NPCs:
+
+1. Select an existing character archetype.
+2. Assign a persistent identity.
+3. Configure appearance using existing assets.
+4. Define profession and responsibilities.
+5. Assign schedules and relevant locations.
+6. Configure initial knowledge and relationships.
+7. Assign relevant possessions and accounts.
+8. Reuse existing actions and behaviour components.
+9. Validate the definition programmatically.
+10. Add meaningful tests for new behaviour where required.
+
+Creating a new NPC should normally require content definitions and configuration rather than new bespoke source code.
+
+Keep the documentation concise and searchable.
+
+## 28. Working instructions
+
+Work autonomously and integrate with the established architecture.
+
+Prioritise native Godot functionality, existing project infrastructure and suitable open-source solutions.
+
+Avoid unnecessary dependencies, speculative complexity, monolithic NPC scripts and expensive per-frame processing.
+
+Do not make external AI services a requirement for ordinary NPC simulation.
+
+Do not invent production characters, organisations, storylines or mission content.
+
+Implement the reusable simulation architecture, necessary baseline capabilities and representative demonstration scenarios.
+
+Continue until the system is functioning, integrated, meaningfully tested and profiled.
+
+Provide a concise report describing the implementation, development tools, measured performance and genuine limitations.
+
+The finished system should allow future game content to introduce believable, persistent individuals whose activities naturally generate opportunities and consequences within the physical and digital game world.

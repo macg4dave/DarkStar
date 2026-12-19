@@ -43,6 +43,9 @@ func _ready() -> void:
 	lock.position = Vector3(0.42, -0.48, 0.14)
 	door.add_child(lock)
 	door.points.append(lock)
+	furnish()
+
+func furnish() -> void:
 	var drawer := make("drawer", Vector3(1.6, 0.8, -1.25), Vector3(0.65, 0.25, 0.45), ["open","close","search"], {"open":false,"locked":false,"searched":false})
 	motion(drawer, Vector3(0, 0, 0.38))
 	var button := make("switch", Vector3(1.9, 1, 0), Vector3(0.12, 0.16, 0.08), ["press","off"], {"on":false})

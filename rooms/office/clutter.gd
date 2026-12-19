@@ -29,6 +29,9 @@ func _walls() -> void:
 	var board := _fitted(BOARD, Vector3(0.82, 0.52, 0.065))
 	board.rotation.y = PI / 2
 	board.position = Vector3(-1.463, 1.325, -1.16)
+	var notes := _original(preload("models/pinned.glb"))
+	notes.position.z = -0.0055
+	board.add_child(notes)
 	add_child(board)
 	var planner := OfficeProp.new()
 	planner.model = preload("models/calendar.glb")
@@ -45,6 +48,8 @@ func _paperwork() -> void:
 			Vector3(-1.235, 0.55, 1.68), 13, 0.19)
 	_place("Notebook", _fitted(JOURNAL, Vector3(0.16, 0.223, 0.021), FLAT),
 			Vector3(-1.25, 0.563, 1.67), -7, 0.31)
+	_place("Magazine", _original(preload("models/magazine.glb")),
+			Vector3(-1.25, 0.585, 1.67), 21, 0.2)
 	_place("Directory", _original(preload("models/directory.glb")),
 			Vector3(1.344, 1.54, -0.76), -84, 0.38)
 	_place("Headphones", _fitted(HEADSET, Vector3(0.179, 0.192, 0.068), FLAT),

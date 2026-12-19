@@ -8,6 +8,10 @@ const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
+## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
+const SAG := 0.004
+## Shelves bowed by books, with the height of their upper face.
+const BOWED := {"Board2": 0.82, "Board3": 1.18}
 @export var layout: Node3D
 @export var seat: Camera3D
 @export var ceiling: Light3D
@@ -18,6 +22,9 @@ var hands: Array[Node3D] = []
 func _ready() -> void:
 	_chair()
 	_fit("Door/Leaf", preload("models/panel_door.glb"))
+	var strike := OfficeProp.new()
+	strike.model = preload("models/strike.glb")
+	_block("Door/Leaf").add_child(strike)
 	_fit("Door/Handle", preload("models/lever.glb"), PI)
 	var lever := _block("Door/Handle")
 	lever.solid = true
@@ -161,6 +168,7 @@ func _loose(block: LayoutBlock, title: String, weight: float) -> LooseProp:
 func _shelf() -> void:
 	for board: LayoutBlock in layout.get_node("Shelf").get_children():
 		board.finish = "desk_wood"
+	_bow()
 	var set_model := BOOKS.instantiate()
 	var index := 0
 	for block: LayoutBlock in layout.get_node("Contents").get_children():
@@ -188,6 +196,26 @@ func _shelf() -> void:
 		add_child(book)
 		index += 1
 	set_model.free()
+
+func _bow() -> void:
+	var middle: float = _block("Shelf/Board2").position.z
+	var span: float = _block("Shelf/Board2").size.z
+	for id: String in BOWED:
+		var board := _block("Shelf/" + id)
+		board.solid = false
+		var bent := _fit("Shelf/" + id, preload("models/board.glb"), QUARTER)
+		var mesh := bent.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+		var shape := CollisionShape3D.new()
+		shape.shape = mesh.mesh.create_trimesh_shape()
+		shape.rotation.y = QUARTER
+		board.add_child(shape)
+	for block: LayoutBlock in layout.get_node("Contents").get_children():
+		if BOWED.values().any(func(top: float) -> bool: return absf(block.position.y - top) < 0.01):
+			block.position.y -= SAG * (1.0 - pow(2.0 * (block.position.z - middle) / span, 2))
+	# The last book of the upper row has slumped against its neighbour.
+	var tired := _block("Contents/Book4_9")
+	tired.position += Vector3(0, 0.0027, 0.0464)
+	tired.rotation_degrees.x = -12
 
 func _variant(body: LooseProp, model: PackedScene, size: Vector3, title: String) -> void:
 	var source := model.instantiate()

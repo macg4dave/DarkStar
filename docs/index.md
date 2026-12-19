@@ -7,7 +7,7 @@
 | First-person actions, targeting, key map and settings menu | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | cargo dev unit interaction, cargo dev play run interaction |
 | Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
-| Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm |
+| Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm, or cargo dev image NAME for one image |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | cargo dev test |
 | The office room, our main demo | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, cargo dev play run home_office, cargo dev play run office_switch, godot --headless --script tests/office_fittings.gd |
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json | cargo dev layout check source_assets/suite.json, cargo dev unit suite |

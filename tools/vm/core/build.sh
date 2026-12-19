@@ -3,7 +3,7 @@
 # Writes kernel, initrd, os.qcow2, tree and versions to the folder given.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
-out=$1
+out=$(cd "$1" && pwd)
 version=3.25.1
 sum=b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53
 img="/mnt/c/Program Files/qemu/qemu-img.exe"
@@ -14,43 +14,44 @@ if [ "${2:-}" != inside ]; then
   cd "$work"
   curl -fsSL -o mini.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v${version%.*}/releases/x86_64/alpine-minirootfs-$version-x86_64.tar.gz"
   echo "$sum  mini.tar.gz" | sha256sum -c --quiet
-  unshare -rmpf "$src/build.sh" "$out" inside
+  unshare -rmpf bash "$src/build.sh" "$out" inside
   "$img" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
   cp kernel initrd tree versions "$out/"
   echo CORE_READY
   exit
 fi
 mkdir root early
-tar xzf mini.tar.gz -C root
+tar xzf mini.tar.gz -C root --no-same-owner
 cp /etc/resolv.conf root/etc/
-mount --rbind /dev root/dev
+for n in null zero random urandom; do touch root/dev/$n; mount --bind /dev/$n root/dev/$n; done
 mount -t proc proc root/proc
 # The image is built by one ordinary user, so file owners are set later.
 chroot root /sbin/apk add --usermode --no-cache --no-interactive $(cat "$src/packages")
 chroot root /sbin/apk list --installed 2>/dev/null | cut -d' ' -f1 | sort > versions
 release=$(basename root/lib/modules/*)
-modules="virtio_pci virtio_blk ext4 bochs virtio_input evdev button atkbd i8042 psmouse"
+modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse"
 for m in $modules; do
   chroot root /sbin/modprobe -S "$release" --show-depends $m | awk '$1 == "insmod" {print $2}'
 done | awk '!seen[$0]++' > needed
-umount -R root/proc root/dev
 # Keep only the drivers of the fixed virtual hardware. Nothing here has a 3D card.
 mkdir kept
 while read -r f; do cp --parents "root/$f" kept/; done < needed
 mv root/lib/modules/$release/modules.builtin* root/lib/modules/$release/modules.order kept/root/lib/modules/$release/
 rm -rf root/lib/modules
 mv kept/root/lib/modules root/lib/
-depmod -b root "$release"
+chroot root /sbin/depmod "$release"
 rm -rf root/usr/lib/libLLVM* root/usr/lib/libgallium* root/usr/lib/dri root/usr/lib/girepository-1.0 \
   root/var/cache/apk/* root/etc/resolv.conf root/usr/share/{man,doc,gtk-doc}
 cp root/boot/vmlinuz-virt kernel
 rm -rf root/boot/*
-chroot root /bin/busybox adduser -D -u 1000 -h /home/operator operator
+chroot root /bin/busybox adduser -D -H -s /bin/sh -u 1000 -h /home/operator operator
+mkdir -p root/home/operator
+umount root/proc root/dev/*
+rm root/dev/*
 mkdir -p early/{bin,dev,proc,root}
 cp root/bin/busybox.static early/bin/busybox
 n=10
 while read -r f; do
-  case $f in *virtio*|*ext4*|*jbd2*|*mbcache*|*crc*) ;; *) continue;; esac
   case $f in *.gz) zcat "root/$f";; *.zst) zstd -dc "root/$f";; *) cat "root/$f";; esac > early/$n.ko
   n=$((n + 1))
 done < needed

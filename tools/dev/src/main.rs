@@ -82,6 +82,9 @@ enum Mode {
         /// Use a small window, for AI sessions
         #[arg(long)]
         small: bool,
+        /// Put a built system from tools/vm/systems on the desk
+        #[arg(long)]
+        system: Option<String>,
     },
     /// Open the demo suite
     Demo,
@@ -161,12 +164,18 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Editor => project(&["--editor"]),
         Mode::Profile => project(&["--print-fps", "--profiling"]),
         Mode::Demo => project(&["prefabs/demo/environments/suite.tscn"]),
-        Mode::Office { small } => {
+        Mode::Office { small, system } => {
             let mut options = vec!["rooms/office/office.tscn"];
             if small {
                 options.extend(debug::SMALL);
             }
-            project(&options)
+            let mut command = godot(&options);
+            if let Some(name) = system {
+                command.env("DARKVM_HOME", image::ready(&name)?);
+            }
+            catalogue()?;
+            import()?;
+            interactive(&mut command)
         }
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),

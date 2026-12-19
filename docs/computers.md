@@ -1,3 +1,6 @@
+| cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
+| cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
+| cargo dev office --system NAME | Open the office with that system on the desk |
 # Virtual computers
 
 - Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
@@ -38,18 +41,47 @@ Decided: when the office gets its save game, a save will attach a snapshot of wh
 
 darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
 
+## Building images
+
+Every new computer is a system: a thin layer of its own files over one shared, frozen core. The core is Alpine Linux with the desktop, editor, file manager, browser and terminal.
+
+| Path | Holds |
+| --- | --- |
+| tools/vm/core | packages to install, files shared by every system, and the install step build.sh |
+| tools/vm/systems/NAME/system.json | clock, keyboard, boot_text, the date of its files and dates for single files by path |
+| tools/vm/systems/NAME/files | Files copied onto the disk at the same path. They replace core files |
+| .local/images/NAME | The built image. Its core is a link, so a system adds about 1 MB and keeps working when the core is rebuilt |
+
+To make a system, copy the [continuity example](../tools/vm/systems/continuity/system.json), change its files and run cargo dev image NAME. Useful files:
+
+| File | Effect |
+| --- | --- |
+| etc/wallpaper.svg | Background, 1024 x 768 |
+| etc/issue | Banner while starting |
+| etc/notice | Message to accept on the desktop. None without the file |
+| etc/hostname | Name of the computer |
+| www | Start page and site at http://start.local/ |
+| home/operator/Documents, home/operator/Desktop | Documents and desktop icons |
+| home/operator/.config, home/operator/.jwmrc | Colours, icons and menus |
+
+Files under home/operator belong to the user, all others to root. Files starting with #! are executable. The content of continuity is a placeholder for looks, not story.
+
+The Alpine release and checksum are fixed in build.sh and packages are signed, but Alpine replaces packages within a release, so a rebuilt core can differ. The core folder lists the versions used. Rebuild it only on purpose.
+
+The home and atrium computers still use the older Debian build in tools/vm/build.sh.
+
 ## Isolation
 
 Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC is a loopback reverse connection whose owning process is verified. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
 
 ## Build and check
 
-Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with apt, dpkg, e2fsprogs, cpio and kmod for images. From the repository root:
+Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio and e2fsprogs for images. The Debian build also needs apt, dpkg and kmod. From the repository root:
 
 | Command | Purpose |
 | --- | --- |
 | cargo build --release --locked --manifest-path tools/vm/Cargo.toml | Build the service |
-| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
+| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the home or atrium image| Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
 | cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs both image folders |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
@@ -58,6 +90,7 @@ In the [console](console.md), load scene office, then use vm east status. Other 
 
 ## Open work
 
+- Move the home and atrium computers to the shared core, then delete the Debian build.
 - Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
 - CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
 - tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.

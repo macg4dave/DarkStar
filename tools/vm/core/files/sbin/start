@@ -2,7 +2,7 @@
 # First process of every computer built on this core. Status lines go to the serial port.
 export PATH=/usr/bin:/usr/sbin:/bin:/sbin
 say() { echo "ATRIUM_TEST $*" >/dev/ttyS0; }
-mount -t devtmpfs dev /dev 2>/dev/null
+mount -t devtmpfs dev /dev
 mount -t proc proc /proc
 mount -t sysfs sys /sys
 mkdir -p /dev/pts /dev/shm

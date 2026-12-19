@@ -4,7 +4,7 @@ Last updated 2026-12-19.
 
 ## Now
 
-- The user brought the full room and working fittings forward alongside the computer. Stages 3–5 are in progress.
+- The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
 - Next review: measure the furnished room with a running guest, check the close-up finishes and review the interaction gaps below.
 
 ## What exists
@@ -50,7 +50,7 @@ Status is one of: not started, in progress, waiting for review, approved. Detail
 | 3. Computer | In progress |
 | 4. Full room | In progress |
 | 5. Interactions and sound | In progress |
-| 6. Lived-in pass | Not started |
+| 6. Lived-in pass | In progress |
 | 7. Polish | Not started |
 
 ## Waiting on the user
@@ -71,8 +71,8 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 
 ## Worst problems
 
-- The room has no campaign save owner yet. Fittings and loose objects reset on reload.
-- Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer has a power indicator but no print transport.
-- The chair uses a seated view and does not roll. The media stacks, frames and shelf are fixed. Book spines repeat. Paperwork, smaller desk accessories and most object sounds remain open.
+- The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
+- Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds blank sheets and does not print from the guest.
+- The media stacks, software boxes, frames and shelf are fixed. Book spines repeat.
 - Curtain weave shimmers slightly at a distance.
-- The street is bare: no cars, garden detail or lit lamp in view.
+- The street has one car and bare garden detail.

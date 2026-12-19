@@ -1,5 +1,5 @@
 extends SceneTree
-## Boots the home office computer and uses it through its real keyboard and mouse, twice. The
+## Boots one frozen computer, the home office one or any built system, and uses it through its real keyboard and mouse, twice. The
 ## image is frozen, so a file written in the first start must be gone in the second. Run by cargo dev vm.
 
 const DESKTOP_TIME := 90.0
@@ -28,6 +28,7 @@ func _initialize() -> void:
 			return
 		await create_timer(5).timeout
 		if not round_number:
+			await keep_picture()
 			await measure()
 		await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
 		await create_timer(3).timeout
@@ -46,6 +47,16 @@ func _initialize() -> void:
 			return
 	print("HOME_READY")
 	quit()
+
+## Keep the desktop for a person to look at.
+func keep_picture() -> void:
+	# Without a window, only a new texture can be read back.
+	machine.texture = null
+	while machine.texture == null and machine.is_on():
+		machine.point(Vector2i(1000, 600 + machine.frames % 2))
+		await process_frame
+	if machine.texture:
+		machine.texture.get_image().save_png("res://.local/desktop.png")
 
 ## A frozen computer has no changes for a world save to seal.
 func refuses_seal() -> bool:
@@ -108,7 +119,7 @@ func type_key(key: Key, held: Array[Key] = []) -> void:
 func type_text(text: String) -> void:
 	const SHIFTED := {
 		"!": KEY_1, "\"": KEY_2, "$": KEY_4, "%": KEY_5, "&": KEY_7, "(": KEY_9, ")": KEY_0,
-		"+": KEY_EQUAL, ">": KEY_PERIOD,
+		"+": KEY_EQUAL, ">": KEY_PERIOD, "*": KEY_8, ":": KEY_SEMICOLON,
 	}
 	for letter in text:
 		var shifted: Variant = SHIFTED.get(letter)

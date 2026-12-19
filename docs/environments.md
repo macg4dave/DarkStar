@@ -20,7 +20,7 @@
 | cargo dev layout check source_assets/suite.json | Fail if committed scenes differ from the plan |
 | cargo dev unit suite | Colliders, seat access, connected rooms and doors |
 | cargo dev demo | Open the demo suite in a window |
-| cargo dev office | Walk around the [office room](../rooms/office/progress.md) in full screen. AI sessions add --small |
+| cargo dev office | Walk around the [office room](../rooms/office/progress.md) in full screen. AI sessions add --small. --system NAME puts a [built computer](computers.md#building-images) on the desk |
 
 ## Plan format
 

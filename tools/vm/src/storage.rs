@@ -8,6 +8,7 @@ use std::{
     process::Command,
 };
 pub const BIN: &str = r"C:\Program Files\qemu";
+const CORE: &str = "core.qcow2";
 
 /// What differs between sets of computers. Read from machine.json in the image folder,
 /// which only the host can write.
@@ -92,7 +93,12 @@ impl Profile {
 }
 pub fn verify() -> Result<String> {
     let manifest = fs::read_to_string("images.sha256")?;
-    for name in ["kernel", "initrd", "base.qcow2"] {
+    let mut names = vec!["kernel", "initrd", "base.qcow2"];
+    // Layered images rest on a shared core, which must be just as frozen.
+    if Path::new(CORE).try_exists()? {
+        names.push(CORE);
+    }
+    for name in names {
         let mut hash = Sha256::new();
         io::copy(&mut File::open(name)?, &mut hash)?;
         ensure!(

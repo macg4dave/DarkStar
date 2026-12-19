@@ -8,7 +8,7 @@
 - **GDScript** — the game and tools that need engine APIs. Follow the [GDScript standards](gdscript.md).
 - **Rust** — services, command-line tools, validation, automation and their tests.
 - **Python** — only tools/export.py and tools/prepare.py and asset generators, because Blender accepts nothing else.
-- **Shell** — only small steps whose format another system sets, such as CI steps and the Debian guest image build in tools/vm. No validation or state handling. Do not wrap a Rust program in a script.
+- **Shell** — only small steps whose format another system sets, such as CI steps and the guest operating system installs in tools/vm. No validation or state handling. Do not wrap a Rust program in a script.
 
 Coordinate established tools such as Godot, Blender, QEMU and Git rather than reimplementing them. Validate their output and report their failures.
 
@@ -31,7 +31,7 @@ Port the behaviour and tests, including failure paths. Update every caller, work
 | Crate | Why |
 | --- | --- |
 | anyhow | Errors with context |
-| clap | Arguments and help for every mode |
+| clap, serde | Settings files and arguments and help for every mode |
 | serde_json | Plans, catalogue, console and MCP messages. Key order is preserved so catalogue changes stay reviewable |
 | toml | Codex configuration for the MCP probe |
 | regex, percent-encoding | Markdown checks and search links |

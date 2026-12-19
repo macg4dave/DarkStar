@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="768" font-family="DejaVu Sans" text-anchor="middle">
+  <defs>
+    <radialGradient id="glow" cx="512" cy="350" r="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#23405c"/><stop offset="1" stop-color="#0a1420"/>
+    </radialGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#7fa3c4" stroke-opacity=".07"/>
+    </pattern>
+    <pattern id="hazard" width="40" height="40" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="40" height="40" fill="#15130c"/><rect width="20" height="40" fill="#c59a1d"/>
+    </pattern>
+  </defs>
+  <rect width="1024" height="768" fill="url(#glow)"/>
+  <rect width="1024" height="768" fill="url(#grid)"/>
+  <g fill="none" stroke="#b9a66a">
+    <circle cx="512" cy="340" r="182" stroke-width="5"/>
+    <circle cx="512" cy="340" r="172" stroke-width="1.5"/>
+    <circle cx="512" cy="340" r="126" stroke-width="2.5"/>
+    <path d="M512 238L606 400H418Z" stroke-width="4" stroke-linejoin="round"/>
+    <path d="M452 352Q512 300 572 352Q512 404 452 352Z" stroke-width="4" fill="#10202f"/>
+    <path d="M440 428H584M456 440H568" stroke-width="2.5"/>
+  </g>
+  <circle cx="512" cy="352" r="19" fill="#b9a66a"/><circle cx="512" cy="352" r="8" fill="#0a1420"/>
+  <g font-size="21" font-weight="bold" fill="#d8c88f">
+    <text x="512" y="198" transform="rotate(-107.5 512 340)">O</text>
+    <text x="512" y="198" transform="rotate(-98.9 512 340)">F</text>
+    <text x="512" y="198" transform="rotate(-90.3 512 340)">F</text>
+    <text x="512" y="198" transform="rotate(-81.7 512 340)">I</text>
+    <text x="512" y="198" transform="rotate(-73.1 512 340)">C</text>
+    <text x="512" y="198" transform="rotate(-64.5 512 340)">E</text>
+    <text x="512" y="198" transform="rotate(-47.3 512 340)">O</text>
+    <text x="512" y="198" transform="rotate(-38.7 512 340)">F</text>
+    <text x="512" y="198" transform="rotate(-21.5 512 340)">C</text>
+    <text x="512" y="198" transform="rotate(-12.9 512 340)">I</text>
+    <text x="512" y="198" transform="rotate(-4.3 512 340)">V</text>
+    <text x="512" y="198" transform="rotate(4.3 512 340)">I</text>
+    <text x="512" y="198" transform="rotate(12.9 512 340)">L</text>
+    <text x="512" y="198" transform="rotate(30.1 512 340)">C</text>
+    <text x="512" y="198" transform="rotate(38.7 512 340)">O</text>
+    <text x="512" y="198" transform="rotate(47.3 512 340)">N</text>
+    <text x="512" y="198" transform="rotate(55.9 512 340)">T</text>
+    <text x="512" y="198" transform="rotate(64.5 512 340)">I</text>
+    <text x="512" y="198" transform="rotate(73.1 512 340)">N</text>
+    <text x="512" y="198" transform="rotate(81.7 512 340)">U</text>
+    <text x="512" y="198" transform="rotate(90.3 512 340)">I</text>
+    <text x="512" y="198" transform="rotate(98.9 512 340)">T</text>
+    <text x="512" y="198" transform="rotate(107.5 512 340)">Y</text>
+  </g>
+  <text x="512" y="494" font-size="13" fill="#b9a66a" letter-spacing="3">EST. 1951</text>
+  <text x="512" y="584" font-size="32" font-weight="bold" fill="#e2e6ea" letter-spacing="9">RESTRICTED SYSTEM</text>
+  <text x="512" y="614" font-size="15" fill="#9fb4c8" letter-spacing="2">LEVEL 4 MATERIAL. AUTHORISED STAFF ONLY.</text>
+  <text x="512" y="638" font-size="13" fill="#9fb4c8">Use of this terminal is recorded and reviewed. Lock the screen when you leave the desk.</text>
+  <rect y="694" width="1024" height="20" fill="url(#hazard)"/>
+  <text x="1008" y="28" text-anchor="end" font-size="12" fill="#9fb4c8">TERMINAL 0417 / REGISTRY</text>
+</svg>

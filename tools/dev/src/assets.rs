@@ -69,7 +69,7 @@ pub fn hex(data: &[u8]) -> String {
     encode(&Sha256::digest(data))
 }
 
-fn digest(path: &Path) -> Result<String> {
+pub fn digest(path: &Path) -> Result<String> {
     let mut hash = Sha256::new();
     let mut file = File::open(path).with_context(|| path.display().to_string())?;
     let mut buffer = [0; 64 * 1024];

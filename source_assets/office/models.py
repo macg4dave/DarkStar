@@ -868,6 +868,87 @@ def paperwork():
             box("Rule",(.139,.00028,.0001),(.02,y-.009-j*.009,.00167),"gloss_dark",0)
 
 
+def pinned():
+    """Notes for the cork board. Origin at the centre of the board's base, on its face."""
+    notes = [(-.27, .33, .105, .148, -4, "paper", ["TO DO", "PHONE BILL", "PRINTER INK", "BACK UP FILES"]),
+             (-.09, .36, .076, .076, 5, "ochre", ["RETURN", "LIBRARY", "BOOKS"]),
+             (.08, .30, .148, .105, 2, "paper", ["DIAL-UP", "OFF-PEAK AFTER 6 PM", "WEEKENDS ALL DAY"]),
+             (.28, .35, .076, .076, -7, "ochre", ["BUY", "BLANK", "DISCS"]),
+             (-.10, .16, .148, .105, -2, "paper", ["SPARE KEYS", "TOP DRAWER"]),
+             (.25, .17, .105, .148, 4, "paper", ["RECYCLING", "EVERY OTHER", "TUESDAY"])]
+    for n, (x, z, w, h, tilt, mat, lines) in enumerate(notes):
+        turn = Matrix.Rotation(math.radians(tilt), 3, "Y")
+        centre = Vector((x, -.002 - n * .0002, z))
+        # The pin holds the top. The lower corners lift away from the cork.
+        grid = []
+        for j in range(9):
+            row = []
+            for i in range(9):
+                u, v = i / 8 - .5, j / 8 - .5
+                lift = max(0, -v) ** 2 * (.03 + .035 * abs(u)) * (1 if (i > 4) == (n % 2 == 0) else .5)
+                row.append(tuple(centre + turn @ Vector((u * w, -lift, v * h))))
+            grid.append(row)
+        sheet("Note", grid, mat, lambda i, j: (i / 8, j / 8)).modifiers.new("Paper", "SOLIDIFY").thickness = .0002
+        for i, line in enumerate(lines):
+            at = centre + turn @ Vector((0, -.0011, h * .27 - i * .0125))
+            text("Writing", line, .0085 if i else .0105, at, (90, tilt, 0), "sticker" if n % 2 else "ink")
+        pin = centre + turn @ Vector((0, -.0003, h * .43))
+        lathe("Pin", [(.0048, 0), (.0046, .0016), (.0026, .0024), (.0024, .006), (.0042, .0072), (.004, .0084)],
+              ("ink_red", "glaze_band", "door_paint")[n % 3], pin, FRONT, 20)
+
+
+def magazine():
+    """A well-thumbed magazine. The free corner of the cover has curled."""
+    w, d = .21, .285
+    box("Pages", (w - .003, d - .003, .0042), (0, 0, .0024), "paper", .0006)
+    grid = [[((i / 12 - .5) * w, (j / 12 - .5) * d, .0048 + max(0, i + (12 - j) - 15) ** 2 * .00022)
+             for i in range(13)] for j in range(13)]
+    sheet("Cover", grid, "ink_red", lambda i, j: (i / 12, j / 12)).modifiers.new("Paper", "SOLIDIFY").thickness = .0002
+    box("Under", (w, d, .0003), (0, 0, .00015), "ink_red", 0)
+    for y in (-.07, .07):
+        box("Staple", (.0006, .012, .0005), (-w / 2 + .0004, y, .0049), "metal", 0)
+    box("Photo", (.15, .118, .0002), (-.012, .005, .0051), "glaze_band", 0)
+    box("Case", (.044, .07, .0002), (.028, .006, .0053), "beige", 0)
+    box("Tube", (.062, .052, .0002), (-.038, .012, .0053), "beige", 0)
+    box("Glass", (.048, .037, .0002), (-.038, .014, .0055), "ink", 0)
+    text("Title", "COMPUTING", .034, (0, .098, .0052), (0, 0, 0), "paper")
+    text("Issue", "MONTHLY   2002", .009, (0, .08, .0052), (0, 0, 0), "paper")
+    for i, line in enumerate(("CHOOSING A FASTER MODEM", "BURN YOUR OWN DISCS", "20 PRINTER TIPS")):
+        text("Line", line, .0085, (-.09, -.072 - i * .015, .0052), (0, 0, 0), "paper", "LEFT")
+
+
+SAG = .004
+
+
+def board():
+    """One shelf, bowed by years of books. furnishings.gd uses the same SAG."""
+    w, d, t = .86, .28, .02
+    rings = []
+    for i in range(25):
+        x = (i / 24 - .5) * w
+        drop = -SAG * (1 - (2 * x / w) ** 2)
+        e = .0012
+        rings.append([(x, y, z + drop) for y, z in ((-d/2, e), (-d/2 + e, 0), (d/2 - e, 0), (d/2, e),
+                                                  (d/2, t - e), (d/2 - e, t), (-d/2 + e, t), (-d/2, t - e))])
+    loft("Board", rings, "desk_wood", smooth=30)
+
+
+def strike():
+    """Keep on the door frame and paint chipped back to wood near the lock. Door space."""
+    random.seed(7)
+    box("Keep", (.022, .003, .075), (-.394, .0505, .945), "metal", .0008)
+    box("Mouth", (.011, .001, .026), (-.392, .0523, .945), "void", 0)
+    for z in (.916, .974):
+        lathe("Screw", [(.0032, 0), (.002, .0008)], "ink_grey", (-.394, .052, z), (-90, 0, 0), 12)
+    for x, z, size in ((-.374, .87, .006), (-.376, 1.03, .004), (-.373, .31, .005), (-.372, .12, .008), (.371, .06, .006)):
+        bm = bmesh.new()
+        ring_points = [bm.verts.new((size * random.uniform(.45, 1) * math.cos(a), 0, 1.7 * size * random.uniform(.5, 1) * math.sin(a)))
+                       for a in [TAU * k / 11 for k in range(11)]]
+        bm.faces.new(ring_points)
+        project(bm)
+        finish("Chip", bm, "desk_wood", (x, .0203, z))
+
+
 def save(name):
     """Join parts into one mesh with a surface per material. Moving parts stay separate."""
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -906,7 +987,7 @@ def save(name):
 
 MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street,
           calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
-          band, address_book, paperwork)}
+          band, address_book, paperwork, pinned, magazine, board, strike)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

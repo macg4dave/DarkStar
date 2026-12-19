@@ -1,14 +1,13 @@
 //! Builds computer images. One frozen core holds the operating system. Each system is a thin
 //! layer of its own files over that core. See docs/computers.md
-use crate::process::{check, logged, publish};
+use crate::assets::digest;
+use crate::process::{cargo, check, godot, logged, publish};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
-use sha2::{Digest, Sha256};
 use std::{
     collections::HashSet,
     fmt::Write,
-    fs::{self, File},
-    io,
+    fs, io,
     path::{Path, PathBuf},
     process::Command,
     time::Duration,
@@ -40,11 +39,33 @@ pub fn main(args: &Args) -> Result<()> {
     if !folder("core").is_dir() {
         core()?;
     }
-    system(name)
+    system(name)?;
+    boot(name)
+}
+
+/// Start the finished image twice and use it. The image is frozen, so this leaves no trace in it.
+fn boot(name: &str) -> Result<()> {
+    let mut service = cargo("build", "tools/vm/Cargo.toml", &["--release"]);
+    check("vm_build", &mut service, "Finished")?;
+    let mut start = godot(["--headless", "--path", ".", "--script", "tests/vm/home.gd"]);
+    start.env("DARKVM_HOME", ready(name)?);
+    check("image_boot", &mut start, "HOME_READY")?;
+    println!("Inspect .local/desktop.png");
+    Ok(())
+}
+
+/// The absolute folder of a built system, for DARKVM_HOME.
+pub fn ready(name: &str) -> Result<PathBuf> {
+    let folder = folder(name);
+    ensure!(
+        plain(name) && folder.join("machine.json").is_file(),
+        "{name} is not built. Run cargo dev image {name}"
+    );
+    Ok(std::path::absolute(folder)?)
 }
 
 /// Where a finished image lives.
-pub fn folder(name: &str) -> PathBuf {
+fn folder(name: &str) -> PathBuf {
     Path::new(IMAGES).join(name)
 }
 
@@ -79,14 +100,15 @@ fn core() -> Result<()> {
     staged("core", |stage| {
         let mut build = Command::new("wsl");
         build.args(["--exec", "bash", "tools/vm/core/build.sh"]);
-        build.arg(stage.to_string_lossy().replace('\\', "/"));
+        let place = stage.file_name().context("unnamed folder")?;
+        build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
         check("image_core", &mut build, "CORE_READY")?;
         let mut tree = tree(&fs::read_to_string(stage.join("tree"))?)?;
         let os = stage.join("os.qcow2");
         let raw = stage.join("disk.raw");
         qemu_img(&["convert", "-O", "raw"], &[&os, &raw])?;
         let files = Path::new(CORE).join("files");
-        apply(stage, &files, &mut tree, &|_| Ok(seconds(CORE_DATE)?))?;
+        apply(stage, &files, &mut tree, &|_| seconds(CORE_DATE))?;
         qemu_img(
             &["convert", "-c", "-f", "raw", "-O", "qcow2"],
             &[&raw, &stage.join("core.qcow2")],
@@ -130,12 +152,13 @@ fn system(name: &str) -> Result<()> {
         let rebase = ["rebase", "-f", "qcow2", "-F", "qcow2", "-b", "core.qcow2"];
         qemu_img(&rebase, &[&layer])?;
         fs::remove_file(raw)?;
-        publish(&stage.join("machine.json"), settings.machine().to_string().as_bytes())?;
+        publish(
+            &stage.join("machine.json"),
+            settings.machine().to_string().as_bytes(),
+        )?;
         let mut sums = String::new();
         for file in ["kernel", "initrd", "core.qcow2", "base.qcow2"] {
-            let mut hash = Sha256::new();
-            io::copy(&mut File::open(stage.join(file))?, &mut hash)?;
-            writeln!(sums, "{:x}  {file}", hash.finalize())?;
+            writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
         }
         fs::write(stage.join("images.sha256"), sums)?;
         let size = fs::metadata(layer)?.len() / 1024;
@@ -250,19 +273,26 @@ fn apply(
     let mut script = String::new();
     let mut used = HashSet::new();
     for (path, is_folder) in found {
+        let (parent, name) = path.rsplit_once('/').unwrap_or(("", &path));
         match tree.get(&path) {
             Some(old) => ensure!(*old == is_folder, "{path} is a file and a folder"),
-            None if is_folder => writeln!(script, "mkdir \"/{path}\"")?,
+            None if is_folder => {
+                // debugfs takes the folder it is in as the parent of a top-level name.
+                writeln!(script, "cd \"/{parent}\"\nmkdir \"{name}\"")?;
+            }
             None => (),
         }
         let old = tree.insert(path.clone(), is_folder);
         let mut mode = 0o040755;
         if !is_folder {
             let data = fs::read(files.join(&path))?;
-            mode = if data.starts_with(b"#!") { 0o100755 } else { 0o100644 };
+            mode = if data.starts_with(b"#!") {
+                0o100755
+            } else {
+                0o100644
+            };
             let part = format!("{}", used.len());
             fs::write(parts.join(&part), data)?;
-            let (parent, name) = path.rsplit_once('/').unwrap_or(("", &path));
             if old.is_some() {
                 writeln!(script, "rm \"/{path}\"")?;
             }
@@ -271,7 +301,11 @@ fn apply(
         } else if old.is_some() && !path.starts_with("home/operator") {
             continue;
         }
-        let owner = if path.starts_with("home/operator") { 1000 } else { 0 };
+        let owner = if path.starts_with("home/operator") {
+            1000
+        } else {
+            0
+        };
         let time = date(&path)?;
         for (field, value) in [
             ("mode", format!("0{mode:o}")),
@@ -322,7 +356,10 @@ fn walk(root: &Path, below: &str, found: &mut Vec<(String, bool)>) -> Result<()>
     for entry in entries {
         let name = entry.file_name();
         let name = name.to_str().context("file name is not text")?;
-        ensure!(allowed(name), "use only letters, digits, spaces and . - _ in {name}");
+        ensure!(
+            allowed(name),
+            "use only letters, digits, spaces and . - _ in {name}"
+        );
         let path = if below.is_empty() {
             name.to_owned()
         } else {
@@ -355,7 +392,12 @@ mod tests {
         assert_eq!(seconds("1970-01-01T00:00:00").unwrap(), 0);
         assert_eq!(seconds("2000-03-01T00:00:00").unwrap(), 951_868_800);
         assert_eq!(seconds("2002-10-17T17:42:00").unwrap(), 1_034_876_520);
-        for bad in ["2002-02-29T00:00:00", "2002-13-01T00:00:00", "2002-1-1", "x"] {
+        for bad in [
+            "2002-02-29T00:00:00",
+            "2002-13-01T00:00:00",
+            "2002-1-1",
+            "x",
+        ] {
             assert!(seconds(bad).is_err(), "accepted {bad}");
         }
     }

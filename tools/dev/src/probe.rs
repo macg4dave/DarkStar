@@ -67,13 +67,19 @@ impl Server {
             .spawn()?;
         let input = child.stdin.take().context("no MCP input")?;
         let output = BufReader::new(child.stdout.take().context("no MCP output")?);
-        let mut server = Self { child, input, output, id: 0 };
+        let mut server = Self {
+            child,
+            input,
+            output,
+            id: 0,
+        };
         server.rpc(
             "initialize",
             json!({"protocolVersion": "2025-06-18", "capabilities": {},
                    "clientInfo": {"name": "probe", "version": "1"}}),
         )?;
-        server.send(json!({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}))?;
+        server
+            .send(json!({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}}))?;
         Ok(server)
     }
 
@@ -110,7 +116,9 @@ impl Server {
     fn text(&mut self, name: &str, args: Value) -> Result<String> {
         let content = self.call(name, args)?;
         let text = content["text"].as_str();
-        Ok(text.with_context(|| format!("{name} returned no text"))?.to_owned())
+        Ok(text
+            .with_context(|| format!("{name} returned no text"))?
+            .to_owned())
     }
 
     fn exercise(&mut self, project: &Value, visual: bool) -> Result<()> {
@@ -125,7 +133,10 @@ impl Server {
             fs::write(".local/probe.png", STANDARD.decode(data)?)?;
         }
         for pressed in [true, false] {
-            self.call("inject-key", json!({"keycode": "Space", "pressed": pressed}))?;
+            self.call(
+                "inject-key",
+                json!({"keycode": "Space", "pressed": pressed}),
+            )?;
         }
         sleep(Duration::from_millis(400));
         let after = self.text("inspect-runtime-tree", project.clone())?;
@@ -136,7 +147,9 @@ impl Server {
         let metrics: Value =
             serde_json::from_str(&self.text("get-runtime-metrics", project.clone())?)?;
         for key in ["fps", "frame_time", "object_orphan_node_count"] {
-            let value = metrics["data"].get(key).with_context(|| format!("no metric {key}"))?;
+            let value = metrics["data"]
+                .get(key)
+                .with_context(|| format!("no metric {key}"))?;
             println!("{key} {value}");
         }
         let log = self.text("get-debug-output", json!({}))?;

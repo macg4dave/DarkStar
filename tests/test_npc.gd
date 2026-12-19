@@ -18,10 +18,12 @@ func run(report: Callable) -> void:
 	_interruptions()
 	_perception()
 	_communication()
+	_parting()
 	_identity()
 	_saves()
 	_failures()
 	_population()
+	_unused_scene()
 
 func fresh(people := Demo.PEOPLE, campaign := "npc_demo") -> Demo:
 	var demo := Demo.new(null, 7, campaign, people)
@@ -254,6 +256,19 @@ func _communication() -> void:
 	var context := NpcInspect.dialogue(service, "npc_guard", "npc_analyst_two")
 	check.call(not context.known.has("parcel:arrived") and context.speaker.name == "Guard", "Dialogue sees only the speaker's beliefs")
 
+# Everyone leaves on the same tick, so the first one processed must still hear the others.
+func _parting() -> void:
+	var demo := fresh()
+	var service := demo.service
+	demo.until("11:10")
+	service.observe("npc_analyst_two", "parcel:arrived", true)
+	check.call(demo.doing("npc_coordinator") == "standup" and demo.fact("npc_coordinator", "parcel:arrived") == null, "Meeting before the news")
+	service.scope.enter("npcs")
+	NpcActions.discuss(service, service.npcs.npc_coordinator)
+	NpcActions.discuss(service, service.npcs.npc_analyst_two)
+	service.scope.leave("npcs")
+	check.call(demo.fact("npc_coordinator", "parcel:arrived") == true, "First to leave still hears the news")
+
 func _identity() -> void:
 	var demo := fresh()
 	var service := demo.service
@@ -395,3 +410,10 @@ func _population() -> void:
 		each /= hours
 		check.call(previous == 0.0 or each < previous * 3, "Cost per NPC grows too fast")
 		previous = each
+
+# The full run instantiates every scene without adding it to the tree.
+func _unused_scene() -> void:
+	var before := Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)
+	var office := (load("res://tests/npc/office.tscn") as PackedScene).instantiate()
+	office.free()
+	check.call(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT) == before, "Office freed before use leaks nodes")

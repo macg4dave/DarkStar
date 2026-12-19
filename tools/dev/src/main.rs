@@ -33,7 +33,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Mode {
-    /// Tool tests, then instruction and note checks
+    /// rustfmt and Clippy for every crate
+    Lint,
+    /// Lint, tool tests, then instruction and note checks
     Docs,
     /// Docs plus the command and content suites
     Fast,
@@ -111,6 +113,7 @@ fn run(mode: Mode) -> Result<()> {
     }
     fs::create_dir_all(LOCAL)?;
     match mode {
+        Mode::Lint => lint(),
         Mode::Docs => docs_stage(),
         Mode::Fast => {
             docs_stage()?;
@@ -118,9 +121,7 @@ fn run(mode: Mode) -> Result<()> {
         }
         Mode::Unit { names } => unit(&names),
         Mode::Content { args } => content(&args),
-        Mode::Layout { args } => {
-            interactive(cargo("run", LAYOUT, &["--quiet", "--"]).args(args))
-        }
+        Mode::Layout { args } => interactive(cargo("run", LAYOUT, &["--quiet", "--"]).args(args)),
         Mode::Import => {
             catalogue()?;
             import()
@@ -131,7 +132,8 @@ fn run(mode: Mode) -> Result<()> {
             catalogue()?;
             import()?;
             measure()?;
-            fs::copy(".local/measured.json", assets::CATALOGUE)?;
+            let measured = fs::read(".local/measured.json")?;
+            process::publish(Path::new(assets::CATALOGUE), &measured)?;
             Ok(())
         }
         Mode::Fixture => fixture(),
@@ -158,8 +160,28 @@ fn run(mode: Mode) -> Result<()> {
     }
 }
 
+fn lint() -> Result<()> {
+    for (name, manifest) in [("dev", DEV), ("layout", LAYOUT), ("vm", VM)] {
+        let mut format = Command::new("cargo");
+        format.args(["fmt", "--check", "--manifest-path", manifest]);
+        check(&format!("format_{name}"), &mut format, "")?;
+        // The service builds only on Windows.
+        if name != "vm" || cfg!(windows) {
+            let args = ["--quiet", "--all-targets", "--", "-D", "warnings"];
+            let mut clippy = cargo("clippy", manifest, &args);
+            check(&format!("clippy_{name}"), &mut clippy, "")?;
+        }
+    }
+    Ok(())
+}
+
 fn docs_stage() -> Result<()> {
-    check("tool_tests", &mut cargo("test", DEV, &[]), "test result: ok")?;
+    lint()?;
+    check(
+        "tool_tests",
+        &mut cargo("test", DEV, &[]),
+        "test result: ok",
+    )?;
     println!("docs OK ({} notes)", docs::main()?);
     Ok(())
 }
@@ -191,11 +213,21 @@ fn all_units() -> Result<()> {
 }
 
 fn smoke() -> Result<()> {
-    check("smoke", &mut godot(["--headless", "--quit-after", "30"]), "")
+    check(
+        "smoke",
+        &mut godot(["--headless", "--quit-after", "30"]),
+        "",
+    )
 }
 
 fn measure() -> Result<()> {
-    let args = ["--headless", "--script", "tools/measure.gd", "--quit-after", "1"];
+    let args = [
+        "--headless",
+        "--script",
+        "tools/measure.gd",
+        "--quit-after",
+        "1",
+    ];
     check("measure", &mut godot(args), "MEASURED")
 }
 
@@ -204,7 +236,14 @@ fn service_tests() -> Result<()> {
 }
 
 fn content(args: &[String]) -> Result<()> {
-    let options = ["--headless", "--script", "tools/content.gd", "--quit-after", "1", "--"];
+    let options = [
+        "--headless",
+        "--script",
+        "tools/content.gd",
+        "--quit-after",
+        "1",
+        "--",
+    ];
     check("content", godot(options).args(args), "CONTENT_OK ")?;
     for line in process::read_lossy(Path::new(".local/content.log"))?.lines() {
         if line.starts_with('{') || line.starts_with("CONTENT_OK ") {
@@ -218,7 +257,13 @@ fn fixture() -> Result<()> {
     fs::create_dir_all("tests/generated")?;
     let mut command = Command::new(blender());
     command.args(["-b", "--factory-startup", "--python-exit-code", "1"]);
-    command.args(["-P", "tools/export.py", "--", "tests/generated/cube.glb", "--fixture"]);
+    command.args([
+        "-P",
+        "tools/export.py",
+        "--",
+        "tests/generated/cube.glb",
+        "--fixture",
+    ]);
     check("blender", &mut command, "")?;
     catalogue()?;
     import()?;
@@ -234,9 +279,17 @@ fn test() -> Result<()> {
     if cfg!(windows) {
         service_tests()?;
     }
-    check("placement", &mut cargo("test", LAYOUT, &[]), "test result: ok")?;
+    check(
+        "placement",
+        &mut cargo("test", LAYOUT, &[]),
+        "test result: ok",
+    )?;
     let args = ["--quiet", "--", "check", "source_assets/suite.json"];
-    check("layout", &mut cargo("run", LAYOUT, &args), "files in prefabs/demo")?;
+    check(
+        "layout",
+        &mut cargo("run", LAYOUT, &args),
+        "files in prefabs/demo",
+    )?;
     import()?;
     measure()?;
     let read = |path: &str| -> Result<Value> { Ok(serde_json::from_slice(&fs::read(path)?)?) };
@@ -249,7 +302,11 @@ fn test() -> Result<()> {
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;
     }
     let session = ["--", "--ignored", "live_session"];
-    check("debug_checks", &mut cargo("test", DEV, &session), "test result: ok. 1 passed")?;
+    check(
+        "debug_checks",
+        &mut cargo("test", DEV, &session),
+        "test result: ok. 1 passed",
+    )?;
     check("scenarios", &mut this(["play", "run"])?, "\"ok\":true")?;
     smoke()
 }
@@ -266,10 +323,17 @@ fn vm() -> Result<()> {
         .collect();
     if !missing.is_empty() {
         let names = missing.join(", ");
-        bail!("Missing {names} in {}. See docs/computers.md", images.display());
+        bail!(
+            "Missing {names} in {}. See docs/computers.md",
+            images.display()
+        );
     }
     service_tests()?;
-    check("vm_build", &mut cargo("build", VM, &["--release"]), "Finished")?;
+    check(
+        "vm_build",
+        &mut cargo("build", VM, &["--release"]),
+        "Finished",
+    )?;
     // Disposable overlays keep the developer's own disks and saves unchanged.
     let home = std::path::absolute(".local/vm_test")?;
     if home.exists() {
@@ -279,7 +343,14 @@ fn vm() -> Result<()> {
     for name in FILES {
         fs::hard_link(images.join(name), home.join(name))?;
     }
-    let args = ["--headless", "--path", ".", "res://tests/vm/office.tscn", "--", "--vm-test"];
+    let args = [
+        "--headless",
+        "--path",
+        ".",
+        "res://tests/vm/office.tscn",
+        "--",
+        "--vm-test",
+    ];
     check("vm", godot(args).env("DARKVM_HOME", &home), "VM_READY")?;
     fs::remove_dir_all(&home)?;
     Ok(())

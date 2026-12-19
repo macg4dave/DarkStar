@@ -41,4 +41,4 @@ Port the behaviour and tests, including failure paths. Update every caller, work
 
 ## Status and open work
 
-Adapted from the TillyOS standards on 2026-12-19, leaving out its Debian packaging, ARM64 and typed library error rules. Open: the three crates have separate lock files rather than one workspace, because the game loads the service from tools/vm/target.
+Adapted from the TillyOS standards on 2026-12-19, leaving out its Debian packaging, ARM64 and typed library error rules. Open: the three crates have separate lock files rather than one workspace, because the game loads the service from the build folder of tools/vm.

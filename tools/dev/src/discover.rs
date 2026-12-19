@@ -1,5 +1,8 @@
 //! Local-first asset search. Remote metadata is advisory only.
-use crate::assets::{hex, text};
+use crate::{
+    assets::{hex, text},
+    process::publish,
+};
 use anyhow::{Context, Result};
 use clap::ValueEnum;
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
@@ -48,21 +51,30 @@ fn metadata(url: &str) -> Result<Value> {
     }
     let mut response = agent(Duration::from_secs(20)).get(url).call()?;
     let data: Value = serde_json::from_reader(response.body_mut().as_reader())?;
-    fs::write(path, data.to_string())?;
+    publish(&path, data.to_string().as_bytes())?;
     Ok(data)
 }
 
 fn matches(query: &str, fields: &[&str]) -> bool {
     let text = fields.join(" ").to_lowercase();
-    query.to_lowercase().split_whitespace().all(|word| text.contains(word))
+    query
+        .to_lowercase()
+        .split_whitespace()
+        .all(|word| text.contains(word))
 }
 
 fn list<'a>(row: &'a Value, key: &str) -> impl Iterator<Item = &'a str> {
-    row[key].as_array().into_iter().flatten().filter_map(Value::as_str)
+    row[key]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 fn rows<'a>(data: &'a Value, key: &str) -> Result<&'a Vec<Value>> {
-    data[key].as_array().with_context(|| format!("response has no {key}"))
+    data[key]
+        .as_array()
+        .with_context(|| format!("response has no {key}"))
 }
 
 /// Name or path, licence and link of the first matches.
@@ -88,14 +100,28 @@ pub fn search(query: &str, source: Source, catalogue: &[Value]) -> Result<Vec<[S
             let google = "https://www.google.com/search?q=site%3A";
             for (name, link) in [
                 ("Kenney", format!("https://kenney.nl/assets?q={plus}")),
-                ("Quaternius", format!("{google}quaternius.com%2Fpacks+{plus}")),
-                ("OpenGameArt", format!("https://opengameart.org/art-search-advanced?keys={plus}")),
+                (
+                    "Quaternius",
+                    format!("{google}quaternius.com%2Fpacks+{plus}"),
+                ),
+                (
+                    "OpenGameArt",
+                    format!("https://opengameart.org/art-search-advanced?keys={plus}"),
+                ),
                 (
                     "Sketchfab",
-                    format!("https://sketchfab.com/search?type=models&features=downloadable&q={plus}"),
+                    format!(
+                        "https://sketchfab.com/search?type=models&features=downloadable&q={plus}"
+                    ),
                 ),
-                ("Freesound", format!("https://freesound.org/search/?q={plus}")),
-                ("Blend Swap", format!("{google}blendswap.com%2Fblend+{plus}")),
+                (
+                    "Freesound",
+                    format!("https://freesound.org/search/?q={plus}"),
+                ),
+                (
+                    "Blend Swap",
+                    format!("{google}blendswap.com%2Fblend+{plus}"),
+                ),
                 ("Poly Pizza", format!("https://poly.pizza/search/{percent}")),
             ] {
                 add(name, "check item", &link);
@@ -117,7 +143,11 @@ pub fn search(query: &str, source: Source, catalogue: &[Value]) -> Result<Vec<[S
             let url = format!("https://ambientcg.com/api/v3/assets?q={plus}&limit=10");
             for item in rows(&metadata(&url)?, "assets")? {
                 let id = text(item, "id")?;
-                add(id, "check item", &format!("https://ambientcg.com/view?id={id}"));
+                add(
+                    id,
+                    "check item",
+                    &format!("https://ambientcg.com/view?id={id}"),
+                );
             }
         }
         Source::GitHub => {
@@ -133,7 +163,11 @@ pub fn search(query: &str, source: Source, catalogue: &[Value]) -> Result<Vec<[S
                 format!("{base}/api/asset?filter={plus}&godot_version=4.8&max_results={RESULTS}");
             for item in rows(&metadata(&url)?, "result")? {
                 let id = item["asset_id"].to_string().replace('"', "");
-                add(text(item, "title")?, text(item, "cost")?, &format!("{base}/asset/{id}"));
+                add(
+                    text(item, "title")?,
+                    text(item, "cost")?,
+                    &format!("{base}/asset/{id}"),
+                );
             }
         }
     }

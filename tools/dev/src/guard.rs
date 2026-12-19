@@ -23,7 +23,11 @@ binary_format/architecture="x86_64"
 "#;
 
 pub fn main(template: &Path) -> Result<()> {
-    let platform = if cfg!(windows) { "Windows Desktop" } else { "Linux" };
+    let platform = if cfg!(windows) {
+        "Windows Desktop"
+    } else {
+        "Linux"
+    };
     let folder = tempfile::tempdir_in(LOCAL)?;
     let root = std::path::absolute(folder.path())?;
     let program = root.join(format!("guard{}", env::consts::EXE_SUFFIX));
@@ -41,7 +45,9 @@ pub fn main(template: &Path) -> Result<()> {
     let preset = PRESET.replace("PLATFORM", platform);
     fs::write(project.join("export_presets.cfg"), preset)?;
     let mut export = godot(["--headless", "--path"]);
-    export.arg(&project).args(["--export-pack", "Guard", "../guard.pck"]);
+    export
+        .arg(&project)
+        .args(["--export-pack", "Guard", "../guard.pck"]);
     let log = root.join("export.log");
     let (status, text) = logged(&mut export, &log, Duration::from_secs(60))?;
     ensure!(status.success(), "export failed ({status})\n{text}");
@@ -50,9 +56,7 @@ pub fn main(template: &Path) -> Result<()> {
     game.env("DARKSTAR_SESSION", "a".repeat(64));
     let (status, text) = logged(&mut game, &root.join("guard.log"), Duration::from_secs(10))?;
     ensure!(
-        status.code() == Some(1)
-            && text.contains("DEBUG_DISABLED")
-            && !text.contains("DEBUG_PORT"),
+        status.code() == Some(1) && text.contains("DEBUG_DISABLED") && !text.contains("DEBUG_PORT"),
         "guard did not refuse ({status})\n{text}"
     );
     println!("RELEASE_DISABLED");

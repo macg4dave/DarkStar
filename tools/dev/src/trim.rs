@@ -1,4 +1,5 @@
 //! Derive a smaller GLB by dropping named nodes and all but the listed animations.
+use crate::process::publish;
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -49,9 +50,14 @@ fn pack(document: &Value, binary: &[u8]) -> Vec<u8> {
     let size = 28 + text.len() + binary.len();
     let mut out = Vec::with_capacity(size);
     let words = |out: &mut Vec<u8>, values: &[u32]| {
-        values.iter().for_each(|value| out.extend(value.to_le_bytes()));
+        values
+            .iter()
+            .for_each(|value| out.extend(value.to_le_bytes()));
     };
-    words(&mut out, &[MAGIC, 2, size as u32, text.len() as u32, JSON_CHUNK]);
+    words(
+        &mut out,
+        &[MAGIC, 2, size as u32, text.len() as u32, JSON_CHUNK],
+    );
     out.extend(text);
     words(&mut out, &[binary.len() as u32, BINARY_CHUNK]);
     out.extend(binary);
@@ -59,25 +65,36 @@ fn pack(document: &Value, binary: &[u8]) -> Vec<u8> {
 }
 
 fn rows<'a>(value: &'a mut Value, key: &str) -> impl Iterator<Item = &'a mut Value> {
-    value.get_mut(key).and_then(Value::as_array_mut).into_iter().flatten()
+    value
+        .get_mut(key)
+        .and_then(Value::as_array_mut)
+        .into_iter()
+        .flatten()
 }
 
 type Visit<'a> = &'a mut dyn FnMut(&mut Value);
 
 fn mesh_references(document: &mut Value, visit: Visit) {
-    rows(document, "nodes").filter_map(|node| node.get_mut("mesh")).for_each(visit);
+    rows(document, "nodes")
+        .filter_map(|node| node.get_mut("mesh"))
+        .for_each(visit);
 }
 
 fn accessor_references(document: &mut Value, visit: Visit) {
     for mesh in rows(document, "meshes") {
         for part in rows(mesh, "primitives") {
             let attributes = part.get_mut("attributes").and_then(Value::as_object_mut);
-            attributes.into_iter().flat_map(|all| all.values_mut()).for_each(&mut *visit);
+            attributes
+                .into_iter()
+                .flat_map(|all| all.values_mut())
+                .for_each(&mut *visit);
             part.get_mut("indices").into_iter().for_each(&mut *visit);
         }
     }
     for skin in rows(document, "skins") {
-        skin.get_mut("inverseBindMatrices").into_iter().for_each(&mut *visit);
+        skin.get_mut("inverseBindMatrices")
+            .into_iter()
+            .for_each(&mut *visit);
     }
     for animation in rows(document, "animations") {
         for sampler in rows(animation, "samplers") {
@@ -108,8 +125,10 @@ fn compact(document: &mut Value, key: &str, references: fn(&mut Value, Visit)) -
     });
     let list = document.get_mut(key).and_then(Value::as_array_mut);
     let list = list.with_context(|| format!("no {key}"))?;
-    let kept: Option<Vec<Value>> =
-        used.iter().map(|index| list.get(*index as usize).cloned()).collect();
+    let kept: Option<Vec<Value>> = used
+        .iter()
+        .map(|index| list.get(*index as usize).cloned())
+        .collect();
     ensure!(valid, "invalid reference to {key}");
     *list = kept.with_context(|| format!("invalid reference to {key}"))?;
     let indices: BTreeMap<u64, usize> = used.into_iter().zip(0..).collect();
@@ -122,14 +141,21 @@ fn compact(document: &mut Value, key: &str, references: fn(&mut Value, Visit)) -
 }
 
 fn named(value: &Value, names: &[String]) -> bool {
-    value["name"].as_str().is_some_and(|name| names.iter().any(|other| other == name))
+    value["name"]
+        .as_str()
+        .is_some_and(|name| names.iter().any(|other| other == name))
 }
 
 fn trim(document: &mut Value, binary: &[u8], drop: &[String], keep: &[String]) -> Result<Vec<u8>> {
     for (key, names) in [("nodes", drop), ("animations", keep)] {
-        let list = document[key].as_array().with_context(|| format!("no {key}"))?;
+        let list = document[key]
+            .as_array()
+            .with_context(|| format!("no {key}"))?;
         for name in names {
-            ensure!(list.iter().any(|row| row["name"] == **name), "not found: {name}");
+            ensure!(
+                list.iter().any(|row| row["name"] == **name),
+                "not found: {name}"
+            );
         }
     }
     // Dropped nodes become empty attachment points, so bone and node indices stay valid.
@@ -160,7 +186,11 @@ fn trim(document: &mut Value, binary: &[u8], drop: &[String], keep: &[String]) -
         let length = view["byteLength"].as_u64().context("no byteLength")? as usize;
         out.resize(out.len().next_multiple_of(4), 0);
         view["byteOffset"] = json!(out.len());
-        out.extend(binary.get(start..start + length).context("truncated buffer")?);
+        out.extend(
+            binary
+                .get(start..start + length)
+                .context("truncated buffer")?,
+        );
     }
     out.resize(out.len().next_multiple_of(4), 0);
     document["buffers"] = json!([{"byteLength": out.len()}]);
@@ -172,7 +202,7 @@ pub fn main(args: &Args) -> Result<()> {
     let (mut document, binary) = load(&data)?;
     let binary = trim(&mut document, binary, &args.drop, &args.keep)?;
     let output = pack(&document, &binary);
-    fs::write(&args.output, &output)?;
+    publish(&args.output, &output)?;
     println!("TRIMMED {} {}", args.output.display(), output.len());
     Ok(())
 }
@@ -202,9 +232,18 @@ mod tests {
         assert!(missing.to_string().contains("Hat"));
         let out = trim(&mut loaded, binary, &["Knife".into()], &["Idle".into()]).unwrap();
         assert_eq!(out, b"bb\0\0dddd");
-        assert_eq!(loaded["nodes"], json!([{"name": "Knife"}, {"name": "Body", "mesh": 0}]));
+        assert_eq!(
+            loaded["nodes"],
+            json!([{"name": "Knife"}, {"name": "Body", "mesh": 0}])
+        );
         assert_eq!(loaded["meshes"], json!([part(0)]));
-        assert_eq!(loaded["animations"], json!([{"name": "Idle", "samplers": sampler(1)}]));
-        assert_eq!(loaded["bufferViews"][1], json!({"byteOffset": 4, "byteLength": 4}));
+        assert_eq!(
+            loaded["animations"],
+            json!([{"name": "Idle", "samplers": sampler(1)}])
+        );
+        assert_eq!(
+            loaded["bufferViews"][1],
+            json!({"byteOffset": 4, "byteLength": 4})
+        );
     }
 }

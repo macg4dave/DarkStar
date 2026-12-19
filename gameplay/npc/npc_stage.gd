@@ -16,7 +16,7 @@ var rate := 1.0
 var bodies: Dictionary[String, NpcBody] = {}
 var ready_to_walk := false
 var move_us := 0
-var _region := NavigationRegion3D.new()
+var _region: NavigationRegion3D
 var _carry := 0.0
 var _review := 0.0
 
@@ -28,6 +28,7 @@ func setup(owner_service: NpcService, map: NpcSite, scene: Node3D) -> String:
 	for item: Interactable in root.find_children("*", "Interactable", true, false):
 		if not service.devices.bind(item, site.region):
 			return "Cannot bind " + item.entity_id
+	_region = NavigationRegion3D.new()
 	add_child(_region)
 	if not bake():
 		return "Navigation mesh is empty"

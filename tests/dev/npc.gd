@@ -91,7 +91,8 @@ func change(op: String, target: String, value: String) -> Variant:
 		"noise": result = OK if owner.disturb("noise", target, _centre(owner, target), 12.0) else ERR_INVALID_PARAMETER
 		"cancel": result = OK if owner.cancel_group(target) else ERR_DOES_NOT_EXIST
 		"errand":
-			var start := owner.now() % NpcSchedule.DAY / NpcSchedule.MINUTE + 1
+			# The current minute, so the errand applies at once.
+			var start := owner.now() % NpcSchedule.DAY / NpcSchedule.MINUTE
 			result = OK if owner.assign(target, {"id": "errand_%d" % owner.now(), "day": owner.now() / NpcSchedule.DAY, "activity": value,
 				"from": "%02d:%02d" % [start / 60, start % 60], "to": "%02d:%02d" % [(start + 30) / 60, (start + 30) % 60], "priority": 1.0}) else ERR_INVALID_PARAMETER
 		"offline", "online": demo.digital.offline = op == "offline"

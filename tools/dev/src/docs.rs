@@ -95,8 +95,7 @@ fn problems(notes: &Notes, files: &BTreeSet<String>) -> Vec<String> {
             let note = notes.get(&target);
             if !known.contains(&target) {
                 found.push(format!("{name}: missing link {link}"));
-            } else if !anchor.is_empty()
-                && note.is_some_and(|note| !anchors(note).contains(anchor))
+            } else if !anchor.is_empty() && note.is_some_and(|note| !anchors(note).contains(anchor))
             {
                 found.push(format!("{name}: missing heading {link}"));
             }
@@ -117,9 +116,15 @@ fn problems(notes: &Notes, files: &BTreeSet<String>) -> Vec<String> {
         if base == "AGENTS.md" {
             let imports = |text: &String| text.split_whitespace().any(|word| word == "@AGENTS.md");
             if !notes.get(&join(folder, "CLAUDE.md")).is_some_and(imports) {
-                found.push(format!("{name}: needs a CLAUDE.md beside it that imports @AGENTS.md"));
+                found.push(format!(
+                    "{name}: needs a CLAUDE.md beside it that imports @AGENTS.md"
+                ));
             }
-            let limit = if folder.is_empty() { ROOT_WORDS } else { LOCAL_WORDS };
+            let limit = if folder.is_empty() {
+                ROOT_WORDS
+            } else {
+                LOCAL_WORDS
+            };
             if text.split_whitespace().count() > limit {
                 found.push(format!("{name}: over {limit} words, move detail to a note"));
             }
@@ -130,7 +135,9 @@ fn problems(notes: &Notes, files: &BTreeSet<String>) -> Vec<String> {
         if name.starts_with(".agents/skills/") && base == "SKILL.md" {
             let entry = notes.get(&name.replacen(".agents/", ".claude/", 1));
             if !entry.is_some_and(|text| text.contains(name.as_str())) {
-                found.push(format!("{name}: needs a .claude/skills entry that points to it"));
+                found.push(format!(
+                    "{name}: needs a .claude/skills entry that points to it"
+                ));
             }
         }
         if folder == "docs" && base != "index.md" && !status.is_match(text) {
@@ -149,7 +156,13 @@ fn problems(notes: &Notes, files: &BTreeSet<String>) -> Vec<String> {
 /// Returns the number of notes checked.
 pub fn main() -> Result<usize> {
     let listing = Command::new("git")
-        .args(["ls-files", "-z", "--cached", "--others", "--exclude-standard"])
+        .args([
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ])
         .output()?;
     ensure!(listing.status.success(), "git ls-files failed");
     let files: BTreeSet<String> = String::from_utf8(listing.stdout)?
@@ -201,7 +214,8 @@ mod tests {
     fn expect(changes: &[(&str, &str)], message: &str) {
         let rows = GOOD.iter().chain(changes);
         check(
-            rows.map(|(name, text)| ((*name).into(), (*text).into())).collect(),
+            rows.map(|(name, text)| ((*name).into(), (*text).into()))
+                .collect(),
             message,
         );
     }
@@ -219,15 +233,24 @@ mod tests {
     #[test]
     fn links_and_paths() {
         expect(&[("AGENTS.md", "[x](docs/gone.md)")], "missing link");
-        expect(&[("docs/index.md", "[Core](core.md#gone)")], "missing heading");
-        expect(&[("AGENTS.md", "Run core/gone.gd.")], "missing path core/gone.gd");
+        expect(
+            &[("docs/index.md", "[Core](core.md#gone)")],
+            "missing heading",
+        );
+        expect(
+            &[("AGENTS.md", "Run core/gone.gd.")],
+            "missing path core/gone.gd",
+        );
     }
 
     #[test]
     fn agent_pairs() {
         expect(&[("core/AGENTS.md", "Rules")], "needs a CLAUDE.md");
         expect(&[("core/CLAUDE.md", "@AGENTS.md")], "needs an AGENTS.md");
-        expect(&[(".claude/skills/go/SKILL.md", "")], "needs a .claude/skills entry");
+        expect(
+            &[(".claude/skills/go/SKILL.md", "")],
+            "needs a .claude/skills entry",
+        );
     }
 
     #[test]
@@ -237,7 +260,13 @@ mod tests {
 
     #[test]
     fn note_index_and_status() {
-        expect(&[("docs/extra.md", "Open work: none")], "add it to docs/index.md");
-        expect(&[("docs/core.md", "# Core\n## Open-work")], "state its status");
+        expect(
+            &[("docs/extra.md", "Open work: none")],
+            "add it to docs/index.md",
+        );
+        expect(
+            &[("docs/core.md", "# Core\n## Open-work")],
+            "state its status",
+        );
     }
 }

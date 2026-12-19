@@ -263,7 +263,10 @@ static func gathered(service: NpcService, npc: NpcState) -> String:
 # Everyone present tells the others one thing, then leaves. The first to finish closes the occurrence.
 static func discuss(service: NpcService, npc: NpcState) -> String:
 	var run := service.groups.fetch(npc.plan.group, service.now())
-	for other: String in NpcGroups.present(run):
+	# Everyone finishes on the same tick, so whoever was processed first is still in earshot.
+	for other: String in run.arrived:
+		if run.left.get(other, service.now()) != service.now():
+			continue
 		var entry := NpcMemory.news(npc, other, service.now()) if other != npc.id else ""
 		if entry:
 			service.send(npc, other, "speech", entry)

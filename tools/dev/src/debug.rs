@@ -43,7 +43,10 @@ impl Session {
 
     pub fn request(&self, words: &Value) -> Result<Value> {
         let data = format!("{} {words}\n", self.token);
-        ensure!(data.len() <= REQUEST_LIMIT, "request exceeds {REQUEST_LIMIT} bytes");
+        ensure!(
+            data.len() <= REQUEST_LIMIT,
+            "request exceeds {REQUEST_LIMIT} bytes"
+        );
         let limit = Duration::from_secs(3);
         let address = SocketAddr::from((Ipv4Addr::LOCALHOST, self.port));
         let mut stream = TcpStream::connect_timeout(&address, limit)?;
@@ -60,7 +63,9 @@ impl Session {
         let mut result = self.request(&json!(words))?;
         if result["ok"] != true {
             let error = &result["error"];
-            let error = error.as_str().map_or_else(|| error.to_string(), str::to_owned);
+            let error = error
+                .as_str()
+                .map_or_else(|| error.to_string(), str::to_owned);
             bail!("{words:?}: {error}");
         }
         Ok(result["data"].take())
@@ -82,7 +87,7 @@ pub fn launch(graphical: bool, log: &Path) -> Result<(Child, Session)> {
     let output = File::create(log)?;
     command.env("DARKSTAR_SESSION", &token).stdin(Stdio::null());
     command.stdout(output.try_clone()?).stderr(output);
-    process::detach(&mut command);
+    process::detach(&mut command)?;
     let mut child = command.spawn().context("cannot start Godot")?;
     match connect(&mut child, &token, log) {
         Ok(session) => Ok((child, session)),
@@ -99,9 +104,15 @@ fn connect(child: &mut Child, token: &str, log: &Path) -> Result<Session> {
     while child.try_wait()?.is_none() && Instant::now() < deadline {
         let text = read_lossy(log)?;
         // Only complete lines, so a partly written port is never used.
-        for line in text.split_inclusive('\n').filter(|line| line.ends_with('\n')) {
+        for line in text
+            .split_inclusive('\n')
+            .filter(|line| line.ends_with('\n'))
+        {
             if let Some(port) = line.strip_prefix("DEBUG_PORT ") {
-                let session = Session { port: port.trim().parse()?, token: token.to_owned() };
+                let session = Session {
+                    port: port.trim().parse()?,
+                    token: token.to_owned(),
+                };
                 session.call(&["status"])?;
                 return Ok(session);
             }
@@ -137,7 +148,8 @@ pub fn same(a: &Value, b: &Value) -> bool {
         }
         (Value::Object(a), Value::Object(b)) => {
             a.len() == b.len()
-                && a.iter().all(|(key, a)| b.get(key).is_some_and(|b| same(a, b)))
+                && a.iter()
+                    .all(|(key, a)| b.get(key).is_some_and(|b| same(a, b)))
         }
         _ => a == b,
     }
@@ -208,7 +220,10 @@ fn wait_for<S: AsRef<str>>(
     want: &Expectation,
     timeout: f64,
 ) -> Result<Value> {
-    ensure!(timeout > 0.0 && timeout <= 30.0, "timeout must be within (0,30]");
+    ensure!(
+        timeout > 0.0 && timeout <= 30.0,
+        "timeout must be within (0,30]"
+    );
     let words = strings(words);
     if timeout > 0.001 {
         let command = words.first().context("expected a command")?;
@@ -224,7 +239,12 @@ fn wait_for<S: AsRef<str>>(
         }
         if Instant::now() >= deadline {
             let got: String = actual.to_string().chars().take(480).collect();
-            let Expectation { field, value, op, tolerance } = want;
+            let Expectation {
+                field,
+                value,
+                op,
+                tolerance,
+            } = want;
             bail!("{words:?} {field}: expected {op} {value} tolerance {tolerance}, got {got}");
         }
         sleep(POLL);
@@ -287,22 +307,30 @@ pub fn scenario(name: &str, session: &Session, plan: &Value) -> Result<Value> {
         let started = Instant::now();
         session.call(&["scene", plan["scene"].as_str().context("expected scene")?])?;
         let suffix = json!(".tscn");
-        let loaded =
-            Expectation { field: "scene", value: &suffix, op: "contains", tolerance: 0.0 };
+        let loaded = Expectation {
+            field: "scene",
+            value: &suffix,
+            op: "contains",
+            tolerance: 0.0,
+        };
         wait_for(session, &["status"], &loaded, 3.0)?;
         let load_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut schemas = Map::new();
         for (index, step) in steps.iter().enumerate() {
             let number = index + 1;
-            let remaining = deadline.saturating_duration_since(Instant::now()).as_secs_f64();
+            let remaining = deadline
+                .saturating_duration_since(Instant::now())
+                .as_secs_f64();
             ensure!(remaining > 0.0, "{name} step {number} exceeded {budget}s");
             run_step(session, step, remaining, &mut schemas)
                 .with_context(|| format!("{name} step {number}"))?;
         }
         let live = session.call(&["metrics"])?;
         ensure!(Instant::now() <= deadline, "{name} exceeded {budget}s");
-        Ok(json!({"live": live, "load_roundtrip_ms": (load_ms * 100.0).round() / 100.0,
-                  "scenario": name, "passed": steps.len(), "seed": seed}))
+        Ok(
+            json!({"live": live, "load_roundtrip_ms": (load_ms * 100.0).round() / 100.0,
+                  "scenario": name, "passed": steps.len(), "seed": seed}),
+        )
     };
     let result = body();
     let reset = session.call(&["reset"]);
@@ -329,7 +357,9 @@ fn run_step(
     let words: Option<Vec<&str>> = step["run"]
         .as_array()
         .and_then(|words| words.iter().map(Value::as_str).collect());
-    let words = words.filter(|words| !words.is_empty()).context("invalid command")?;
+    let words = words
+        .filter(|words| !words.is_empty())
+        .context("invalid command")?;
     let command = words[0];
     ensure!(command != "stop", "scenario cannot stop session");
     let Some(value) = expected else {
@@ -361,19 +391,29 @@ fn run_step(
         op: word("op", "eq")?,
         tolerance: number("tolerance", 0.0)?,
     };
-    wait_for(session, &words, &want, remaining.min(number("timeout", 0.001)?))?;
+    wait_for(
+        session,
+        &words,
+        &want,
+        remaining.min(number("timeout", 0.001)?),
+    )?;
     Ok(())
 }
 
 fn sample(session: &Session, seconds: f64) -> Result<Value> {
-    ensure!((0.1..=30.0).contains(&seconds), "sample duration 0.1..30 seconds");
+    ensure!(
+        (0.1..=30.0).contains(&seconds),
+        "sample duration 0.1..30 seconds"
+    );
     let start = Instant::now();
     let mut rows = Vec::new();
     while start.elapsed().as_secs_f64() < seconds {
         rows.push(session.call(&["metrics"])?);
         sleep(Duration::from_millis(100));
     }
-    let mean = numeric(&rows, |values| values.iter().sum::<f64>() / values.len() as f64);
+    let mean = numeric(&rows, |values| {
+        values.iter().sum::<f64>() / values.len() as f64
+    });
     Ok(json!({"samples": rows.len(), "seconds": start.elapsed().as_secs_f64(), "mean": mean}))
 }
 
@@ -415,7 +455,12 @@ fn dispatch(words: &[&str]) -> Result<Value> {
         ["sample", ..] => bail!("expected sample SECONDS"),
         ["wait", field, value, seconds, words @ ..] if !words.is_empty() => {
             let value = serde_json::from_str(value)?;
-            let want = Expectation { field, value: &value, op: "eq", tolerance: 0.0 };
+            let want = Expectation {
+                field,
+                value: &value,
+                op: "eq",
+                tolerance: 0.0,
+            };
             wait_for(&Session::saved()?, words, &want, seconds.parse()?)
         }
         ["wait", ..] => bail!("expected wait FIELD JSON SECONDS COMMAND"),
@@ -448,11 +493,15 @@ mod tests {
 
     #[test]
     fn comparisons() {
-        let ok = |a: Value, b: Value, op: &str, tolerance: f64| {
-            matches(&a, &b, op, tolerance).unwrap()
-        };
+        let ok =
+            |a: Value, b: Value, op: &str, tolerance: f64| matches(&a, &b, op, tolerance).unwrap();
         assert!(!ok(json!(false), json!(0), "eq", 0.0));
-        assert!(ok(json!([1.0, {"a": 2}]), json!([1, {"a": 2.0}]), "eq", 0.0));
+        assert!(ok(
+            json!([1.0, {"a": 2}]),
+            json!([1, {"a": 2.0}]),
+            "eq",
+            0.0
+        ));
         assert!(!ok(json!([1]), json!([1, 2]), "eq", 0.0));
         assert!(!ok(json!("(1,2,3)"), json!([1, 2, 3.1]), "near", 0.001));
         assert!(ok(json!("(1.0, 2.0, 3.0)"), json!([1, 2, 3]), "near", 0.0));
@@ -496,14 +545,20 @@ mod tests {
             let data = run(line).to_string();
             assert!(data.contains(part), "{line}: {data}");
         };
-        let intruder = Session { port: session.port, token: "x".repeat(64) };
+        let intruder = Session {
+            port: session.port,
+            token: "x".repeat(64),
+        };
         assert_eq!(intruder.request(&json!(["stop"])).unwrap()["ok"], false);
         assert_eq!(session.request(&json!([null])).unwrap()["ok"], false);
         assert_eq!(run("help spawn")["system"], "world");
         shows("help node", "inspect");
         assert_eq!(run("scene lab"), "lab");
         shows("find StaticBody3D", "/root/Lab/Block");
-        assert_eq!(run("distance /root/Lab/Block /root/Lab/Other").as_f64(), Some(3.0));
+        assert_eq!(
+            run("distance /root/Lab/Block /root/Lab/Other").as_f64(),
+            Some(3.0)
+        );
         assert_eq!(run("ray -2,0,0 2,0,0")["hit"], "/root/Lab/Block");
         assert_eq!(run("spawn box subject"), "/root/Lab/subject");
         run("transform subject position 0,2,0");
@@ -541,8 +596,15 @@ mod tests {
         assert_eq!(ticks() - before, 1.0);
         assert_eq!(run("status")["paused"], true);
         let value = json!(false);
-        let want = Expectation { field: "paused", value: &value, op: "eq", tolerance: 0.0 };
-        let error = wait_for(session, &["status"], &want, 0.1).unwrap_err().to_string();
+        let want = Expectation {
+            field: "paused",
+            value: &value,
+            op: "eq",
+            tolerance: 0.0,
+        };
+        let error = wait_for(session, &["status"], &want, 0.1)
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("expected eq false"), "{error}");
         run("input ui_accept press");
         run("reset");
@@ -559,6 +621,9 @@ mod tests {
             assert_eq!(run("input ui_accept read"), false);
             assert_eq!(run("status")["temporary"], json!([]));
         }
-        assert!(run("status")["scene"].as_str().unwrap().ends_with("/main.tscn"));
+        assert!(run("status")["scene"]
+            .as_str()
+            .unwrap()
+            .ends_with("/main.tscn"));
     }
 }

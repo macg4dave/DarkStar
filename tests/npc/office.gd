@@ -3,7 +3,7 @@ extends Node3D
 # Isolated demonstration office. All people and the company are generic test content.
 const Demo = preload("demo.gd")
 var demo: Demo
-var stage := NpcStage.new()
+var stage: NpcStage
 var generation := ""
 
 func _ready() -> void:
@@ -23,6 +23,8 @@ func _ready() -> void:
 	var focus := Node3D.new()
 	focus.position = Vector3(-3, 0, 0)
 	add_child(focus)
+	# Created here because a scene that never enters the tree would leak it.
+	stage = NpcStage.new()
 	stage.focus = focus
 	add_child(stage)
 	var error := stage.setup(demo.service, demo.site, suite)

@@ -4,6 +4,7 @@ use std::{
     env,
     ffi::OsStr,
     fs::{self, File},
+    io::Write,
     path::{Path, PathBuf},
     process::{Child, Command, ExitStatus, Stdio},
     thread::sleep,
@@ -148,28 +149,118 @@ pub fn interactive(command: &mut Command) -> Result<()> {
     Ok(())
 }
 
-/// Keep a background child from holding this process's output pipes open.
+/// Keep a background child from holding the caller's output pipes open.
+///
+/// Cargo and shells pass on inheritable handles that this program never sees by name, so clear
+/// the flag on every handle. Command duplicates the handles it needs and is not affected.
 #[cfg(windows)]
-pub fn detach(command: &mut Command) {
-    use std::os::windows::process::CommandExt;
+pub fn detach(command: &mut Command) -> Result<()> {
+    use std::{os::windows::process::CommandExt, ptr::without_provenance_mut};
     use windows_sys::Win32::{
-        Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT},
-        System::Console::{GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE},
+        Foundation::{GetHandleInformation, SetHandleInformation, HANDLE_FLAG_INHERIT},
+        System::Threading::{GetCurrentProcess, GetProcessHandleCount, CREATE_NO_WINDOW},
     };
-    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    for id in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-        // SAFETY: both calls accept any handle value and report failure by return code.
-        unsafe { SetHandleInformation(GetStdHandle(id), HANDLE_FLAG_INHERIT, 0) };
+    const LAST_HANDLE: usize = 1 << 20;
+    let mut left = 0;
+    // SAFETY: the pseudo handle is always valid and the count outlives the call.
+    if unsafe { GetProcessHandleCount(GetCurrentProcess(), &mut left) } == 0 {
+        return Err(std::io::Error::last_os_error()).context("cannot count handles");
+    }
+    // Handle values are multiples of four.
+    for value in (4..LAST_HANDLE).step_by(4) {
+        if left == 0 {
+            break;
+        }
+        let handle = without_provenance_mut(value);
+        let mut flags = 0;
+        // SAFETY: both calls accept any value and report one that is not an open handle. Only
+        // the inherit flag changes, so every handle stays usable by its owner.
+        unsafe {
+            if GetHandleInformation(handle, &mut flags) == 0 {
+                continue;
+            }
+            left -= 1;
+            if flags & HANDLE_FLAG_INHERIT != 0
+                && SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) == 0
+            {
+                return Err(std::io::Error::last_os_error()).context("cannot isolate child");
+            }
+        }
     }
     command.creation_flags(CREATE_NO_WINDOW);
+    Ok(())
 }
 
 #[cfg(not(windows))]
-pub fn detach(_command: &mut Command) {}
+pub fn detach(_command: &mut Command) -> Result<()> {
+    Ok(())
+}
+
+/// Replace a file in one step, so a failed run never leaves a partial result.
+pub fn publish(path: &Path, data: &[u8]) -> Result<()> {
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut staged = tempfile::NamedTempFile::new_in(folder)?;
+    staged.write_all(data)?;
+    staged
+        .persist(path)
+        .with_context(|| format!("cannot write {}", path.display()))?;
+    Ok(())
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Mutex;
+
+    /// detach changes handles that another spawn in this process may be passing on.
+    static SPAWNING: Mutex<()> = Mutex::new(());
+
+    /// Reproduces cargo dev debug start | cat, which hung while the game ran.
+    #[cfg(windows)]
+    #[test]
+    fn detached_child_releases_inherited_pipes() {
+        use std::{io::Read, os::windows::io::AsRawHandle, sync::mpsc, thread};
+        use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE_FLAG_INHERIT};
+        let _guard = SPAWNING.lock().unwrap();
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let handle = writer.as_raw_handle();
+        // SAFETY: writer owns this open handle for the whole call.
+        let set = unsafe {
+            SetHandleInformation(handle.cast(), HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT)
+        };
+        assert_ne!(set, 0);
+        let mut command = Command::new("ping");
+        command.args(["-n", "60", "127.0.0.1"]);
+        command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        detach(&mut command).unwrap();
+        let mut child = command.spawn().unwrap();
+        drop(writer);
+        let (sender, closed) = mpsc::channel();
+        thread::spawn(move || sender.send(reader.read(&mut [0]).unwrap()));
+        let result = closed.recv_timeout(Duration::from_secs(5));
+        let running = child.try_wait().unwrap().is_none();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(running, "child ended too early to prove anything");
+        assert_eq!(result, Ok(0), "child still holds the pipe");
+    }
+
+    #[test]
+    fn publish_replaces_whole_files() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("a.json");
+        publish(&path, b"first version").unwrap();
+        publish(&path, b"second").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
+        assert!(publish(&folder.path().join("gone/a.json"), b"").is_err());
+    }
 
     #[test]
     fn diagnostics_prefer_errors_and_stay_bounded() {
@@ -181,6 +272,7 @@ mod tests {
     #[test]
     fn checks_need_success_and_a_marker() {
         let folder = tempfile::tempdir().unwrap();
+        let _guard = SPAWNING.lock().unwrap();
         let log = folder.path().join("x.log");
         let run = |arg: &str| logged(Command::new("cargo").arg(arg), &log, CHECK_LIMIT).unwrap();
         let (status, text) = run("--version");

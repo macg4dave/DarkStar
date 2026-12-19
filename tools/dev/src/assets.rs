@@ -1,5 +1,8 @@
 //! Asset catalogue. See docs/assets.md for the evidence and review contract.
-use crate::discover::{agent, search, Source};
+use crate::{
+    discover::{agent, search, Source},
+    process::publish,
+};
 use anyhow::{bail, ensure, Context, Result};
 use clap::Subcommand;
 use regex::Regex;
@@ -8,7 +11,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{self, File, OpenOptions},
-    io,
+    io::{self, Read},
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -58,15 +61,26 @@ pub enum Action {
     Credits,
 }
 
+fn encode(bytes: &[u8]) -> String {
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+}
+
 pub fn hex(data: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(data))
+    encode(&Sha256::digest(data))
 }
 
 fn digest(path: &Path) -> Result<String> {
     let mut hash = Sha256::new();
     let mut file = File::open(path).with_context(|| path.display().to_string())?;
-    io::copy(&mut file, &mut hash)?;
-    Ok(format!("{:x}", hash.finalize()))
+    let mut buffer = [0; 64 * 1024];
+    loop {
+        let count = file.read(&mut buffer)?;
+        if count == 0 {
+            break;
+        }
+        hash.update(&buffer[..count]);
+    }
+    Ok(encode(&hash.finalize()))
 }
 
 pub fn text<'a>(row: &'a Value, key: &str) -> Result<&'a str> {
@@ -82,7 +96,9 @@ fn strings<'a>(row: &'a Value, key: &str) -> Result<Vec<&'a str>> {
 }
 
 fn matches(pattern: &str, value: &str) -> bool {
-    Regex::new(pattern).expect("constant pattern").is_match(value)
+    Regex::new(pattern)
+        .expect("constant pattern")
+        .is_match(value)
 }
 
 fn https(url: &str) -> Result<()> {
@@ -94,7 +110,10 @@ fn https(url: &str) -> Result<()> {
 }
 
 fn download(url: &str, expected: &str) -> Result<()> {
-    ensure!(matches("^[0-9a-f]{64}$", expected), "supply the expected SHA-256");
+    ensure!(
+        matches("^[0-9a-f]{64}$", expected),
+        "supply the expected SHA-256"
+    );
     let cache = Path::new(".local/downloads");
     fs::create_dir_all(cache)?;
     let target = cache.join(expected);
@@ -103,7 +122,10 @@ fn download(url: &str, expected: &str) -> Result<()> {
         let mut response = agent(Duration::from_secs(60)).get(url).call()?;
         let mut part = tempfile::NamedTempFile::new_in(cache)?;
         io::copy(&mut response.body_mut().as_reader(), &mut part)?;
-        ensure!(digest(part.path())? == expected, "download checksum mismatch");
+        ensure!(
+            digest(part.path())? == expected,
+            "download checksum mismatch"
+        );
         part.persist(&target)?;
     }
     ensure!(digest(&target)? == expected, "bad cached download");
@@ -114,8 +136,16 @@ fn download(url: &str, expected: &str) -> Result<()> {
 /// Check the reviewed fields and return the runtime path.
 fn review(root: &Path, row: &Value) -> Result<String> {
     for field in [
-        "id", "source", "license", "license_url", "author", "attribution", "fit", "changes",
-        "path", "original_sha256",
+        "id",
+        "source",
+        "license",
+        "license_url",
+        "author",
+        "attribution",
+        "fit",
+        "changes",
+        "path",
+        "original_sha256",
     ] {
         text(row, field)?;
     }
@@ -123,7 +153,10 @@ fn review(root: &Path, row: &Value) -> Result<String> {
     https(text(row, "source")?)?;
     https(text(row, "license_url")?)?;
     let license = text(row, "license")?;
-    ensure!(LICENSES.contains(&license), "unsupported or unverified license");
+    ensure!(
+        LICENSES.contains(&license),
+        "unsupported or unverified license"
+    );
     ensure!(row["verified"] == true, "verify file rights before import");
     let credit = text(row, "attribution")?.trim().to_lowercase();
     ensure!(
@@ -182,7 +215,10 @@ fn validate(root: &Path, rows: &[Value]) -> Result<()> {
             ids.insert(id) && paths.insert(root.join(&path)),
             "duplicate id or path"
         );
-        ensure!(row["scale"].as_f64().is_some_and(|scale| scale > 0.0), "bad scale");
+        ensure!(
+            row["scale"].as_f64().is_some_and(|scale| scale > 0.0),
+            "bad scale"
+        );
         for field in ["variants", "capabilities", "materials"] {
             strings(row, field)?;
         }
@@ -209,7 +245,9 @@ fn validate(root: &Path, rows: &[Value]) -> Result<()> {
         let waiting: BTreeSet<_> = pending.keys().copied().collect();
         let before = pending.len();
         pending.retain(|_, needs| {
-            needs.iter().any(|id| waiting.contains(id) || !ids.contains(id))
+            needs
+                .iter()
+                .any(|id| waiting.contains(id) || !ids.contains(id))
         });
         if pending.len() == before {
             let stuck: Vec<_> = pending.keys().take(5).collect();
@@ -221,9 +259,19 @@ fn validate(root: &Path, rows: &[Value]) -> Result<()> {
     for file in found {
         let name = file.file_name().unwrap_or_default().to_string_lossy();
         let ignored = name == ".gitkeep"
-            || [".import", ".uid", ".md"].iter().any(|end| name.ends_with(end));
-        let file = root.join(file.strip_prefix(root)?.to_string_lossy().replace('\\', "/"));
-        ensure!(ignored || paths.contains(&file), "uncatalogued: {}", file.display());
+            || [".import", ".uid", ".md"]
+                .iter()
+                .any(|end| name.ends_with(end));
+        let file = root.join(
+            file.strip_prefix(root)?
+                .to_string_lossy()
+                .replace('\\', "/"),
+        );
+        ensure!(
+            ignored || paths.contains(&file),
+            "uncatalogued: {}",
+            file.display()
+        );
     }
     Ok(())
 }
@@ -253,7 +301,10 @@ fn add(
         !target.exists() && !folder.exists() && rows.iter().all(|other| other["id"] != id),
         "already registered or destination exists"
     );
-    ensure!(digest(original)? == text(&row, "original_sha256")?, "wrong original");
+    ensure!(
+        digest(original)? == text(&row, "original_sha256")?,
+        "wrong original"
+    );
     ensure!(
         !fs::read_to_string(evidence)?.trim().is_empty(),
         "empty license evidence"
@@ -280,7 +331,10 @@ fn add(
         fs::copy(original, folder.join("original"))?;
         fs::copy(evidence, folder.join("license.txt"))?;
         fs::create_dir_all(target.parent().context("no asset folder")?)?;
-        let mut output = OpenOptions::new().write(true).create_new(true).open(&target)?;
+        let mut output = OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&target)?;
         created = true;
         io::copy(&mut File::open(payload)?, &mut output)?;
         let mut updated = rows.to_vec();
@@ -288,10 +342,8 @@ fn add(
         updated.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         validate(root, &updated)?;
         let catalogue = root.join(CATALOGUE);
-        let staged = catalogue.with_extension("tmp");
-        fs::write(&staged, serde_json::to_string_pretty(&updated)? + "\n")?;
-        fs::rename(staged, catalogue)?;
-        Ok(())
+        let text = serde_json::to_string_pretty(&updated)? + "\n";
+        publish(&catalogue, text.as_bytes())
     };
     if let Err(error) = store() {
         if created {
@@ -312,8 +364,10 @@ fn extract(archive: &Path, member: &str, output: &Path) -> Result<()> {
         !source.is_dir() && source.size() > 0 && source.size() <= MEMBER_LIMIT,
         "invalid member size"
     );
-    let mut target = OpenOptions::new().write(true).create_new(true).open(output)?;
+    let folder = output.parent().filter(|path| !path.as_os_str().is_empty());
+    let mut target = tempfile::NamedTempFile::new_in(folder.unwrap_or(Path::new(".")))?;
     io::copy(&mut source, &mut target)?;
+    target.persist_noclobber(output)?;
     Ok(())
 }
 
@@ -332,23 +386,45 @@ pub fn check(root: &Path) -> Result<usize> {
 pub fn main(action: Action) -> Result<()> {
     let root = Path::new(".");
     match action {
-        Action::Extract { archive, member, output } => extract(&archive, &member, &output)?,
+        Action::Extract {
+            archive,
+            member,
+            output,
+        } => extract(&archive, &member, &output)?,
         Action::Fetch { url, sha256 } => download(&url, &sha256)?,
         Action::Search { query, source } => {
             for hit in search(&query, source, &read(root)?)? {
                 println!("{}", hit.join(" | "));
             }
         }
-        Action::Add { manifest, original, evidence, prepared } => {
+        Action::Add {
+            manifest,
+            original,
+            evidence,
+            prepared,
+        } => {
             let row = serde_json::from_slice(&fs::read(manifest)?)?;
-            add(root, &read(root)?, row, &original, &evidence, prepared.as_deref())?;
+            add(
+                root,
+                &read(root)?,
+                row,
+                &original,
+                &evidence,
+                prepared.as_deref(),
+            )?;
         }
         Action::Check => println!("Catalogue OK ({})", check(root)?),
         Action::Credits => {
             check(root)?;
             for row in read(root)? {
                 let fields = [
-                    "id", "author", "source", "license", "license_url", "attribution", "changes",
+                    "id",
+                    "author",
+                    "source",
+                    "license",
+                    "license_url",
+                    "attribution",
+                    "changes",
                 ];
                 let values = fields.map(|key| text(&row, key));
                 let values = values.into_iter().collect::<Result<Vec<_>>>()?;
@@ -476,7 +552,9 @@ mod tests {
         extract(&archive, "audio/tone.wav", &output).unwrap();
         assert_eq!(fs::read(&output).unwrap(), b"fixture");
         assert!(extract(&archive, "audio/tone.wav", &output).is_err());
-        let error = fixture.add(&[], json!({"dependencies": ["missing"]})).unwrap_err();
+        let error = fixture
+            .add(&[], json!({"dependencies": ["missing"]}))
+            .unwrap_err();
         assert!(error.to_string().contains("dependencies"), "{error}");
         assert!(!fixture.path("assets/audio/tone.wav").exists());
         assert!(!fixture.path("source_assets/originals/tone").exists());
@@ -486,7 +564,8 @@ mod tests {
     fn dependency_order_and_cycles() {
         let fixture = Fixture::new();
         fixture.add(&[], json!({})).unwrap();
-        let second = json!({"id": "chime", "path": "assets/audio/chime.wav", "dependencies": ["tone"]});
+        let second =
+            json!({"id": "chime", "path": "assets/audio/chime.wav", "dependencies": ["tone"]});
         fixture.add(&fixture.rows(), second).unwrap();
         let mut rows = fixture.rows();
         assert_eq!(rows[0]["name"], "Chime");

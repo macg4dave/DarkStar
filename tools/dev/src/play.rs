@@ -1,7 +1,7 @@
 //! Bounded gameplay checks over the console client.
 use crate::{
     debug::{self, graphical, read_plan, Session},
-    process::{read_lossy, LOCAL},
+    process::{publish, read_lossy, LOCAL},
 };
 use anyhow::{bail, ensure, Context, Result};
 use clap::ValueEnum;
@@ -46,7 +46,10 @@ fn local(name: &str) -> PathBuf {
 }
 
 fn save(name: &str, data: &Value) -> Result<()> {
-    Ok(fs::write(local(name), serde_json::to_string_pretty(data)? + "\n")?)
+    publish(
+        &local(name),
+        (serde_json::to_string_pretty(data)? + "\n").as_bytes(),
+    )
 }
 
 fn load(name: &str) -> Result<Value> {
@@ -79,7 +82,12 @@ fn generated(mut plan: Value, seed: u64) -> Result<Value> {
     for index in 0..rng.range(2, 5) {
         let key = format!("box{index}");
         let path = format!("/root/Lab/{key}");
-        let point = format!("{},{},{}", rng.range(-4, 4), index * 3 + 3, rng.range(-4, 4));
+        let point = format!(
+            "{},{},{}",
+            rng.range(-4, 4),
+            index * 3 + 3,
+            rng.range(-4, 4)
+        );
         let angle = rng.range(0, 2) * 30;
         steps.extend([
             json!({"run": ["overlap", point], "field": "clear", "expect": true}),
@@ -134,7 +142,11 @@ fn regressions(before: &Value, after: &Value) -> Map<String, Value> {
         let (Some(old), Some(new)) = (before[key].as_f64(), after[key].as_f64()) else {
             continue;
         };
-        let allowed = if retained { floor } else { floor.max(old * 0.35) };
+        let allowed = if retained {
+            floor
+        } else {
+            floor.max(old * 0.35)
+        };
         if new - old > allowed {
             let failure = json!({"expected_max": old + allowed, "actual": new});
             failures.insert(key.into(), failure);
@@ -147,7 +159,9 @@ fn stems(folder: &str, prefix: &str, suffix: &str) -> Result<Vec<String>> {
     let mut names = Vec::new();
     for entry in fs::read_dir(folder)? {
         let name = entry?.file_name().to_string_lossy().into_owned();
-        let stem = name.strip_prefix(prefix).and_then(|name| name.strip_suffix(suffix));
+        let stem = name
+            .strip_prefix(prefix)
+            .and_then(|name| name.strip_suffix(suffix));
         names.extend(stem.map(str::to_owned));
     }
     names.sort();
@@ -167,7 +181,9 @@ fn host() -> String {
 }
 
 fn revision() -> String {
-    let output = Command::new("git").args(["rev-parse", "--short", "HEAD"]).output();
+    let output = Command::new("git")
+        .args(["rev-parse", "--short", "HEAD"])
+        .output();
     output
         .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
         .unwrap_or_default()
@@ -238,7 +254,12 @@ impl Batch<'_> {
 
     fn run(&self, session: &Session, report: &mut Report) -> Result<()> {
         let status = session.call(&["status"])?;
-        let environment = json!([status["engine"], status["display"], host(), env::consts::ARCH]);
+        let environment = json!([
+            status["engine"],
+            status["display"],
+            host(),
+            env::consts::ARCH
+        ]);
         report.insert("environment".into(), environment);
         report.insert("revision".into(), json!(revision()));
         let start = Instant::now();
@@ -264,7 +285,10 @@ impl Batch<'_> {
             };
             metrics["load_roundtrip_ms"] = result["load_roundtrip_ms"].take();
             let steps = debug::steps(&plan)?;
-            assertions += steps.iter().filter(|step| step.get("expect").is_some()).count();
+            assertions += steps
+                .iter()
+                .filter(|step| step.get("expect").is_some())
+                .count();
             let completed = index + 1;
             report.insert("completed".into(), json!(completed));
             report.insert("assertions".into(), json!(assertions));
@@ -315,7 +339,11 @@ fn verify_clean(session: &Session) -> Result<()> {
     );
     let errors = session.call(&["logs", "0", "error", "*", "3"])?;
     let rows = errors["rows"].to_string();
-    ensure!(rows == "[]", "{}", rows.chars().take(800).collect::<String>());
+    ensure!(
+        rows == "[]",
+        "{}",
+        rows.chars().take(800).collect::<String>()
+    );
     Ok(())
 }
 
@@ -336,7 +364,11 @@ fn run(args: &Args, report: &mut Report) -> Result<()> {
         _ => None,
     };
     let names = select(args, replay.as_ref())?;
-    let batch = Batch { args, names, replay };
+    let batch = Batch {
+        args,
+        names,
+        replay,
+    };
     let log = local("play.log");
     let (mut child, session) = debug::launch(args.window, &log)?;
     let outcome = batch.run(&session, report);
@@ -393,7 +425,10 @@ mod tests {
     fn growth_limits() {
         let grew = |a: Value, b: Value| !regressions(&a, &b).is_empty();
         assert!(grew(json!({"nodes": 14}), json!({"nodes": 15})));
-        assert!(!grew(json!({"frame_interval_ms": 8}), json!({"frame_interval_ms": 8.4})));
+        assert!(!grew(
+            json!({"frame_interval_ms": 8}),
+            json!({"frame_interval_ms": 8.4})
+        ));
         assert!(!grew(json!({"physics_s": 1.0}), json!({"physics_s": 1.3})));
         assert!(grew(json!({"physics_s": 1.0}), json!({"physics_s": 1.4})));
     }

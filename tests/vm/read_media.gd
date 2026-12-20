@@ -87,9 +87,10 @@ func settle() -> void:
 			changed = Time.get_ticks_msec()
 
 
-## Wait for the white notice over the dark wallpaper.
+## Wait for the white notice over the dark wallpaper. It opens in the middle or in the corner, and
+## this place is inside it either way.
 func reach_notice() -> bool:
-	const INSIDE := Vector2i(740, 498)
+	const INSIDE := Vector2i(500, 270)
 	var began := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - began < 20000:
 		# Without a window, only a new texture can be read back.
@@ -98,7 +99,7 @@ func reach_notice() -> bool:
 		machine.point(Vector2i(900, 590 + shots % 2))
 		if not await reach(func() -> bool: return machine.texture != null, 3, "frame"):
 			return false
-		if machine.texture.get_image().get_pixelv(INSIDE).get_luminance() > 0.8:
+		if machine.texture.get_image().get_pixelv(INSIDE).get_luminance() > 0.95:
 			return true
 	stop("no start-up notice")
 	return false

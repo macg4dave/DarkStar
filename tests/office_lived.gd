@@ -270,6 +270,12 @@ func _run() -> void:
 	_check(disc.get_parent_node_3d().visible, "Loaded CD missing from open tray")
 	_use("Drives/Disc")
 	_check(disc.state.location == "inventory", "CD not taken from tray")
+	var slot: Interactable = room.get_node("Drives/Disc/Interactable")
+	slot.commit(slot.available(&"")[1], {})
+	for i in 40:
+		await physics_frame
+	_check(not room.get_node("Drives/Eject/Interactable").state.open, "Pushing did not close the tray")
+	_check(slot.available(&"").size() == 1, "A closed tray can still be pushed")
 	print("STAGE shelf contents")
 	var rested := {}
 	for id: String in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17",

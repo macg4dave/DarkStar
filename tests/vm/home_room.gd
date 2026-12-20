@@ -103,6 +103,10 @@ func play() -> bool:
 		return failed("the monitor did not switch off")
 	await keep("monitor_off")
 	await use(computer.monitor_item)
+	print("STAGE closing the tray")
+	if not await use(drives.slots["CD"], 1) or not await until(
+			func() -> bool: return not drives.eject.state.open and not drives.moving(), 3):
+		return failed("the tray did not close")
 	print("STAGE shutting down")
 	if not await use(computer.tower_item):
 		return failed("cannot shut down")
@@ -140,6 +144,9 @@ func load_floppy() -> bool:
 		return false
 	if not await until(func() -> bool: return heard.get("removed") == "no_floppy", 5):
 		return failed("the office floppy did not eject")
+	# The drives take one press at a time, so let the disk finish sliding out.
+	if not await until(func() -> bool: return not drives.moving(), 2):
+		return failed("the floppy did not stop moving")
 	return true
 
 
@@ -175,8 +182,8 @@ func until(done: Callable, seconds: float) -> bool:
 	return true
 
 
-## Aim, hold the free pointer and click the object.
-func use(item: Interactable) -> bool:
+## Aim, hold the free pointer, turn the wheel to a later choice and click the object.
+func use(item: Interactable, turns := 0) -> bool:
 	var eyes := player.eyes.global_position
 	var way := item.global_position - eyes
 	player.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
@@ -185,6 +192,14 @@ func use(item: Interactable) -> bool:
 	if not await until(func() -> bool: return player.interactor.target == item, 2):
 		return failed("%s is not the target but %s, %s"
 				% [item.entity_id, player.interactor.entity, player.interactor.probe.reason])
+	for turn in turns:
+		var wheel := InputEventMouseButton.new()
+		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		wheel.pressed = true
+		wheel.position = player.eyes.unproject_position(item.global_position)
+		root.push_input(wheel, true)
+		await physics_frame
+		await physics_frame
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.position = player.eyes.unproject_position(item.global_position)

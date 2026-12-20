@@ -26,6 +26,8 @@ var eject: Interactable
 var tray: MeshInstance3D
 var tray_shape: CollisionShape3D
 var motion: Tween
+## Closes the tray by pushing it, because an open tray hides its button from above.
+var push := InteractionAction.new()
 
 
 func _ready() -> void:
@@ -35,6 +37,12 @@ func _ready() -> void:
 	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
 	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.148, 0.056)
 	eject = _control("Eject", "CD button", 0.36, 0.14, 0.019)
+	push.id = &"drive_disc_push"
+	push.category = &"interaction"
+	push.label = "Close tray"
+	push.tags = PackedStringArray(["removable_media"])
+	push.when = {"open": true}
+	slots[CD].actions.append(push)
 	eject.state.open = false
 	eject.changed.connect(_toggle)
 	for kind: String in slots:
@@ -78,6 +86,7 @@ func refresh() -> void:
 	tray_shape.global_transform = tray.global_transform
 	tray_shape.disabled = not opened
 	eject.actions[0].label = "Close tray" if opened else "Open tray"
+	slots[CD].state.open = opened
 	for kind: String in slots:
 		var loaded := inventory.matching(kind, "drive")
 		var number := 0
@@ -204,7 +213,7 @@ func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
 func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void:
 	if moving():
 		return
-	if kind == CD and not eject.state.open:
+	if action == push or (kind == CD and not eject.state.open):
 		_toggle(action, decision)
 		return
 	var loaded := inventory.matching(kind, "drive")

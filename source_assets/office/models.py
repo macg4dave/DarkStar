@@ -187,6 +187,10 @@ def monitor():
             (0.405, 0.379, 0.0125, 0.004, 0), (0.4035, 0.3775, 0.012, 0.0012, 0), (0.4005, 0.3745, 0.011, 0, 0),
             (0.349, 0.269, 0.016, 0, 0.022), (0.346, 0.266, 0.015, 0.002, 0.022), (0.33, 0.25, 0.014, 0.024, 0.022)]
     loft("Bezel", [facing(w, h, r, y, mid + z) for w, h, r, y, z in face], "beige", (True, False))
+    # Black rubber fills the gap between the bezel and the curved glass.
+    loft("Gasket", [facing(w, h, r, y, mid + 0.022) for w, h, r, y in
+                    [(0.3302, 0.2502, 0.014, 0.0232), (0.327, 0.247, 0.016, 0.0245), (0.324, 0.244, 0.02, 0.046)]],
+         "void", (False, False))
     # The tube bulges towards the viewer.
     n = 24
     grid = [[((i / n - 0.5) * 0.334, 0.013 + 0.0125 * ((2 * i / n - 1) ** 2 + (2 * j / n - 1) ** 2),
@@ -1682,6 +1686,53 @@ def strike():
         loft("Chip", [[(x + u, y, z + v) for u, v in edge] for y in (.0195, .0203)], "desk_wood")
 
 
+def floor_lamp():
+    """A standing lamp with a fabric shade. The push switch sits on the pole, facing the room."""
+    lathe("Foot", [(.138, 0), (.14, .004), (.139, .014), (.128, .021), (.03, .026), (.016, .034)], "lamp_metal", steps=72)
+    lathe("Pole", [(.0105, .03), (.0105, 1.3)], "lamp_metal", steps=24)
+    for z in (.46, .9):
+        lathe("Joint", [(.0105, z - .011), (.0125, z - .009), (.0125, z + .009), (.0105, z + .011)], "metal", steps=24)
+    lathe("Holder", [(.011, 1.295), (.02, 1.305), (.021, 1.36), (.016, 1.366)], "gloss", steps=28)
+    lathe("Bulb", [(.013, 1.364), (.016, 1.385), (.029, 1.41), (.031, 1.43), (.026, 1.45), (.012, 1.463)], "glaze", steps=32)
+    lathe("Shade", [(.185, 1.315), (.187, 1.318), (.128, 1.56), (.1255, 1.56), (.1825, 1.318), (.185, 1.315)],
+          "curtain", steps=96, caps=(False, False))
+    for low, r, lean in ((1.3135, .1865, -.0022), (1.55, .1295, -.0022)):
+        lathe("Trim", [(r, low), (r + .0022, low + .001), (r + .0022 + lean, low + .011), (r + lean, low + .012)],
+              "paper", steps=96, caps=(False, False))
+    # Three wires carry the shade from the holder.
+    for k in range(3):
+        a = TAU * k / 3 + .4
+        tube("Wire", [(.019 * math.cos(a), .019 * math.sin(a), 1.35), (.09 * math.cos(a), .09 * math.sin(a), 1.352),
+                      (.176 * math.cos(a), .176 * math.sin(a), 1.342)], .0014, "metal", 6)
+    box("Housing", (.024, .02, .052), (0, -.014, 1.08), "gloss", .005, segments=4)
+    for obj in bpy.context.scene.objects:
+        if obj.name.startswith(("Holder", "Bulb", "Wire")):
+            obj["group"] = "Inner"
+
+
+def wipeboard():
+    """A wipe-clean board with an aluminium rail and a pen tray, hung like the notice board."""
+    moulding("Rail", .8, .52, [(0, 0), (0, -.013), (.002, -.016), (.015, -.016), (.018, -.013), (.018, 0)], "metal")
+    box("Face", (.768, .006, .488), (0, -.006, .26), "wipe_white", 0)
+    for x in (-1, 1):
+        for z in (.011, .509):
+            pad("Corner", .03, .03, .019, .008, "casing_dark", (x * .387, .0005, z), .003, FRONT)
+    # The tray is bent from one strip. Its lip stops the pens rolling off.
+    section = [(0, .0005), (-.052, .0005), (-.052, .009), (-.0535, .009), (-.0535, -.001), (0, -.001)]
+    loft("Tray", [[(x, y, z) for y, z in section] for x in (-.17, .17)], "metal", smooth=20)
+
+
+def marker():
+    """A dry-wipe pen lying down, one for each colour, and a felt wiper standing on its felt."""
+    for i, colour in enumerate(("ink", "cover_red", "sticker")):
+        lathe("Barrel", [(.0062, -.058), (.0082, -.056), (.0082, .012)], "print_white", (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
+        lathe("Cap", [(.0086, .012), (.0086, .05), (.0072, .058), (.0045, .0595)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
+        lathe("End", [(.0064, -.0615), (.0064, -.058)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
+        box("Clip", (.03, .003, .0016), (.034, .1 * i, .0178), colour, .0006)["group"] = f"Marker{i}"
+    pad("Felt", .1, .042, .009, .003, "grille", (0, .3, 0), .001)["group"] = "Wiper"
+    pad("Grip", .104, .046, .017, .006, "sticker", (0, .3, .009), .004)["group"] = "Wiper"
+
+
 def save(name):
     """Join parts into one mesh with a surface per material. Moving parts stay separate."""
     parts = [o for o in bpy.context.scene.objects if o.type == "MESH"]
@@ -1720,7 +1771,8 @@ def save(name):
 
 MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, cartons, window, trim, street,
           calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
-          band, address_book, paperwork, pinned, letters, noticeboard, photo_frame, seascape, ironing, volumes, magazine, board, strike)}
+          band, address_book, paperwork, pinned, letters, noticeboard, photo_frame, seascape, ironing, volumes, magazine, board, strike,
+          floor_lamp, wipeboard, marker)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

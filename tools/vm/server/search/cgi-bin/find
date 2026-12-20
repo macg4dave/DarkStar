@@ -22,7 +22,8 @@ fi
 echo "<ul>"
 echo "$pages" | head -n 100 | while read -r page; do
   [ -n "$page" ] || continue
-  title=$(tr '\r\n' '  ' <"$page" | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee]>\([^<]*\)<.*/\1/p' | cut -c 1-80)
+  # Old pages are not always UTF-8, so keep only plain letters.
+  title=$(tr '\r\n' '  ' <"$page" | tr -cd ' -~' | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee]>\([^<]*\)<.*/\1/p' | cut -c 1-80)
   echo "<li><a href=\"http://${page%index.html}\">${title:-$page}</a><br><small>${page%index.html}</small></li>"
 done
 echo "</ul></body></html>"

@@ -7,6 +7,7 @@ const VOLUMES := preload("models/volumes.glb")
 const CARTONS := preload("models/cartons.glb")
 const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
+const TABLE := preload("res://assets/office/side_table_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
 const QUARTER := PI / 2
 ## Board colours of the ring binders.
@@ -56,6 +57,7 @@ func _ready() -> void:
 	_block("Cabinet/Paper").shown = false
 	_fit("Cabinet/Case", preload("models/filing.glb"), QUARTER)
 	_drawers()
+	_side_table()
 	_shelf()
 	_decor()
 	_storage()
@@ -123,23 +125,7 @@ func _pendant() -> void:
 	# The shade diffuses the bulb. Exclude its own geometry from the point light.
 	shade.layers = 8
 	var mesh := shade.content.find_child("Body", true, false) as MeshInstance3D
-	for i in mesh.mesh.get_surface_count():
-		var finish := mesh.mesh.surface_get_material(i).resource_name
-		if finish not in ["glaze", "curtain"]:
-			continue
-		var local := StandardMaterial3D.new()
-		if finish == "curtain":
-			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
-			local.emission_texture = local.albedo_texture
-			# The turned shade has no UVs.
-			local.uv1_triplanar = true
-			local.uv1_scale = Vector3.ONE * 5.0
-		local.emission = Color(1, 0.8, 0.55)
-		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
-		local.emission_enabled = ceiling.visible
-		mesh.set_surface_override_material(i, local)
-		ceiling.visibility_changed.connect(func() -> void:
-			local.emission_enabled = ceiling.visible)
+	Finish.lit_by(mesh, ceiling)
 
 
 func _drawers() -> void:
@@ -201,6 +187,21 @@ func _compartments(tray: OfficeDrawer) -> void:
 	tray.item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == put:
 			spot.ask())
+
+
+## Three open shelves on four legs. Things stand on each of them.
+func _side_table() -> void:
+	var block := _block("Side/Table")
+	block.shown = false
+	block.solid = false
+	var table := TABLE.instantiate() as Node3D
+	table.rotation.y = QUARTER
+	block.add_child(table)
+	for top: float in [0.05, 0.35, 0.548]:
+		_support(block, Vector3(0, top - 0.0105, 0), Vector3(0.45, 0.021, 0.55))
+	for x: float in [-0.2, 0.2]:
+		for z: float in [-0.25, 0.25]:
+			_support(block, Vector3(x, 0.27, z), Vector3(0.045, 0.54, 0.045))
 
 
 func _support(parent: StaticBody3D, at: Vector3, size: Vector3) -> void:

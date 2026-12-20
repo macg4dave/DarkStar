@@ -4,6 +4,7 @@ extends MoveHandle
 ## surface in reach the item hovers where it would stand. Elsewhere it hangs in the air.
 
 signal taken(at: Vector3)
+signal dropped
 
 ## Physics layer of fixed things, which items are stood on.
 const FIXED := 1
@@ -111,6 +112,7 @@ func let_go() -> void:
 	body.gravity_scale = 1
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)
+	dropped.emit()
 
 
 ## Half the size of the item as it stands, measured along a direction.

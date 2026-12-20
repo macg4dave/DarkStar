@@ -477,7 +477,13 @@ fn boot(name: &str, images: &str, files: &[&str], args: &[&str], marker: &str) -
         fs::hard_link(Path::new(images).join(file), home.join(file))?;
     }
     let mut command = godot(["--headless", "--path", "."]);
-    check(name, command.args(args).env("DARKVM_HOME", &home), marker)?;
+    // The computers are as slow as real ones from 2002, and some checks start one twice.
+    check_within(
+        Duration::from_secs(420),
+        name,
+        command.args(args).env("DARKVM_HOME", &home),
+        marker,
+    )?;
     fs::remove_dir_all(&home)?;
     Ok(())
 }

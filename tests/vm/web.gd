@@ -28,6 +28,7 @@ func _initialize() -> void:
 	# Nothing answers before the call.
 	await type_text("wget -q -T 3 -O /dev/null %s || dial &" % SITE)
 	if not await reach(func() -> bool: return heard.get("modem") == "dial", 20, "dialling"):
+		await picture("web_failed")
 		return
 	var dialled := Time.get_ticks_msec()
 	if not await reach(func() -> bool: return heard.get("modem") == "connected", 60, "online"):

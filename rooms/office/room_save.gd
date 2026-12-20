@@ -91,7 +91,10 @@ static func _valid_state(value: Variant) -> bool:
 			"op", "display":
 				if not value[key] is String or value[key].length() > 12:
 					return false
-			"height", "swivel", "lhs", "count", "place":
+			"socket":
+				if not World.valid(value.socket):
+					return false
+			"height", "swivel", "lhs", "count", "place", "station":
 				if not (value[key] is float or value[key] is int) or not is_finite(value[key]):
 					return false
 			_:

@@ -306,13 +306,104 @@ func _clearance() -> void:
 			"Clamp failed to restore")
 
 
+## Let go of an unplugged plug at an outlet.
+func _drag_to(device: String, outlet: String) -> OfficePlug:
+	var power := room.get_node("Electrics") as OfficeElectrics
+	var item := power.controls[device + "Plug"]
+	var plug := item.get_parent() as OfficePlug
+	if item.state.on:
+		item.commit(item.available(&"")[0], {})
+	plug.global_position = power.sockets.frames[outlet].origin + Vector3(0, 0.01, 0.01)
+	item.commit(item.drag_action, {})
+	return plug
+
+
+## Power follows the outlet a plug is in, not the one it came from.
+func _sockets() -> void:
+	var power := room.get_node("Electrics") as OfficeElectrics
+	var things := room.get_node("Appliances") as OfficeAppliances
+	var pc := room.get_node("Computer") as DeskComputer
+	things.power.commit(things.power.available(&"")[0], {})
+	_use("Electrics/FloorLampSwitch")
+	_check(things.audio.playing and things.light.visible, "The radio or floor lamp has no power")
+	var first := things.audio.stream
+	things.tuning.commit(things.tuning.actions[0], {})
+	_check(things.audio.stream != first and things.audio.playing, "The radio did not change station")
+	var radio := _drag_to("Radio", "SpareLeft")
+	_check(not radio.seated(), "Two plugs share an outlet")
+	_use("Electrics/FloorLampPlug")
+	_check(not things.light.visible, "The unplugged floor lamp stayed lit")
+	radio = _drag_to("Radio", "SpareLeft")
+	_check(radio.seated() and radio.outlet() == "SpareLeft", "The radio plug did not go in")
+	_check(radio.global_transform.is_equal_approx(power.sockets.frames["SpareLeft"]),
+			"The radio plug is not in its outlet")
+	_use("Electrics/SpareRightOutlet")
+	_check(things.audio.playing, "The old outlet still feeds the radio")
+	_use("Electrics/SpareLeftOutlet")
+	_check(not things.audio.playing, "The new outlet does not feed the radio")
+	_use("Electrics/SpareLeftOutlet")
+	_use("Electrics/SpareRightOutlet")
+	var kept := power.controls["RadioPlug"].snapshot()
+	_check(OfficeSave._valid_state(kept.state), "The outlet of a plug cannot be saved")
+	_use("Electrics/FloorLampPlug")
+	_check(things.light.visible, "A taken outlet kept the floor lamp from the free one")
+	_use("Electrics/RadioPlug")
+	_check(power.controls["RadioPlug"].restore(kept) and radio.seated()
+			and radio.outlet() == "SpareLeft" and things.audio.playing, "The outlet was not restored")
+	var tower := _drag_to("Tower", "OutletThree")
+	_check(tower.seated() and not pc.tower_supply, "A switched-off strip outlet fed the tower")
+	_use("Electrics/Accessories/OutletThreeSwitch")
+	_check(pc.tower_supply, "The strip does not feed the tower")
+	_use("Electrics/ExtensionOutlet")
+	_check(not pc.tower_supply, "The strip has power of its own")
+	_use("Electrics/ExtensionOutlet")
+	_check(not _drag_to("Extension", "OutletFour").seated(), "The strip feeds itself")
+	_check(not pc.tower_supply, "The unplugged strip still feeds the tower")
+	_use("Electrics/ExtensionPlug")
+	_check(not _drag_to("Tower", "SpareRight").seated(), "A lead reached across the room")
+	_use("Electrics/TowerPlug")
+	_check(pc.tower_supply, "The tower lost its supply")
+	_leads()
+
+
+## Wall items hang again, and leads hold equipment back.
+func _hooks() -> void:
+	var body := room.get_node("Equipment/Picture") as RigidBody3D
+	var item := body.get_node("Interactable") as Interactable
+	var grip := body.get_node("Handle") as PropHandle
+	var hook := body.transform
+	_check(item.available(&"").size() == 1, "A hanging picture offers to be hung")
+	grip.take(body.global_position)
+	body.position += Vector3(0.1, 0.05, 0)
+	grip.let_go()
+	_check(body.freeze and body.transform.is_equal_approx(hook), "The picture missed its hook")
+	grip.take(body.global_position)
+	body.position += Vector3(0.9, 0, 0)
+	grip.let_go()
+	_check(not body.freeze, "The picture hangs in mid-air")
+	for i in 5:
+		await physics_frame
+	item.commit(item.available(&"")[1], {})
+	_check(body.freeze and body.transform.is_equal_approx(hook), "Hang up did nothing")
+	var radio := room.get_node("Equipment/Radio") as RigidBody3D
+	grip = radio.get_node("Handle") as PropHandle
+	var start := radio.global_position
+	grip.take(start)
+	for i in 90:
+		radio.linear_velocity = Vector3(-1, 0.6, 0)
+		await physics_frame
+	var gone := radio.global_position.distance_to(start)
+	_check(gone > 0.2 and gone < 0.65, "The radio was carried %.2f m on its lead" % gone)
+	grip.let_go()
+
+
 func _equipment() -> void:
 	var offsets: Dictionary[Node3D, Transform3D] = {}
 	var starts: Dictionary[RigidBody3D, Vector3] = {}
 	var gear := room.get_node("Equipment")
 	for id: String in ["Keyboard", "Mouse", "MouseMat", "SpeakerNear", "SpeakerFar", "Monitor",
 			"Tower", "Printer", "Telephone", "Modem", "PowerStrip", "Picture", "Seascape",
-			"Clock", "Noticeboard", "Calendar"]:
+			"Clock", "Noticeboard", "Calendar", "Radio", "FloorLamp", "Wipeboard"]:
 		var body := gear.get_node(id) as RigidBody3D
 		var item := body.get_node("Interactable") as Interactable
 		var handle := body.get_node("Handle") as PropHandle
@@ -495,6 +586,10 @@ func _run() -> void:
 	var blocked := room.get_node("Furnishings/DeskDrawer0") as OfficeDrawer
 	_check(blocked.position.x > -0.7 and blocked.position.x < -0.6,
 			"Obstruction failed at %s" % blocked.position)
+	print("STAGE sockets")
+	_sockets()
+	print("STAGE hooks and tethers")
+	await _hooks()
 	await _equipment()
 	room.queue_free()
 	# Allow the audio server to release the room's active sources.

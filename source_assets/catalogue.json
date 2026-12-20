@@ -29,7 +29,7 @@
     "name": "Book Encyclopedia Set 01",
     "offset": [
       -0.25633224844932556,
-      1.1795664001112982e-08,
+      1.1795664001112982e-8,
       -0.01946128159761429
     ],
     "optimisation": "Godot import LOD",
@@ -46,6 +46,36 @@
     "triangles": 67306,
     "variants": [],
     "verified": true
+  },
+  {
+    "id": "boombox",
+    "name": "boombox",
+    "description": "Poly Haven 2k textured model for the home office",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/boombox",
+    "author": "Thomas Paul Mouilleron",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "ac1f8e7be496796825982bd5b03172824636c6ddf808e28d3b588119c536bc6d",
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "fit": "Poly Haven 2k textured model for the home office",
+    "path": "assets/office/boombox.glb",
+    "tags": [
+      "office",
+      "boombox"
+    ],
+    "sha256": "ac1f8e7be496796825982bd5b03172824636c6ddf808e28d3b588119c536bc6d",
+    "evidence_sha256": "095d70e8deabdf4816ed6dd480f093ef0f78ae74b241faac68220f0d313fd07c",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
   },
   {
     "animations": [],
@@ -2115,7 +2145,7 @@
     "max_texture": 2048,
     "name": "1990s family sedan",
     "offset": [
-      -1.1324882507324219e-05,
+      -0.000011324882507324219,
       0.3306141197681427,
       -0.0006212592124938965
     ],
@@ -2948,7 +2978,7 @@
     "max_texture": 2048,
     "name": "letter tray stack",
     "offset": [
-      -6.461143493652344e-05,
+      -0.00006461143493652344,
       0.7295798063278198,
       0.011464953422546387
     ],
@@ -3152,7 +3182,7 @@
     "max_texture": 2048,
     "name": "steel paper clip",
     "offset": [
-      1.7940998077392578e-05,
+      0.000017940998077392578,
       0.9478678703308105,
       -0.0007150620222091675
     ],
@@ -3543,6 +3573,36 @@
     "verified": true
   },
   {
+    "id": "portable_cassette_player",
+    "name": "portable cassette player",
+    "description": "Poly Haven 2k textured model for the home office",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/portable_cassette_player",
+    "author": "Mateusz Sadek",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "a6ad8360815696c6a2d92f3fc03895dc38a699059b207c250d8a3a08f25aa249",
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "fit": "Poly Haven 2k textured model for the home office",
+    "path": "assets/office/portable_cassette_player.glb",
+    "tags": [
+      "office",
+      "portable_cassette_player"
+    ],
+    "sha256": "a6ad8360815696c6a2d92f3fc03895dc38a699059b207c250d8a3a08f25aa249",
+    "evidence_sha256": "095d70e8deabdf4816ed6dd480f093ef0f78ae74b241faac68220f0d313fd07c",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "animations": [],
     "attribution": "none",
     "author": "Rico Cilliers",
@@ -3732,6 +3792,68 @@
     "triangles": 1104,
     "variants": [],
     "verified": true
+  },
+  {
+    "id": "radio_bossa",
+    "name": "Shop Theme, Buy Something (Radio Edit)",
+    "description": "Music for the office radio",
+    "category": "sound",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://opengameart.org/content/shop-theme",
+    "author": "Cleyton Kauffman",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "efdacf744eaa00c733c202d19a7ed28303ffe03cc45bb9215050c77d1bba7d2f",
+    "changes": "None",
+    "fit": "Music for the office radio",
+    "path": "assets/office/radio_bossa.ogg",
+    "tags": [
+      "office",
+      "radio",
+      "music"
+    ],
+    "sha256": "efdacf744eaa00c733c202d19a7ed28303ffe03cc45bb9215050c77d1bba7d2f",
+    "evidence_sha256": "804e8823adcd13861dbf86f9a89cfb2cf4e13d718e8f975da03868ba88520d0f",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
+    "id": "radio_cruiser",
+    "name": "Midnight Cruiser",
+    "description": "Music for the office radio",
+    "category": "sound",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://opengameart.org/content/midnight-cruiser",
+    "author": "Ragnar Random",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "be0285ba239d85c47c6a0de6466123e3fe8dbc4ad4d9419ccd224ab8ea2b54fc",
+    "changes": "None",
+    "fit": "Music for the office radio",
+    "path": "assets/office/radio_cruiser.mp3",
+    "tags": [
+      "office",
+      "radio",
+      "music"
+    ],
+    "sha256": "be0285ba239d85c47c6a0de6466123e3fe8dbc4ad4d9419ccd224ab8ea2b54fc",
+    "evidence_sha256": "78e23e4d5b1faaacc60d174c5f1dfd9bd50ad99bb3be969682ca50eebec2a8be",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
   },
   {
     "attribution": "Courtesy of ambientCG",
@@ -3929,6 +4051,36 @@
     "verified": true
   },
   {
+    "id": "side_table_01",
+    "name": "side table 01",
+    "description": "Poly Haven 2k textured model for the home office",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/side_table_01",
+    "author": "James Ray Cock",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "788cb552fe93a0c59e256fe94ddbf57e7272dfad3803abae8c4e0125a0f076d4",
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "fit": "Poly Haven 2k textured model for the home office",
+    "path": "assets/office/side_table_01.glb",
+    "tags": [
+      "office",
+      "side_table_01"
+    ],
+    "sha256": "788cb552fe93a0c59e256fe94ddbf57e7272dfad3803abae8c4e0125a0f076d4",
+    "evidence_sha256": "095d70e8deabdf4816ed6dd480f093ef0f78ae74b241faac68220f0d313fd07c",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "animations": [],
     "archive_sha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
     "attribution": "none",
@@ -4052,7 +4204,7 @@
     "offset": [
       -0.006110154092311859,
       0.012819548137485981,
-      -4.842877388000488e-07
+      -4.842877388000488e-7
     ],
     "optimisation": "Godot import LOD",
     "original_sha256": "ef3bea7ea338a5e47f2c0813cb27420231d58f564fa647997bfb06a1c671aeb3",
@@ -4264,5 +4416,35 @@
     ],
     "variants": [],
     "verified": true
+  },
+  {
+    "id": "wicker_basket_01",
+    "name": "wicker basket 01",
+    "description": "Poly Haven 2k textured model for the home office",
+    "category": "prop",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://polyhaven.com/a/wicker_basket_01",
+    "author": "Kuutti Siitonen",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "none",
+    "original_sha256": "a4b8963d1ee6f86a06b691507f69c41d981cefa637f2ae55fc64e359c7211407",
+    "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
+    "fit": "Poly Haven 2k textured model for the home office",
+    "path": "assets/office/wicker_basket_01.glb",
+    "tags": [
+      "office",
+      "wicker_basket_01"
+    ],
+    "sha256": "a4b8963d1ee6f86a06b691507f69c41d981cefa637f2ae55fc64e359c7211407",
+    "evidence_sha256": "095d70e8deabdf4816ed6dd480f093ef0f78ae74b241faac68220f0d313fd07c",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
   }
 ]

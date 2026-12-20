@@ -2,11 +2,14 @@ extends Node3D
 ## Assemble carryable equipment after the room has installed its controls.
 
 const Portable := preload("portable.gd")
+## How far a lead lets equipment move from where it stands.
+const LEASH := 0.45
 
 @onready var room := get_parent()
 @onready var layout := room.get_node("Layout")
 @onready var corner := room.get_node("Corner")
-@onready var power := room.get_node("Electrics")
+@onready var power := room.get_node("Electrics") as OfficeElectrics
+@onready var things := room.get_node("Appliances") as OfficeAppliances
 @onready var extras := power.get_node("Accessories") as OfficeAccessories
 
 
@@ -23,6 +26,10 @@ func _ready() -> void:
 	_phone()
 	_printer()
 	_accessories()
+	_radio()
+	_floor_lamp()
+	_wipeboard()
+	_tethers()
 	_model("Noticeboard", room.get_node("Clutter/Noticeboard"), 1.4, true)
 	_model("Calendar", room.get_node("Clutter/Calendar"), 0.15, true)
 	for id: String in ["Picture", "Seascape", "Clock"]:
@@ -126,8 +133,67 @@ func _accessories() -> void:
 	(extras.get_node("Strip") as StaticBody3D).collision_layer = 0
 	for control in extras.switches:
 		strip.bind_part(control.get_parent_node_3d())
-	for control in extras.plugs:
-		strip.add_collision_exception_with(control.get_parent_node_3d())
+	for plug: OfficePlug in power.sockets.plugs:
+		strip.add_collision_exception_with(plug)
 	strip.shifted.connect(extras.move_sockets)
 	strip.shifted.connect(power.rewire.bind("Extension", strip))
 	modem.shifted.connect(extras.update_leads)
+
+
+func _radio() -> void:
+	var body := _box("Radio", things.radio, 2.4, Vector3(0.505, 0.178, 0.12))
+	(body.get_child(1) as CollisionShape3D).position.z = 0.008
+	for control: Interactable in [things.power, things.tuning]:
+		body.bind_part(control.get_parent_node_3d())
+	body.bind_part(things.audio)
+	body.shifted.connect(power.rewire.bind("Radio", body))
+
+
+func _floor_lamp() -> void:
+	var body := Portable.new()
+	body.setup("FloorLamp", things.standing, 5.0)
+	# The weight is in the foot.
+	body.center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+	body.center_of_mass = Vector3.UP * 0.12
+	body.box(Vector3(0.25, 0.022, 0.25), Vector3.UP * 0.011)
+	body.box(Vector3(0.026, 1.3, 0.026), Vector3.UP * 0.66)
+	body.box(Vector3(0.27, 0.245, 0.27), Vector3.UP * 1.438)
+	add_child(body)
+	body.bind_part(things.standing)
+	body.bind_part(things.light)
+	body.bind_part(power.get_node("FloorLampSwitch"))
+	body.shifted.connect(power.rewire.bind("FloorLamp", body))
+
+
+## Two thin boxes, so that pens can lie in the tray.
+func _wipeboard() -> void:
+	var board := room.get_node("Clutter/Wipeboard") as Node3D
+	var body := Portable.new()
+	body.mounted = true
+	body.setup("Wipeboard", board, 1.8)
+	body.box(Vector3(0.8, 0.52, 0.016), Vector3(0, 0.26, 0.008))
+	body.box(Vector3(0.34, 0.006, 0.054), Vector3(0, -0.0025, 0.027))
+	body.box(Vector3(0.34, 0.01, 0.003), Vector3(0, 0.004, 0.0535))
+	add_child(body)
+	body.bind_part(board)
+
+
+## Leads stop equipment from being carried away. Each starts where its lead last passes
+## something fixed.
+func _tethers() -> void:
+	for id: String in ["Tower", "Monitor"]:
+		var end := power.terminals[id]
+		_hold(id, Vector3(OfficeLead.WALL, OfficeLead.DESK, end.z), end)
+	_hold("Printer", (power.controls["PrinterPlug"].get_parent() as OfficePlug).guide,
+			power.terminals["Printer"])
+	_hold("PowerStrip", Vector3(-1.44, 0.01, 0.801), power.terminals["Extension"])
+	_hold("Radio", Vector3(1.478, 0.556, 0.9), power.terminals["Radio"])
+	_hold("FloorLamp", Vector3(1.455, OfficeLead.FLOOR, 1.36), power.terminals["FloorLamp"])
+	var ends := extras.device_ends()
+	for i in 2:
+		_hold(["Modem", "SpeakerNear"][i], Vector3(OfficeLead.WALL, OfficeLead.DESK, ends[i].z),
+				ends[i])
+
+
+func _hold(id: String, anchor: Vector3, end: Vector3) -> void:
+	(get_node(id) as Portable).tether(anchor, end, LEASH)

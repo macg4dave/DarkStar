@@ -1,22 +1,32 @@
 # Virtual computers
 
-- Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. [Station](../tests/vm/station.gd) connects it to a monitor and [office](../tests/vm/office.gd) is the two-computer demonstration.
-- Status — Windows proof of concept in test scenes. No production prefab. Linux hosts are unsupported.
+MediaDrives records a reported mount only when the guest names the currently attached medium. The office inspection view displays this report. It grants no permissions.
+
+- Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
+- Status — Works on Windows in the office room and the test scenes. Linux hosts are unsupported.
 
 ## Ownership
 
+DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the office outlets. Loss of tower power calls VirtualMachine.cut_power and prevents restarting until supply returns. The monitor retains its own button setting while disconnected. The console reports tower_supply and monitor_supply separately.
+
 | Layer | Owns |
 | --- | --- |
-| Godot station | Process start and stop, screen texture, focus and input routing |
+| gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |
+| gameplay/computer/desk_computer.gd | Power buttons, lights, live glass, leaning in and the fault screen |
+| gameplay/computer/media_drives.gd | Physical CD tray, floppy slot and [inventory](interaction.md#inventory). The closed tray and inserted floppy supply the guest drives |
+| gameplay/computer/disk_sound.gd | Hard disk sounds, driven by the count of reads and writes |
+| gameplay/computer/media_sound.gd | CD and floppy drive sounds, driven by the moving tray and disks, the CD request count and the floppy motor |
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
-| tools/vm/src/machine.rs | QEMU arguments, QMP and VNC connection |
+| tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
+| tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
+| tools/dev/src/image/media.rs | CD and floppy image builder |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
-| tools/vm/src/host.rs | Windows job containment and VNC peer check |
+| tools/vm/src/host.rs | Windows job containment and QEMU peer checks |
 | [Checkpoint provider](../tests/vm/checkpoint.gd) | Pairs guest disks with a [world save](persistence.md) |
 
 ## Contract
 
-Godot starts darkvm with a station ID, east or west, and the project root as working directory. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A reply with disk, cd and floppy is sent when one changes. The first two count requests so far. QEMU counts none for a floppy, so floppy tells whether its motor runs, read from the controller. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
 The guest can affect the game only through the exact serial line ATRIUM_OPEN. It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
@@ -24,29 +34,93 @@ Hardware comes from tools/vm/hardware.json, is compiled into the service and is 
 
 ## Storage
 
-.local/vm holds the ignored kernel, initrd, base.qcow2 and images.sha256. The base is shared and each station writes to its own qcow2 overlay. darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
+Each image folder holds an ignored kernel, initrd, base.qcow2 and images.sha256. We build these images and they are frozen: checksums are verified at every start and QEMU never writes to base.qcow2.
+
+keep_changes in machine.json decides where guest writes go:
+
+- false, or absent — the home office computer, the continuity system in .local/images/continuity with one station called home. QEMU writes to a temporary file that is dropped at power-off, so every start is the frozen image. A restart from inside the guest keeps the changes. Sealing is refused.
+- true — the east and west demonstration, in .local/vm, which has no machine.json. Each station writes to its own qcow2 overlay.
+
+Decided: when the office gets its save game, a save will attach a snapshot of what the player changed, as an overlay on the frozen image. Rebuilding an image therefore invalidates its snapshots. Reuse the overlays and seal below for this.
+
+darkvm seal and darkvm restore KEY branch both stations together and require both to be off. Saves cover disks only, so computers boot again after a load. Each save deepens the overlay chain. Nothing prunes old overlays yet.
+
+## Removable disks
+
+The guest mounts the real ISO or FAT12 image at /media/CD-ROM or /media/Floppy. While mounted, the drive is an icon on the guest desktop and in the side pane of the file manager, through its own show_mounts setting. The files in it are the files on the image, not links. Both are read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
+
+To keep it easy for anyone to use:
+
+- Inserting a disk opens its window, as autorun did. A disk left in at power-on does not.
+- The file manager and text editor open side by side, from the tiled group in .jwmrc and the window sizes in pcmanfm.conf and 90_desk.gschema.override. The two widths must fit 1024 pixels together.
+- The eject arrow runs our umount in usr/local/bin. For a CD it reports eject cd on COM1, and MediaDrives opens the tray only if it holds a disc. PC floppy drives eject by hand, so the floppy arrow says to press the button on the drive.
+- The disk ID is in .id, which the file manager hides.
+
+The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. A missing or changed image is never attached: the drive stays empty, the computer runs on and an unreadable reply becomes a warning in the log. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
+
+### Authoring
+
+1. With an older core, first run `cargo dev image core` once for the drivers and drive icons.
+2. Edit the [source folders](../tools/vm/media) or add cd3, floppy3 and so on. The folder name selects the format. The builder writes the ID to a hidden .id file. An ID.TXT in the folder is optional, becomes that file, and its first line must match the folder name. The remaining files can include subfolders. The office maps each entry in the Drives discs and floppies arrays to its one-based image number.
+3. Switch off the guest and run `cargo dev image continuity`. The builder stamps files with the guest clock and publishes the system and its disks together in .local/images/continuity. Each cdN.iso is an ISO 9660 image with Rock Ridge and Joliet. Each floppyN.img is a 1,474,560-byte FAT12 image. The boot check swaps all four example disks and checks on the next boot that both second disks are mounted file systems with plain files. Keep cd1, cd2, floppy1 and floppy2 available for the office checks.
+
+The builder reuses the system file walker, staging and checksums. WSL genisoimage and mtools handle the filesystems. QEMU provides the drives and the existing Godot interaction system owns their physical state.
+
+## Building images
+
+Every new computer is a system: a thin layer of its own files over one shared, frozen core. The core is Alpine Linux with the desktop, editor, file manager, browser and terminal.
+
+| Path | Holds |
+| --- | --- |
+| tools/vm/core | packages to install, files shared by every system, and the install step build.sh |
+| tools/vm/systems/NAME/system.json | clock, keyboard, boot_text, the date of its files and dates for single files by path |
+| tools/vm/systems/NAME/files | Files copied onto the disk at the same path. They replace core files |
+| .local/images/NAME | The built image. Its core is a link, so a system adds about 1 MB and keeps working when the core is rebuilt |
+
+To make a system, copy the [continuity example](../tools/vm/systems/continuity/system.json), change its files and run cargo dev image NAME. Useful files:
+
+| File | Effect |
+| --- | --- |
+| etc/wallpaper.svg | Background, 1024 x 768 |
+| etc/issue | Banner while starting |
+| etc/notice | Message to accept on the desktop. None without the file |
+| etc/hostname | Name of the computer |
+| www | Start page and site at http://start.local/ |
+| home/operator/Documents, home/operator/Desktop | Documents and desktop icons |
+| home/operator/.config, home/operator/.jwmrc | Colours, icons and menus |
+
+Files under home/operator belong to the user, all others to root. Files starting with #! are executable. The content of continuity is a placeholder for looks, not story.
+
+The Alpine release and checksum are fixed in build.sh and packages are signed, but Alpine replaces packages within a release, so a rebuilt core can differ. The core folder lists the versions used. Rebuild it only on purpose.
+
+The office boots continuity unless told otherwise. Only the atrium computers still use the older Debian build in tools/vm/build.sh.
 
 ## Isolation
 
-Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC is a loopback reverse connection whose owning process is verified. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
+Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
 
 ## Build and check
 
-Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with apt, dpkg, e2fsprogs, cpio and kmod for images. From the repository root:
+Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsprogs, genisoimage and mtools for images. The builder also accepts Debian packages extracted under .local/media-tools with their libraries. The Debian build also needs apt, dpkg and kmod. From the repository root:
 
 | Command | Purpose |
 | --- | --- |
 | cargo build --release --locked --manifest-path tools/vm/Cargo.toml | Build the service |
-| bash tools/vm/build.sh (inside WSL) | Download Debian packages and rebuild the images. Replaces the base, so existing overlays and saves stop matching |
-| python tools/dev.py vm | Run the Rust tests, build the service, then boot east headlessly, check desktop and isolation, open the door, save and load. Needs the images |
+| bash tools/vm/build.sh [home] (inside WSL) | Download Debian packages and rebuild the home or atrium image. Replaces the base, so existing overlays and saves stop matching |
+| cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
+| cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
+| cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, and use it in the office room. Needs .local/vm and .local/images/continuity |
 
-The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, dev.py test also runs the Rust tests.
+The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 
-In the [console](console.md), load scene office, then use vm east status. Other operations are start, pause, resume, restart, release, shutdown, off, save and load. In the office scene F5 saves and F9 loads.
+In the [console](console.md), load scene vm for the office with two test stations, then use vm east status. Other operations are start, pause, resume, restart, release, shutdown, off, save and load. In this test F5 saves and F9 loads.
 
 ## Open work
 
-- CI runs only the Rust tests, because it has no images. Run dev.py vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
-- tests/dev/controls.gd looks for vm_metrics on the office, which is not implemented.
-- Station IDs, the QEMU path and the overlay naming are fixed in code.
+- Move the atrium computers to the shared core, then delete the Debian build. Nothing uses its home image in .local/vm_home any more.
+- Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
+- CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
+- The QEMU path and the overlay naming are fixed in code.
+- Quitting the game cuts the power to a running computer. Shut it down first.
 - There is no shared guest network or file-change check across save and restore.

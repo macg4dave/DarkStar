@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_c61g2"]
+[ext_resource type="Resource" path="res://resources/definitions/props/folded_note.tres" id="2_1ves2"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_dm2o2"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/folded_note.glb" id="4_32baw"]
+
+[node name="FoldedNote" type="RigidBody3D" unique_id=925260971]
+script = ExtResource("1_c61g2")
+definition = ExtResource("2_1ves2")
+
+[node name="Model" type="Node3D" parent="." unique_id=105307375]
+script = ExtResource("3_dm2o2")
+model = ExtResource("4_32baw")

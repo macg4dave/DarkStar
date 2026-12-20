@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_hbjdi"]
+[ext_resource type="Resource" path="res://resources/definitions/props/floppy.tres" id="2_7uq3a"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_moi3s"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/floppy.glb" id="4_8p6ac"]
+[ext_resource type="Script" path="res://rooms/office/label.gd" id="5_uopww"]
+
+[node name="Floppy" type="RigidBody3D" unique_id=1387903786]
+script = ExtResource("1_hbjdi")
+definition = ExtResource("2_7uq3a")
+
+[node name="Model" type="Node3D" parent="." unique_id=1549839728]
+script = ExtResource("3_moi3s")
+model = ExtResource("4_8p6ac")
+
+[node name="Label" type="Node3D" parent="." unique_id=220437295]
+transform = Transform3D(0.9992001, -0.039989334, 0, -1.7479893e-09, -4.3676422e-08, 1, -0.039989334, -0.9992001, -4.371139e-08, 0, 0.0045, 0.0125)
+script = ExtResource("5_uopww")

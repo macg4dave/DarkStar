@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_vtjn1"]
+[ext_resource type="Resource" path="res://resources/definitions/props/magazine.tres" id="2_ide26"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_1n50a"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/magazine.glb" id="4_rui88"]
+
+[node name="Magazine" type="RigidBody3D" unique_id=608726977]
+script = ExtResource("1_vtjn1")
+definition = ExtResource("2_ide26")
+
+[node name="Model" type="Node3D" parent="." unique_id=183987688]
+script = ExtResource("3_1n50a")
+model = ExtResource("4_rui88")

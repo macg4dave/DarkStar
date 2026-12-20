@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_x14bf"]
+[ext_resource type="Resource" path="res://resources/definitions/props/letter.tres" id="2_fxmrl"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_he5hf"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/letters.glb" id="4_bcnoa"]
+
+[node name="Letter" type="RigidBody3D" unique_id=818349054]
+script = ExtResource("1_x14bf")
+definition = ExtResource("2_fxmrl")
+sheet = true
+
+[node name="Model" type="Node3D" parent="." unique_id=766850451]
+script = ExtResource("3_he5hf")
+part = "Letter"
+model = ExtResource("4_bcnoa")

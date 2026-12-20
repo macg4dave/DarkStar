@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_e72ki"]
+[ext_resource type="Resource" path="res://resources/definitions/props/weekly_planner.tres" id="2_fmxj4"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_murft"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/paperwork.glb" id="4_74i31"]
+
+[node name="WeeklyPlanner" type="RigidBody3D" unique_id=1463618529]
+script = ExtResource("1_e72ki")
+definition = ExtResource("2_fmxj4")
+
+[node name="Model" type="Node3D" parent="." unique_id=1997156431]
+script = ExtResource("3_murft")
+model = ExtResource("4_74i31")

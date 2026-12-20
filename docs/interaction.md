@@ -1,14 +1,14 @@
 # First-person interaction
 
-**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use python tools/debug.py start --window followed by python tools/debug.py scene room. Right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Release E to finish a hold. E finishes reading. Escape leaves a screen. Bindings live in Project Settings.
+**Owner** — gameplay/interaction/interactor.gd runs on the office player's Camera3D. Play, cargo dev office --small and cargo dev debug start --window open the office. Use WASD to walk, mouse to look, Alt for the [free pointer](#free-pointer) and Escape to leave a screen. Change keys through [settings](#settings-and-keys).
 
 ## Authoring contract
 
-1. Search rg --files gameplay/interaction and python tools/dev.py content --demo find interaction. Search production definitions without --demo.
-2. Run python tools/dev.py layout find TERM. Attach a visual prefab and CollisionShape3D to a PhysicsBody3D. Keep the imported model unchanged.
+1. Search rg --files gameplay/interaction and cargo dev content --demo find interaction. Search production definitions without --demo.
+2. Run cargo dev layout find TERM. Attach a visual prefab and CollisionShape3D to a PhysicsBody3D. Keep the imported model unchanged.
 3. Add a Node3D named Interactable with interactable.gd directly under the body. Supply a durable unique entity_id, definition_id for the owning template, title, reach, plain initial state and ordered InteractionAction resources. Use the [content workflow](content.md). For example open.tres requires open and locked both false. Missing fields do not match. Marker3D entries select the nearest named point to the visible hit. Empty action.point matches all points. Use separate bodies for independently obstructed parts.
-4. Reuse StateMotion on a sibling Node for a relative pivot rotation, slide or dial. Configure the field, travel, pivot and radians. Use CarryBody with a centered convex collider for small props. Optional socket_group names compatible static Marker3D anchors within snap_radius. Only add new behaviour for missing functionality.
-5. Register behaviour capabilities in source_assets/catalogue.json and tag definitions. Run python tools/assets.py check and confirm discovery.
+4. Reuse StateMotion on a sibling Node for a relative pivot rotation, slide or dial. Configure the field, travel, pivot and radians. For things to pick up, give a RigidBody3D a [Handle](#moving-things). CarryBody with a centered convex collider is the older way, for props that snap to sockets. Optional socket_group names compatible static Marker3D anchors within snap_radius. Only add new behaviour for missing functionality.
+5. Register behaviour capabilities in source_assets/catalogue.json and tag definitions. Run cargo dev assets check and confirm discovery.
 6. Validate with the [console](console.md) and add regression coverage for new behaviour and failures. See [testing](testing.md).
 
 ## Integration
@@ -19,14 +19,68 @@ Assign Interactor.policy a pure callable taking the item and action. Return a Di
 
 Listen to acquired and lifecycle for targeting and request results. Interactable.activity supplies start, updates and end for presentation. changed receives committed action and decision for effects, audio and downstream events. Only completion merges changes. Physical motion persists on release or cancellation. Use snapshot and restore on the owning body before entering the tree. Resolve IDs and validate the template with the spawning owner. Use [Persistence](persistence.md) for region capture and restoration.
 
-Focus and modal own viewport events and restore mouse mode and FOV. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The room uses an event readout and a camera zoom. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
+Focus and modal own viewport events and restore mouse mode and FOV. Set in_place on an item that is used where it stands, such as the office computer. Its owner then moves the camera and the window pointer is hidden. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The screen input test records routed events. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
+
+## Free pointer
+
+The office Player enables pointer_only. Mouse-look is the default. Hold Alt to target and use objects. Release Alt to return to mouse-look and end an unfinished drag. A captured computer keeps focus until Escape. The office menu hides the unused E, Q and R actions.
+
+Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
+
+- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
+- A carried item follows the pointer. With pointer_only off, releasing Alt keeps the item in hand and the keyboard actions remain available.
+- An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
+- Opening a screen, the menu or another window ends pointing and returns the mouse mode.
+- Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
+- Choice, 2026-12-19: a web search found no addon that frees the pointer on a held key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
+
+## Moving things
+
+In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Drag a disconnected plug to move it within its lead or click to reconnect. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+
+A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
+
+- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.
+- Fixed things are on physics layer 1, loose things on layer 2. Project Settings names these and the render layers. The player walks through loose things and can target both.
+- rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
+- The prompt stands in the bottom right corner.
+- A body made of many shapes needs contact_monitor on. Without it Jolt merges their contacts and a cup with a handle stands at a slant.
+- Check: tests/ui/handling.gd, which cargo dev test runs. Add --keep-pictures in a small window to see it.
+- Choice, 2026-12-19: Jolt, which is built into Godot 4.8, replaces the older default engine. No add-on is needed. [First person prop pickup](https://github.com/cptfurball/basic-first-person-prop-pickup) (CC0) is for Godot 3. Its source was read and only the idea of steering by velocity is used. [Cogito](https://cogito.readthedocs.io/) (MIT) is a whole template and was judged from its documents only.
+
+## Inventory
+
+Wheel to Inspect on loose office props, including removable media. The preview pauses play. Grip position is local to the prop and the first pickup position is in world coordinates. Inspecting alone leaves no mark.
+
+The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive or storage. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
+
+- **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight and kind: CD, Floppy, small, or empty for things too big to pocket. Set it on a LooseProp. Any kind makes the item storable.
+- **Collecting** — one click stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until Alt is released, and checks again that it is in reach. Anything storable can be dropped on the bar.
+- **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item appears up to 60 cm ahead and falls, or stays put when nothing there is free. Escape cancels.
+- **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. To add one, copy _compartments in rooms/office/furnishings.gd.
+- Check: tests/office_storage.gd.
+
+Choice, reviewed 2026-12-20: native Resources for definitions and our own storage spots. [GLoot](https://github.com/peter-kish/gloot) (MIT) and [Inventory System](https://github.com/expressobits/inventory-system) bring separate item models beside our saved entities. The storage spot follows the idea of the [snap zone](https://godotvr.github.io/godot-xr-tools/docs/snap_zone) in Godot XR Tools, which depends on VR hands.
+
+## Settings and keys
+
+gameplay/settings/game_settings.gd stores the key map and view settings in a readable .cfg file, and ui/settings_menu.tscn is the Escape menu that edits it. The office keeps its file in rooms/office/controls.cfg. To reuse the same keys elsewhere, add the menu to a room, set its player and point path at that file.
+
+- The menu pauses the game and saves each change at once. Choosing a key that is in use swaps the two.
+- Escape always reaches the menu through its own menu action, which cannot be changed. An action or screen in use takes Escape first.
+- To add a setting for a new action, add it to project.godot and to ACTIONS. Show key names with GameSettings.label.
+- F10 and the mouse wheel cannot be chosen. Exported games cannot write beside the room, so GameSettings.writable keeps their file under user://.
+- Look speed follows mouse counts, not the window size. Full screen is exclusive. Godot's own Alt+Enter shortcut is off, since Alt frees the pointer and Enter goes to the computer.
+- A tap shorter than one physics tick still counts.
+- Checks: cargo dev unit settings, then tests/ui/menu.gd, which cargo dev test runs.
+- Choice, 2026-12-19: [KoBeWi Input Remap](https://github.com/KoBeWi/Godot-Input-Remap) (MIT) does not support physical keys, which all our actions use. The [Maaack](https://github.com/Maaack/Godot-Input-Remapping) and [seloc0des](https://github.com/seloc0des/godot-settings-menus) menus (MIT) are much larger frameworks. We use the native InputMap and ConfigFile.
 
 ## Verification
 
-Prefix runtime commands with python tools/debug.py. Use find interactable, aim drawer, item drawer, interaction, input interact press, input interact release, input interaction_cancel press and release, rays true and metrics. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
+Prefix runtime commands with cargo dev debug. Use aim office_ceiling_switch, input interaction_pointer press, interaction, item office_ceiling_switch and input interaction_pointer release. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
 
-Run python tools/dev.py unit interaction, python tools/play.py run interaction and python tools/play.py run interaction_limits. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
+Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console hold input interaction_pointer press, then use pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
 
-**Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. Open: no production player or scene uses them, and no inventory, skill or access system supplies a policy.
+**Status and open work** — targeting, staged actions, carrying and state motion are tested in the office. The production player in gameplay/player carries the Interactor and uses the computer in the office. The office inventory handles removable media and small things. Skill and access policies remain open.
 
-**Decisions and limits** — [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without stacking simulation or moving attachment parents. The test room uses simple collider proxies and development controls.
+**Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without moving attachment parents. The three interaction scenarios add collision-only targets to the office with fixture setup. They use its player and camera on a separate collision layer. Reload the office to remove them.

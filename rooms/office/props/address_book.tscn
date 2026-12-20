@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_al265"]
+[ext_resource type="Resource" path="res://resources/definitions/props/address_book.tres" id="2_uafox"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_neq1r"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/address_book.glb" id="4_fprtr"]
+
+[node name="AddressBook" type="RigidBody3D" unique_id=807800191]
+script = ExtResource("1_al265")
+definition = ExtResource("2_uafox")
+
+[node name="Model" type="Node3D" parent="." unique_id=55445558]
+script = ExtResource("3_neq1r")
+model = ExtResource("4_fprtr")

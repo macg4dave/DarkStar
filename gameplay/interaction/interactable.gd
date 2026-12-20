@@ -2,6 +2,7 @@ class_name Interactable
 extends Node3D
 
 signal changed(action: InteractionAction, decision: Dictionary)
+@warning_ignore("unused_signal") # The Interactor sends the events of a captured screen.
 signal routed(event: InputEvent)
 signal restored
 signal activity(action: InteractionAction, phase: String, elapsed: float)
@@ -14,12 +15,19 @@ signal activity(action: InteractionAction, phase: String, elapsed: float)
 @export var state: Dictionary = {}
 @export var points: Array[Marker3D]
 @export var surface_size := Vector2(640, 360)
+## Used where it stands, such as a screen in the room. The prompt leaves the view clear, the
+## window pointer is hidden and the owner moves the camera.
+@export var in_place := false
+## Optional alternative to the default click when the pointer moves with the button down.
+var drag_action: InteractionAction
 var busy := false
+
 
 func _ready() -> void:
 	state = state.duplicate(true)
 	set_meta("entity_id", entity_id)
 	add_to_group("interactable")
+
 
 func available(point: StringName) -> Array[InteractionAction]:
 	var result: Array[InteractionAction] = []
@@ -32,10 +40,12 @@ func available(point: StringName) -> Array[InteractionAction]:
 			result.append(action)
 	return result
 
-# Every user, player or NPC, wraps an action in begin and end.
+
+# Every user wraps an action in begin and end.
 func begin(action: InteractionAction) -> void:
 	busy = true
 	activity.emit(action, "started", 0.0)
+
 
 func end(action: InteractionAction, success: bool, decision: Dictionary, elapsed: float) -> void:
 	busy = false
@@ -43,19 +53,25 @@ func end(action: InteractionAction, success: bool, decision: Dictionary, elapsed
 		commit(action, decision)
 	activity.emit(action, "completed" if success else "cancelled", elapsed)
 
+
 func commit(action: InteractionAction, decision: Dictionary) -> void:
 	state.merge(action.changes.duplicate(true), true)
 	changed.emit(action, decision)
 
+
 func snapshot() -> Dictionary:
 	var pose := get_parent_node_3d().transform
 	var angles := pose.basis.get_euler()
-	return {"version":1, "entity":entity_id, "definition":definition_id,
-		"state":state.duplicate(true), "position":[pose.origin.x, pose.origin.y, pose.origin.z],
-		"rotation":[angles.x, angles.y, angles.z]}
+	return {"version": 1, "entity": entity_id, "definition": definition_id,
+		"state": state.duplicate(true), "position": [pose.origin.x, pose.origin.y, pose.origin.z],
+		"rotation": [angles.x, angles.y, angles.z]}
+
 
 func restore(data: Dictionary) -> bool:
-	if busy or data.get("version") != 1 or data.get("entity") != entity_id or data.get("definition") != definition_id:
+	if (
+			busy or data.get("version") != 1 or data.get("entity") != entity_id
+			or data.get("definition") != definition_id
+	):
 		return false
 	if not data.get("state") is Dictionary:
 		return false

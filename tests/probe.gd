@@ -1,5 +1,6 @@
 extends Node3D
 
+
 func _ready() -> void:
 	var model := load("res://tests/generated/cube.glb") as PackedScene
 	var cube := model.instantiate() as Node3D
@@ -18,6 +19,7 @@ func _ready() -> void:
 	light.rotation_degrees = Vector3(-45, 30, 0)
 	get_tree().create_timer(45).timeout.connect(get_tree().quit)
 	print("IMPORT_OK")
+
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and event.keycode == KEY_SPACE:

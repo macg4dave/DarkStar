@@ -1,0 +1,35 @@
+[gd_resource type="Resource" script_class="DialogueScript" format=3]
+
+[ext_resource type="Script" path="res://gameplay/dialogue/dialogue_script.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"office_phone_call"
+category = &"dialogue"
+tags = PackedStringArray("placeholder", "office", "phone")
+speaker = "Caller"
+lines = Array[Dictionary]([{
+"text": "Placeholder greeting from the caller."
+}, {
+"id": "question",
+"text": "Placeholder question from the caller.",
+"replies": [{
+"id": "first",
+"text": "Placeholder reply one",
+"next": "first_answer"
+}, {
+"id": "second",
+"text": "Placeholder reply two",
+"next": "second_answer"
+}]
+}, {
+"id": "first_answer",
+"text": "Placeholder answer to reply one.",
+"next": "goodbye"
+}, {
+"id": "second_answer",
+"text": "Placeholder answer to reply two."
+}, {
+"id": "goodbye",
+"text": "Placeholder goodbye."
+}])

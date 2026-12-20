@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_ywtrg"]
+[ext_resource type="Resource" path="res://resources/definitions/props/opened_post.tres" id="2_oryrf"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_4xykd"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/letters.glb" id="4_kro23"]
+
+[node name="OpenedPost" type="RigidBody3D" unique_id=873482369]
+script = ExtResource("1_ywtrg")
+definition = ExtResource("2_oryrf")
+sheet = true
+
+[node name="Model" type="Node3D" parent="." unique_id=1553368536]
+script = ExtResource("3_4xykd")
+part = "Post1"
+model = ExtResource("4_kro23")

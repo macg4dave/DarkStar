@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_jmvxk"]
+[ext_resource type="Resource" path="res://resources/definitions/props/binder_clip.tres" id="2_krh53"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_rf668"]
+[ext_resource type="PackedScene" path="res://assets/office/office_black_binder_clip.glb" id="4_a1cl2"]
+
+[node name="BinderClip" type="RigidBody3D" unique_id=1497915911]
+script = ExtResource("1_jmvxk")
+definition = ExtResource("2_krh53")
+
+[node name="Model" type="Node3D" parent="." unique_id=469622289]
+script = ExtResource("3_rf668")
+fitted = Vector3(0.034, 0.034, 0.029)
+finished = false
+model = ExtResource("4_a1cl2")

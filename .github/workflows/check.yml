@@ -18,6 +18,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+      - run: cargo dev lint
       - run: cargo test --locked --manifest-path tools/vm/Cargo.toml
   check:
     runs-on: ubuntu-24.04
@@ -40,24 +41,24 @@ jobs:
           chmod +x "$file"
           echo "GODOT_PATH=$PWD/$file" >> "$GITHUB_ENV"
       - if: matrix.lane != 'integration'
-        run: python3 tools/dev.py import
+        run: cargo dev import
       - if: matrix.lane == 'fast'
-        run: python3 tools/dev.py fast
+        run: cargo dev fast
       - if: matrix.lane == 'integration'
-        run: python3 tools/dev.py test
+        run: cargo dev test
       - if: matrix.lane == 'graphics'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb mesa-vulkan-drivers
-          xvfb-run -a python3 tools/play.py run --window
+          xvfb-run -a cargo dev play run --window
       - if: matrix.lane == 'stability'
         run: |
-          python3 tools/play.py random --count 50 --seed 100
-          python3 tools/play.py soak --count 300 --seconds 600
+          cargo dev play random --count 50 --seed 100
+          cargo dev play soak --count 300 --seconds 600
       - if: matrix.lane == 'performance'
         run: |
-          python3 tools/play.py baseline
-          python3 tools/play.py perf
+          cargo dev play baseline
+          cargo dev play perf
       - name: Build Linux when a Linux preset exists
         if: matrix.lane == 'integration' && github.event_name == 'workflow_dispatch' && hashFiles('export_presets.cfg') != ''
         run: |

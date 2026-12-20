@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_igi0g"]
+[ext_resource type="Resource" path="res://resources/definitions/props/notebook.tres" id="2_eaj6s"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_kpmym"]
+[ext_resource type="PackedScene" path="res://assets/office/office_composition_notebook.glb" id="4_866mr"]
+
+[node name="Notebook" type="RigidBody3D" unique_id=1719744348]
+script = ExtResource("1_igi0g")
+definition = ExtResource("2_eaj6s")
+
+[node name="Model" type="Node3D" parent="." unique_id=571820486]
+script = ExtResource("3_kpmym")
+fitted = Vector3(0.16, 0.223, 0.021)
+laid = Vector3(-90, 0, 0)
+finished = false
+model = ExtResource("4_866mr")

@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_81332"]
+
+[resource]
+script = ExtResource("1_81332")
+title = "Directory"
+mass = 0.38
+id = &"prop_directory"
+category = &"prop"

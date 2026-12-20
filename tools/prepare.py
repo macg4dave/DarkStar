@@ -28,7 +28,8 @@ meshes = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
 if not meshes or bpy.data.armatures or bpy.data.actions or bpy.data.shape_keys:
     raise ValueError("Expected static geometry. Preserve animated assets through the native pipeline.")
 for image in bpy.data.images:
-    if image.type == "IMAGE" and not image.has_data:
+    # Reading the size loads the file. has_data stays false until something does.
+    if image.type == "IMAGE" and not image.size[0]:
         raise ValueError(f"Missing texture {image.name}")
 
 transform = Matrix.Rotation(math.radians(args.yaw), 4, "Z") @ Matrix.Scale(args.scale, 4)

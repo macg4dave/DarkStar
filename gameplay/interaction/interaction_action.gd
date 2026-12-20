@@ -1,7 +1,14 @@
 class_name InteractionAction
 extends ContentDefinition
 
-enum Mode { INSTANT, HOLD, TIMED, MOVE, FOCUS, MODAL }
+enum Mode {
+	INSTANT,
+	HOLD,
+	TIMED,
+	MOVE,
+	FOCUS,
+	MODAL,
+}
 @export var label: String
 @export var mode: Mode
 @export var seconds := 0.0
@@ -11,11 +18,13 @@ enum Mode { INSTANT, HOLD, TIMED, MOVE, FOCUS, MODAL }
 @export var feedback: String
 @export var point: StringName
 
+
 func matches(state: Dictionary) -> bool:
 	for key: String in when:
 		if state.get(key) != when[key]:
 			return false
 	return true
+
 
 func validate() -> PackedStringArray:
 	var errors := super.validate()

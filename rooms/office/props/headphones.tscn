@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_58fxe"]
+[ext_resource type="Resource" path="res://resources/definitions/props/headphones.tres" id="2_lcrs3"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_k1kws"]
+[ext_resource type="PackedScene" path="res://assets/office/office_studio_headphones.glb" id="4_uuumj"]
+
+[node name="Headphones" type="RigidBody3D" unique_id=183165306]
+script = ExtResource("1_58fxe")
+definition = ExtResource("2_lcrs3")
+
+[node name="Model" type="Node3D" parent="." unique_id=995292008]
+script = ExtResource("3_k1kws")
+fitted = Vector3(0.179, 0.192, 0.068)
+laid = Vector3(-90, 0, 0)
+finished = false
+model = ExtResource("4_uuumj")

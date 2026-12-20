@@ -1,0 +1,416 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="prop"]
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="loose"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/monitor.glb" id="monitor"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/tower.glb" id="tower"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/keyboard.glb" id="keyboard"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mouse.glb" id="mouse"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mat.glb" id="mat"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/speaker.glb" id="speaker"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/phone.glb" id="phone"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/mug.glb" id="mug"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/desk.glb" id="desk"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/window.glb" id="window"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/trim.glb" id="trim"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/street.glb" id="street"]
+[ext_resource type="PackedScene" path="res://assets/office/garden_hedge.glb" id="garden_hedge"]
+[ext_resource type="PackedScene" path="res://assets/office/garden_tree.glb" id="garden_tree"]
+[ext_resource type="PackedScene" path="res://assets/office/desk_lamp.glb" id="desk_lamp"]
+[ext_resource type="PackedScene" path="res://assets/office/stationery.glb" id="stationery"]
+[ext_resource type="PackedScene" path="res://assets/office/notepads.glb" id="notepads"]
+
+[ext_resource type="FontFile" path="res://assets/office/font_hand.ttf" id="hand"]
+
+[sub_resource type="StandardMaterial3D" id="biro"]
+albedo_color = Color(0.1, 0.18, 0.4, 1)
+roughness = 0.5
+
+[sub_resource type="TextMesh" id="jotting"]
+text = "phone man Tues a.m.
+ask about 2nd line
+- how much a quarter?
+
+black ink x2
+discs
+MUST back up!!"
+font = ExtResource("hand")
+font_size = 64
+pixel_size = 0.00024
+depth = 0.0
+horizontal_alignment = 0
+vertical_alignment = 0
+
+[node name="Corner" type="Node3D"]
+
+[node name="Desk" type="Node3D" parent="."]
+position = Vector3(-1.08, 0, -1.05)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("prop")
+model = ExtResource("desk")
+
+[node name="Monitor" type="Node3D" parent="."]
+position = Vector3(-1.035, 0.73, -1.12)
+rotation_degrees = Vector3(0, 87, 0)
+script = ExtResource("prop")
+age = 0.8
+model = ExtResource("monitor")
+
+[node name="Tower" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -1.6)
+rotation_degrees = Vector3(0, 90, 0)
+script = ExtResource("prop")
+age = 0.45
+model = ExtResource("tower")
+
+[node name="Keyboard" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.73, -1.1)
+rotation_degrees = Vector3(0, 91.5, 0)
+script = ExtResource("prop")
+age = 0.6
+model = ExtResource("keyboard")
+
+[node name="Mat" type="Node3D" parent="."]
+position = Vector3(-0.83, 0.73, -1.475)
+rotation_degrees = Vector3(0, 88, 0)
+script = ExtResource("prop")
+model = ExtResource("mat")
+
+[node name="Mouse" type="Node3D" parent="."]
+position = Vector3(-0.825, 0.734, -1.465)
+rotation_degrees = Vector3(0, 97, 0)
+script = ExtResource("prop")
+age = 0.4
+model = ExtResource("mouse")
+
+[node name="SpeakerFar" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -1.415)
+rotation_degrees = Vector3(0, 84, 0)
+script = ExtResource("prop")
+age = 0.25
+model = ExtResource("speaker")
+
+[node name="SpeakerNear" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -0.84)
+rotation_degrees = Vector3(0, 97, 0)
+script = ExtResource("prop")
+age = 0.25
+model = ExtResource("speaker")
+
+[node name="Phone" type="Node3D" parent="."]
+position = Vector3(-1.08, 0.73, -0.56)
+rotation_degrees = Vector3(0, 78, 0)
+script = ExtResource("prop")
+age = 0.15
+model = ExtResource("phone")
+
+[node name="Mug" type="RigidBody3D" parent="."]
+position = Vector3(-0.93, 0.73, -1.66)
+rotation_degrees = Vector3(0, -20, 0)
+mass = 0.35
+script = ExtResource("loose")
+title = "Mug"
+hollow = 0.0411
+upright = true
+
+[node name="Model" type="Node3D" parent="Mug"]
+script = ExtResource("prop")
+model = ExtResource("mug")
+
+[node name="Lamp" type="Node3D" parent="."]
+position = Vector3(-1.2, 0.73, -0.36)
+rotation_degrees = Vector3(0, -32, 0)
+script = ExtResource("prop")
+finished = false
+layers = 2
+model = ExtResource("desk_lamp")
+
+[node name="PenCup" type="RigidBody3D" parent="."]
+position = Vector3(-1.36, 0.73, -0.72)
+rotation_degrees = Vector3(0, 25, 0)
+mass = 0.2
+script = ExtResource("loose")
+title = "Pen cup"
+hollow = 0.0418
+balance_height = 0.22
+upright = true
+
+[node name="Model" type="Node3D" parent="PenCup"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencilcup"
+model = ExtResource("stationery")
+
+[node name="Pencil1" type="RigidBody3D" parent="."]
+position = Vector3(-1.3497, 0.8079, -0.7337)
+rotation_degrees = Vector3(-0.70, 23.51, 52.57)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pencil"
+draw_up = true
+
+[node name="Model" type="Node3D" parent="Pencil1"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencil_new_a"
+model = ExtResource("stationery")
+
+[node name="Pencil2" type="RigidBody3D" parent="."]
+position = Vector3(-1.3430, 0.7917, -0.7269)
+rotation_degrees = Vector3(-15.57, -68.12, 117.86)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pencil"
+draw_up = true
+
+[node name="Model" type="Node3D" parent="Pencil2"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pencil_used"
+model = ExtResource("stationery")
+
+[node name="Pen1" type="RigidBody3D" parent="."]
+position = Vector3(-1.3618, 0.8027, -0.7485)
+rotation_degrees = Vector3(-0.66, 128.40, 59.70)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pen"
+draw_up = true
+
+[node name="Model" type="Node3D" parent="Pen1"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_blue"
+model = ExtResource("stationery")
+
+[node name="Pen2" type="RigidBody3D" parent="."]
+position = Vector3(-1.3744, 0.8009, -0.6930)
+rotation_degrees = Vector3(0.34, -125.16, 67.63)
+mass = 0.02
+script = ExtResource("loose")
+title = "Pen"
+draw_up = true
+
+[node name="Model" type="Node3D" parent="Pen2"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_red"
+model = ExtResource("stationery")
+
+[node name="Eraser" type="RigidBody3D" parent="."]
+position = Vector3(-0.8688, 0.7311, -0.3976)
+rotation_degrees = Vector3(0, 27, 0)
+mass = 0.03
+script = ExtResource("loose")
+title = "Eraser"
+
+[node name="Model" type="Node3D" parent="Eraser"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_eraser"
+model = ExtResource("stationery")
+
+[node name="Pad" type="RigidBody3D" parent="."]
+position = Vector3(-0.783, 0.7311, -0.6849)
+rotation_degrees = Vector3(0, 104, 0)
+mass = 0.25
+script = ExtResource("loose")
+title = "Notepad"
+
+[node name="Model" type="Node3D" parent="Pad"]
+script = ExtResource("prop")
+finished = false
+part = "office_notepads_yellow_pad"
+model = ExtResource("notepads")
+
+[node name="Jotting" type="MeshInstance3D" parent="Pad"]
+position = Vector3(-0.068, 0.0104, -0.112)
+rotation_degrees = Vector3(-90, 0, 1.5)
+gi_mode = 0
+mesh = SubResource("jotting")
+surface_material_override/0 = SubResource("biro")
+
+[node name="Biro" type="RigidBody3D" parent="."]
+position = Vector3(-1.078, 0.5241, -0.492)
+rotation_degrees = Vector3(0, 0, 0)
+mass = 0.03
+script = ExtResource("loose")
+title = "Pen"
+draw_up = true
+
+[node name="Model" type="Node3D" parent="Biro"]
+script = ExtResource("prop")
+finished = false
+part = "stationery_supplies_pen_fancy"
+model = ExtResource("stationery")
+
+[node name="Sticky" type="RigidBody3D" parent="."]
+position = Vector3(-0.9678, 0.7311, -0.4116)
+rotation_degrees = Vector3(0, 72, 0)
+mass = 0.06
+script = ExtResource("loose")
+title = "Sticky notes"
+
+[node name="Model" type="Node3D" parent="Sticky"]
+script = ExtResource("prop")
+finished = false
+part = "office_notepads_sticky_stack"
+model = ExtResource("notepads")
+
+[node name="Window" type="Node3D" parent="."]
+position = Vector3(0, 0, -2)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+model = ExtResource("window")
+
+[node name="Trim" type="Node3D" parent="."]
+position = Vector3(0, 0, 0)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+model = ExtResource("trim")
+
+[node name="Street" type="Node3D" parent="."]
+position = Vector3(0, -2.8, -14)
+rotation_degrees = Vector3(0, 0, 0)
+script = ExtResource("prop")
+layers = 4
+model = ExtResource("street")
+
+[node name="Garden" type="Node3D" parent="."]
+position = Vector3(0, -2.8, -14)
+
+[node name="Hedge0" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9976, 0, 0, 0, 1, -31.61, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge1" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.024, 0, 0, 0, 1, -25.61, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge2" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.039, 0, 0, 0, 1, -20.02, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge3" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.8997, 0, 0, 0, 1, -14.02, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge4" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.8095, 0, 0, 0, 1, -8.454, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge5" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.156, 0, 0, 0, 1, -2.454, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge6" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.861, 0, 0, 0, 1, 2.459, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge7" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9411, 0, 0, 0, 1, 8.459, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge8" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 0.9543, 0, 0, 0, 1, 14.29, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge9" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.014, 0, 0, 0, 1, 20.29, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge10" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.201, 0, 0, 0, 1, 25.66, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Hedge11" type="Node3D" parent="Garden"]
+transform = Transform3D(1, 0, 0, 0, 1.175, 0, 0, 0, 1, 31.66, 0, -0.15)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_hedge")
+
+[node name="Tree0" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.8927, 0, -0.3249, 0, 0.95, 0, 0.3249, 0, -0.8927, -14.6, 0, -3)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_tree")
+
+[node name="Tree1" type="Node3D" parent="Garden"]
+transform = Transform3D(0.8645, 0, 0.3147, 0, 0.92, 0, -0.3147, 0, 0.8645, -4.3, 0, -2.8)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_tree")
+
+[node name="Tree2" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.766, 0, 0.6428, 0, 1, 0, -0.6428, 0, -0.766, 1.5, 0, -3.1)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_tree")
+
+[node name="Tree3" type="Node3D" parent="Garden"]
+transform = Transform3D(-0.07147, 0, -0.8169, 0, 0.82, 0, 0.8169, 0, -0.07147, 4.9, 0, -2.6)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_tree")
+
+[node name="Tree4" type="Node3D" parent="Garden"]
+transform = Transform3D(0.1823, 0, 1.034, 0, 1.05, 0, -1.034, 0, 0.1823, 15.6, 0, -2.8)
+script = ExtResource("prop")
+layers = 4
+finished = false
+sways = true
+model = ExtResource("garden_tree")

@@ -1,0 +1,149 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://gameplay/computer/desk_computer.gd" id="computer"]
+[ext_resource type="Script" path="res://gameplay/computer/virtual_machine.gd" id="machine"]
+[ext_resource type="Script" path="res://gameplay/interaction/interactable.gd" id="item"]
+[ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="action"]
+
+[sub_resource type="Resource" id="use"]
+script = ExtResource("action")
+id = &"computer_use"
+category = &"interaction"
+label = "Use"
+mode = 4
+seconds = 0.0
+when = {"lit": true}
+
+[sub_resource type="Resource" id="monitor_on"]
+script = ExtResource("action")
+id = &"computer_monitor_on"
+category = &"interaction"
+label = "Switch on"
+mode = 0
+seconds = 0.0
+when = {"on": false}
+
+[sub_resource type="Resource" id="monitor_off"]
+script = ExtResource("action")
+id = &"computer_monitor_off"
+category = &"interaction"
+label = "Switch off"
+mode = 0
+seconds = 0.0
+when = {"on": true}
+
+[sub_resource type="Resource" id="start"]
+script = ExtResource("action")
+id = &"computer_start"
+category = &"interaction"
+label = "Switch on"
+mode = 0
+seconds = 0.0
+when = {"on": false}
+
+[sub_resource type="Resource" id="shut_down"]
+script = ExtResource("action")
+id = &"computer_shut_down"
+category = &"interaction"
+label = "Shut down"
+mode = 0
+seconds = 0.0
+when = {"on": true}
+
+[sub_resource type="Resource" id="cut_power"]
+script = ExtResource("action")
+id = &"computer_cut_power"
+category = &"interaction"
+label = "Hold to force off"
+mode = 2
+seconds = 4.0
+when = {"on": true}
+
+[sub_resource type="BoxShape3D" id="glass"]
+size = Vector3(0.334, 0.254, 0.02)
+
+[sub_resource type="BoxShape3D" id="small"]
+size = Vector3(0.035, 0.03, 0.03)
+
+[sub_resource type="BoxShape3D" id="button"]
+size = Vector3(0.05, 0.05, 0.03)
+
+[node name="Computer" type="Node3D"]
+script = ExtResource("computer")
+
+[node name="Machine" type="Node" parent="."]
+script = ExtResource("machine")
+
+[node name="Monitor" type="Node3D" parent="."]
+
+[node name="Seat" type="Camera3D" parent="Monitor"]
+position = Vector3(0, 0.284, 0.36)
+fov = 45.0
+near = 0.03
+
+[node name="Screen" type="StaticBody3D" parent="Monitor"]
+position = Vector3(0, 0.284, -0.008)
+
+[node name="Shape" type="CollisionShape3D" parent="Monitor/Screen"]
+shape = SubResource("glass")
+
+[node name="Interactable" type="Node3D" parent="Monitor/Screen"]
+script = ExtResource("item")
+entity_id = "home_computer"
+definition_id = "desk_computer"
+title = "Computer"
+reach = 1.9
+actions = Array[ExtResource("action")]([SubResource("use")])
+state = {"lit": false}
+surface_size = Vector2(1024, 768)
+in_place = true
+
+[node name="Power" type="StaticBody3D" parent="Monitor"]
+position = Vector3(0.152, 0.107, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Monitor/Power"]
+shape = SubResource("small")
+
+[node name="Interactable" type="Node3D" parent="Monitor/Power"]
+script = ExtResource("item")
+entity_id = "home_monitor_power"
+definition_id = "desk_computer"
+title = "Monitor"
+reach = 1.9
+actions = Array[ExtResource("action")]([SubResource("monitor_on"), SubResource("monitor_off")])
+state = {"on": true}
+
+[node name="Tower" type="Node3D" parent="."]
+
+[node name="Power" type="StaticBody3D" parent="Tower"]
+position = Vector3(0.034, 0.214, 0.212)
+
+[node name="Shape" type="CollisionShape3D" parent="Tower/Power"]
+shape = SubResource("button")
+
+[node name="Interactable" type="Node3D" parent="Tower/Power"]
+script = ExtResource("item")
+entity_id = "home_computer_power"
+definition_id = "desk_computer"
+title = "Computer"
+reach = 1.9
+actions = Array[ExtResource("action")]([SubResource("start"), SubResource("shut_down"), SubResource("cut_power")])
+state = {"on": false}
+
+[node name="Notice" type="SubViewport" parent="."]
+disable_3d = true
+size = Vector2i(1024, 768)
+render_target_update_mode = 0
+
+[node name="Back" type="ColorRect" parent="Notice"]
+offset_right = 1024.0
+offset_bottom = 768.0
+color = Color(0, 0, 0, 1)
+
+[node name="Text" type="Label" parent="Notice"]
+offset_left = 40.0
+offset_top = 40.0
+offset_right = 984.0
+offset_bottom = 728.0
+theme_override_colors/font_color = Color(0.75, 0.75, 0.75, 1)
+theme_override_font_sizes/font_size = 26

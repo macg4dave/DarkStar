@@ -1,0 +1,3 @@
+ambientCG licence, read at https://docs.ambientcg.com/license/ on 2026-12-19:
+"All ambientCG assets are provided under the Creative Commons CC0 1.0 Universal License. This applies to the downloadable asset files and the material preview renders shown for each asset on the site. You can copy, modify, distribute and perform the assets, even for commercial purposes, all without asking permission. You can include the raw files in your project, for example a video game."
+CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/

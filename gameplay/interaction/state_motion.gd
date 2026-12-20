@@ -8,6 +8,7 @@ extends Node
 @onready var body := get_parent() as Node3D
 var rest: Transform3D
 
+
 func _ready() -> void:
 	var item := body.get_node("Interactable") as Interactable
 	var offset := Transform3D(Basis.IDENTITY, pivot)

@@ -2,13 +2,16 @@ extends SceneTree
 
 var failures: int = 0
 
+
 func check(condition: bool, context: String) -> void:
 	if not condition:
 		failures += 1
 		push_error(context)
 
+
 func is_source(path: String) -> bool:
 	return path.get_extension().to_lower() in ["gd", "tscn", "tres", "res", "scn", "glb", "gltf"]
+
 
 func scan(folder: String) -> void:
 	if FileAccess.file_exists(folder.path_join(".gdignore")):
@@ -32,6 +35,7 @@ func scan(folder: String) -> void:
 		if entry.begins_with("test_") and resource is GDScript:
 			var suite: Object = resource.new()
 			suite.call("run", check)
+
 
 func _initialize() -> void:
 	check(is_source("a.b.tres") and is_source("scene.tscn"), "Missed native resources")

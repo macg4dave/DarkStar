@@ -1,0 +1,120 @@
+class_name PropHandle
+extends MoveHandle
+## Carries a RigidBody3D by steering its velocity, so it still bumps into things. Over a level
+## surface in reach the item hovers where it would stand. Elsewhere it hangs in the air.
+
+signal taken(at: Vector3)
+
+## Physics layer of fixed things, which items are stood on.
+const FIXED := 1
+## Physics layer of loose things.
+const LOOSE := 2
+const ARM := 2.0
+## Height an item is lifted to clear low things on the way, and how near its place it comes down.
+const LIFT := 0.05
+const REST := 0.003
+const NEAR := 0.04
+const PULL := 14.0
+const MAX_SPEED := 1.5
+## Gentle enough that things inside a cup stay there.
+const MAX_PUSH := 12.0
+const MAX_SPIN := 8.0
+## Fastest an item leaves the hand.
+const TOSS := 2.0
+
+## Stand the item up while it is held.
+@export var upright := false
+## Lift steeply tilted writing tools clear of their holder before moving sideways.
+@export var draw_up := false
+var _box: AABB
+var _wanted: Basis
+var _clear_height := -INF
+@onready var body := get_parent() as RigidBody3D
+
+
+func _ready() -> void:
+	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+		var part := shape.transform * shape.shape.get_debug_mesh().get_aabb()
+		_box = _box.merge(part) if _box.has_volume() else part
+
+
+func take(at: Vector3) -> void:
+	taken.emit(at)
+	_wanted = body.global_basis.orthonormalized()
+	if upright:
+		_wanted = Basis(Vector3.UP, _wanted.get_euler().y)
+	body.gravity_scale = 0
+	body.can_sleep = false
+	body.sleeping = false
+	_clear_height = -INF
+	if draw_up and absf(_wanted.x.y) > 0.5:
+		var middle := body.global_transform * _box.get_center()
+		_clear_height = middle.y + _box.get_longest_axis_size()
+
+
+func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
+	var middle := body.global_transform * _box.get_center()
+	if middle.distance_to(from) > ARM + 1.0:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * ARM,
+			FIXED | LOOSE if draw_up else FIXED)
+	ray.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
+	var goal := from + ahead * reach
+	var rising := false
+	if hit:
+		var normal: Vector3 = hit.normal
+		var spot: Vector3 = hit.position
+		var gap := _extent(normal)
+		if normal.y > 0.7:
+			goal = spot + normal * (gap + REST)
+			var aside := Vector2(goal.x - middle.x, goal.z - middle.z).length()
+			if aside > NEAR:
+				goal.y += LIFT
+				rising = middle.y < goal.y - 0.01
+		else:
+			goal = from + ahead * minf(reach, maxf(0.2, from.distance_to(spot) - gap))
+	if middle.y < _clear_height - REST:
+		goal = Vector3(middle.x, _clear_height, middle.z)
+	else:
+		_clear_height = -INF
+	var way := goal - middle
+	if rising:
+		# Up first, or it catches on what stands beside it.
+		way = Vector3(0, way.y, 0)
+	# Never faster than it can stop from in the distance left.
+	# Limit hand force on heavier objects without making small stationery twitchy.
+	var acceleration := MAX_PUSH / maxf(1.0, sqrt(body.mass / 0.35))
+	if upright:
+		# Keep the contents seated during descent and braking.
+		acceleration = minf(acceleration, 7.0)
+	var pace := minf(minf(way.length() * PULL, sqrt(acceleration * way.length())), MAX_SPEED)
+	body.linear_velocity = body.linear_velocity.move_toward(
+		way.normalized() * pace, acceleration * delta)
+	var turned := (
+			_wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+	if turned.w < 0:
+		turned = -turned
+	var angle := turned.get_angle()
+	body.angular_velocity = Vector3.ZERO
+	if angle > 0.001:
+		body.angular_velocity = turned.get_axis() * minf(angle * PULL,
+				minf(MAX_SPIN, angle / delta))
+	return true
+
+
+func turn(angle: float) -> void:
+	_wanted = Basis(Vector3.UP, angle) * _wanted
+
+
+func let_go() -> void:
+	body.gravity_scale = 1
+	body.can_sleep = true
+	body.linear_velocity = body.linear_velocity.limit_length(TOSS)
+
+
+## Half the size of the item as it stands, measured along a direction.
+func _extent(along: Vector3) -> float:
+	var half := _box.size / 2
+	var way := body.global_basis.orthonormalized().inverse() * along
+	return absf(way.x) * half.x + absf(way.y) * half.y + absf(way.z) * half.z

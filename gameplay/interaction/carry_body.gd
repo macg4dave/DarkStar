@@ -5,10 +5,12 @@ extends CharacterBody3D
 @export var snap_radius := 0.25
 var falling := 0.0
 
+
 func _ready() -> void:
 	var item := get_node("Interactable") as Interactable
 	item.activity.connect(_activity)
 	set_physics_process(false)
+
 
 func _activity(action: InteractionAction, phase: String, _elapsed: float) -> void:
 	if action.mode != InteractionAction.Mode.MOVE or phase == "updated":
@@ -28,7 +30,8 @@ func _activity(action: InteractionAction, phase: String, _elapsed: float) -> voi
 		global_position = nearest.global_position
 		set_physics_process(false)
 
+
 func _physics_process(delta: float) -> void:
-	falling = minf(falling + 9.8 * delta, 8)
+	falling = minf(falling + get_gravity().length() * delta, 8)
 	if move_and_collide(Vector3.DOWN * falling * delta):
 		set_physics_process(false)

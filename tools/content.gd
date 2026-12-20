@@ -1,5 +1,6 @@
 extends SceneTree
 
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var demo := args.has("--demo")
@@ -20,7 +21,8 @@ func _initialize() -> void:
 	if action == "find":
 		for id in registry.ids():
 			var item := registry.get_definition(id)
-			var row := {"id": id, "category": item.category, "tags": item.tags, "path": item.resource_path}
+			var row := {"id": id, "category": item.category, "tags": item.tags,
+				"path": item.resource_path}
 			if term.is_empty() or JSON.stringify(row.values()).containsn(term):
 				print(JSON.stringify(row))
 	elif action != "check" or not term.is_empty():
@@ -39,7 +41,10 @@ func _initialize() -> void:
 		else:
 			var data := {"path": item.resource_path, "script": item.get_script().resource_path}
 			for field in item.get_property_list():
-				if field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and field.usage & PROPERTY_USAGE_STORAGE:
+				if (
+						field.usage & PROPERTY_USAGE_SCRIPT_VARIABLE
+						and field.usage & PROPERTY_USAGE_STORAGE
+				):
 					var value: Variant = item.get(field.name)
 					data[field.name] = value.resource_path if value is Resource else value
 			print(JSON.stringify(data))

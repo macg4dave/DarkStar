@@ -4,9 +4,9 @@
     {
       "label": "Godot test",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "test"
       ],
       "problemMatcher": [],
@@ -18,9 +18,9 @@
     {
       "label": "Godot fixture",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "fixture"
       ],
       "problemMatcher": []
@@ -28,9 +28,9 @@
     {
       "label": "Godot runtime",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "runtime"
       ],
       "problemMatcher": []
@@ -38,9 +38,9 @@
     {
       "label": "Godot visual",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "visual"
       ],
       "problemMatcher": []
@@ -48,9 +48,9 @@
     {
       "label": "Godot editor",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "editor"
       ],
       "problemMatcher": []
@@ -58,9 +58,9 @@
     {
       "label": "Godot run",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "run"
       ],
       "problemMatcher": []
@@ -68,9 +68,9 @@
     {
       "label": "Godot import",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "import"
       ],
       "problemMatcher": []
@@ -78,9 +78,9 @@
     {
       "label": "Godot profile",
       "type": "process",
-      "command": "python",
+      "command": "cargo",
       "args": [
-        "tools/dev.py",
+        "dev",
         "profile"
       ],
       "problemMatcher": []

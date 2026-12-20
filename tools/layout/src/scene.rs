@@ -49,6 +49,15 @@ struct Item {
     path: String,
     tags: Vec<String>,
 }
+/// Node names follow Godot's PascalCase, so open_door becomes OpenDoor.
+fn pascal(id: &str) -> String {
+    id.split('_')
+        .map(|word| match word.split_at_checked(1) {
+            Some((first, rest)) => first.to_uppercase() + rest,
+            None => String::new(),
+        })
+        .collect()
+}
 fn vec3(v: V) -> String {
     format!("Vector3({:.6}, {:.6}, {:.6})", v[0], v[1], v[2])
 }
@@ -87,7 +96,9 @@ impl Scene {
             s +=
                 &format!("\n[ext_resource type=\"PackedScene\" path=\"res://{path}\" id=\"{i}\"]\n")
         }
-        s + &self.resources + &format!("\n[node name=\"{id}\" type=\"Node3D\"]\n") + &self.body
+        s + &self.resources
+            + &format!("\n[node name=\"{}\" type=\"Node3D\"]\n", pascal(id))
+            + &self.body
     }
 }
 fn shell(scene: &mut Scene, p: &Prefab, clear: f64) -> Result<Vec<Bounds>> {
@@ -104,6 +115,7 @@ fn shell(scene: &mut Scene, p: &Prefab, clear: f64) -> Result<Vec<Bounds>> {
     let mut keep = vec![];
     for (side, doors) in &p.walls {
         let (a, sign, yaw) = wall(side)?;
+        let label = pascal(side);
         let t = 2 - a;
         let axis = [w, h, d];
         let edge = sign * axis[a] / 2.;
@@ -123,7 +135,7 @@ fn shell(scene: &mut Scene, p: &Prefab, clear: f64) -> Result<Vec<Bounds>> {
             point[t] = (end + start) / 2.;
             let mut size = [0.14, h, 0.14];
             size[t] = end - start;
-            scene.block(&format!("{side}_{i}"), point, size, true);
+            scene.block(&format!("{label}{i}"), point, size, true);
             if side == "south" {
                 scene.body += "layers = 2\n";
             }
@@ -132,7 +144,7 @@ fn shell(scene: &mut Scene, p: &Prefab, clear: f64) -> Result<Vec<Bounds>> {
                 point[1] = (h + 2.47) / 2.;
                 size[t] = 1.2;
                 size[1] = h - 2.47;
-                scene.block(&format!("Lintel_{side}_{i}"), point, size, true);
+                scene.block(&format!("Lintel{label}{i}"), point, size, true);
                 if side == "south" {
                     scene.body += "layers = 2\n";
                 }
@@ -140,8 +152,8 @@ fn shell(scene: &mut Scene, p: &Prefab, clear: f64) -> Result<Vec<Bounds>> {
                 size[1] = 2.47;
                 size[a] = 2. * clear;
                 keep.push(Bounds::centered(point, size));
-                scene.names.push(format!("Door_{side}_{i}"));
-                scene.body+=&format!("\n[node name=\"Socket_{side}_{i}\" type=\"Marker3D\" parent=\".\"]\nposition = {}\nrotation = {}\n",vec3(point),vec3([0.,(yaw as f64).to_radians(),0.]));
+                scene.names.push(format!("Door{label}{i}"));
+                scene.body+=&format!("\n[node name=\"Socket{label}{i}\" type=\"Marker3D\" parent=\".\"]\nposition = {}\nrotation = {}\n",vec3(point),vec3([0.,(yaw as f64).to_radians(),0.]));
                 start = center + 0.60;
             }
         }
@@ -183,7 +195,7 @@ fn place(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<Bo
                 let mut v = [0.; 3];
                 v[a] = sign * p.room.unwrap()[a] / 2.;
                 v[2 - a] = *c;
-                scene.instance(&format!("Door_{side}_{i}"), &door.path, v, yaw, 1.);
+                scene.instance(&format!("Door{}{i}", pascal(side)), &door.path, v, yaw, 1.);
             }
         }
     }
@@ -407,6 +419,8 @@ mod tests {
         assert_eq!(a, build(slots).unwrap());
         let output = &a["prefabs/test/assemblies/bench.tscn"];
         assert!(output.contains("position = Vector3(0.000000, 0.753439, 0.000000)"));
+        assert!(output.contains("[node name=\"Bench\" type=\"Node3D\"]"));
+        assert_eq!(pascal("server_room"), "ServerRoom");
     }
 
     #[test]

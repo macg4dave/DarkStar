@@ -11,17 +11,26 @@ config_version=5
 [application]
 
 config/name="DarkStar"
-run/main_scene="res://core/main.tscn"
+run/main_scene="res://rooms/office/office.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [debug]
 
 gdscript/warnings/untyped_declaration=1
 
+[display]
+
+window/size/viewport_width=1920
+window/size/viewport_height=1080
+window/size/enable_toggle_fullscreen_shortcut=false
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
 [importer_defaults]
 
 scene={
-"gltf/embedded_image_handling": 2
+"gltf/embedded_image_handling": 3,
+"import_script/path": "res://tools/pack_textures.gd"
 }
 
 [input]
@@ -103,6 +112,27 @@ interaction_rotate={
 "pressed": false,
 "keycode": 0,
 "physical_keycode": 82,
+"key_label": 0,
+"unicode": 0,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
+interaction_pointer={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": 16,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 0,
+"physical_keycode": 4194328,
 "key_label": 0,
 "unicode": 0,
 "location": 0,
@@ -194,3 +224,71 @@ walk_right={
 "script": null
 )]
 }
+crouch={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": 16,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 0,
+"physical_keycode": 4194326,
+"key_label": 0,
+"unicode": 0,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
+menu={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,
+"resource_local_to_scene": false,
+"resource_name": "",
+"device": 16,
+"window_id": 0,
+"alt_pressed": false,
+"shift_pressed": false,
+"ctrl_pressed": false,
+"meta_pressed": false,
+"pressed": false,
+"keycode": 0,
+"physical_keycode": 4194305,
+"key_label": 0,
+"unicode": 0,
+"location": 0,
+"echo": false,
+"script": null
+)]
+}
+
+[layer_names]
+
+3d_render/layer_2="Own light"
+3d_render/layer_3="Street"
+3d_render/layer_4="Ceiling shade"
+3d_physics/layer_1="Fixed"
+3d_physics/layer_2="Loose and people"
+
+[physics]
+
+3d/physics_engine="Jolt Physics"
+
+[rendering]
+
+lights_and_shadows/multi_bounce_occlusion/enabled=true
+anti_aliasing/quality/use_debanding=true
+environment/ssao/quality=3
+environment/ssao/half_size=false
+environment/ssil/quality=3
+environment/ssil/half_size=true
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
+lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
+global_illumination/voxel_gi/quality=1
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/positional_shadow/atlas_size=8192

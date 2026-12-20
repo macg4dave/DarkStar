@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/demo/monitor.glb" id="1"]
 
-[node name="monitor" type="Node3D"]
+[node name="Monitor" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1")]
 position = Vector3(-0.294516, 0.000000, 0.078003)

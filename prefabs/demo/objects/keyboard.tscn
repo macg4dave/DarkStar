@@ -2,7 +2,7 @@
 
 [ext_resource type="PackedScene" path="res://assets/demo/keyboard.glb" id="1"]
 
-[node name="keyboard" type="Node3D"]
+[node name="Keyboard" type="Node3D"]
 
 [node name="Model" parent="." instance=ExtResource("1")]
 position = Vector3(-0.218705, -0.000000, 0.091599)

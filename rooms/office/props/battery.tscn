@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_7yhjw"]
+[ext_resource type="Resource" path="res://resources/definitions/props/battery.tres" id="2_6pb2s"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_aif6h"]
+[ext_resource type="PackedScene" path="res://assets/office/office_aa_battery.glb" id="4_qv3y4"]
+
+[node name="Battery" type="RigidBody3D" unique_id=836066174]
+script = ExtResource("1_7yhjw")
+definition = ExtResource("2_6pb2s")
+
+[node name="Model" type="Node3D" parent="." unique_id=1121673049]
+script = ExtResource("3_aif6h")
+fitted = Vector3(0.0145, 0.0505, 0.0145)
+laid = Vector3(-90, 0, 0)
+finished = false
+model = ExtResource("4_qv3y4")

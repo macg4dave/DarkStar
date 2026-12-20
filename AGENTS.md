@@ -6,27 +6,32 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 
 - Use [the index](docs/index.md) to select only the subsystem notes the task needs. Read the AGENTS.md in each directory you change, since not every agent loads it automatically.
 - Search definitions and references with rg, then read narrow ranges. Do not reread unchanged files or notes.
-- Filter logs and command output to the failure. Avoid complete scene trees, whole log files and repeated equivalent checks.
+- Filter logs and command output to the failure. Avoid complete scene trees and whole log files.
 - Keep replies and notes short and factual. Omit routine narration, session histories and anything Git already records.
 
 ## Work
 
 - Work autonomously within scope. Check Git status, preserve unrelated changes and ask only for missing decisions or access. Do not publish without approval.
 - Trace the execution path, reproduce the issue and fix the root cause narrowly. No workarounds or compatibility layers that hide it.
-- Reuse existing owners and components. Prefer small composed scenes, native Godot 4.8 APIs and typed GDScript with explicit signatures. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants. Avoid speculative abstractions and dependencies.
-- Before building a major system, compare native features with established free open-source options on compatibility, maintenance, licence, performance and quality. Record significant decisions in the owning note.
+- Write GDScript for the game and tools that need engine APIs, and Rust for everything else, including [throwaway scripts](docs/rust.md#one-off-scripts) and bulk edits. Python is only for code inside Blender. Follow the [Rust standards](docs/rust.md). Do not add other languages without approval.
+- Follow the [GDScript standards](docs/gdscript.md) for every script. Reuse existing owners and components, and prefer small composed scenes and native Godot 4.8 APIs. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants. Avoid speculative abstractions and dependencies.
+- Look before you make. For any object, sound, shader, tool or game system, search our project, then Godot 4.8, then online for free open-source code or assets. Make your own only when nothing fits. Compare and record the choice as set out in [find before making](docs/assets.md#find-before-making).
 - Update the affected note when behaviour, interfaces, status or decisions change.
 
 ## Verification
 
 - Use the cheapest decisive check: source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem. Add regression coverage that fails for the defect.
-- Reserve python tools/dev.py test for broad changes and integration. Continue independent work during long runs.
+- Test once. Finish related edits, then run only the check that covers them. Never repeat a passed check unless later edits could break it. Measure performance only when affected.
+- Reserve cargo dev test for broad changes and integration.
+- Never wait blindly on a command. Run long work in the background with a log and stage markers, watch for progress, and diagnose a stall from evidence. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).
 - Capture screenshots only for visual defects, significant appearance changes or questions code and runtime data cannot resolve.
+- Start the game small: cargo dev office --small, or cargo dev debug start --window to control it. Full screen is for the user. See [starting the game](docs/verification.md#starting-the-game).
 
 ## Before you start on
 
+- Office gameplay, visuals and clipping: follow [rooms/office/AGENTS.md](rooms/office/AGENTS.md).
 - A file from "Promts to be made": use the [implement-brief skill](.agents/skills/implement-brief/SKILL.md). Briefs are user-owned. Do not edit them unless asked.
-- Rooms, props or assets: run python tools/dev.py layout find TERM, then follow [source_assets/AGENTS.md](source_assets/AGENTS.md).
+- Rooms, props or assets: run cargo dev layout find TERM, then follow [source_assets/AGENTS.md](source_assets/AGENTS.md).
 - Interactive objects or gameplay: follow [gameplay/AGENTS.md](gameplay/AGENTS.md).
 - Game state, saves, events or definitions: follow [core/AGENTS.md](core/AGENTS.md).
 - Virtual computers: follow [Computers](docs/computers.md). Treat every guest as untrusted and preserve its isolation.

@@ -14,12 +14,13 @@
 
 | Command | Purpose |
 | --- | --- |
-| python tools/dev.py layout find desk category=assemblies | Up to ten matches as ID, category, dimensions and path |
-| python tools/dev.py layout show workstation | Full record for one ID |
-| python tools/dev.py layout build source_assets/suite.json | Write scenes and index.json |
-| python tools/dev.py layout check source_assets/suite.json | Fail if committed scenes differ from the plan |
-| python tools/dev.py unit suite | Colliders, seat access, connected rooms and doors |
-| python tools/dev.py demo | Open the demo suite in a window |
+| cargo dev layout find desk category=assemblies | Up to ten matches as ID, category, dimensions and path |
+| cargo dev layout show workstation | Full record for one ID |
+| cargo dev layout build source_assets/suite.json | Write scenes and index.json |
+| cargo dev layout check source_assets/suite.json | Fail if committed scenes differ from the plan |
+| cargo dev unit suite | Colliders, seat access, connected rooms and doors |
+| cargo dev demo | Open the demo suite in a window |
+| cargo dev office | Walk around the [office room](../rooms/office/progress.md) in full screen. AI sessions add --small. --system NAME puts a [built computer](computers.md#building-images) on the desk |
 
 ## Plan format
 

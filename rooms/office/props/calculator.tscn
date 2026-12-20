@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_d2wmh"]
+[ext_resource type="Resource" path="res://resources/definitions/props/calculator.tres" id="2_i3ul7"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_d2ecw"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/calculator.glb" id="4_4qjsk"]
+
+[node name="Calculator" type="RigidBody3D" unique_id=1266588750]
+script = ExtResource("1_d2wmh")
+definition = ExtResource("2_i3ul7")
+
+[node name="Model" type="Node3D" parent="." unique_id=949093260]
+script = ExtResource("3_d2ecw")
+model = ExtResource("4_4qjsk")

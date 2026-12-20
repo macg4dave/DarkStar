@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_dsiih"]
+
+[resource]
+script = ExtResource("1_dsiih")
+title = "Post"
+mass = 0.02
+kind = &"small"
+id = &"prop_post"
+category = &"prop"

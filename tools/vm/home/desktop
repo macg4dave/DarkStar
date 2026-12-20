@@ -1,0 +1,65 @@
+#!/usr/bin/busybox sh
+# First process of the home office computer. Status lines go to the serial port.
+export PATH=/usr/bin:/usr/sbin
+say() { echo "ATRIUM_TEST $*" >/dev/ttyS0; }
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mount -o remount,rw /
+mkdir -p /var/log /var/tmp /root
+echo "Starting system services"
+mkfifo /run/power
+chown operator /run/power
+ip link set lo up
+ip addr add 10.77.0.1/32 dev lo
+httpd -h /www -p 10.77.0.1:80
+dbus-uuidgen --ensure
+/usr/lib/systemd/systemd-udevd --daemon
+udevadm trigger
+modprobe bochs
+modprobe virtio_input
+modprobe button
+modprobe evdev
+udevadm settle
+acpid -c /etc/acpi -l /dev/null -p /run/acpid.pid
+if [ ! -e /var/log/prepared ]; then
+  echo "Preparing the desktop for first use"
+  update-mime-database /usr/share/mime
+  glib-compile-schemas /usr/share/glib-2.0/schemas
+  /usr/lib/x86_64-linux-gnu/gdk-pixbuf-2.0/gdk-pixbuf-query-loaders --update-cache
+  chown -R operator /home/operator
+  touch /var/log/prepared
+fi
+boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
+echo $boots >/var/log/boots
+sync
+say boots $boots
+echo "Starting the desktop"
+export DISPLAY=:0 LANG=C.UTF-8
+/usr/lib/xorg/Xorg :0 -nolisten tcp -noreset vt1 >/var/log/xorg.log 2>&1 &
+tries=0
+until setxkbmap gb 2>/dev/null || [ $tries -gt 60 ]; do sleep 0.5; tries=$((tries + 1)); done
+su operator -c 'cd; exec dbus-run-session -- sh .session' >/var/log/session.log 2>&1 &
+exec 3<>/run/power
+ready=
+while true; do
+  if [ -z "$ready" ] && pidof jwm >/dev/null && pidof pcmanfm >/dev/null; then
+    ready=1
+    if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ls /sys/class/net)" = lo ]; then say isolated; fi
+    say desktop
+  fi
+  read -r -t 2 word <&3 || { sync; continue; }
+  [ "$word" = off ] && break
+done
+say stopping
+killall jwm pcmanfm mousepad netsurf-gtk3 netsurf-gtk xterm 2>/dev/null
+sleep 1
+killall Xorg
+sleep 1
+sync
+mount -o remount,ro /
+poweroff -f

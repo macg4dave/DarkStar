@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_jux1x"]
+
+[resource]
+script = ExtResource("1_jux1x")
+title = "Sums"
+mass = 0.008
+kind = &"small"
+id = &"prop_folded_note"
+category = &"prop"

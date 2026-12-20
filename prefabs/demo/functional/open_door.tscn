@@ -11,7 +11,7 @@ size = Vector3(0.070000, 2.460000, 0.160000)
 [sub_resource type="BoxShape3D" id="Jamb1"]
 size = Vector3(0.070000, 2.460000, 0.160000)
 
-[node name="open_door" type="Node3D"]
+[node name="OpenDoor" type="Node3D"]
 
 [node name="Visual" parent="." instance=ExtResource("1")]
 position = Vector3(0.000000, 0.000000, 0.000000)

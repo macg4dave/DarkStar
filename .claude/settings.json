@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(python *)",
+      "Bash(python3 *)",
+      "Bash(py *)",
+      "Bash(node *)",
+      "Bash(perl *)",
+      "PowerShell(python *)",
+      "PowerShell(python3 *)",
+      "PowerShell(py *)",
+      "PowerShell(node *)",
+      "PowerShell(perl *)"
+    ]
+  }
+}

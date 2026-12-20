@@ -4,7 +4,7 @@
 
 [ext_resource type="PackedScene" path="res://prefabs/demo/objects/sofa.tscn" id="1"]
 
-[node name="waiting" type="Node3D"]
+[node name="Waiting" type="Node3D"]
 
 [node name="Couch" parent="." instance=ExtResource("1")]
 position = Vector3(0.000000, 0.000000, 0.000000)

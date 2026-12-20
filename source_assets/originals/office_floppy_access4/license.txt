@@ -1,0 +1,6 @@
+Amiga 600 floppy drive sounds, by asie.
+Source: https://opengameart.org/content/amiga-600-floppy-drive-sounds
+Archive: amiga_600_floppy_sounds.zip, SHA-256 41e81d13d2494e9f55ff3d9e3fd400cdee9b3c15363136899f744c4c7e4abfc8
+License stated on the item page: CC0
+Scope: all eight Ogg Vorbis files in the archive.
+License text: https://creativecommons.org/publicdomain/zero/1.0/

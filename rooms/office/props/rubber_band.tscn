@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_bsl11"]
+[ext_resource type="Resource" path="res://resources/definitions/props/rubber_band.tres" id="2_n84ia"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_q4wdc"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/band.glb" id="4_xh8qn"]
+
+[node name="RubberBand" type="RigidBody3D" unique_id=1959889960]
+script = ExtResource("1_bsl11")
+definition = ExtResource("2_n84ia")
+
+[node name="Model" type="Node3D" parent="." unique_id=423634672]
+script = ExtResource("3_q4wdc")
+model = ExtResource("4_xh8qn")

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_2f5hu"]
+
+[resource]
+script = ExtResource("1_2f5hu")
+title = "Pencil stub"
+mass = 0.009
+kind = &"small"
+id = &"prop_pencil_stub"
+category = &"prop"

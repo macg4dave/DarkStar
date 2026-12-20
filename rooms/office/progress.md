@@ -1,0 +1,154 @@
+# Office progress
+
+Last updated 2026-12-20.
+
+## Now
+
+- The pen cup carries its weight low. Held cups accelerate and brake below gravity. tests/ui/handling.gd checks immediate release and a slow return around the near speaker with all four pens inside.
+- Alt and wheel to Inspect a loose object. Drag to turn it, right drag to pan, wheel to zoom, Escape to return. The office saves first pickup position, last grip and guest-reported mounts. The highlighted print is simulated.
+- Rain runs down the window. Closing the curtains softens its sound. Screen-space indirect light runs at half resolution.
+- Play and cargo dev debug start open this office. The dialogue check answers its phone. The office_save scenario uses disposable saves.
+- The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
+- The user said on 2026-12-20 that the room still looked AI-made, and chose fixing that over saving time for 3840 x 2160. The light balance, lettering, books, notes and desk papers were redone for it.
+- Next review: whether the room still looks AI-made, then the interaction gaps below.
+
+## What exists
+
+- office.tscn is the room. Open it with cargo dev office, or cargo dev office --small in an AI session. WASD walks, the mouse looks, Ctrl crouches and Escape opens settings. Hold Alt to interact with the room. Click to use, scroll to choose, hold middle mouse to rotate a held object and right-click to cancel.
+- corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
+- finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
+- layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.
+- Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal. Computer, printer and phone plastic also has a fine moulded texture, finger shine and yellowing. Each prop sets its own age, so the monitor is the yellowest and the printer looks new.
+- Outside, ground.gdshader draws the road, paving and lawns with uneven colour and damp patches. foliage.gdshader moves the trees and hedges in a light breeze, and their shadows follow. Set sways on an OfficeProp to use it.
+- Leads are one smooth skin from lead.gd, which rounds every corner. Slack hangs in gaps, rests on the cabinet or desk and lies loosely on the floor. Use hang, laid and behind_desk for a route, never a level line in the air, which the fittings suite rejects. Keep their guide points at least 22 mm off the wall below 12 cm, because the skirting stands 16 mm out.
+- The shelf holds 21 titled books from volumes() in models.py, 16 encyclopedia volumes in order and 11 labelled ring binders. Four more books lie on the floor beside it. Titles and labels are general household subjects and real geometry, so they stay sharp close up. Change binder labels in furnishings.gd.
+- Lettering uses the nine files in assets/office whose names start with font. In models.py, text() takes a face and write() makes handwriting, where every letter differs. Two people write in this room: hand and cursive. In Godot use Finish.lettering.
+- letters() in models.py makes the bill, letter, printout, receipt and envelopes. Their prop scenes set sheet, which uses a 1 mm flat support face below the curled corners. The eraser and sticky notes start on top. Held pens lift clear of the cup with collisions enabled.
+- The lamp checks both rods and the shade along the joint motion. A wall can stop the lower rod while the wrist moves. The chair checks its seat and back before a height change and checks the back along the swivel arc.
+- The 18 disc cases have readable spines and the three software boxes are printed on every side, from media() and software() in models.py. Titles name plain subjects, with no real brands.
+- The lower floor carton is the printer's, the upper one holds old books and the shelf has an archive box, from cartons() in models.py. Only the box on top of the bookshelf is the adopted one. The wastebasket holds twelve sheets crumpled in three shapes.
+- wear.gdshader draws the marks on walls, ceiling and carpet at fixed room positions: paper joints, the faint place of a picture that once hung by the door, filled screw holes and soft furniture rubs on the shelf wall, cracks, board joints and a faded leak overhead, and a trodden path from the door to the chair with dust along the skirting. Keep these faint: crisp edges looked like pasted shapes. Move them there if furniture moves.
+- A framed seascape hangs above the bin and a folded ironing board leans on the back wall by the door. Both can be picked up. The daylight from the window is strong against the bounced light, so that the walls and floor fall off with distance. Stronger bounce with weak daylight looked evenly grey. bake.gd holds the bounce strength.
+- The carpet is a greyed navy and the bookshelf has its own paler veneer tint, because one strong blue and one shared brown looked computer-made.
+- Disc cases, software boxes and the shelf picture are separate loose things. Fourteen discs stand on edge, because the physics cannot hold up a pile of eighteen.
+- Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
+- clutter.tscn places the desk papers, disks, drawer contents and other small things. Each is a scene in props with a definition in resources/definitions/props, so move them in the editor. Still placed in code or other scenes: the pens, pad, mug, stapler, bin, books, boxes and equipment.
+- Props are put to rest on the first physics step, because placing a body wakes it. Nothing but paper balls and pens may start inside something else. The physics tolerates small overlaps and lets thin paper sink, so place things exactly.
+- The top desk drawer has three places that hold a CD and two smaller things. See [inventory](../../docs/interaction.md#inventory).
+- A room save from before an object existed still loads. The new object returns to where it starts.
+- loose.gd builds small props. equipment.gd and portable.gd give the speakers, mouse and mat, keyboard, CRT, tower, printer, telephone, modem, power strip, calendar, noticeboard, picture and clock movable bodies. The four wall items stay attached until picked up. Aim at the casing away from controls.
+- The desk lamp bends by its shade and the light follows. Reduced lamp intensity, specular highlights and room reflections keep paper and disk labels legible. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
+- Two CDs and two floppies are on the desk. Use the CD button to open or close the tray. With Alt held, click a disk to store it or drag directly to a drive. The bottom-left Inventory button shows collected items. With Alt held, point to a disk and use its Add button, or drag it to the bar. Click the open tray or floppy slot to choose a matching disk. An open tray hides its button, so use the wheel on the tray to choose Close tray. Open a loaded CD tray and take the disc, or press the floppy eject to return it to inventory. Room saves include locations and tray position. Older snapshots lack the new entities. The guest mounts real read-only ISO and FAT12 images, and each loaded drive is an icon on its desktop. See [building disks](../../docs/computers.md#removable-disks).
+- The computer works and starts the continuity system. Its tower and monitor buttons switch it on and off. Clicking the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
+- controls.cfg is the key map and view settings, edited in the menu. See [settings](../../docs/interaction.md#settings-and-keys).
+- Use the free pointer to open the six trays, operate the locked handle, draw the curtains or sit at the desk. Move to stand. Books, plant, bin and boxes use LooseProp. The top desk drawer contains sticky notes.
+- electrics.gd connects the wall and lamp rockers, outlet switches and plugs. Click to drop a plug or reconnect it to its own outlet. Disconnecting the tower requests hard power-off. Unplugging just the monitor leaves the guest running.
+- The hard disk spins up, hums, chatters and parks through gameplay/computer/disk_sound.gd. Its head sounds follow the same 200 ms count of real guest reads and writes as the light: a lone request knocks once, a burst rattles. The sounds are generated, because two searches on 2026-12-19 found no CC0 hard disk recording.
+- The CD and floppy drives sound through gameplay/computer/media_sound.gd. The tray motor lasts as long as the tray moves. A disc spins up when the tray closes on it or the guest reads it, steps its laser during reads, and stops after 12 idle seconds, on opening or at power-off. The floppy clacks in and out and grinds while the guest runs its motor, which is a few seconds for each access. The floppy sounds are CC0 [Amiga 600 recordings](https://opengameart.org/content/amiga-600-floppy-drive-sounds). The CD sounds are generated: OpenGameArt, Freesound and BigSoundBank searches on 2026-12-19 gave only a hand-pushed DVD tray in CC0.
+- telephone.gd lifts and replaces the receiver. The twelve keys play tones when the line is connected and the receiver is up. The phone rings 20 seconds after the room opens. Lifting the receiver answers and opens a [text pop-up](../../docs/dialogue.md), and the receiver goes back when the conversation ends or on Escape. An unplugged phone stays silent. A missed call stops after 30 seconds and is tried again 20 seconds later. The conversation is placeholder text in resources/definitions/office_phone_call.tres. Other events can call ring(dialogue). Calls are not saved.
+- Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk. cargo dev test runs both.
+- Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
+- After moving walls or large furniture, rebuild the bounced light with bake.gd. Run it with a window: godot --path . --windowed --resolution 960x540 --script rooms/office/bake.gd -- --small.
+- Lighting: the desk lamp is the main light, with dim blue daylight falling down from the window. The lamp bulb glows only when powered. reflections.gd retakes the reflection probe when a lamp switches or the curtains stop. Lamp colours are paler than a real bulb, as a camera balanced for the lamp would show them, so that white paper looks white. Bloom is faint and saturation is 0.85. Stronger orange, bloom or colour looked like a filter.
+
+## Collision checks
+
+Use the real office. Check held pens over the rim, quick and slow cup placement, paper under load, both lamp rods and shade, chair height and swivel, loaded drawers, obstructions and standing clearance. Avoid blanket collision exceptions or global solver changes for local fit problems.
+
+| What changed | Focused check | Required marker |
+|---|---|---|
+| Mug, loaded pen cup, pen extraction, inspection or lamp movement | godot_console --headless --fixed-fps 60 --script tests/ui/handling.gd | HANDLING_READY |
+| Chair clearance, lamp obstruction, paper height, drawers, switches or phone | godot_console --headless --script tests/office_fittings.gd | OFFICE FITTINGS OK |
+| Loaded furniture, media, restored evidence, inventory or drive sounds | godot_console --headless --script tests/office_lived.gd | LIVED OFFICE OK |
+| Starting overlaps, sleeping props, inventory, storage spots or older saves | godot_console --headless --script tests/office_storage.gd | OFFICE STORAGE OK |
+| Walking and crouching | cargo dev play run home_office | ok true |
+
+Check exit status and errors as well as the marker. For frame-dependent failures use the same handling script with --windowed --resolution 960x540 in place of --headless --fixed-fps 60 and append -- --small. Preserve the failing input sequence and check physical outcomes, including the contents of containers.
+
+## Measured
+
+Five fixed views on RTX 5060, 3840 × 2160 offscreen with 1080p internal render and guest off, 60 frames each. GPU time fell from 11.00–11.89 ms to 9.99–11.04 ms with rain and reduced SSIL resolution.
+
+The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
+
+After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms. With the new plastics and bounce bake the 1080 range is 8.9–12.0 ms, and 12.5 ms close to the keyboard. The trees and hedges then added 0.8–1.1 ms to the Window view, and the ground and breeze another 0.5–0.6 ms. With all of that and the picture on the monitor, the five fixed views take 9.9–13.4 ms in three lighting states. Facing the chair and window together is the slowest view found, at 14.9 ms.
+
+With the real guest running on 2026-12-20, all lights on: at 1920 x 1080 the five fixed views took 10.8–13.4 ms and leaning in to the screen 11.0 ms, the same as with the guest off to within 0.4 ms. 60 frames per second held with the guest idle, its pointer moving or its one processor fully loaded. The slowest standing view of 144 tried, from the middle of the room towards the window, took 15.1 ms. It dropped 13 of 175 frames while the guest was both loaded and moving its pointer. At 3840 x 2160 output the five views took 12.8–15.5 ms, and the Window, Doorway and close disc views ran at about 58 frames per second with the guest on or off.
+
+After the new light balance and papers on 2026-12-20, with a still picture on the monitor and no guest, Doorway, Seat and Desk took 10.2–11.9 ms with the lamp and 10.9–12.9 ms with all lights, within 0.1 ms of before.
+
+Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
+
+Book colours, worn wood, separate shelf items and the fuller street added at most 0.3 ms to any of the five fixed views on 2026-12-19.
+
+On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. The user chose 1080 lines for the 3D view. settings_menu.gd sets that for any window and FSR 2 fills the screen, while menus and pop-up text stay at full resolution.
+
+## Choices
+
+- The native SubViewport shows copies of the actual meshes with no physics. The [glass shader](https://godotshaders.com/shader/raindrops-on-glass/) and [raindrop-fx](https://github.com/SardineFish/raindrop-fx) target background refraction or a web renderer. Use the existing glass surfaces, procedural highlights and the office sound generator.
+
+- Bounced light is VoxelGI. SDFGI was 1 ms faster but lost the warm light from the lamp. LightmapGI was ruled out without a trial, because baked light cannot follow lamps being switched.
+- Bounced light ignores render layers and walls. The street light reached into the room and tinted it orange, so keep its range short of the bounce volume. The bounce data needs interior on, or sky light soaks through the walls. With it on, ambient_light_energy has no effect inside.
+- Shadows from area lights need divided meshes. Undivided shelf sides let window light through, so block.gd divides every box.
+- FSR 2 made small print on the desk readable where FSR 1 and plain scaling smeared it. It also smooths edges, so MSAA is off. The time saved pays for full resolution ambient occlusion and indirect light.
+- The highest soft shadow filter cost 4–5 ms and a finer shadow atlas up to 4 ms more, without a visible difference. Screen-space reflections again showed little.
+- Things that move must not be baked into the bounced light. Loose things, drawers and the lamp only receive it. The chair and curtains also affect it live.
+- The bounce baker reads colours only from standard materials and treated every shader surface as near white. bake.gd now swaps in average colours while it bakes. That darkened the room, so bounce energy, propagation and the lamp's indirect energy were raised to restore the level.
+- Paper under the lamp must stay readable. Most of its brightness is bounced light, so lower light_indirect_energy before light_energy.
+- A bounce bake with 256 cells cost 0.35 ms more than 128 with no visible gain. Multi-bounce occlusion and debanding are on. Contact shadows in 4.8 work only for directional lights, and the room has none.
+- The brief rules out heavy grain, vignette and chromatic aberration, so none were added.
+- Godot 4.8 has no native hardware ray tracing setting in this build. Screen-space reflections cost 0.3–0.5 ms in the windowed comparison with little visible benefit. Keep the box projection probe. Layer 8 isolates the pendant from its own light. The wall switch controls emission on local bulb and fabric materials.
+- All wooden furniture uses Poly Haven oak_veneer_01, chosen on 2026-12-19 from their veneers and ambientCG's wood. It is smooth furniture veneer 1.83 m wide, so it hardly repeats. The earlier Wood049 looked weathered and is no longer used by any finish. Plain boxes such as the shelf have no useful UVs, so the veneer finish maps them by size and the along parameter sets the grain.
+- Moulded plastic uses ambientCG Plastic004 for the pebbled texture and Plastic010 for finger marks, chosen on 2026-12-19. Their Plastic013A and Plastic018A are brushed stripes, and Poly Haven had no plastic that fitted.
+- The trees and hedges outside are Poly Haven tree_small_02 and sprigs of shrub_04, chosen on 2026-12-19 from their trees and shrubs and ambientCG's leaf sets. The other trees were foreign species or many times heavier. source_assets/office/foliage.py thins them and enlarges the leaves that remain. The hedge leaves cover plain blocks in street.glb, so match the heights in corner.tscn if the street changes.
+- The ground outside uses ambientCG Road013C and Grass004 and Poly Haven concrete_pavement, chosen on 2026-12-19 from about 190 road, paving and grass surfaces on both sites. Most ambientCG roads have foreign yellow lines. Lawn shine stays near zero, or the grass mirrors the sky and looks like gravel.
+- The chair cushions use ambientCG Fabric030, a coarse office weave tinted navy, chosen on 2026-12-19 from about 130 fabrics on ambientCG and Poly Haven. The other blues were denim, velvet or too fine.
+- The notice board is our own frame and notes with ambientCG Cork004, because the adopted board had an orange weave and shadows painted round blank sheets. That board and the worn paperback are no longer used in the room.
+- Cartons use ambientCG Cardboard002 and the ceiling Plaster001, chosen on 2026-12-19 from their cardboard and plaster sets. The others are torn, flaking or bare concrete. Poly Haven has wicker baskets and a metal trash can but no office basket, and neither site has disc cases or software boxes, so those are our own.
+- Fonts are CC0, chosen on 2026-12-20: Aileron, Vegur, Seshat and Ferrum from dotcolon, CMK Block Handwriting, and Erratic Cursive and Scabber from GGBotNet. The other 40 or so CC0 faces looked at were pixel or novelty designs. Most better-known free fonts use the OFL, which the catalogue does not accept.
+- The magazine and guide covers use a picture of our own desk, print_computer.jpg. Retake it if the computer changes.
+- The framed prints are Constable's Branch Hill Pond, Hampstead, Verelst's Flowers in a Vase and, since 2026-12-20, Boudin's The Coast at Trouville, all CC0 from the Cleveland Museum of Art. The ironing board is our own, because Poly Haven and ambientCG had none on 2026-12-20. The Met's API has closed and the Art Institute of Chicago refuses automated downloads.
+- The encyclopedia spines use the 4K cover picture from the same Poly Haven set. The 1K one was unreadable.
+- Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.
+- Poly Haven supplied the clock with separate hands, individual encyclopedia volumes, plant and cardboard box. Its 1.88 m drawer cabinet cannot fit the 0.6 m printer stand. Quaternius furniture is low poly. Use the existing Blender generator for matching fitted furniture and separate sliding trays.
+- Magazine, drawing pin and shelf were searched for locally, and magazine and pushpin on Poly Haven, on 2026-12-19 without a match, so they are our own. The adopted cork board already has pins and two blank sheets, and our writing sits on those.
+- Use Godot rigid bodies for falling plugs and a drawn cable with a length limit. Rope add-ons, reviewed 2026-12-20: Verlet Rope 4 requires .NET, [Catenary](https://github.com/Ralane/godot4-catenary) (MIT) ignores furniture but suits string and overhead wires, RopeGenMesh3D still needs every point placed, and Rope3D is a chain of bodies with joint settings Jolt lacks. Routing was the fault, so our leads stay. The two-gang tevy switch does not match the single light control. Use native AudioStreamWAV for the phone tones. No matching GDScript phone implementation surfaced on GitHub. The ring is generated too: a search on 2026-12-19 gave no phone recording with a confirmed CC0 licence.
+- Godot Asset Store, searched 2026-12-19. Try [Spatial Audio Extended](https://store.godotengine.org/asset/danikakes/spatial-audio-extended/) (MIT) and [Footstepper](https://store.godotengine.org/asset/dragon1freak/footstepper/) (MIT) in stage 5. The 1980s room kits do not allow their files to be redistributed, so they cannot go in the repository.
+
+## Stages
+
+Status is one of: not started, in progress, waiting for review, approved. Details are in the [brief](brief.md#11-stages).
+
+| Stage | Status |
+| --- | --- |
+| 1. Layout | Approved |
+| 2. Look test | Approved |
+| 3. Computer | In progress |
+| 4. Full room | In progress |
+| 5. Interactions and sound | In progress |
+| 6. Lived-in pass | In progress |
+| 7. Polish | Not started |
+
+## Waiting on the user
+
+Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisions) apply.
+
+- Country, for sockets, phone and window style
+- Window view and weather
+- Who calls on the phone and what they say. Calls were asked for on 2026-12-19 with placeholder text
+
+## Decided
+
+- Home office in 2002, at evening dusk.
+- 60 frames per second at 1920 x 1080 on the RTX 5060, with the virtual machine running.
+- One room only, worked on until the user accepts it. On 2026-12-19 the user decided the whole game stays in this room, so everything in it gets the highest quality, lighting first.
+- The computer is the real virtual machine.
+- Systems we lack are built, or adopted from suitable open-source projects.
+
+## Worst problems
+
+- The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
+- Leads do not collide along their length. Equipment can pull the drawn leads beyond realistic slack. Loose plugs have limited reach and reconnect to assigned sockets. The printer feeds up to 30 blank sheets and does not print from the guest.
+- The desk, shelving, filing cabinet and building fittings stay fixed. The lamp slides along its clamped edge. Removing a wall item makes it a loose object without a rehang action.
+- Curtain weave shimmers slightly at a distance.
+- The street has no people or moving traffic.

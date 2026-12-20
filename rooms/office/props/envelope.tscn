@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_gg22v"]
+[ext_resource type="Resource" path="res://resources/definitions/props/envelope.tres" id="2_dfqna"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_6dla2"]
+[ext_resource type="PackedScene" path="res://assets/office/office_paper_envelope.glb" id="4_jnfp7"]
+
+[node name="Envelope" type="RigidBody3D" unique_id=1237175464]
+script = ExtResource("1_gg22v")
+definition = ExtResource("2_dfqna")
+
+[node name="Model" type="Node3D" parent="." unique_id=268925291]
+script = ExtResource("3_6dla2")
+fitted = Vector3(0.18, 0.137, 0.006)
+laid = Vector3(-90, 0, 0)
+finished = false
+model = ExtResource("4_jnfp7")

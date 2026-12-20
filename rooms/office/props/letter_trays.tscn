@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_nv8gn"]
+[ext_resource type="Resource" path="res://resources/definitions/props/letter_trays.tres" id="2_mp0ir"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_j4syc"]
+[ext_resource type="PackedScene" path="res://assets/office/office_letter_tray_stack.glb" id="4_kpev2"]
+
+[node name="LetterTrays" type="RigidBody3D" unique_id=130658019]
+script = ExtResource("1_nv8gn")
+definition = ExtResource("2_mp0ir")
+
+[node name="Model" type="Node3D" parent="." unique_id=753576189]
+script = ExtResource("3_j4syc")
+fitted = Vector3(0.25, 0.19, 0.3)
+finished = false
+model = ExtResource("4_kpev2")

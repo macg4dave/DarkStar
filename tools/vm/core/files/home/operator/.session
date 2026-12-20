@@ -1,4 +1,6 @@
 # Started as the operator once the display is up.
+# Found before the system tools, so the eject arrow works.
+export PATH=/usr/local/bin:$PATH
 pcmanfm --desktop --profile default &
 [ -s /etc/notice ] && xmessage -center -title Notice -buttons Accept -default Accept -file /etc/notice &
 exec jwm

@@ -1,0 +1,19 @@
+<JWM>
+<RootMenu onroot="3" label="Programs" labeled="true" height="22">
+<Program label="Documents">pcmanfm "/home/operator/Documents"</Program>
+<Program label="Text editor">mousepad</Program>
+<Program label="Web browser">netsurf http://start.local/</Program>
+<Program label="Terminal">xterm</Program>
+<Separator/>
+<Program label="Shut down">sh -c "echo off > /run/power"</Program>
+</RootMenu>
+<Tray x="0" y="-1" height="28" layer="above"><TrayButton label="Programs">root:3</TrayButton><TaskList maxwidth="180"/><Clock format="%H:%M"/></Tray>
+<WindowStyle decorations="motif"><Font>DejaVu Sans-9:bold:antialias=false</Font><Width>4</Width><Height>21</Height><Corner>0</Corner>
+<Foreground>#E4E0D6</Foreground><Background>#8A8A86</Background><Outline>#404040</Outline>
+<Active><Foreground>#FFFFFF</Foreground><Background>#27456F</Background><Outline>#202020</Outline></Active></WindowStyle>
+<TrayStyle decorations="motif"><Font>DejaVu Sans-9:antialias=false</Font><Background>#C9C5BB</Background><Foreground>#101010</Foreground><Outline>#6D6A63</Outline><Active><Background>#DEDAD0</Background><Foreground>#101010</Foreground></Active></TrayStyle>
+<MenuStyle decorations="motif"><Font>DejaVu Sans-9:antialias=false</Font><Background>#C9C5BB</Background><Foreground>#101010</Foreground><Outline>#404040</Outline><Active><Background>#27456F</Background><Foreground>#FFFFFF</Foreground></Active></MenuStyle>
+<Group><Class>Pcmanfm</Class><Class>.*ousepad.*</Class><Option>tiled</Option></Group>
+<Desktops width="1" height="1"/><DoubleClickSpeed>500</DoubleClickSpeed><FocusModel>click</FocusModel>
+<Key mask="CA" key="t">exec:xterm</Key><Key mask="A" key="F4">close</Key><Key mask="A" key="Tab">nextstacked</Key>
+</JWM>

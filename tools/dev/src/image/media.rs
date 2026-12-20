@@ -67,8 +67,11 @@ pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
                 .write(true)
                 .open(marker)?
                 .set_modified(modified)?;
-            files.push(("ID.TXT".to_owned(), false));
         }
+        // The guest reports the ID to the host. The leading dot hides it from the player.
+        fs::rename(staging.path().join("ID.TXT"), staging.path().join(".id"))?;
+        files.retain(|(path, _)| path != "ID.TXT");
+        files.push((".id".to_owned(), false));
         println!("Building {file}");
         if ext == "iso" {
             tool(

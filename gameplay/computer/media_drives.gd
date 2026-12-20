@@ -44,8 +44,17 @@ func _ready() -> void:
 	refresh()
 
 
+## The guest may open the tray, but only to give back a disc it has.
+func _eject_requested() -> void:
+	if machine.is_on() and machine.media_number("cd") and not eject.state.open:
+		_toggle(null, {})
+
+
 ## Record only a mount report matching a medium physically attached to this guest.
 func _reported(words: PackedStringArray) -> void:
+	if words == PackedStringArray(["eject", "cd"]):
+		_eject_requested()
+		return
 	if words.size() != 2 or words[0] != "mounted" or not machine.is_on():
 		return
 	for kind: String in slots:

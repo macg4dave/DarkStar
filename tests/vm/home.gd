@@ -46,8 +46,8 @@ func _initialize() -> void:
 			# The images must be mounted as file systems, with plain files in them.
 			await type_text("grep -q 'sr0 /media/CD-ROM iso9660' /proc/mounts && "
 					+ "grep -q 'fd0 /media/Floppy vfat' /proc/mounts && "
-					+ "test ! -L /media/CD-ROM/ID.TXT && grep -q cd2 /media/CD-ROM/ID.TXT && "
-					+ "grep -q floppy2 /media/Floppy/ID.TXT && "
+					+ "test ! -L /media/CD-ROM/.id && grep -q cd2 /media/CD-ROM/.id && "
+					+ "grep -q floppy2 /media/Floppy/.id && "
 					+ "test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")

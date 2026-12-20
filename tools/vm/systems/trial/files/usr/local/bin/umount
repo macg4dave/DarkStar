@@ -1,0 +1,9 @@
+#!/bin/sh
+# The eject arrow of the file manager runs this. The tray is in the room, so ask for it there.
+# Whatever goes to stderr is shown to the player in a small window.
+for last; do :; done
+case "$last" in
+  /media/CD-ROM*|/dev/sr0) echo eject_cd >/run/power ;;
+  /media/Floppy*|/dev/fd0) echo 'Press the button on the floppy drive to take the disk out.' >&2; exit 1 ;;
+  *) exec /bin/umount "$@" ;;
+esac

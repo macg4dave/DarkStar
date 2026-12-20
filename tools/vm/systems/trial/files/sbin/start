@@ -1,0 +1,92 @@
+#!/bin/sh
+# First process of every computer built on this core. Status lines go to the serial port.
+export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+say() { echo "ATRIUM_TEST $*" >/dev/ttyS0; }
+mount -t devtmpfs dev /dev
+mount -t proc proc /proc
+mount -t sysfs sys /sys
+mkdir -p /dev/pts /dev/shm
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /dev/shm
+mount -t tmpfs tmpfs /run
+mount -o remount,rw /
+hostname -F /etc/hostname
+cat /etc/issue
+mkfifo /run/power
+chown operator /run/power
+ip link set lo up
+ip addr add 10.77.0.1/32 dev lo
+httpd -h /www -p 10.77.0.1:80
+dbus-uuidgen --ensure
+modprobe -a bochs virtio_input button evdev
+udevd --daemon
+udevadm trigger
+udevadm settle
+# COM2 carries fixed drive changes. No paths or shell commands come from the line.
+# The file manager shows mounts below /media as drives, and reloads a folder that is mounted over.
+mkdir -p /media/CD-ROM /media/Floppy
+stty -F /dev/ttyS1 -echo
+(
+  say media_ready
+  while read -r change; do
+    options=ro,nosuid,nodev,noexec
+    case "$change" in
+      cd|no_cd) drive=CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
+      floppy|no_floppy) drive=Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
+      *) continue ;;
+    esac
+    dir=/media/$drive
+    umount -l "$dir" 2>/dev/null
+    case "$change" in no_*) say removed "$change"; continue ;; esac
+    # On a quick swap the floppy driver can reject the first open on disk change.
+    # Only remount if a fresh read confirms that sector zero is accessible.
+    mount_disk() { mount -t "$fs" -o "$options" "$dev" "$dir"; }
+    if ! mount_disk; then
+      if [ "$change" != floppy ] ||
+          ! dd if="$dev" of=/dev/null bs=512 count=1 2>/dev/null || ! mount_disk; then
+        say mount_failed "$change"
+        continue
+      fi
+    fi
+    if [ -r "$dir/.id" ]; then
+      say mounted "$(head -c 16 "$dir/.id" | head -n 1)"
+      # As in autorun, a disk opens its own window. One left in a drive at power-on does not.
+      if pidof pcmanfm >/dev/null; then su operator -c "DISPLAY=:0 pcmanfm $dir" >/dev/null 2>&1 & fi
+    else
+      umount -l "$dir"
+      say mount_failed "$change"
+    fi
+  done
+) </dev/ttyS1 &
+acpid -c /etc/acpi -l /dev/null -p /run/acpid.pid
+boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
+echo $boots >/var/log/boots
+sync
+say boots $boots
+glib-compile-schemas /usr/share/glib-2.0/schemas
+rsvg-convert -w 1024 -h 768 -o /run/wallpaper.png /etc/wallpaper.svg
+export DISPLAY=:0 LANG=C.UTF-8
+Xorg :0 -nolisten tcp -noreset vt1 >/var/log/xorg.log 2>&1 &
+tries=0
+until setxkbmap gb 2>/dev/null || [ $tries -gt 60 ]; do sleep 0.5; tries=$((tries + 1)); done
+su operator -c 'cd; exec dbus-run-session -- sh .session' >/var/log/session.log 2>&1 &
+exec 3<>/run/power
+ready=
+while true; do
+  if [ -z "$ready" ] && pidof jwm >/dev/null && pidof pcmanfm >/dev/null; then
+    ready=1
+    if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ls /sys/class/net)" = lo ]; then say isolated; fi
+    say desktop
+  fi
+  read -r -t 2 word <&3 || { sync; continue; }
+  [ "$word" = eject_cd ] && say eject cd
+  [ "$word" = off ] && break
+done
+say stopping
+killall jwm pcmanfm mousepad netsurf netsurf-gtk3 xterm xmessage 2>/dev/null
+sleep 1
+killall Xorg
+sleep 1
+sync
+mount -o remount,ro /
+poweroff -f

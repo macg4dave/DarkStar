@@ -1,8 +1,12 @@
 extends "res://tests/vm/home.gd"
-## With each drive open and empty, insert media and copy its visible entries in PCManFM.
-## The terminal checks the copies in the disposable guest. No refresh or reopening.
+## Insert each example disk and open all its files from the window that appears, one after another.
+## Run by cargo dev vm. Pass --keep-pictures for screenshots.
+
+## Files that the player should see on each disk.
+const FILES := {"cd1": 2, "cd2": 2, "floppy1": 1, "floppy2": 2}
 
 var pictures := "--keep-pictures" in OS.get_cmdline_user_args()
+var shots := 0
 
 
 func _initialize() -> void:
@@ -18,52 +22,55 @@ func _initialize() -> void:
 	# The start-up notice takes the focus when it opens, so typing must wait for it.
 	if not await reach_notice():
 		return
+	await type_key(KEY_ENTER)
+	await settle()
+	for id: String in FILES:
+		if not await open_files(id):
+			return
 	await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
 	await settle()
-	await type_text("pcmanfm /media/CD-ROM")
-	await settle()
-	if not await copy_visible("cd", "/home/operator"):
+	# The session log names every file opened. The disks must still be in their drives.
+	await type_text("cd /var/log; [ $(grep -c 'mousepad.*media' session.log) = %d ] && "
+			% FILES.values().reduce(func(sum: int, count: int) -> int: return sum + count)
+			+ "grep -q cd2 /media/CD-ROM/.id && grep -q floppy2 /media/Floppy/.id && "
+			+ "! umount /media/Floppy && umount /media/CD-ROM")
+	if not await reach(func() -> bool: return heard.get("eject") == "cd", 15, "every file"):
 		return
-	await navigate("/media/Floppy")
-	if not await copy_visible("floppy", "/home/operator/Documents"):
-		return
-	await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
-	await settle()
-	await type_text("test ! -L ID.TXT && grep -q cd1 ID.TXT && "
-			+ "grep -q floppy1 Documents/ID.TXT && echo off > /run/power")
-	if await reach(func() -> bool: return not machine.is_on(), 15, "both visible disk IDs"):
-		print("MEDIA_GUI_READY")
-		quit()
+	machine.cut_power()
+	await reach(func() -> bool: return not machine.is_on(), 8, "off")
+	print("MEDIA_READY")
+	quit()
 
 
-func navigate(path: String) -> void:
-	await type_key(KEY_L, [KEY_CTRL])
-	await type_text(path)
-	await settle()
-
-
-func copy_visible(drive: String, destination: String) -> bool:
-	print("STAGE insert into open ", drive)
-	machine.set_media(drive, 1)
-	var mounted := func() -> bool: return heard.get("mounted") == drive + "1"
-	if not await reach(mounted, 10, drive):
+func open_files(id: String) -> bool:
+	machine.set_media(id.rstrip("0123456789"), int(id))
+	if not await reach(func() -> bool: return heard.get("mounted") == id, 10, id):
 		return false
 	await settle()
-	if pictures:
-		await shot(drive)
-	await type_key(KEY_A, [KEY_CTRL])
-	await type_key(KEY_C, [KEY_CTRL])
-	await navigate(destination)
-	await type_key(KEY_V, [KEY_CTRL])
+	for number: int in FILES[id]:
+		# The file manager selects a little after the key, so leave the pauses a person would.
+		await type_key(KEY_HOME)
+		await create_timer(0.3).timeout
+		for step in number:
+			await type_key(KEY_RIGHT)
+			await create_timer(0.3).timeout
+		await type_key(KEY_ENTER)
+		await settle()
+		await shot("%s_%d" % [id, number + 1])
+		await type_key(KEY_F4, [KEY_ALT])
+		await settle()
+	await type_key(KEY_F4, [KEY_ALT])
 	await settle()
-	if pictures:
-		await shot(drive + "_copy")
 	return true
 
 
 func shot(label: String) -> void:
+	if not pictures:
+		return
 	machine.texture = null
-	machine.point(Vector2i(850 + label.length() * 10, 590))
+	# Only a pointer in a new place makes the guest draw.
+	shots += 1
+	machine.point(Vector2i(850 + shots * 10, 720))
 	if await reach(func() -> bool: return machine.texture != null, 3, "frame"):
 		machine.texture.get_image().save_png("res://.local/media_" + label + ".png")
 

@@ -48,8 +48,10 @@ stty -F /dev/ttyS1 -echo
         continue
       fi
     fi
-    if [ -r "$dir/ID.TXT" ]; then
-      say mounted "$(head -c 16 "$dir/ID.TXT" | head -n 1)"
+    if [ -r "$dir/.id" ]; then
+      say mounted "$(head -c 16 "$dir/.id" | head -n 1)"
+      # As in autorun, a disk opens its own window. One left in a drive at power-on does not.
+      if pidof pcmanfm >/dev/null; then su operator -c "DISPLAY=:0 pcmanfm $dir" >/dev/null 2>&1 & fi
     else
       umount -l "$dir"
       say mount_failed "$change"
@@ -61,6 +63,7 @@ boots=$(($(cat /var/log/boots 2>/dev/null || echo 0) + 1))
 echo $boots >/var/log/boots
 sync
 say boots $boots
+glib-compile-schemas /usr/share/glib-2.0/schemas
 rsvg-convert -w 1024 -h 768 -o /run/wallpaper.png /etc/wallpaper.svg
 export DISPLAY=:0 LANG=C.UTF-8
 Xorg :0 -nolisten tcp -noreset vt1 >/var/log/xorg.log 2>&1 &
@@ -76,6 +79,7 @@ while true; do
     say desktop
   fi
   read -r -t 2 word <&3 || { sync; continue; }
+  [ "$word" = eject_cd ] && say eject cd
   [ "$word" = off ] && break
 done
 say stopping

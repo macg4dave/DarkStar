@@ -33,6 +33,9 @@ func _ready() -> void:
 	var prompt := preload("res://ui/interaction_prompt.gd").new()
 	prompt.player = interactor
 	($Hud as CanvasLayer).add_child(prompt)
+	var highlight := InteractionHighlight.new()
+	highlight.actor = interactor
+	add_child(highlight)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

@@ -39,6 +39,7 @@ func _ready() -> void:
 		add_child(body)
 		targets.append(body)
 		var item := OfficeControl.make(body, "Curtains", "Open", "Close", true)
+		item.models = [mesh]
 		item.changed.connect(_move.bind(item))
 		item.restored.connect(_restore.bind(item))
 	_set_opening(1.0)

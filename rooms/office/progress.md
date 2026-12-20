@@ -11,11 +11,12 @@ Last updated 2026-12-20.
 - The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
 - The user said on 2026-12-20 that the room still looked AI-made, and chose fixing that over saving time for 3840 x 2160. The light balance, lettering, books, notes and desk papers were redone for it.
 - The user asked on 2026-12-20 for the whole room to be upgraded before gameplay and story, because it is the only player space. Notes, booking and more plug play come later. The bare side by the door got a side table, radio, floor lamp and wipe board for it, and every plug now fits every outlet.
-- Next review: the side by the door and the new plugs, then whether the room still looks AI-made.
+- The user asked on 2026-12-20 for Space as the action button, and for highlights on what can be touched and on what an item in hand works with. tests/ui/action.gd checks both. See [highlights](../../docs/interaction.md#highlights).
+- Next review: the highlight strength and colours, the side by the door and the new plugs, then whether the room still looks AI-made.
 
 ## What exists
 
-- office.tscn is the room. Open it with cargo dev office, or cargo dev office --small in an AI session. WASD walks, the mouse looks, Ctrl crouches and Escape opens settings. Hold Alt to interact with the room. Click to use, scroll to choose, hold middle mouse to rotate a held object and right-click to cancel.
+- office.tscn is the room. Open it with cargo dev office, or cargo dev office --small in an AI session. WASD walks, the mouse looks, Ctrl crouches and Escape opens settings. Space uses, picks up and puts down. Hold Alt for the mouse pointer and to see what can be touched. Click to use, scroll to choose, hold middle mouse to rotate a held object and right-click to cancel.
 - corner.tscn places the finished models. prop.gd shows one model, or one item from a downloaded set.
 - finish.gd holds every material by name. Models made in source_assets/office/models.py carry only the names.
 - layout.tscn supplies dimensions and collision. At runtime furnishings.gd fits the chair, cabinet, printer, door, pendant, shelf contents, art and clock. The editor still shows layout proxies.

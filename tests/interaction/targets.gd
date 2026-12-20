@@ -22,7 +22,6 @@ func _ready() -> void:
 	camera.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.05, 0))
 	camera.fov = 75
 	player = walker.interactor
-	player.pointer_only = false
 	player.mask = TEST_LAYER
 	var timer: Timer = get_parent().get_node("Telephone").timer
 	timer.stop()

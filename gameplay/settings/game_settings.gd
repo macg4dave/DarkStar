@@ -10,7 +10,7 @@ const ACTIONS: Dictionary[StringName, String] = {
 	&"walk_left": "Walk left",
 	&"walk_right": "Walk right",
 	&"crouch": "Crouch",
-	&"interact": "Use",
+	&"interact": "Use, pick up or put down",
 	&"interaction_pointer": "Free pointer (hold)",
 	&"interaction_next": "Next choice",
 	&"interaction_rotate": "Turn held object",

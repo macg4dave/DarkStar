@@ -326,11 +326,10 @@ bin = NodePath("../Layout/Cabinet/Bin")
 script = ExtResource("inventory")
 player = NodePath("../Player")
 
-[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "inventory", "tower", "machine")]
+[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("inventory", "tower", "machine")]
 script = ExtResource("drives")
 inventory = NodePath("../Inventory")
 machine = NodePath("../Computer/Machine")
-player = NodePath("../Player")
 tower = NodePath("../Corner/Tower")
 discs = Array[NodePath]([NodePath("../Clutter/Disc"), NodePath("../Clutter/SpareDisc")])
 floppies = Array[NodePath]([NodePath("../Clutter/FloppyDisk"), NodePath("../Clutter/SpareFloppy")])

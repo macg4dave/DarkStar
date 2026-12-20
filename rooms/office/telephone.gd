@@ -43,6 +43,7 @@ func _ready() -> void:
 	extended = phone.find_child("Extended", true, false) as MeshInstance3D
 	var body := _target("Receiver", Vector3(-0.052, 0.073, 0), Vector3(0.054, 0.037, 0.216))
 	hook = OfficeControl.make(body, "Handset", "Lift", "Replace", false)
+	hook.models = [receiver]
 	jack.name = "PhonePlug"
 	add_child(jack)
 	jack.top_level = true

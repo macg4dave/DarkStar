@@ -107,7 +107,7 @@ func check_waiting() -> void:
 	var screen := targets.get_node("Screen0/Interactable") as Interactable
 	actor.camera.look_at(screen.global_position)
 	check(await reach(func() -> bool: return actor.target == screen), "Screen out of reach")
-	await press(KEY_E)
+	await press(KEY_SPACE)
 	check(await reach(func() -> bool: return actor.captured), "The screen was not used")
 	popup.play(demo)
 	await press(KEY_ENTER)

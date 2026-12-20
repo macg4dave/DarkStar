@@ -9,6 +9,8 @@ var actor: Interactor
 var browse := Button.new()
 var store := Button.new()
 var candidate: Interactable
+## The item in hand can be dropped here.
+var _takes := false
 
 
 func _ready() -> void:
@@ -26,6 +28,7 @@ func _ready() -> void:
 	browse.pressed.connect(_open)
 	store.pressed.connect(_store)
 	actor.acquired.connect(_focus)
+	actor.bar_used.connect(_press)
 	inventory.changed.connect(_refresh)
 	_refresh()
 
@@ -36,6 +39,23 @@ func _process(_delta: float) -> void:
 	if not actor.pointing and candidate:
 		candidate = null
 		_refresh()
+	elif actor.pointing and not candidate:
+		_focus(actor.target)
+	var moving := actor.active and actor.active.mode == InteractionAction.Mode.MOVE
+	var takes := actor.pointing and moving and inventory.kinds.has(actor.target)
+	if takes != _takes:
+		_takes = takes
+		var fits := InteractionHighlight.TINTS[InteractionHighlight.Style.FIT]
+		modulate = fits if takes else Color.WHITE
+		_refresh()
+
+
+## The use key works on the buttons as a click does.
+func _press(at: Vector2) -> void:
+	for button: Button in [browse, store]:
+		if button.is_visible_in_tree() and button.get_global_rect().has_point(at):
+			button.pressed.emit()
+			return
 
 
 func _focus(item: Interactable) -> void:
@@ -46,16 +66,18 @@ func _focus(item: Interactable) -> void:
 
 func _refresh() -> void:
 	browse.text = "Inventory  (%d)" % inventory.matching().size()
+	if _takes:
+		browse.text = "Drop here to keep"
 	if candidate and candidate.state.location not in ["world", "storage"]:
 		candidate = null
-	store.visible = is_instance_valid(candidate)
+	store.visible = is_instance_valid(candidate) and not _takes
 	if store.visible:
 		store.text = "  Add %s to inventory  " % candidate.title
 	reset_size()
 
 
 func _open() -> void:
-	picker.choose("", inventory.matching(), "Take out", inventory.take_out)
+	picker.choose("", inventory.matching(), "Take out", inventory.hand)
 
 
 func _store() -> void:

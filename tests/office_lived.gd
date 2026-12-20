@@ -118,7 +118,12 @@ func _run() -> void:
 	Input.action_press("interact")
 	await physics_frame
 	Input.action_release("interact")
-	_check(not drives.eject.state.open, "Keyboard bypassed pointer")
+	_check(drives.eject.state.open, "The use key did not open the tray")
+	for i in 40:
+		await physics_frame
+	_use("Drives/Eject")
+	for i in 40:
+		await physics_frame
 	Input.action_press("interaction_pointer")
 	await physics_frame
 	var click := InputEventMouseButton.new()

@@ -14,7 +14,6 @@ const TRAVEL := 0.139
 const TRAY_TIME := 0.45
 
 @export var machine: VirtualMachine
-@export var player: Player
 @export var inventory: Inventory
 @export var tower: Node3D
 @export var discs: Array[NodePath]
@@ -31,6 +30,7 @@ var push := InteractionAction.new()
 
 
 func _ready() -> void:
+	add_to_group(HeldUse.GROUP)
 	global_transform = tower.global_transform
 	_register(discs, CD)
 	_register(floppies, FLOPPY)
@@ -128,7 +128,6 @@ func _register(paths: Array[NodePath], kind: String) -> void:
 		var item := get_node(paths[i]).get_node("Interactable") as Interactable
 		item.title = "%s %d" % [kind, i + 1]
 		numbers[item] = i + 1
-		item.changed.connect(_drop.bind(item))
 
 
 func _control(id: String, title: String, height: float, width: float, depth: float) -> Interactable:
@@ -228,21 +227,21 @@ func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void
 		inventory.picker.choose(slots[kind].title, inventory.matching(kind), "Insert", _selected)
 
 
-func _drop(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.mode != InteractionAction.Mode.MOVE or item.state.location != "world":
-		return
-	var user := player.interactor
-	var camera := user.camera
-	var direction := -camera.global_basis.z
-	if user.pointing:
-		direction = camera.project_ray_normal(user.pointer)
-	var probe := InteractionProbe.new()
-	probe.exclude = user.probe.exclude.duplicate()
-	probe.exclude.append((item.get_parent() as RigidBody3D).get_rid())
-	var hit := probe.scan(camera, direction, null, 2.0, user.mask)
-	var kind := inventory.kinds[item]
-	if hit == slots[kind]:
-		insert(item, kind)
+## The drive for the medium in hand. A closed tray has to be opened first.
+func held_uses(item: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	var kind: String = inventory.kinds.get(item, "")
+	if moving() or not numbers.has(item) or inventory.matching(kind, "drive"):
+		return found
+	var body := slots[kind].get_parent() as StaticBody3D
+	var use := HeldUse.make("Insert " + item.title, body.global_transform, HeldUse.boxes_of(body),
+			insert.bind(item, kind))
+	if kind == CD and not eject.state.open:
+		use.label = "Open tray"
+		use.act = _toggle.bind(null, {})
+		use.keeps = true
+	found.append(use)
+	return found
 
 
 func _feed(item: Interactable, inserting: bool) -> void:

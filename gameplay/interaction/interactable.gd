@@ -18,6 +18,9 @@ signal activity(action: InteractionAction, phase: String, elapsed: float)
 ## Used where it stands, such as a screen in the room. The prompt leaves the view clear, the
 ## window pointer is hidden and the owner moves the camera.
 @export var in_place := false
+## What to highlight when the visible model stands outside the body. Empty uses the body's own
+## meshes, or else frames its collision boxes.
+@export var models: Array[Node3D]
 ## Optional alternative to the default click when the pointer moves with the button down.
 var drag_action: InteractionAction
 var busy := false

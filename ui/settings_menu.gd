@@ -27,9 +27,6 @@ func _ready() -> void:
 	settings = GameSettings.new(GameSettings.writable(path))
 	settings.load_file()
 	for action in GameSettings.ACTIONS:
-		if player.interactor.pointer_only and action in [
-				&"interact", &"interaction_next", &"interaction_rotate"]:
-			continue
 		var title := Label.new()
 		title.text = GameSettings.ACTIONS[action]
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL

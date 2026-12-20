@@ -1,0 +1,209 @@
+class_name InteractionHighlight
+extends Node3D
+## Shows what can be touched. With the free pointer up everything usable in reach is outlined and
+## the thing under the pointer stands out. With an item in hand the places it can be used are
+## framed, and the item itself is outlined while there are any. While looking around only the
+## thing looked at is outlined.
+
+## Seconds between looks at what is in reach.
+const PERIOD := 0.1
+## A frame stands this far off its surface, in metres.
+const GAP := 0.002
+
+enum Style { TOUCH, AIMED, FITS, FIT }
+
+const TINTS: Dictionary[Style, Color] = {
+	Style.TOUCH: Color(0.2, 0.75, 1.0, 0.85),
+	Style.AIMED: Color(1.0, 0.86, 0.5, 1.0),
+	Style.FITS: Color(0.45, 1.0, 0.6, 0.75),
+	Style.FIT: Color(0.75, 1.0, 0.8, 1.0),
+}
+
+
+## How one item is drawn: by its own meshes, or by frames around its collision boxes.
+class Look:
+	var body: CollisionObject3D
+	var meshes: Array[MeshInstance3D] = []
+	var boxes: Array[AABB] = []
+	## Around all of it, measured from the body.
+	var bounds := AABB()
+
+	func cover(box: AABB) -> void:
+		bounds = bounds.merge(box) if bounds.has_surface() else box
+
+
+var actor: Interactor
+## What is marked now.
+var shown: Dictionary[Interactable, Style] = {}
+var _looks: Dictionary[Interactable, Look] = {}
+var _lit: Dictionary[MeshInstance3D, Style] = {}
+var _frames: Array[MeshInstance3D] = []
+var _overlays: Dictionary[Style, ShaderMaterial] = {}
+var _edges: Dictionary[Style, ShaderMaterial] = {}
+var _wait := 0.0
+var _seen := []
+
+
+func _ready() -> void:
+	top_level = true
+	for style: Style in TINTS:
+		var strong := style in [Style.AIMED, Style.FIT]
+		var glow := _material(preload("glow.gdshader"), style)
+		glow.set_shader_parameter("fill", 0.14 if strong else 0.05)
+		glow.next_pass = _material(preload("outline.gdshader"), style)
+		glow.next_pass.set_shader_parameter("pixels", 3.5 if strong else 2.0)
+		_overlays[style] = glow
+		_edges[style] = _material(preload("frame.gdshader"), style)
+		_edges[style].set_shader_parameter("fill", 0.2 if strong else 0.06)
+		_edges[style].set_shader_parameter("pixels", 3.0 if strong else 1.5)
+
+
+func _exit_tree() -> void:
+	clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		clear()
+
+
+func clear() -> void:
+	for mesh: Variant in _lit:
+		if is_instance_valid(mesh):
+			mesh.material_overlay = null
+	_lit.clear()
+	shown.clear()
+	for frame in _frames:
+		frame.hide()
+	_seen = []
+
+
+func _process(delta: float) -> void:
+	if actor.captured or actor.suspended or not actor.camera.current:
+		if _seen:
+			clear()
+		return
+	var now := [actor.pointing, actor.target, actor.active, actor.fit]
+	_wait -= delta
+	if now != _seen or _wait <= 0:
+		if actor.pointing and not (_seen and _seen[0]):
+			# Things may have gained or lost parts since the last time.
+			_looks.clear()
+		_seen = now
+		_wait = PERIOD
+		_choose()
+		_light()
+	_place_frames()
+
+
+func _choose() -> void:
+	shown.clear()
+	if actor.active:
+		if actor.fits and is_instance_valid(actor.target):
+			shown[actor.target] = Style.FIT if actor.fit else Style.FITS
+		return
+	if actor.pointing:
+		for item: Interactable in get_tree().get_nodes_in_group("interactable"):
+			if _touchable(item):
+				shown[item] = Style.TOUCH
+	if is_instance_valid(actor.target) and actor.choices:
+		shown[actor.target] = Style.AIMED
+
+
+func _touchable(item: Interactable) -> bool:
+	var body := item.get_parent() as CollisionObject3D
+	if not body or not body.collision_layer & actor.mask or not body.is_visible_in_tree():
+		return false
+	var eyes := actor.camera.global_position
+	var bounds := look(item).bounds
+	var near := (body.global_transform.affine_inverse() * eyes).clamp(bounds.position, bounds.end)
+	if eyes.distance_to(body.global_transform * near) > minf(item.reach, actor.distance):
+		return false
+	if item.points.is_empty():
+		return not item.available(&"").is_empty()
+	return item.points.any(func(marker: Marker3D) -> bool:
+		return not item.available(marker.name).is_empty())
+
+
+func look(item: Interactable) -> Look:
+	if _looks.has(item):
+		return _looks[item]
+	var made := Look.new()
+	made.body = item.get_parent() as CollisionObject3D
+	_looks[item] = made
+	var models: Array[Node3D] = item.models
+	if models.is_empty():
+		models = [made.body]
+	for model in models:
+		_meshes(model, made)
+	var boxes := HeldUse.boxes_of(made.body)
+	for box in boxes:
+		made.cover(box)
+	if made.meshes.is_empty():
+		made.boxes = boxes
+	return made
+
+
+## Parts that are touched separately keep their own mark.
+func _meshes(node: Node, into: Look) -> void:
+	var mesh := node as MeshInstance3D
+	if mesh and mesh.mesh and mesh.is_visible_in_tree():
+		into.meshes.append(mesh)
+	for child in node.get_children():
+		if not child.has_node("Interactable"):
+			_meshes(child, into)
+
+
+func _light() -> void:
+	var wanted: Dictionary[MeshInstance3D, Style] = {}
+	for item in shown:
+		for mesh: Variant in look(item).meshes:
+			# A lid belongs to its machine too, so the stronger mark stays.
+			if is_instance_valid(mesh) and shown[item] >= wanted.get(mesh, Style.TOUCH):
+				wanted[mesh] = shown[item]
+	for mesh: Variant in _lit:
+		if is_instance_valid(mesh) and not wanted.has(mesh):
+			mesh.material_overlay = null
+	for mesh in wanted:
+		if _lit.get(mesh, -1) != wanted[mesh]:
+			mesh.material_overlay = _overlays[wanted[mesh]]
+	_lit = wanted
+
+
+func _place_frames() -> void:
+	var used := 0
+	for item: Variant in shown:
+		if is_instance_valid(item):
+			var found := look(item)
+			for box in found.boxes:
+				_frame(used, found.body.global_transform, box, shown[item])
+				used += 1
+	if actor.active:
+		for use in actor.fits:
+			for box in use.boxes:
+				_frame(used, use.at, box, Style.FIT if use == actor.fit else Style.FITS)
+				used += 1
+	for i in range(used, _frames.size()):
+		_frames[i].hide()
+
+
+func _frame(index: int, at: Transform3D, box: AABB, style: Style) -> void:
+	if index == _frames.size():
+		var made := MeshInstance3D.new()
+		made.mesh = BoxMesh.new()
+		made.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		made.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+		add_child(made)
+		_frames.append(made)
+	var frame := _frames[index]
+	var grown := box.grow(GAP)
+	frame.global_transform = at * Transform3D(Basis.from_scale(grown.size), grown.get_center())
+	frame.material_override = _edges[style]
+	frame.show()
+
+
+func _material(shader: Shader, style: Style) -> ShaderMaterial:
+	var made := ShaderMaterial.new()
+	made.shader = shader
+	made.set_shader_parameter("tint", TINTS[style])
+	return made

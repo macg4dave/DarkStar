@@ -19,6 +19,8 @@ var _lengths := PackedFloat32Array()
 func setup(id: String, source: Node3D, weight: float) -> void:
 	name = id
 	mass = weight
+	if mounted:
+		add_to_group(HeldUse.GROUP)
 	continuous_cd = true
 	angular_damp = 3
 	collision_layer = PropHandle.FIXED
@@ -76,6 +78,8 @@ func bind_part(part: Node3D) -> void:
 	parts[part] = global_transform.affine_inverse() * part.global_transform
 	if part is StaticBody3D:
 		add_collision_exception_with(part)
+	if not part.has_node("Interactable"):
+		item.models.append(part)
 	for control: StaticBody3D in part.find_children("*", "StaticBody3D", true, false):
 		add_collision_exception_with(control)
 
@@ -98,6 +102,14 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		pose.origin -= out * over
 		state.transform = pose
 		state.linear_velocity -= out * maxf(0.0, state.linear_velocity.dot(out))
+
+
+## Its empty hook, while this is in the hand.
+func held_uses(held: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	if held == item and mounted:
+		found.append(HeldUse.make("Hang up", initial, HeldUse.boxes_of(self), hang_up))
+	return found
 
 
 func _dropped() -> void:

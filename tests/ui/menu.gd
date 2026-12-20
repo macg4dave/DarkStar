@@ -64,7 +64,6 @@ func _initialize() -> void:
 	check(not menu.visible, "Escape must cancel an action before opening the menu")
 	player.interactor.active = null
 	send(KEY_ESCAPE, false)
-	await check_tap()
 	check_look()
 	await check_pointer()
 	await check_lean()
@@ -73,22 +72,6 @@ func _initialize() -> void:
 	await process_frame
 	print("MENU_READY" if failures == 0 else "MENU_FAILED")
 	quit(int(failures > 0))
-
-
-## Looking around never acts on the room.
-func check_tap() -> void:
-	var tries := []
-	var count := func(_entity: String, _action: StringName, phase: String, _reason: String) -> void:
-		if phase in ["requested", "failed"]:
-			tries.append(phase)
-	player.interactor.lifecycle.connect(count)
-	send(KEY_E, true)
-	send(KEY_E, false)
-	for i in 4:
-		await physics_frame
-	player.interactor.lifecycle.disconnect(count)
-	check(tries.is_empty(), "Use key bypassed the free pointer")
-	player.interactor.cancel("Checked")
 
 
 ## The view turns by window pixels, whatever the window is scaled to.

@@ -176,6 +176,7 @@ func _compartments(tray: OfficeDrawer) -> void:
 	spot.sizes = [Vector3(0.125, 0.05, 0.125), Vector3(0.095, 0.05, 0.1),
 			Vector3(0.095, 0.05, 0.1)]
 	spot.carrier = tray
+	spot.opened = func() -> bool: return tray.item.state.on
 	tray.add_child(spot)
 	var put := InteractionAction.new()
 	put.id = &"put_away"

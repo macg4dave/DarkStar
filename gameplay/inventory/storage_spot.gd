@@ -17,6 +17,8 @@ const NEAR := 0.12
 @export var sizes: Array[Vector3]
 ## The moving body around the places, which must not be stopped by its own contents.
 @export var carrier: PhysicsBody3D
+## Says whether a hand can get in, for a spot that can be shut.
+var opened: Callable
 var held: Dictionary[int, Interactable] = {}
 
 

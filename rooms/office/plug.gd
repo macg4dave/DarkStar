@@ -10,6 +10,8 @@ const SLACK := 0.12
 const SPARE := 0.45
 ## How near an outlet a dragged plug must be let go to go in.
 const SNAP := 0.08
+## Where to aim at an outlet, measured from the seated plug.
+const FACE := AABB(Vector3(-0.035, -0.035, -0.02), Vector3(0.07, 0.07, 0.04))
 var socket: Transform3D
 var guide: Vector3
 var length: float
@@ -31,6 +33,7 @@ func _init() -> void:
 
 
 func attach(at: Vector3, spare := SLACK) -> void:
+	add_to_group(HeldUse.GROUP)
 	_item = get_node("Interactable")
 	_move = preload("res://gameplay/interaction/pick_up.tres").duplicate() as InteractionAction
 	_move.when = {"on": false}
@@ -82,6 +85,32 @@ func _choose(action: InteractionAction, _decision: Dictionary) -> void:
 	elif seated() and not board.can_take(outlet(), self):
 		var other := board.nearest(self, global_position)
 		_item.state.merge({"on": not other.is_empty(), "socket": other if other else outlet()}, true)
+
+
+## Every free outlet in reach of the lead, while this plug is in the hand.
+func held_uses(item: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	if item != _item:
+		return found
+	var boxes: Array[AABB] = [FACE]
+	if not board:
+		found.append(HeldUse.make("Plug in", socket, boxes, _plug_into.bind("")))
+		return found
+	for id in board.frames:
+		if board.can_take(id, self):
+			found.append(HeldUse.make("Plug in", board.frames[id], boxes, _plug_into.bind(id)))
+	return found
+
+
+func _plug_into(id: String) -> void:
+	if seated():
+		return
+	if board:
+		_item.state.socket = id
+	for action in _item.available(&""):
+		if action.id == &"plug_in":
+			_item.commit(action, {})
+			return
 
 
 func pull_out() -> void:

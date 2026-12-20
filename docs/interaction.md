@@ -1,6 +1,6 @@
 # First-person interaction
 
-**Owner** — gameplay/interaction/interactor.gd runs on the office player's Camera3D. Play, cargo dev office --small and cargo dev debug start --window open the office. Use WASD to walk, mouse to look, Alt for the [free pointer](#free-pointer) and Escape to leave a screen. Change keys through [settings](#settings-and-keys).
+**Owner** — gameplay/interaction/interactor.gd runs on the office player's Camera3D. Play, cargo dev office --small and cargo dev debug start --window open the office. Use WASD to walk, mouse to look, Space to use things, Alt for the [free pointer](#the-use-key-and-free-pointer) and Escape to leave a screen. Change keys through [settings](#settings-and-keys).
 
 ## Authoring contract
 
@@ -21,22 +21,36 @@ Listen to acquired and lifecycle for targeting and request results. Interactable
 
 Focus and modal own viewport events and restore mouse mode and FOV. Set in_place on an item that is used where it stands, such as the office computer. Its owner then moves the camera and the window pointer is hidden. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The screen input test records routed events. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
 
-## Free pointer
+## The use key and free pointer
 
-The office Player enables pointer_only. Mouse-look is the default. Hold Alt to target and use objects. Release Alt to return to mouse-look and end an unfinished drag. A captured computer keeps focus until Escape. The office menu hides the unused E, Q and R actions.
+Space is the action button. Look at a thing and press it to use, pick up, collect or put down. Q changes the choice and R turns what is in hand. Hold Alt to stop the view turning and show the mouse pointer. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
 
-Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
+Targeting follows the pointer while it is up, so every Interactable works without changes. Walking still works.
 
 - Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
-- A carried item follows the pointer. With pointer_only off, releasing Alt keeps the item in hand and the keyboard actions remain available.
+- Releasing Alt keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
+- With a storable item in hand, Q puts it straight into the inventory.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
 - Opening a screen, the menu or another window ends pointing and returns the mouse mode.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
 - Choice, 2026-12-19: a web search found no addon that frees the pointer on a held key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
 
+## Highlights
+
+gameplay/interaction/interaction_highlight.gd marks what can be touched. The player makes it, so every room has it.
+
+- Pointer up: blue on everything with an available action in reach, yellow on the thing under the pointer. Looking around: yellow on the thing looked at only.
+- Item in hand: green frames on the places it can be used, brighter on the one aimed at. The item turns green too while there are any. The inventory bar turns green when it can be dropped there.
+- An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
+- It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
+
+To let a held item be used on something new, join the group held_uses and give a method held_uses(item) that returns [HeldUse](../gameplay/interaction/held_use.gd) places, each with a label, boxes to aim at and what to do. The frame, the prompt and Space then follow. Set keeps when the item stays in hand, as when a CD opens the shut tray. Drives, storage spots, plugs and wall hooks do this.
+
+Choice, 2026-12-20: native material_overlay with three small shaders of our own. The built-in stencil outline belongs to each material, so it would mean changing every material in the room. The outline shaders found on [Godot Shaders](https://godotshaders.com/shader/pixel-perfect-outline-shader/) were judged from a search listing only.
+
 ## Moving things
 
-In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Drag a disconnected plug to any free outlet its lead reaches, or click to reconnect. Let go of a wall item near its hook to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
@@ -55,9 +69,9 @@ Wheel to Inspect on loose office props, including removable media. The preview p
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive or storage. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
 - **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight and kind: CD, Floppy, small, or empty for things too big to pocket. Set it on a LooseProp. Any kind makes the item storable.
-- **Collecting** — one click stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until Alt is released, and checks again that it is in reach. Anything storable can be dropped on the bar.
-- **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item appears up to 60 cm ahead and falls, or stays put when nothing there is free. Escape cancels.
-- **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. To add one, copy _compartments in rooms/office/furnishings.gd.
+- **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until Alt is released, and checks again that it is in reach. Anything storable can be dropped on the bar.
+- **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item comes into the hand up to 60 cm ahead, or stays put when nothing there is free. Escape cancels.
+- **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. Set opened on a spot that can be shut. To add one, copy _compartments in rooms/office/furnishings.gd.
 - Check: tests/office_storage.gd.
 
 Choice, reviewed 2026-12-20: native Resources for definitions and our own storage spots. [GLoot](https://github.com/peter-kish/gloot) (MIT) and [Inventory System](https://github.com/expressobits/inventory-system) bring separate item models beside our saved entities. The storage spot follows the idea of the [snap zone](https://godotvr.github.io/godot-xr-tools/docs/snap_zone) in Godot XR Tools, which depends on VR hands.

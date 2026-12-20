@@ -46,11 +46,11 @@ func _draw() -> void:
 		var words: String = item.state.get("text", item.get_meta("preview", item.title))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	elif not player.pointing and not player.pointer_only:
+	elif not player.pointing:
 		draw_circle(size / 2, 2, Color.WHITE)
 	var lines: Array[String] = []
-	if player.pointer_only and not player.pointing and not player.captured:
-		lines.append("Hold %s to interact" % binding("interaction_pointer"))
+	if not (player.pointing or player.captured or player.active or player.choices):
+		lines.append("Hold %s to see what you can touch" % binding("interaction_pointer"))
 	if player.debug_draw:
 		_draw_debug(lines, item)
 	if player.active:
@@ -74,22 +74,28 @@ func _describe_active(lines: Array[String]) -> void:
 	if player.duration > 0:
 		lines.append("%d%%" % (100 * player.elapsed / player.duration))
 	if mode == InteractionAction.Mode.MOVE:
-		var key := "Middle mouse" if player.pointer_only else binding("interaction_rotate")
-		var turn := key + " rotate   " if player.turns() else ""
-		if player.active == player.target.drag_action:
-			lines.append("Release to place or insert")
-		else:
-			lines.append(turn + use + (" place" if player.turns() else " let go"))
+		var turn := binding("interaction_rotate") + " rotate   " if player.turns() else ""
+		var result := "place" if player.turns() else "let go"
+		if player.fit:
+			result = player.fit.label.left(1).to_lower() + player.fit.label.substr(1)
+		if player.dragging():
+			use = "Release to"
+		if player.can_store():
+			turn += binding("interaction_next") + " add to inventory   "
+		lines.append("%s%s %s" % [turn, use, result])
 
 
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
-	var use := "Click" if player.pointing else binding("interact")
+	var use := binding("interact")
+	if player.pointing:
+		use += " or click"
 	var action := player.choices[player.selected]
 	lines.append("%s   %s %s" % [item.title, use, action.label])
 	if player.pointing and item.drag_action and player.selected == 0:
 		lines.append("Drag to move   Wheel next")
 	elif player.choices.size() > 1:
-		lines.append(("Wheel" if player.pointing else binding("interaction_next")) + " next")
+		var wheel := " or wheel" if player.pointing else ""
+		lines.append(binding("interaction_next") + wheel + " next")
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:
 		lines.append(reason)

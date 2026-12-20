@@ -21,6 +21,7 @@ func setup(printer: LayoutBlock) -> void:
 	var cover_body := _target("PrinterCover", Vector3(0.016, 0.2, 0),
 			Vector3(0.22, 0.016, 0.31))
 	cover = OfficeControl.make(cover_body, "Printer lid", "Open", "Close", false)
+	cover.models = [lid]
 	cover.changed.connect(_cover_changed)
 	cover.restored.connect(_position_lid)
 	var control := _target("PaperFeed", Vector3(0.033, 0.789 - position.y, -0.175),

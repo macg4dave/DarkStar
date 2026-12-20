@@ -48,7 +48,7 @@ interact={
 "meta_pressed": false,
 "pressed": false,
 "keycode": 0,
-"physical_keycode": 69,
+"physical_keycode": 32,
 "key_label": 0,
 "unicode": 0,
 "location": 0,

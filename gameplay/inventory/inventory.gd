@@ -21,6 +21,7 @@ var spots: Dictionary[String, StorageSpot] = {}
 
 
 func _ready() -> void:
+	add_to_group(HeldUse.GROUP)
 	add_child(picker)
 	bar.inventory = self
 	bar.picker = picker
@@ -99,6 +100,36 @@ func take_out(item: Interactable) -> bool:
 			return true
 	player.interactor.tell("No room to take it out here")
 	return false
+
+
+## Take something out and keep it in the hand.
+func hand(item: Interactable) -> void:
+	if take_out(item):
+		player.interactor.hold(item)
+
+
+## The empty places of the storage spots that the item in hand fits.
+func held_uses(item: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	if not kinds.has(item):
+		return found
+	for spot: StorageSpot in spots.values():
+		if spot.opened.is_valid() and not spot.opened.call():
+			continue
+		for place in spot.places.size():
+			if spot.held.has(place) or not spot.fits(item, place):
+				continue
+			var size := spot.sizes[place]
+			var base := spot.places[place] - Vector3(size.x, 0, size.z) / 2
+			var boxes: Array[AABB] = [AABB(base, size)]
+			found.append(HeldUse.make("Put away", spot.global_transform, boxes,
+					_put_aimed.bind(item, spot, place)))
+	return found
+
+
+func _put_aimed(item: Interactable, spot: StorageSpot, place: int) -> void:
+	if item.state.location == "world":
+		put(item, spot, place)
 
 
 func _offer(spot: StorageSpot) -> void:

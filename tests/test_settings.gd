@@ -19,7 +19,7 @@ func run(check: Callable) -> void:
 		var again := GameSettings.parse(GameSettings.written(event))
 		check.call(again != null and again.is_match(event), "%s does not survive the file" % action)
 	check.call(settings.bind(&"interact", key(KEY_F)) == &"", "F was free")
-	check.call(key(KEY_F).is_action("interact") and not key(KEY_E).is_action("interact"),
+	check.call(key(KEY_F).is_action("interact") and not key(KEY_SPACE).is_action("interact"),
 			"Key not changed")
 	check.call(settings.bind(&"crouch", key(KEY_F)) == &"interact", "Conflict not found")
 	check.call(key(KEY_F).is_action("crouch") and key(KEY_CTRL).is_action("interact"),
@@ -35,7 +35,7 @@ func run(check: Callable) -> void:
 	settings.invert = true
 	check.call(settings.save_file() == OK, "Cannot save")
 	settings.reset()
-	check.call(key(KEY_E).is_action("interact") and settings.fov == 70, "Reset incomplete")
+	check.call(key(KEY_SPACE).is_action("interact") and settings.fov == 70, "Reset incomplete")
 	check.call(settings.load_file() == OK, "Cannot load")
 	check.call(click.is_action("interact") and key(KEY_F).is_action("crouch"), "Keys not restored")
 	check.call(settings.fov == 80 and settings.invert, "View not restored")
@@ -44,7 +44,7 @@ func run(check: Callable) -> void:
 	damaged.set_value("view", "fov", 500)
 	damaged.save(FILE)
 	settings.load_file()
-	check.call(key(KEY_E).is_action("interact"), "A bad key must leave the standard one")
+	check.call(key(KEY_SPACE).is_action("interact"), "A bad key must leave the standard one")
 	check.call(settings.fov == GameSettings.FOV.y, "Field of view not limited")
 	DirAccess.remove_absolute(FILE)
 	settings.reset()

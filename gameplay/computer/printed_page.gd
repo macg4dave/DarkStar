@@ -32,13 +32,22 @@ static func of(picture: Image, text: String) -> PrintedPage:
 		var top := strip * small.get_height() / STRIPS * small.get_width()
 		var end := (strip + 1) * small.get_height() / STRIPS * small.get_width()
 		page.inked.append(int(_lowest(small.get_data().slice(top, end)) < WHITE))
-	for quality in QUALITIES:
-		page.packed = Marshalls.raw_to_base64(picture.save_jpg_to_buffer(quality))
-		if page.packed.length() <= LIMIT:
-			break
+	page.packed = _pack(picture)
 	page.image = picture
 	page.image.generate_mipmaps()
 	return page
+
+
+## The picture as text, small enough for a save. A page full of fine detail loses some of it.
+static func _pack(picture: Image) -> String:
+	var small := picture.duplicate() as Image
+	while true:
+		for quality in QUALITIES:
+			var saved := Marshalls.raw_to_base64(small.save_jpg_to_buffer(quality))
+			if saved.length() <= LIMIT:
+				return saved
+		small.resize(small.get_width() / 2, small.get_height() / 2, Image.INTERPOLATE_BILINEAR)
+	return ""
 
 
 static func _lowest(dots: PackedByteArray) -> int:

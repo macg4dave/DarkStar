@@ -129,8 +129,19 @@ func _printer() -> void:
 	check(sound.get_child_count() == voices + 1, "A printed sheet makes no sound")
 	check(not printer.feed.available(&"").is_empty(), "The printer stopped after one sheet")
 	printer.set_sheet_count(OfficePrinter.MOST)
+	var carried := printer.pages[1]
+	inventory.move(carried.get_node("Interactable") as Interactable, "inventory")
+	var held := printer.pages[0]
+	var lying := printer.pages[2]
 	printer.supply(true)
-	check(printer.feed.available(&"").is_empty(), "An empty printer offers another sheet")
+	_use("Electrics/Inkjet/PaperFeed")
+	await _printed(printer)
+	_use("Electrics/Inkjet/OutputSheet")
+	await ticks(2)
+	check(printer.pages.size() == OfficePrinter.MOST and lying not in printer.pages,
+			"The printer ran out of paper")
+	check(carried in printer.pages and held in printer.pages,
+			"A sheet that the player has made way for a new one")
 	printer.set_sheet_count(1)
 	printer.supply(true)
 
@@ -153,6 +164,15 @@ func _prints() -> void:
 	check(made.inked.count(1) in [3, 4], "%d strips have ink" % made.inked.count(1))
 	check(made.says("this is a test") and not made.says("a letter") and not made.says(" "),
 			"The words of a page cannot be told")
+	var noise := PackedByteArray()
+	var random := RandomNumberGenerator.new()
+	noise.resize(1240 * 1754 * 3)
+	for i in range(0, noise.size() - 4, 4):
+		noise.encode_u32(i, random.randi())
+	var busy := PrintedPage.of(
+			Image.create_from_data(1240, 1754, false, Image.FORMAT_RGB8, noise), "")
+	check(PrintedPage.valid(busy.packed) and PrintedPage.unpack(busy.packed, "") != null,
+			"A page of noise cannot be saved")
 	var before := printer.pages.size()
 	var began := Time.get_ticks_msec()
 	machine.printed.emit(made)

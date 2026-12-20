@@ -15,12 +15,23 @@ const TRAIN := 5.5
 const LOW: Array[float] = [697, 697, 697, 770, 770, 770, 852, 852, 852, 941]
 const HIGH: Array[float] = [1209, 1336, 1477, 1209, 1336, 1477, 1209, 1336, 1477, 1336]
 
+## The modem has begun to dial.
+signal dialling
+
 @export var machine: VirtualMachine
 ## Which set of sites the call reaches, as in tools/vm/media/web1. Change it as the story moves on.
 @export var web := 1
 
+## Whether the modem has the line, from the first tone until it hangs up.
+var in_use := false
 ## Whether the guest is online.
 var connected := false
+## Whether a telephone on the same line is off the hook. That ends a call and prevents the next.
+var taken := false:
+	set(value):
+		if value and not taken:
+			hang_up()
+		taken = value
 ## Seconds until the server is asked, while the modem dials.
 var _left := 0.0
 var _random := RandomNumberGenerator.new()
@@ -46,6 +57,7 @@ func _process(delta: float) -> void:
 
 
 func hang_up() -> void:
+	in_use = false
 	stop()
 	_left = 0.0
 	connected = false
@@ -53,13 +65,18 @@ func hang_up() -> void:
 
 
 func _reported(words: PackedStringArray) -> void:
-	if words == PackedStringArray(["modem", "dial"]) and not connected and _left <= 0.0:
+	var free := not in_use and not taken
+	if words == PackedStringArray(["modem", "dial"]) and free:
+		in_use = true
 		_left = stream.get_length()
 		play()
+		dialling.emit()
 	elif words == PackedStringArray(["modem", "hang_up"]):
 		hang_up()
 	elif words == PackedStringArray(["modem", "connected"]):
-		connected = true
+		connected = in_use
+	elif words == PackedStringArray(["modem", "disconnected"]):
+		connected = false
 
 
 func _power() -> void:

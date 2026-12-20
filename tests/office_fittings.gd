@@ -606,7 +606,50 @@ func _machine(pc: DeskComputer, state: VirtualMachine.State) -> void:
 	pc.machine.changed.emit()
 
 
+## The telephone and the modem share one line. Starts and ends with the receiver down.
+func _shared_line() -> void:
+	var modem := room.get_node("Computer/Modem") as Modem
+	var dial := PackedStringArray(["modem", "dial"])
+	modem.machine.reported.emit(dial)
+	check(modem.playing, "The modem does not dial")
+	_use("Telephone/Receiver")
+	check(not modem.playing, "Lifting the receiver does not stop the dialling")
+	modem.machine.reported.emit(dial)
+	check(not modem.playing, "The modem dials on a line in use")
+	_use("Telephone/Receiver")
+	modem.machine.reported.emit(dial)
+	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
+	check(modem.connected, "The modem does not connect")
+	_use("Telephone/PhonePlug")
+	_use("Telephone/Receiver")
+	check(modem.connected, "An unplugged telephone cut off the Internet")
+	_use("Telephone/Receiver")
+	_use("Telephone/PhonePlug")
+	check(modem.connected, "Plugging in the telephone cut off the Internet")
+	_use("Telephone/Receiver")
+	check(not modem.connected, "Lifting the receiver does not cut off the Internet")
+	_use("Telephone/Receiver")
+	# The computer may have been about to say that it is online.
+	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
+	modem.machine.reported.emit(PackedStringArray(["modem", "disconnected"]))
+	modem.machine.reported.emit(dial)
+	check(modem.playing, "The modem cannot dial again after the line was cut")
+	var phone := room.get_node("Telephone")
+	var waiting: DialogueScript = phone._next
+	check(phone.ring(phone.first_call) and phone.calling == null and not phone.audio.playing,
+			"The telephone rings while the Internet has the line")
+	modem.hang_up()
+	phone.timer.timeout.emit()
+	check(phone.ringing, "The caller did not try again once the line was free")
+	modem.machine.reported.emit(dial)
+	check(not phone.ringing and phone.timer.time_left > 0, "It rings on while the modem dials")
+	phone._next = waiting
+	phone.timer.start(phone.call_after)
+	modem.hang_up()
+
+
 func _telephone() -> void:
+	_shared_line()
 	var audio := room.get_node("Telephone").find_children(
 			"*", "AudioStreamPlayer3D", false, false)[0] as AudioStreamPlayer3D
 	_use("Telephone/Receiver")

@@ -300,8 +300,9 @@ script = ExtResource("appliances")
 electrics = NodePath("../Electrics")
 light = NodePath("../Lighting/Standing")
 
-[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup")]
+[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup", "modem")]
 script = ExtResource("telephone")
+modem = NodePath("../Computer/Modem")
 popup = NodePath("../Dialogue")
 first_call = ExtResource("phone_call")
 phone = NodePath("../Corner/Phone")

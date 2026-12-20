@@ -9,6 +9,7 @@
 | Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
 | Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm, or cargo dev image NAME for one image |
+| YellowWire, the made-up file-sharing program in the computer | [YellowWire](../tools/vm/yellowwire/README.md) | tools/vm/yellowwire | Not built yet |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | cargo dev test |
 | Versions, betas, releases, GitHub Actions and issues | [Releases](releases.md) | .github/workflows/release.yml | cargo dev release check VERSION |
 | The office room, our canonical demo and interaction testbed | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, or the one that fits in [office progress](../rooms/office/progress.md) |

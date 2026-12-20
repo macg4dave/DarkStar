@@ -117,6 +117,7 @@ The computer has a made-up Internet of our own HTML files. A hidden server, a se
 - **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and sends the service a call request with the number of the set. The service starts the server, joins the line when it answers and tells the guest. The browser opens http://search.local/, which lists the sites and searches their pages. Hanging up or switching off ends the server.
 - **Server** — tools/vm/server has its init and the search page. It starts from memory on the kernel of the core, gives the PC a list of its addresses and forgets everything after a call. Pages on the sites cannot run programs. Rebuild the core after a change.
 - **Line** — tools/vm/src/line.rs passes whole packets between the two machines during a call only, and drops what does not fit, as a modem does. Set modem_kb in speed.
+- **Shared with the telephone** — lifting a receiver that is plugged in ends the call, and the modem cannot dial until it is down again. The telephone never rings while the modem has the line. The caller tries again after call_after seconds.
 - **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
 - **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.
 
@@ -127,7 +128,7 @@ Every program prints on one printer, the colour inkjet in the room, through its 
 - **In the guest** — tools/vm/core/files/usr/local/bin/lpr draws each A4 page at 150 dots an inch with Ghostscript and reads its words. GTK hands it PostScript, and plain text is set in a typewriter face. A job stops after ten pages.
 - **The browser** — NetSurf never finished its own printing. [netsurf-print.patch](../tools/vm/core/netsurf-print.patch) lays the open page out for the paper, prints it and restores it. build.sh compiles that release and takes only the program. The browser asks for the paper size before the printer.
 - **The line** — a virtio serial port that only leaves the guest. [printer.rs](../tools/vm/src/printer.rs) takes pages of exactly one size, unpacks them within fixed limits and drops everything else. It gives the game one page for each paper request, so the rest waits in the computer, and is lost when that is switched off.
-- **In the room** — [printer.gd](../rooms/office/printer.gd) asks for a page when it has power, paper, a closed lid and an empty tray. It prints strip by strip, and CROSS is the time for each. The sheet goes to the hand and can be inspected, carried, stored and saved.
+- **In the room** — [printer.gd](../rooms/office/printer.gd) asks for a page when it has power, a closed lid and an empty tray. Paper never runs out. It prints strip by strip, and CROSS is the time for each. The sheet goes to the hand and can be inspected, carried, stored and saved.
 - **For the story** — [PrintedPage](../gameplay/computer/printed_page.gd).says(passage) tells whether a passage is on a page, whatever the layout. Text that the player changed no longer matches. The words come from the guest: compare them, and never use them as a path, name or command.
 - Check: tests/vm/print.gd prints from the terminal, editor and browser. tests/office_lived.gd prints in the room.
 

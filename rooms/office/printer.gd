@@ -1,10 +1,10 @@
 class_name OfficePrinter
 extends Node3D
 ## The colour inkjet in the room. It takes pages from the computer one at a time, when it has power,
-## a closed lid, paper and an empty tray. Until then they wait in the computer. It prints slowly,
+## a closed lid and an empty tray. Until then they wait in the computer. It prints slowly,
 ## strip by strip, so the page comes out a little at a time.
 
-## Sheets in the printer. Each stays in the room once taken.
+## Most sheets in the room, because each is saved. The printer itself never runs out of paper.
 const MOST := 30
 const SHEET := Vector3(0.297, 0.001, 0.21)
 ## Seconds for the head to print one strip, and for the rollers to pass a strip or a blank one.
@@ -29,6 +29,8 @@ var sound := InkjetSound.new()
 var _shown: PrintedPage
 var _next: PrintedPage
 var _asked := false
+## Where to look next for a sheet that makes way for a new one.
+var _turn := 0
 
 
 func setup(printer: LayoutBlock, computer: VirtualMachine) -> void:
@@ -75,7 +77,7 @@ func working() -> bool:
 
 
 func _ready_to_print() -> bool:
-	return powered and not cover.state.on and not page.visible and pages.size() < MOST
+	return powered and not cover.state.on and not page.visible
 
 
 func _refresh() -> void:
@@ -171,7 +173,7 @@ func _remove(_action: InteractionAction, _decision: Dictionary) -> void:
 	feed.state.erase("words")
 	page.visible = false
 	tray.collision_layer = 0
-	var inventory := get_tree().get_first_node_in_group(Inventory.OWNER) as Inventory
+	var inventory := _inventory()
 	if inventory:
 		inventory.give(sheet.get_node("Interactable") as Interactable)
 	_refresh()
@@ -203,9 +205,38 @@ func set_sheet_count(count: int) -> void:
 		_spawn()
 
 
+func _inventory() -> Inventory:
+	return get_tree().get_first_node_in_group(Inventory.OWNER) as Inventory
+
+
+## Take away the sheet that is missed least and return its number. Blank sheets lying about go
+## first, then printed ones. What the player holds, carries or has put away goes last.
+func _clear_one() -> int:
+	var inventory := _inventory()
+	var least := 4
+	var found := 0
+	for i in MOST:
+		var number := (_turn + i) % MOST
+		var item := pages[number].get_node("Interactable") as Interactable
+		var kept: bool = item.state.get("location", "world") != "world" \
+				or (inventory != null and inventory.player.interactor.in_hand() == item)
+		var worth := int(item.state.has("print")) + 2 * int(kept)
+		if worth < least:
+			least = worth
+			found = number
+	_turn = (found + 1) % MOST
+	var old := pages[found]
+	remove_child(old)
+	old.queue_free()
+	return found
+
+
 func _spawn() -> LooseProp:
 	var loose := LooseProp.new()
-	loose.name = "Sheet%d" % pages.size()
+	var number := pages.size()
+	if number == MOST:
+		number = _clear_one()
+	loose.name = "Sheet%d" % number
 	loose.title = "Printer paper"
 	loose.mass = 0.01
 	loose.position = Vector3(0.38, 0.105, 0)
@@ -213,7 +244,10 @@ func _spawn() -> LooseProp:
 	loose.top_level = true
 	loose.add_child(Finish.block(SHEET, "paper"))
 	add_child(loose)
-	pages.append(loose)
+	if number == pages.size():
+		pages.append(loose)
+	else:
+		pages[number] = loose
 	var item := loose.get_node("Interactable") as Interactable
 	item.restored.connect(func() -> void: _dress(loose, _saved(item.state)))
 	return loose

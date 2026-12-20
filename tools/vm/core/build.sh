@@ -36,7 +36,7 @@ ready root
 (
   mkdir maker
   ready maker
-  chroot maker /sbin/apk add --usermode --no-cache --no-interactive build-base bison curl-dev \
+  chroot maker /sbin/apk add --usermode --no-cache --no-interactive build-base bison coreutils curl-dev \
     expat-dev flex gperf gtk+3.0-dev lcms2-dev libharu-dev libidn-dev libjpeg-turbo-dev libmng-dev \
     libpng-dev librsvg-dev libwebp-dev openssl-dev perl perl-html-parser vim
   curl -fsSL -o netsurf.tar.gz "https://download.netsurf-browser.org/netsurf/releases/source-full/netsurf-all-$netsurf.tar.gz"

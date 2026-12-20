@@ -14,6 +14,8 @@ const PATIENCE := 30.0
 @export var proxy: LayoutBlock
 @export var socket: LayoutBlock
 @export var popup: DialoguePopup
+## Shares the line, so lifting the receiver cuts off the Internet.
+@export var modem: Modem
 ## Rings by itself after a while. A missed call is tried again.
 @export var first_call: DialogueScript
 @export var call_after := 20.0
@@ -73,6 +75,7 @@ func _ready() -> void:
 	timer.one_shot = true
 	timer.timeout.connect(_timed_out)
 	popup.finished.connect(_hang_up)
+	modem.dialling.connect(_engaged)
 	jack.attach(Vector3(-1.478, 0.007, 0.64))
 	jack.moved.connect(_wire)
 	_wire()
@@ -82,15 +85,26 @@ func _ready() -> void:
 		timer.start(call_after)
 
 
-## Start an incoming call. It replaces one that waits to be tried again. Returns false while
+## Start an incoming call. It replaces one that waits to be tried again. While the modem has the
+## line the caller finds it engaged and tries again later. Returns false while
 ## another call rings or is being answered.
 func ring(dialogue: DialogueScript) -> bool:
 	if not dialogue or calling or _talking:
 		return false
+	if modem.in_use:
+		_next = dialogue
+		timer.start(call_after)
+		return true
 	calling = dialogue
 	timer.start(PATIENCE)
 	_refresh()
 	return true
+
+
+## The modem took the line, so a ringing call is missed.
+func _engaged() -> void:
+	if calling:
+		_timed_out()
 
 
 func _timed_out() -> void:
@@ -136,6 +150,7 @@ func _refresh() -> void:
 	cord.visible = not up
 	extended.visible = up
 	jack.connect_power(line.state.on)
+	modem.taken = up and line.state.on
 	_update_line(up and line.state.on and not _talking)
 
 

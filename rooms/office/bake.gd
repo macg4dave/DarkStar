@@ -26,8 +26,8 @@ func _initialize() -> void:
 		# A new bake starts from defaults. Without interior, sky light soaks through the walls.
 		bounce.data.interior = true
 		# Carry light further across the room, and lift samples off surfaces that light themselves.
-		bounce.data.energy = 1.6
-		bounce.data.propagation = 0.9
+		bounce.data.energy = 1.1
+		bounce.data.propagation = 0.7
 		bounce.data.normal_bias = 1.0
 	var error := (
 			ResourceSaver.save(bounce.data, DATA, ResourceSaver.FLAG_COMPRESS) if bounce.data

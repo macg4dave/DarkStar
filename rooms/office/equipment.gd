@@ -25,7 +25,7 @@ func _ready() -> void:
 	_accessories()
 	_model("Noticeboard", room.get_node("Clutter/Noticeboard"), 1.4, true)
 	_model("Calendar", room.get_node("Clutter/Calendar"), 0.15, true)
-	for id: String in ["Picture", "Clock"]:
+	for id: String in ["Picture", "Seascape", "Clock"]:
 		var block := layout.get_node("Walls/" + id) as LayoutBlock
 		block.solid = false
 		_box(id, block, 0.7, block.size, true)

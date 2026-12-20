@@ -283,8 +283,8 @@ func _equipment() -> void:
 	var starts: Dictionary[RigidBody3D, Vector3] = {}
 	var gear := room.get_node("Equipment")
 	for id: String in ["Keyboard", "Mouse", "MouseMat", "SpeakerNear", "SpeakerFar", "Monitor",
-			"Tower", "Printer", "Telephone", "Modem", "PowerStrip", "Picture", "Clock",
-			"Noticeboard", "Calendar"]:
+			"Tower", "Printer", "Telephone", "Modem", "PowerStrip", "Picture", "Seascape",
+			"Clock", "Noticeboard", "Calendar"]:
 		var body := gear.get_node(id) as RigidBody3D
 		var item := body.get_node("Interactable") as Interactable
 		var handle := body.get_node("Handle") as PropHandle

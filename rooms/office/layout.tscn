@@ -356,6 +356,12 @@ script = ExtResource("1")
 size = Vector3(0.38, 0.25, 0.4)
 color = Color(0.66, 0.52, 0.35, 1)
 
+[node name="IroningBoard" type="StaticBody3D" parent="Cabinet"]
+position = Vector3(-0.12, 0, 1.907)
+script = ExtResource("1")
+size = Vector3(0.34, 1.28, 0.18)
+color = Color(0.6, 0.66, 0.7, 1)
+
 [node name="Shelf" type="Node3D" parent="."]
 
 [node name="Far" type="StaticBody3D" parent="Shelf"]
@@ -758,6 +764,13 @@ solid = false
 position = Vector3(-1.49, 1.25, 0.05)
 script = ExtResource("1")
 size = Vector3(0.02, 0.4, 0.5)
+color = Color(0.35, 0.22, 0.13, 1)
+solid = false
+
+[node name="Seascape" type="StaticBody3D" parent="Walls"]
+position = Vector3(-1.49, 1.2, 1.2)
+script = ExtResource("1")
+size = Vector3(0.02, 0.575, 0.72)
 color = Color(0.35, 0.22, 0.13, 1)
 solid = false
 

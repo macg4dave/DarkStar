@@ -17,6 +17,8 @@ const SLOT := "office"
 var campaign := "home_office"
 var development := false
 var printer: OfficePrinter
+## How every item stood when the room opened, for saves made before it was added.
+var starts: Dictionary[String, Dictionary] = {}
 @onready var drives: Drives = $"../Drives"
 
 
@@ -29,6 +31,13 @@ func _ready() -> void:
 		button.pressed.connect(_request.bind(label == "Save room"))
 		buttons.add_child(button)
 		buttons.move_child(button, buttons.get_child_count() - 2)
+	# Later siblings add their items after this node is ready.
+	_note_starts.call_deferred()
+
+
+func _note_starts() -> void:
+	for item in _items():
+		starts[item.entity_id] = item.snapshot()
 
 
 func _request(writing: bool) -> void:
@@ -134,21 +143,25 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 	for item in items:
 		if item.get_parent() is LooseProp and item.get_parent() in printer.pages:
 			continue
+		if not records.has(item.entity_id):
+			continue
 		if not _matches(item, records):
 			return mismatch
 	var occupied: Array[String] = []
 	for item: Interactable in drives.inventory.kinds:
+		if not records.has(item.entity_id):
+			continue
 		var state: Dictionary = records[item.entity_id].parts.interaction.data
 		if state.location == "drive":
 			var kind := drives.inventory.kinds[item]
 			if kind in occupied:
 				return mismatch
 			occupied.append(kind)
+	if not records.has(printer.feed.entity_id):
+		return mismatch
 	var paper: Dictionary = records[printer.feed.entity_id].parts.interaction.data
 	var count := int(paper.get("count", -1))
 	if count < 0 or count > OfficePrinter.MOST or count != paper.count:
-		return mismatch
-	if records.size() != items.size() - printer.pages.size() + count:
 		return mismatch
 	for i in count:
 		var row: Dictionary = records.get("office_sheet_%d" % i, {})
@@ -164,7 +177,10 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 		# A synced tray defers its transform and leaves the contents unsupported on load.
 		if body is OfficeDrawer:
 			body.sync_to_physics = false
-		var restored := store.world.restore(item)
+		var known := records.has(item.entity_id)
+		var restored := (
+				store.world.restore(item) if known else item.restore(starts[item.entity_id])
+		)
 		if body is OfficeDrawer:
 			body.force_update_transform()
 			body.sync_to_physics = true
@@ -175,7 +191,7 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 			body.angular_velocity = Vector3.ZERO
 			body.sleeping = true
 			# Supply refresh can release a plug. Apply the saved free end after release.
-			if body is OfficePlug and not body.freeze:
+			if known and body is OfficePlug and not body.freeze:
 				store.world.restore(item)
 	drives.refresh()
 	return result
@@ -187,10 +203,7 @@ func _matches(item: Interactable, records: Dictionary) -> bool:
 		return false
 	if not row.parts.has_all(["interaction", "pose"]):
 		return false
+	# An older save lacks what the item has learned to remember since.
 	var state: Dictionary = row.parts.interaction.data
-	for key: String in item.state:
-		if key in ["origin", "contact", "mounted", "released"]:
-			continue
-		if key not in ["pose", "height", "swivel"] and not state.has(key):
-			return false
+	state.merge(starts[item.entity_id].state.duplicate(true))
 	return true

@@ -117,12 +117,25 @@ void fragment() {
 		float lean = texture(grain_map, point.xz * 0.31 + 0.17).r;
 		float lane = texture(grain_map, point.xz * vec2(1.35, 0.12) + 0.61).r;
 		color *= 0.98 + 0.16 * smoothstep(0.25, 0.75, lean) + 0.06 * smoothstep(0.35, 0.65, lane);
-		color *= 1.0 + wear * (0.2 + fine * 0.3);
-		rough -= wear * 0.13;
+		// The walk from the door to the chair, trodden flat and greyer than the edges.
+		vec2 walk = vec2(-0.95, -2.75);
+		float along_walk = clamp(dot(point.xz - vec2(0.85, 1.9), walk) / dot(walk, walk), 0.0, 1.0);
+		float off_walk = distance(point.xz, vec2(0.85, 1.9) + walk * along_walk) + (lean - 0.5) * 0.5;
+		float trodden = max(wear, 0.75 * (1.0 - smoothstep(0.1, 0.55, off_walk)));
+		float grey = dot(color, vec3(0.3, 0.5, 0.2));
+		color = mix(color, vec3(1.22, 1.12, 0.98) * grey, trodden * (0.4 + 0.3 * fine));
+		color *= 1.0 + trodden * (0.12 + fine * 0.22);
+		// Dust the vacuum never reaches, along the skirting.
+		vec2 wall = vec2(1.5, 2.0) - abs(point.xz);
+		float dust = 1.0 - smoothstep(0.015, 0.1, min(wall.x, wall.y) - 0.05 * fine);
+		color = mix(color, vec3(0.2, 0.185, 0.165), dust * 0.3);
+		rough -= trodden * 0.13;
 	} else if (surface_kind == 5) {
 		float broad = texture(grain_map, planar * 0.37 + 0.2).r;
 		float lap = texture(grain_map, planar * vec2(0.16, 1.9)).r;
-		color *= 0.95 + 0.05 * broad + 0.05 * lap;
+		// Painted over many times, so most of the cloudiness of bare plaster is hidden.
+		color = mix(color, textureLod(color_map, uv, 12.0).rgb * tint, 0.75);
+		color *= 0.96 + 0.04 * broad + 0.03 * lap;
 		// Joints between the plasterboards, filled long ago and showing through in places.
 		float joint = line(planar.y - 0.62, 0.002) + line(planar.y + 0.58, 0.002);
 		joint *= smoothstep(0.42, 0.62, texture(grain_map, planar * vec2(0.8, 0.02) + 0.4).r);
@@ -130,11 +143,13 @@ void fragment() {
 				+ 0.8 * crack(planar, vec2(-0.95, -0.86), vec2(-0.55, -1.6), 0.71);
 		// An old leak by the window wall: a tide mark, paler inside.
 		vec2 leak = (planar - vec2(0.98, -1.72)) * vec2(1.0, 1.35);
-		float reach = length(leak) + (texture(grain_map, planar * 0.3 + 0.4).r - 0.5) * 0.3;
+		float reach = length(leak) + (texture(grain_map, planar * 0.3 + 0.4).r - 0.5) * 0.3
+				+ (texture(grain_map, planar * 1.7).r - 0.5) * 0.14;
+		float faded = smoothstep(0.3, 0.65, texture(grain_map, planar * 0.8 + 0.7).r);
 		float tide = smoothstep(0.17, 0.262, reach) * (1.0 - smoothstep(0.262, 0.275, reach));
 		float second = smoothstep(0.1, 0.165, reach) * (1.0 - smoothstep(0.165, 0.173, reach));
-		color *= mix(vec3(1.0), vec3(0.82, 0.68, 0.47), clamp(tide * 0.7 + second * 0.4, 0.0, 1.0));
-		color *= mix(vec3(1.0), vec3(0.96, 0.92, 0.83), 1.0 - smoothstep(0.2, 0.27, reach));
+		color *= mix(vec3(1.0), vec3(0.82, 0.68, 0.47), clamp(tide * 0.5 + second * 0.25, 0.0, 1.0) * faded);
+		color *= mix(vec3(1.0), vec3(0.98, 0.96, 0.91), 1.0 - smoothstep(0.08, 0.27, reach));
 		// Dust gathers where the ceiling meets the walls.
 		vec2 wall = vec2(1.5, 2.0) - abs(planar);
 		float corner = 1.0 - smoothstep(0.0, 0.07, min(wall.x, wall.y) - 0.03 * fine);
@@ -153,10 +168,10 @@ void fragment() {
 		if (!side_wall && point.z > 0.0) {
 			// A picture hung here for years. The paper behind it kept its colour.
 			vec2 hung = vec2(-0.66, 1.52);
-			float covered = inside(point.xy, hung, vec2(0.21, 0.155), 0.004);
+			float covered = inside(point.xy, hung, vec2(0.21, 0.155), 0.011);
 			float rim = inside(point.xy, hung, vec2(0.222, 0.167), 0.012) - covered;
-			color *= mix(vec3(1.0), vec3(1.05, 1.06, 1.1), covered);
-			color *= 1.0 - 0.1 * max(rim, 0.0) * (0.5 + fine);
+			color *= mix(vec3(1.0), vec3(1.018, 1.015, 1.0), covered);
+			color *= 1.0 - 0.06 * max(rim, 0.0) * (0.5 + fine);
 			float nail = distance(point.xy, hung + vec2(0.004, 0.118));
 			color *= 1.0 - 0.8 * (1.0 - smoothstep(0.0012, 0.0024, nail));
 			// Soot from warm air rising off the top edge.
@@ -171,8 +186,8 @@ void fragment() {
 			rough -= 0.16 * patch;
 			smoothed = patch;
 			// Marks at the height of a chair back, where furniture has rubbed past.
-			float swipe = smoothstep(0.62, 0.74, texture(grain_map, pos * vec2(0.8, 14.0) + 0.3).r);
-			color *= 1.0 - 0.3 * swipe * inside(pos, vec2(1.2, 0.74), vec2(0.28, 0.05), 0.04) * (0.4 + fine);
+			float swipe = smoothstep(0.45, 0.8, texture(grain_map, pos * vec2(0.35, 5.0) + 0.3).r);
+			color *= 1.0 - 0.12 * swipe * inside(pos, vec2(1.2, 0.74), vec2(0.24, 0.03), 0.07) * (0.4 + fine);
 		}
 		// Long sideways rubs from shoes and furniture, over a soft line of dirt by the skirting.
 		float rub = smoothstep(0.66, 0.86, texture(grain_map, planar * vec2(0.9, 9.0)).r);

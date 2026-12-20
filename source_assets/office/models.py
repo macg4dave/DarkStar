@@ -648,6 +648,43 @@ def photo_frame():
     hung(.15, .2, "print_flowers", .013, 0)
 
 
+def seascape():
+    hung(.72, .575, "print_seascape", .018, .055)
+
+
+def ironing():
+    """A folded ironing board standing on its feet, nose up, covered side to the front."""
+    foot, length, half = .03, 1.24, .165
+
+    def reach(z):
+        """Half the width at a height above the square end."""
+        if z < .03:
+            return half - .03 + math.sqrt(max(0, .03 ** 2 - (.03 - z) ** 2))
+        t = max(0, (z / length - .58) / .42)
+        return half * (1 - t ** 1.9) ** .75
+
+    def outline(inset, y):
+        rows = [.03 * i / 5 for i in range(5)] + [.03 + (length * .995 - .03) * i / 48 for i in range(49)]
+        right = [(max(.002, reach(z) - inset), y, foot + inset + z * (1 - 2 * inset / length)) for z in rows]
+        return right + [(-x, y, z) for x, y, z in reversed(right)]
+
+    loft("Cover", [outline(i, y) for i, y in
+                   [(.02, .0145), (.004, .014), (0, .009), (0, -.009), (.002, -.014), (.006, -.0165), (.014, -.0175)]],
+         "ironing_cloth")
+    for x in (-.126, -.084, -.042, 0, .042, .084, .126):
+        top = max(z for z in (length * i / 200 for i in range(200)) if reach(z) > abs(x) + .016)
+        box("Stripe", (.007, .0006, top - .03), (x, -.0176, foot + .03 + (top - .03) / 2), "ironing_stripe", 0)
+    loft("Pan", [outline(.022, .013), outline(.024, .019)], "gloss_dark")
+    for x, low, high in ((.1, .014, 1.0), (.072, .2, 1.1)):
+        for side in (-x, x):
+            tube("Leg", [(side, .034, low), (side, .034, high)], .0095, "gloss", 12, False)
+    for z, wide in ((.014, .13), (1.1, .075)):
+        tube("Bar", [(-wide, .034, z), (wide, .034, z)], .0095, "gloss", 12, False)
+        for side in (-1, 1):
+            tube("Cap", [(side * (wide - .012), .034, z), (side * (wide + .014), .034, z)], .0135, "rubber", 12, False)
+    tube("Pivot", [(-.105, .034, .62), (.105, .034, .62)], .004, "metal", 8, False)
+
+
 DISCS = [
     ("Encyclopedia 2001", "cover_navy", "print_gold"), ("10,000 Clip Art", "cover_yellow", "ink"), ("Word Processor 5", "cover_white", "ink_red"),
     ("Street Maps", "cover_green", "print_white"), ("Typing Tutor", "cover_orange", "print_white"), ("Grand Chess", "cover_black", "print_white"),
@@ -1683,7 +1720,7 @@ def save(name):
 
 MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, cartons, window, trim, street,
           calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
-          band, address_book, paperwork, pinned, letters, noticeboard, photo_frame, volumes, magazine, board, strike)}
+          band, address_book, paperwork, pinned, letters, noticeboard, photo_frame, seascape, ironing, volumes, magazine, board, strike)}
 OUT.mkdir(parents=True, exist_ok=True)
 for wanted in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or MODELS:
     bpy.ops.wm.read_factory_settings(use_empty=True)

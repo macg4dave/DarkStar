@@ -418,6 +418,14 @@ func _storage() -> void:
 	basket.model = preload("models/waste.glb")
 	bin.add_child(basket)
 	add_child(bin)
+	var board := _loose(_block("Cabinet/IroningBoard"), "Ironing board", 4.0)
+	# It leans back until its top rests on the wall.
+	board.position = Vector3(-0.12, 0.0043, 1.8505)
+	board.basis = Basis(Vector3.RIGHT, deg_to_rad(4.5)) * Basis(Vector3.UP, PI)
+	var folded := OfficeProp.new()
+	folded.model = preload("models/ironing.glb")
+	board.add_child(folded)
+	add_child(board)
 
 
 func _decor() -> void:
@@ -425,6 +433,7 @@ func _decor() -> void:
 	_rack()
 	_split("Contents/Software", preload("models/software.glb"), "Software box", 0.35)
 	_fit("Walls/Picture", preload("models/frame.glb"), QUARTER)
+	_fit("Walls/Seascape", preload("models/seascape.glb"), QUARTER)
 	var frame := _loose(_block("Contents/Picture"), "Picture frame", 0.3)
 	# It leans on the back of the shelf.
 	frame.position = Vector3(1.4383, 1.5416, -0.95)

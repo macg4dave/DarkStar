@@ -3621,6 +3621,37 @@
     "status": "registered"
   },
   {
+    "id": "print_seascape",
+    "name": "The Coast at Trouville",
+    "description": "The Coast at Trouville, Eugène Boudin (French, 1824–1898), c. 1865–1900",
+    "category": "material",
+    "scale": 1.0,
+    "variants": [],
+    "dependencies": [],
+    "capabilities": [],
+    "source": "https://clevelandart.org/art/1966.208",
+    "author": "Eugène Boudin (French, 1824–1898)",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "verified": true,
+    "attribution": "Eugène Boudin (French, 1824–1898), Cleveland Museum of Art, CC0",
+    "original_sha256": "bb3b4912f82f774de22f84b082e261de23bb8b9ac0292f9ebae53ae7496f465d",
+    "changes": "Trimmed the canvas edge and reduced to 1600 pixels.",
+    "fit": "Framed picture in the office",
+    "path": "assets/office/print_seascape.jpg",
+    "tags": [
+      "painting",
+      "seascape",
+      "print"
+    ],
+    "sha256": "e97d20cb2633050e0269f3b2bca88213f50f3deefff7cdf3280c414a006d92a7",
+    "evidence_sha256": "e058aa75925e9f3cc5dcb424117f78c53ada87e4f4cf85ed3e1c0cdc7da5fab2",
+    "dimensions": [],
+    "materials": [],
+    "optimisation": "unreviewed",
+    "status": "registered"
+  },
+  {
     "animations": [],
     "attribution": "server rack by Jeremy Eyring, https://poly.pizza/m/6ijQclm8jxw\nCreative Commons Attribution 3.0 Unported https://creativecommons.org/licenses/by/3.0/\nSource listing Licence: CC-BY 3.0. Original GLB. Rotated and rescaled in scene.",
     "author": "Jeremy Eyring",

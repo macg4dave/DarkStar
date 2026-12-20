@@ -53,6 +53,8 @@ const PLAIN := {
 	"sticker": [Color("1d3f78"), 0.3, 0.0, 0.2, 0.0],
 	"paper": [Color("dcd8cb"), 0.85, 0.0, 0.1, 0.0],
 	"mat_cloth": [Color("25324f"), 0.92, 0.0, 0.35, 0.25, 0.8, 90.0],
+	"ironing_cloth": [Color("a9b4b8"), 0.92, 0.0, 0.4, 0.25, 0.6, 90.0],
+	"ironing_stripe": [Color("5f7d92"), 0.92, 0.0, 0.4, 0.2, 0.6, 90.0],
 	"grille": [Color("23211f"), 0.9, 0.0, 0.1, 0.1, 1.0, 120.0],
 	"glaze": [Color("e6dfcf"), 0.12, 0.0, 0.1, 0.0, 0.05],
 	"glaze_band": [Color("2f4a6b"), 0.14, 0.0, 0.1, 0.0, 0.05],
@@ -74,6 +76,7 @@ const MOULDED := {
 const PRINTS := {
 	"print_landscape": "res://assets/office/print_landscape.jpg",
 	"print_flowers": "res://assets/office/print_flowers.jpg",
+	"print_seascape": "res://assets/office/print_seascape.jpg",
 	# Our own desk, on the covers of the magazine and the guide.
 	"print_computer": "res://rooms/office/print_computer.jpg",
 }
@@ -91,9 +94,11 @@ const GLOWING := {
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("dfd8c4"), 1.1, 0.9, true],
 	"ceiling": ["ceiling", Color(1.0, 1.0, 0.97), 0.7, 0.32, true],
-	"carpet": ["carpet", Color(1.12, 1.14, 1.22), 1.6, 0.8, true],
+	"carpet": ["carpet", Color(1.75, 1.6, 1.5), 1.6, 0.8, true],
 	# The picture covers 1.83 m, with the grain upright.
 	"desk_wood": ["oak_veneer", Color(0.88, 0.87, 0.74), 1.0 / 1.83, 0.7, false],
+	# The bookshelf was bought separately: paler and yellower than the desk.
+	"veneer": ["oak_veneer", Color(1.14, 1.12, 0.98), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"chair_cloth": ["chair_weave", Color(0.5, 0.62, 0.95), 4.0, 1.0, false],
@@ -108,7 +113,7 @@ const GROUND := {
 	"paving": ["paving", Color(0.85, 0.85, 0.85), 1.0 / 2.7, 1.0, 0.3, 0.3, 0.4, false],
 	"lawn": ["lawn", Color(0.62, 0.66, 0.55), 1.0 / 1.4, 1.2, 0.55, 0.0, 0.04, false],
 }
-## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is desk_wood for plain
+## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is wood for plain
 ## boxes, which have no useful UVs.
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer", "ceiling"]
 static var made := {}

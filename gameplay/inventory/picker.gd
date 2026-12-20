@@ -87,8 +87,9 @@ func _row(item: Interactable, verb: String, browse: bool) -> Control:
 	button.pressed.connect(_select.bind(item))
 	var more: Array[InteractionAction] = []
 	if browse:
-		more = item.available(&"").filter(func(action: InteractionAction) -> bool:
-			return Inventory.CARRIED in action.tags)
+		# In the window every part is at hand.
+		more = item.actions.filter(func(action: InteractionAction) -> bool:
+			return Inventory.CARRIED in action.tags and action.matches(item.state))
 	if more.is_empty():
 		return button
 	var row := HBoxContainer.new()

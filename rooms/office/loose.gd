@@ -64,12 +64,7 @@ func _ready() -> void:
 		item.set_meta(&"recording", definition.recording)
 	if text:
 		item.set_meta(&"text", text)
-		var read := InteractionAction.new()
-		read.id = &"read"
-		read.category = &"interaction"
-		read.label = "Read"
-		read.tags = PackedStringArray([Inventory.CARRIED])
-		item.actions.insert(1, read)
+		Inventory.add_carried(item, &"read", "Read")
 	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
 		page.belong(item)
 	item.changed.connect(_used.bind(item))

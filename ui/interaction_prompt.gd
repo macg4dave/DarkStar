@@ -3,7 +3,7 @@ extends Control
 
 const MARGIN := Vector2(28, 24)
 const LINE := 24.0
-## Radius of the crosshair in pixels, and of its ring over something usable.
+## Radius of the crosshair in pixels, and of its ring over something to read or operate.
 const DOT := 2.0
 const RING := 9.0
 
@@ -51,9 +51,10 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif not player.pointing:
 		draw_circle(size / 2, DOT, Color.WHITE)
-		if not player.active and (player.choices or player.movable):
+		if not player.active and player.key:
 			var tint := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
 			draw_arc(size / 2, RING, 0, TAU, 32, tint, 2, true)
+	_name_part(item)
 	var lines: Array[String] = []
 	if not (player.captured or player.active):
 		var key := "Press %s to " % binding("interaction_pointer")
@@ -72,6 +73,22 @@ func _draw() -> void:
 	if Time.get_ticks_msec() < until and player.message:
 		lines.append(player.message)
 	_write(lines)
+
+
+## What the part aimed at does, beside the crosshair, because the parts of small things are close.
+func _name_part(item: Interactable) -> void:
+	if player.captured or player.active or not player.key or not is_instance_valid(item):
+		return
+	if not item.points.any(func(marker: Marker3D) -> bool:
+		return marker is TouchPart and marker.name == player.point):
+			return
+	var at := player.pointer if player.pointing else size / 2
+	var words := player.choices[player.selected].label
+	var font := ThemeDB.fallback_font
+	var start := at + Vector2(RING + 14, 6)
+	draw_rect(Rect2(start - Vector2(6, 17), Vector2(font.get_string_size(words).x + 12, LINE)),
+			Color(0, 0, 0, 0.6))
+	draw_string(font, start, words)
 
 
 func _describe_active(lines: Array[String]) -> void:
@@ -107,11 +124,13 @@ func _describe_choice(lines: Array[String], item: Interactable) -> void:
 		use += " or click"
 	var action := player.choices[player.selected]
 	lines.append("%s   %s %s" % [item.title, use, action.label])
+	var long := player.long_choice()
+	if long and player.selected == 0:
+		lines.append(long.label)
 	if player.pointing and item.drag_action and player.selected == 0:
-		lines.append("Drag to move   Wheel next")
-	elif player.choices.size() > 1:
-		var wheel := " or wheel" if player.pointing else ""
-		lines.append(binding("interaction_next") + wheel + " next")
+		lines.append("Drag to move   Wheel for more")
+	elif player.pointing and player.choices.size() > 1:
+		lines.append("Wheel for more")
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:
 		lines.append(reason)

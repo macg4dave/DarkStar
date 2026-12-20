@@ -106,9 +106,19 @@ func play() -> bool:
 	await keep("monitor_off")
 	await use(computer.monitor_item)
 	print("STAGE closing the tray")
-	if not await use(drives.slots["CD"], 1) or not await until(
+	var lip := drives.slots["CD"].get_node("../Lip") as Node3D
+	if not await use(drives.slots["CD"], lip.global_position) or not await until(
 			func() -> bool: return not drives.eject.state.open and not drives.moving(), 3):
 		return failed("the tray did not close")
+	print("STAGE reset")
+	heard.erase("desktop")
+	var button := computer.tower_item.get_node("../Reset") as Node3D
+	if not await use(computer.tower_item, button.global_position):
+		return failed("cannot press reset")
+	if not await until(func() -> bool: return heard.has("desktop"), 90):
+		return failed("the computer did not start again after a reset")
+	if not await settle():
+		return failed("the hard disk never rested")
 	print("STAGE shutting down")
 	if not await use(computer.tower_item):
 		return failed("cannot shut down")
@@ -149,6 +159,11 @@ func load_floppy() -> bool:
 	# The drives take one press at a time, so let the disk finish sliding out.
 	if not await until(func() -> bool: return not drives.moving(), 2):
 		return failed("the floppy did not stop moving")
+	await physics_frame
+	if player.interactor.target != item or not player.interactor.active:
+		return failed("the ejected floppy is not in the hand")
+	player.interactor.cancel("Checked")
+	drives.inventory.move(item, "inventory")
 	return true
 
 
@@ -196,7 +211,10 @@ func until(done: Callable, seconds: float) -> bool:
 	return true
 
 
-func switch_pointer() -> void:
+## Opening a window takes the key, so press it only when the pointer is not yet as wanted.
+func switch_pointer(on: bool) -> void:
+	if player.interactor.pointer_on == on:
+		return
 	for down: bool in [true, false]:
 		if down:
 			Input.action_press("interaction_pointer")
@@ -207,32 +225,26 @@ func switch_pointer() -> void:
 
 
 ## Aim, switch on the free pointer, turn the wheel to a later choice and click the object.
-func use(item: Interactable, turns := 0) -> bool:
+func use(item: Interactable, at := Vector3.INF) -> bool:
+	if at == Vector3.INF:
+		at = item.global_position
 	var eyes := player.eyes.global_position
-	var way := item.global_position - eyes
+	var way := at - eyes
 	player.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
 	player.eyes.rotation = Vector3(atan2(way.y, Vector2(way.x, way.z).length()), 0, 0)
-	await switch_pointer()
+	await switch_pointer(true)
 	if not await until(func() -> bool: return player.interactor.target == item, 2):
 		return failed("%s is not the target but %s, %s"
 				% [item.entity_id, player.interactor.entity, player.interactor.probe.reason])
-	for turn in turns:
-		var wheel := InputEventMouseButton.new()
-		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-		wheel.pressed = true
-		wheel.position = player.eyes.unproject_position(item.global_position)
-		root.push_input(wheel, true)
-		await physics_frame
-		await physics_frame
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = player.eyes.unproject_position(item.global_position)
+	click.position = player.eyes.unproject_position(at)
 	for down: bool in [true, false]:
 		click.pressed = down
 		root.push_input(click, true)
 	await physics_frame
 	await physics_frame
-	await switch_pointer()
+	await switch_pointer(false)
 	await physics_frame
 	return true
 

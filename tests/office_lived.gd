@@ -25,9 +25,9 @@ func _check(ok: bool, message: String) -> void:
 		failed = true
 
 
-func _use(path: String, index := 0) -> void:
+func _use(path: String, index := 0, part := &"") -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
-	var choices := item.available(&"")
+	var choices := item.available(part)
 	_check(choices.size() > index, "Action not available on " + path)
 	if choices.size() > index:
 		item.commit(choices[index], {})
@@ -87,7 +87,7 @@ func _run() -> void:
 	_use("Furnishings/DeskDrawer0")
 	_use("Electrics/MonitorPlug")
 	_use("Electrics/CeilingSwitch")
-	_use("Furnishings/RollingChair", 2)
+	_use("Furnishings/RollingChair", 0, &"Lever")
 	var chair := room.get_node("Furnishings/RollingChair") as RigidBody3D
 	var grip := chair.get_node("Handle") as ChairHandle
 	grip.turn(0.28)
@@ -249,7 +249,11 @@ func _run() -> void:
 	_use("Drives/Floppy")
 	for i in 22:
 		await physics_frame
-	_check(floppy.state.location == "inventory", "Eject failed")
+	var hand := save.player.interactor
+	_check(floppy.state.location == "world" and hand.target == floppy and hand.active != null,
+			"The ejected floppy is not in the hand")
+	hand.cancel("Checked")
+	drives.inventory.move(floppy, "inventory")
 	_check(pc.machine.media_number("floppy") == 0, "Floppy still attached")
 	_use("Drives/Floppy")
 	var escape := InputEventAction.new()
@@ -283,13 +287,17 @@ func _run() -> void:
 	_check(pc.machine.media_number("cd") == 0, "Open tray still attached")
 	_check(disc.get_parent_node_3d().visible, "Loaded CD missing from open tray")
 	_use("Drives/Disc")
-	_check(disc.state.location == "inventory", "CD not taken from tray")
+	await physics_frame
+	_check(disc.state.location == "world" and hand.target == disc, "CD not taken from tray")
+	hand.cancel("Checked")
+	drives.inventory.move(disc, "inventory")
 	var slot: Interactable = room.get_node("Drives/Disc/Interactable")
-	slot.commit(slot.available(&"")[1], {})
+	_check(slot.available(&"Lip")[0].label == "Close tray", "The front of the tray does not push")
+	slot.commit(slot.available(&"Lip")[0], {})
 	for i in 40:
 		await physics_frame
 	_check(not room.get_node("Drives/Eject/Interactable").state.open, "Pushing did not close the tray")
-	_check(slot.available(&"").size() == 1, "A closed tray can still be pushed")
+	_check(slot.available(&"Lip").size() == 1, "A closed tray can still be pushed")
 	print("STAGE shelf contents")
 	var rested := {}
 	for id: String in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17",

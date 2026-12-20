@@ -544,7 +544,7 @@ func _run() -> void:
 	_check(pc.machine.state == VirtualMachine.State.STOPPING, "Tower did not request hard off")
 	pc.machine.state = VirtualMachine.State.OFF
 	pc.machine.changed.emit()
-	_check(pc.tower_item.available(&"").is_empty(), "Disconnected tower can start")
+	_check(pc.tower_item.available(&"Button").is_empty(), "Disconnected tower can start")
 	_use("Electrics/TowerOutlet")
 	pc.machine.state = VirtualMachine.State.FAILED
 	pc.machine.changed.emit()

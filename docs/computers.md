@@ -9,10 +9,12 @@ MediaDrives records a reported mount only when the guest names the currently att
 
 DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the office outlets. Loss of tower power calls VirtualMachine.cut_power and prevents restarting until supply returns. The monitor retains its own button setting while disconnected. The console reports tower_supply and monitor_supply separately.
 
+VirtualMachine.reset restarts the service instead of asking QEMU for a warm reset, because GRUB hangs after one under WHPX (seen 2026-12-20). The machine counts as on throughout, disks stay in their drives, and a call ends. Like switching off, it drops guest changes unless keep_changes is set.
+
 | Layer | Owns |
 | --- | --- |
 | gameplay/computer/virtual_machine.gd | Process start and stop, pictures, keys and pointer |
-| gameplay/computer/desk_computer.gd | Power buttons, lights, live glass, leaning in and the fault screen |
+| gameplay/computer/desk_computer.gd | Power and reset buttons, lights, live glass, leaning in and the fault screen |
 | gameplay/computer/media_drives.gd | Physical CD tray, floppy slot and [inventory](interaction.md#inventory). The closed tray and inserted floppy supply the guest drives |
 | gameplay/computer/disk_sound.gd | Hard disk sounds, driven by the count of reads and writes |
 | gameplay/computer/media_sound.gd | CD and floppy drive sounds, driven by the moving tray and disks, the CD request count and the floppy motor |

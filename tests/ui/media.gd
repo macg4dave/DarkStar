@@ -12,6 +12,7 @@ var player: Player
 var actor: Interactor
 var inventory: Inventory
 var works: TapePlayer
+var slot: ItemSlot
 
 
 func check(passed: bool, context: String) -> void:
@@ -32,6 +33,7 @@ func _initialize() -> void:
 	inventory = room.get_node("Inventory")
 	works = room.get_node(PLAYER + "/Works")
 	await ticks(5)
+	slot = works.slot
 	check_texts()
 	await check_insert()
 	await check_play()
@@ -86,19 +88,23 @@ func check_insert() -> void:
 	check(actor.fit != null and actor.fit.label.begins_with("Insert"), "No place for the tape: %s"
 			% actor.describe())
 	await tap(KEY_SPACE)
-	check(works.loaded() == tape, "Space did not insert the tape")
-	check(not tape.get_parent_node_3d().visible and works.shown != null,
+	check(slot.content == tape, "Space did not insert the tape")
+	check(not tape.get_parent_node_3d().visible and slot.shown != null,
 			"The loaded tape is not shown in the player")
 	await picture("loaded")
 	var other := item("Clutter/CassetteLove")
-	check(works.held_uses(other).is_empty() and not works.insert(other), "Two tapes went in")
+	check(not slot.insert(other), "Two tapes went in")
 
 
 func check_play() -> void:
 	var tape := item("Clutter/Cassette")
-	look(STAND, item(PLAYER).get_parent_node_3d().global_position)
-	await ticks(5)
-	check(actor.target == item(PLAYER), "The player cannot be aimed at")
+	for part: Array in [["Window", "Take out " + tape.title], ["Rewind", "Rewind tape"],
+			["Play", "Play tape"]]:
+		await aim_at(part[0])
+		check(actor.point == part[0] and offered() == [part[1]],
+				"The %s offers %s at %s" % [part[0], offered(), actor.point])
+	await tap(KEY_Q)
+	check(actor.selected == 0, "Q still changes the choice")
 	await tap(KEY_SPACE)
 	await ticks(20)
 	check(works.audio.playing and tape.state.wound > 0.1, "Space did not start the tape")
@@ -107,10 +113,38 @@ func check_play() -> void:
 	await ticks(3)
 	var at: float = tape.state.wound
 	check(not works.audio.playing and at > 0, "Space did not stop the tape")
-	act(item(PLAYER), &"tape_eject")
-	check(tape.state.location == "inventory" and not works.loaded(), "The tape did not come out")
-	works.insert(tape)
-	check(tape.state.wound == at, "The tape lost its place")
+	# A running tape comes out too, and into the hand.
+	await tap(KEY_SPACE)
+	await ticks(5)
+	at = tape.state.wound
+	await aim_at("Window")
+	check(offered() == ["Take out " + tape.title], "A running tape cannot be taken out")
+	at = tape.state.wound
+	await tap(KEY_SPACE)
+	await ticks(5)
+	check(not slot.content and not works.audio.playing, "The running tape did not come out")
+	check(actor.target == tape and actor.active != null, "The tape did not come into the hand")
+	await ticks(25)
+	check(actor.fit != null, "The player does not take the tape back")
+	await tap(KEY_SPACE)
+	check(slot.content == tape and absf(tape.state.wound - at) < 0.2, "The tape lost its place")
+	# With another tape in hand the two change places.
+	var other := item("Clutter/CassetteLove")
+	inventory.move(other, "inventory")
+	inventory.hand(other)
+	await ticks(25)
+	check(actor.fit != null and actor.fit.label == "Swap for " + tape.title, "No swap offered: %s"
+			% actor.describe())
+	await tap(KEY_SPACE)
+	await ticks(5)
+	check(slot.content == other and actor.target == tape and actor.active != null,
+			"The tapes did not change places")
+	await ticks(25)
+	await tap(KEY_SPACE)
+	actor.cancel("Checked")
+	check(slot.content == tape, "The first tape did not go back")
+	await ticks(3)
+	actor.cancel("Checked")
 	# The second piece follows the first after a gap.
 	var first: float = TapePlayer.recording(tape).pieces[0].get_length()
 	tape.state.wound = first + 0.1
@@ -121,6 +155,17 @@ func check_play() -> void:
 	await ticks(5)
 	check(works.audio.stream == TapePlayer.recording(tape).pieces[1] and works.audio.playing,
 			"The second piece did not follow")
+
+
+func aim_at(part: String) -> void:
+	var marker := item(PLAYER).get_parent().get_node(part) as TouchPart
+	look(STAND, marker.global_position)
+	await ticks(5)
+
+
+## What the use key does on what is aimed at.
+func offered() -> Array:
+	return actor.choices.map(func(action: InteractionAction) -> String: return action.label)
 
 
 ## It keeps playing in a pocket and can be worked from the inventory window.
@@ -152,12 +197,13 @@ func check_save() -> void:
 	var saved := save.save_room(store)
 	check(saved.has("generation"), "Save failed %s" % saved)
 	act(item(PLAYER), &"tape_stop")
-	act(item(PLAYER), &"tape_eject")
-	works.insert(item("Clutter/CassetteLove"))
+	act(item(PLAYER), &"slot_take")
+	slot.insert(item("Clutter/CassetteLove"))
+	check(tape.state.location == "inventory", "A tape from a carried player left the inventory")
 	tape.state.wound = 1.0
 	var loaded := save.load_room(store, saved.get("generation", ""))
 	check(not loaded.has("error"), "Load failed %s" % loaded)
-	check(works.loaded() == tape and is_equal_approx(tape.state.wound, at), "Wrong tape or place")
+	check(slot.content == tape and is_equal_approx(tape.state.wound, at), "Wrong tape or place")
 	check(item("Clutter/CassetteLove").state.location == "world", "The other tape stayed in")
 	await ticks(5)
 	check(works.audio.playing, "The saved tape does not play on")
@@ -197,7 +243,7 @@ func check_room_book() -> void:
 	look(player.eyes.global_position,
 			body.global_transform * HeldUse.boxes_of(body)[0].get_center())
 	await ticks(5)
-	check(actor.target == book, "The book cannot be aimed at")
+	check(actor.target == book and actor.key, "No orange ring over a book that can be read")
 	await tap(KEY_SPACE)
 	var reader := inventory.reader
 	check(reader.visible and paused, "Space did not open the book")
@@ -243,8 +289,8 @@ func check_window_book() -> void:
 
 func labels(thing: Interactable) -> Array:
 	var found := []
-	for action in thing.available(&""):
-		if Inventory.CARRIED in action.tags:
+	for action in thing.actions:
+		if Inventory.CARRIED in action.tags and action.matches(thing.state):
 			found.append(action.label)
 	return found
 
@@ -257,8 +303,8 @@ func button(text: String) -> Button:
 
 
 func act(thing: Interactable, id: StringName) -> void:
-	for action in thing.available(&""):
-		if action.id == id:
+	for action in thing.actions:
+		if action.id == id and action.matches(thing.state):
 			thing.commit(action, {})
 			return
 	check(false, "%s does not offer %s" % [thing.title, id])

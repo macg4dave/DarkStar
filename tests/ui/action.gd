@@ -37,6 +37,7 @@ func _initialize() -> void:
 	await check_carry()
 	await check_media()
 	await check_drawer()
+	await check_parts()
 	await check_plug()
 	await check_dropped()
 	await check_hook()
@@ -54,7 +55,7 @@ func check_look() -> void:
 	await ticks(4)
 	var was: bool = lamp.state.on
 	check(actor.target == lamp, "The switch was not found: %s" % actor.describe())
-	check(not actor.choices.is_empty(), "The crosshair has no ring over the switch")
+	check(actor.key, "The crosshair has no ring over the switch")
 	check(glow.shown.is_empty(), "Looking around marks objects: %s" % glow.shown)
 	check(lamp.state.on == was, "Looking alone used the switch")
 	await tap(KEY_SPACE)
@@ -70,7 +71,9 @@ func check_pointer() -> void:
 	await process_frame
 	var eyes := player.eyes.global_position
 	check(glow.shown.size() > 15, "Only %d things are marked" % glow.shown.size())
-	check(glow.shown.get(mug) == Style.AIMED, "The mug under the pointer does not stand out")
+	check(glow.shown.get(mug) == Style.POINTED, "The mug under the pointer is not strong blue")
+	for thing in glow.shown:
+		check(thing == mug or glow.shown[thing] == Style.TOUCH, thing.title + " is not blue")
 	var marked := 0
 	for mesh: MeshInstance3D in mug.get_parent().find_children("*", "MeshInstance3D", true, false):
 		marked += int(mesh.material_overlay != null)
@@ -90,6 +93,16 @@ func check_pointer() -> void:
 	await ticks(4)
 	await frames(3)
 	check(glow.shown.is_empty(), "The marks outlast the pointer")
+	# Only what can be read or operated turns orange.
+	var eject := item("Drives/Eject")
+	look(eject.global_position + Vector3(0.4, 0.5, 0.5), eject.global_position)
+	await point(true)
+	await ticks(4)
+	await frames(3)
+	check(actor.target == eject, "The CD button is not under the pointer")
+	check_frame("CD button")
+	await point(false)
+	await ticks(4)
 
 
 func check_carry() -> void:
@@ -98,16 +111,15 @@ func check_carry() -> void:
 	look(keyboard.global_position + Vector3(0.3, 0.7, 0.2), keyboard.global_position)
 	await ticks(4)
 	await frames(3)
-	check(actor.target == keyboard and actor.movable, "No ring over what can be moved")
+	check(actor.target == keyboard and actor.movable and not actor.key,
+			"A ring over what can only be moved")
 	check(glow.shown.is_empty(), "The crosshair marks the keyboard itself")
 	await picture("crosshair")
 	await tap(KEY_SPACE)
 	check(actor.active == null, "Space picked something up without the free pointer")
 	look(Vector3(-0.35, 1.5, -1.0), mug.global_position)
 	await ticks(4)
-	check(actor.target == mug and actor.movable and actor.choices.all(
-			func(choice: InteractionAction) -> bool:
-				return choice.mode != InteractionAction.Mode.MOVE),
+	check(actor.target == mug and actor.movable and not actor.key and actor.choices.is_empty(),
 			"The mug is offered to the use key: %s" % actor.describe())
 	await point(true)
 	await ticks(4)
@@ -162,6 +174,140 @@ func check_media() -> void:
 	await tap(KEY_SPACE)
 	check(disc.state.location == "drive", "Space did not insert the CD: %s" % disc.state)
 	await ticks(50)
+
+
+## Parts of one thing do different jobs, and one button can be tapped or held.
+func check_parts() -> void:
+	var drawer := item("Furnishings/DeskDrawer0")
+	var seat := item("Furnishings/RollingChair")
+	await point(false)
+	drawer.state.on = true
+	drawer.commit(drawer.actions[0], {})
+	await ticks(90)
+	var tray := drawer.get_parent_node_3d()
+	look(Vector3(0.1, 1.5, -0.3), tray.to_global(Vector3(-0.2, -0.07, 0)))
+	await ticks(5)
+	check(actor.target == drawer and actor.choices[0].label == "Put something in",
+			"Inside the drawer: %s" % actor.describe())
+	look(Vector3(0.1, 1.2, -0.3), tray.to_global(Vector3(0.0, 0, 0)))
+	await ticks(5)
+	check(actor.target == drawer and actor.choices[0].label == "Close", "Front of the drawer: %s"
+			% actor.describe())
+	await tap(KEY_SPACE)
+	await ticks(90)
+	check(not drawer.state.on, "The front did not close the drawer")
+	var chair := seat.get_parent_node_3d()
+	look(chair.to_global(Vector3(-0.3, 1.4, 0.7)), chair.to_global(Vector3(-0.06, 0.51, 0.2)))
+	await ticks(5)
+	check(actor.target == seat and actor.choices[0].label == "Adjust height", "Edge of the seat: %s"
+			% actor.describe())
+	look(chair.to_global(Vector3(-0.3, 1.4, 0.7)), chair.to_global(Vector3(0, 0.51, -0.05)))
+	await ticks(5)
+	check(actor.target == seat and actor.choices[0].label == "Sit", "Middle of the seat")
+	var pc := room.get_node("Computer") as DeskComputer
+	var tower := pc.tower_item
+	tower.state.on = true
+	look(tower.global_position + Vector3(0.5, 0.4, 0.5), tower.global_position)
+	await ticks(5)
+	check(actor.target == tower and actor.long_choice() != null, "The power button cannot be held")
+	var done: Array[StringName] = []
+	var note := func(action: InteractionAction, _decision: Dictionary) -> void:
+		done.append(action.id)
+	# Only the input is checked here, so keep the machine out of it.
+	var links := tower.changed.get_connections()
+	for link in links:
+		tower.changed.disconnect(link.callable)
+	tower.changed.connect(note)
+	await tap(KEY_SPACE)
+	check(done == [&"computer_shut_down"], "A tap did %s" % [done])
+	done.clear()
+	tower.state.on = true
+	send(KEY_SPACE, true)
+	await ticks(40)
+	check(actor.active != null and actor.active.id == &"computer_cut_power", "Holding did nothing")
+	send(KEY_SPACE, false)
+	await ticks(4)
+	check(actor.active == null and done.is_empty(), "Letting go early did %s" % [done])
+	tower.changed.disconnect(note)
+	for link in links:
+		tower.changed.connect(link.callable)
+	tower.state.on = false
+	await check_computer(pc)
+
+
+## One orange frame, and no blue one in the same place that hides it.
+func check_frame(title: String) -> void:
+	var seen := glow._frames.filter(func(frame: MeshInstance3D) -> bool: return frame.visible)
+	var orange := seen.filter(func(frame: MeshInstance3D) -> bool:
+		return frame.material_override == glow._edges[Style.AIMED])
+	check(orange.size() == 1, "%s has %d orange frames" % [title, orange.size()])
+	for frame: MeshInstance3D in seen:
+		if orange and frame != orange[0]:
+			check(not frame.global_transform.is_equal_approx(orange[0].global_transform),
+					title + " has a blue frame over the orange one")
+
+
+## Each button on the front of the computer does its own job.
+func check_computer(pc: DeskComputer) -> void:
+	var machine := pc.machine
+	var tower := pc.tower_item
+	var modem := pc.get_node("Modem") as Modem
+	var front := pc.get_node("Tower") as Node3D
+	var from := front.to_global(Vector3(0.1, 0.5, 0.75))
+	var reset := front.to_global(Vector3(0, 0.214, 0.227))
+	look(from, reset)
+	await ticks(5)
+	check(actor.target == tower and actor.choices.is_empty(), "Reset works while off: %s"
+			% actor.describe())
+	machine.state = VirtualMachine.State.RUNNING
+	machine.changed.emit()
+	await ticks(15)
+	check(actor.choices.size() == 1 and actor.choices[0].label == "Reset", "Reset button: %s"
+			% actor.describe())
+	await point(true)
+	await ticks(10)
+	await picture("reset")
+	check_frame("Reset")
+	await point(false)
+	# From above, a ray beside the crosshair reaches the floppy drive first.
+	var above := front.global_position + Vector3(0.851, 0.891, 0.055)
+	look(above, drives.slots["Floppy"].global_position)
+	await ticks(5)
+	check(actor.target == drives.slots["Floppy"], "Floppy drive from above: %s" % actor.describe())
+	look(above, (tower.get_node("../Reset") as Node3D).global_position)
+	await ticks(5)
+	check(actor.target == tower and actor.point == &"Reset", "Reset from above: %s"
+			% actor.describe())
+	modem.connected = true
+	var again := [0]
+	machine.restarted.connect(func() -> void: again[0] += 1)
+	await tap(KEY_SPACE)
+	check(again[0] == 1 and machine.state == VirtualMachine.State.RUNNING,
+			"The reset button did not restart the computer")
+	check(not modem.connected, "The call outlasted a reset")
+	look(from, front.to_global(Vector3(0.034, 0.214, 0.227)))
+	await ticks(5)
+	check(actor.choices[0].label == "Shut down", "Power button: %s" % actor.describe())
+	machine.state = VirtualMachine.State.OFF
+	machine.changed.emit()
+	look(from, front.to_global(Vector3(0.056, 0.361, 0.229)))
+	await ticks(5)
+	check(actor.target == drives.eject, "CD button: %s" % actor.describe())
+	check(actor.point == &"Button", "The CD button has no label beside the crosshair")
+	var floppy := item("Clutter/FloppyDisk")
+	var before: String = floppy.state.location
+	check(drives.insert(floppy, "Floppy"), "The floppy did not go in")
+	await ticks(40)
+	look(from, front.to_global(Vector3(0.0365, 0.271, 0.229)))
+	await ticks(5)
+	check(actor.choices and actor.choices[0].label == "Eject " + floppy.title, "Floppy button: %s"
+			% actor.describe())
+	await tap(KEY_SPACE)
+	await ticks(40)
+	check(actor.target == floppy and actor.active != null, "The floppy is not in the hand")
+	actor.cancel("Checked")
+	inventory.move(floppy, before)
+	await ticks(4)
 
 
 func check_drawer() -> void:

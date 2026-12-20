@@ -13,7 +13,7 @@
 
 ## Integration
 
-Set camera collision exclusions via player.probe.exclude and include solid occluders in mask. Five bounded rays use center depth as a limit, favor direct hits and give the previous target a small distance bias. Queries run on the physics tick. Only the target evaluates actions. Passive items do no work per frame.
+Set camera collision exclusions via player.probe.exclude and include solid occluders in mask. Five bounded rays use center depth as a limit and favor direct hits. A side ray wins only when it is more than 6 cm nearer. The previous target gets a small distance bias only while nothing usable is in the middle. Queries run on the physics tick. Only the target evaluates actions. Passive items do no work per frame.
 
 Assign Interactor.policy a pure callable taking the item and action. Return a Dictionary with reason (empty permits), optional seconds and optional complete for focus or modal. Include permission classification, effectiveness or outcome data for listeners. Nonempty requirements fail closed without a policy. Use when for visible state conditions and policy for actor skills, equipment, ownership and access. Rechecked during use. Call cancel for external interruption or set suspended while another system owns control.
 
@@ -23,11 +23,11 @@ Focus and modal own viewport events and restore mouse mode and FOV. Set in_place
 
 ## The use key and free pointer
 
-Space is the action button. Look at a thing and press it to use it. Picking up and collecting need the free pointer, as the user asked on 2026-12-20, so Space never takes what the player happens to look at. Space does put down or use an item already in hand. Q changes the choice and R turns what is in hand. Press Alt to stop the view turning and show the mouse pointer, and again to look around. A screen, the menu or the inventory takes the mouse while it is open, and the free pointer comes back after it. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
+Space is the action button. Look at a thing and press it to use it. Picking up and collecting need the free pointer, as the user asked on 2026-12-20, so Space never takes what the player happens to look at. Space does put down or use an item already in hand. R turns what is in hand. A thing with several uses has [parts](#parts-and-things-that-hold-an-item) to aim at. Press Alt to stop the view turning and show the mouse pointer, and again to look around. A screen, the menu or the inventory takes the mouse while it is open, and the free pointer comes back after it. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
 
 Targeting follows the pointer while it is up, so every Interactable works without changes. Walking still works.
 
-- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
+- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel goes on to Inspect and Add to inventory, or changes the distance of an item in hand. Hold the middle button to rotate movable props.
 - Ending the free pointer keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
 - With a storable item in hand, Q puts it straight into the inventory.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
@@ -39,7 +39,8 @@ Targeting follows the pointer while it is up, so every Interactable works withou
 
 gameplay/interaction/interaction_highlight.gd marks what can be touched. The player makes it, so every room has it.
 
-- Pointer up: blue on everything with an available action in reach, orange on the thing under the pointer. Looking around with empty hands: no marks on objects, only a ring round the crosshair over something usable.
+- Orange means that the thing can be read or operated. Things that can only be picked up, collected or inspected stay blue and need the free pointer, as the user asked on 2026-12-20. Interactor.key tells them apart.
+- Pointer up: blue on everything with an available action in reach, stronger under the pointer, where a thing to read or operate turns orange. Looking around with empty hands: no marks on objects, only an orange ring round the crosshair over something to read or operate.
 - Item in hand, with or without the pointer: orange on the places it can be used, stronger on the one aimed at. The item turns orange too while there are any. The inventory bar turns orange when it can be dropped there.
 - An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
 - It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
@@ -66,7 +67,7 @@ A MOVE action works on any body with a node named Handle beside its Interactable
 
 Wheel to Inspect on loose office props, including removable media. The preview pauses play. Grip position is local to the prop and the first pickup position is in world coordinates. Inspecting alone leaves no mark.
 
-The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive or storage. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
+The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive, storage or slot. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
 - **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can wall items and the mouse mat, through collectable in rooms/office/portable.gd. Equipment on a lead, plugs and fixed furniture cannot.
 - **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until the free pointer ends, and checks again that it is in reach. Anything storable can be dropped on the bar.
@@ -88,14 +89,26 @@ A [WritingSurface](../gameplay/writing/writing_surface.gd) is a flat area that t
 
 Choice, 2026-12-20: the native Image and ImageTexture, drawn on by our own small script. [GDDraw](https://store.godotengine.org/asset/ardonyx-apps/gddraw/) works in the editor and [GPU Texture Painter](https://www.godotengine.org/asset-library/asset/4486) paints whole meshes through the renderer, which would be harder to save and test. Judged from listings only.
 
+## Parts and things that hold an item
+
+The user chose on 2026-12-20 to aim at the part instead of choosing from a list, so in normal look one spot does one thing and no key changes the choice.
+
+- **Parts** — [TouchPart](../gameplay/interaction/touch_part.gd).add(item, name, box) marks a part. Give an action the same name as its point and it is offered there, before those of the whole thing. Its label stands beside the crosshair, and with the pointer up the part has an orange frame. Make parts at least 3 cm wide.
+- **Tap or hold** — when the first action is INSTANT and another is TIMED at the same spot, a tap does the first and holding does the other. Letting go early stops it. The power button of the computer does this.
+- **Holding an item** — an [ItemSlot](../gameplay/inventory/item_slot.gd) below a thing lets it hold one other item. Set id, noun, part and accepts. The thing then offers Choose, Take out and, with a fitting item in hand, Insert or Swap. Take out always works, also while the thing runs. Connect filled and emptied to react, and read content. Saves keep it in the location slot, with the id in state.spot.
+- **Giving back** — call Inventory.give for anything that comes out of something. The item goes into the hand, or into the inventory when the hand is full, there is no room or the thing is itself carried. The CD and floppy drives do this too.
+- Examples: the cassette player has Play, Rewind and Window. An open drawer closes by its front and takes things inside. The CD tray closes by its lip. The chair has its height lever at the right edge of the seat.
+- The computer works by its real buttons. Power: tap to switch on or shut down, hold to force off. Reset, the small button beside it, restarts at once and ends a call. The CD button opens the tray, and the floppy button ejects. The drive openings still take and give back disks.
+- Check: tests/ui/media.gd and tests/ui/action.gd.
+
 ## Cassettes
 
-A [TapePlayer](../gameplay/tape/tape_player.gd) below a LooseProp makes it play tapes. The portable player on the side table has one. Space or a click plays and stops, and the wheel or next key offers Rewind, Take out and Choose a tape. A held tape fits the player, which turns orange.
+A [TapePlayer](../gameplay/tape/tape_player.gd) below a LooseProp makes it play tapes. The portable player on the side table has one. Aim at the keys on its left to play, stop and rewind, and at the window to take the tape out or choose one. A held tape fits the player, which turns orange.
 
 - **A new tape** — add a PropDefinition with kind Cassette and a [TapeRecording](../gameplay/tape/tape_recording.gd), which lists the sounds it plays in order, then a row in TAPES in rooms/office/clutter.gd. Register music through [Assets](assets.md).
 - Each tape keeps its place in state.wound. It stops at the end, and Play then winds back first.
 - The player keeps playing in the inventory, from the player's pocket. Like every sound it waits while play is paused.
-- A loaded tape is in the location deck. Saves keep it, its place and whether it was playing.
+- The player holds its tape in an ItemSlot. Saves keep it, its place and whether it was playing.
 - Check: tests/ui/media.gd.
 
 ## Reading

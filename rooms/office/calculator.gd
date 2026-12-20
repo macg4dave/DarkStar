@@ -1,6 +1,6 @@
 class_name DeskCalculator
 extends RefCounted
-## Keys occupy the top face of the handheld model. Q still selects Pick up.
+## Keys occupy the top face of the handheld model. Dragging it moves it.
 
 const KEYS := "789/456*123-0C=+"
 var screen := Label3D.new()

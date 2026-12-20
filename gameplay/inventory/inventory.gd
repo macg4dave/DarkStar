@@ -20,6 +20,8 @@ const CARRIED := "carried"
 @export var player: Player
 var kinds: Dictionary[Interactable, String] = {}
 var spots: Dictionary[String, StorageSpot] = {}
+## Places inside things, by their permanent names.
+var slots: Dictionary[String, ItemSlot] = {}
 # Made on entering the tree. A room that is freed before that would leak them.
 @onready var picker := Picker.new()
 @onready var bar := Bar.new()
@@ -53,6 +55,24 @@ static func offer(item: Interactable) -> void:
 	var owner_of := item.get_tree().get_first_node_in_group(OWNER) as Inventory
 	if owner_of and owner_of.get_parent().is_ancestor_of(item):
 		owner_of._register(item, item.get_meta(&"kind"))
+
+
+## Add an action that also works from the inventory window. It goes after Pick up and before
+## Inspect. A part limits it to one part of the item.
+static func add_carried(item: Interactable, id: StringName, label: String, when := {},
+		part := &"") -> InteractionAction:
+	var action := InteractionAction.new()
+	action.id = id
+	action.category = &"interaction"
+	action.label = label
+	action.when = when
+	action.point = part
+	action.tags = PackedStringArray([CARRIED])
+	var place := 1
+	while place < item.actions.size() and CARRIED in item.actions[place].tags:
+		place += 1
+	item.actions.insert(place, action)
+	return action
 
 
 func _forget(item: Interactable) -> void:
@@ -124,8 +144,37 @@ func put(item: Interactable, spot: StorageSpot, place: int) -> bool:
 	return true
 
 
+## The item in a slot, if any.
+func inside(slot: String) -> Interactable:
+	for item in kinds:
+		if item.state.location == ItemSlot.LOCATION and item.state.get("spot") == slot:
+			return item
+	return null
+
+
+## Give the player an item that comes out of something. It goes into the hand when that is free and
+## there is room, and otherwise stays in the inventory.
+func give(item: Interactable, to_hand := true) -> void:
+	move(item, "inventory")
+	if to_hand:
+		# The action that gave it back has to end first.
+		_hand_over.call_deferred(item)
+
+
+func _hand_over(item: Interactable) -> void:
+	if item.state.location == "inventory" and not player.interactor.active and _hold_out(item):
+		player.interactor.hold(item)
+
+
 ## Hold an item out in front of the player and let it drop. Returns false when nothing is free.
 func take_out(item: Interactable) -> bool:
+	if _hold_out(item):
+		return true
+	player.interactor.tell("No room to take it out here")
+	return false
+
+
+func _hold_out(item: Interactable) -> bool:
 	var camera := player.interactor.camera
 	var body := item.get_parent() as RigidBody3D
 	var space := body.get_world_3d().direct_space_state
@@ -145,7 +194,6 @@ func take_out(item: Interactable) -> bool:
 				body.global_transform = pose
 				move(item, "world")
 				return true
-	player.interactor.tell("No room to take it out here")
 	return false
 
 
@@ -231,8 +279,9 @@ func _sync(item: Interactable) -> void:
 			item.state.location = "world"
 	var stored: bool = item.state.location == "storage"
 	if not stored:
-		item.state.erase("spot")
 		item.state.erase("place")
+		if item.state.location != ItemSlot.LOCATION:
+			item.state.erase("spot")
 	var loose: bool = item.state.location == "world"
 	body.visible = loose or stored
 	body.freeze_mode = (

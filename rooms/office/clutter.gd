@@ -98,6 +98,9 @@ func _side() -> void:
 	works.name = "Works"
 	# Behind the window, measured in the model from the middle of its lid.
 	works.position = player.get_meta(&"base") + Vector3(-0.001, 0.0078, -0.0187)
+	works.window = AABB(Vector3(-0.021, 0, -0.062), Vector3(0.07, 0.05, 0.104))
+	works.play_key = AABB(Vector3(-0.056, 0, -0.033), Vector3(0.034, 0.05, 0.1))
+	works.rewind_key = AABB(Vector3(-0.056, 0, -0.07), Vector3(0.034, 0.05, 0.036))
 	get_node("CassettePlayer").add_child(works)
 	for row in TAPES:
 		var tape := _lying(["portable_cassette_player_casette"])

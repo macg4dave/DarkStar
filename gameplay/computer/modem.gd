@@ -34,6 +34,7 @@ func _ready() -> void:
 	unit_size = 1.5
 	machine.reported.connect(_reported)
 	machine.changed.connect(_power)
+	machine.restarted.connect(hang_up)
 
 
 ## A clock ends the call, because not every sound driver plays at the right speed.

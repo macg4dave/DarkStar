@@ -21,6 +21,7 @@ func scan(
 	var best: Interactable
 	var score := INF
 	var limit := distance
+	var direct := false
 	for offset: Vector2 in [Vector2.ZERO, Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		var end := start + forward * distance + camera.global_basis * Vector3(offset.x, offset.y,
 				0) * distance * 0.022
@@ -44,18 +45,25 @@ func scan(
 		if depth > item.reach:
 			reason = "Out of reach"
 			continue
-		var candidate := depth + (0.0 if offset == Vector2.ZERO else 0.06) - (0.035
-				if item == previous else 0.0)
+		var candidate := depth + (0.0 if offset == Vector2.ZERO else 0.06)
+		# Keeping the previous target must not outweigh what is in the middle now.
+		if item == previous and not direct:
+			candidate -= 0.035
 		if candidate >= score:
 			continue
 		score = candidate
 		best = item
 		hit_position = hit.position
+		direct = direct or offset == Vector2.ZERO
 	if best:
 		reason = ""
 		var nearest := INF
 		for marker in best.points:
 			var gap := marker.global_position.distance_to(hit_position)
+			if marker is TouchPart:
+				gap = (marker as TouchPart).away(hit_position)
+				if gap > TouchPart.MARGIN:
+					continue
 			if gap < nearest:
 				point = marker.name
 				nearest = gap

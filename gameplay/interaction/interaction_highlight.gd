@@ -1,7 +1,8 @@
 class_name InteractionHighlight
 extends Node3D
-## Shows what can be touched. With the free pointer up everything usable in reach is outlined and
-## the thing under the pointer stands out. With an item in hand the places it can be used are
+## Shows what can be touched. With the free pointer up everything usable in reach is outlined in
+## blue, stronger under the pointer. There a thing that can be read or operated turns orange, and
+## one that is only moved stays blue. With an item in hand the places it can be used are
 ## framed, and the item itself is outlined while there are any. While looking around with empty
 ## hands nothing is marked. The ring of the crosshair is enough.
 
@@ -10,10 +11,11 @@ const PERIOD := 0.1
 ## A frame stands this far off its surface, in metres.
 const GAP := 0.002
 
-enum Style { TOUCH, AIMED, FITS, FIT }
+enum Style { TOUCH, POINTED, AIMED, FITS, FIT }
 
 const TINTS: Dictionary[Style, Color] = {
 	Style.TOUCH: Color(0.2, 0.75, 1.0, 0.85),
+	Style.POINTED: Color(0.2, 0.75, 1.0, 1.0),
 	Style.AIMED: Color(1.0, 0.45, 0.0, 1.0),
 	Style.FITS: Color(1.0, 0.45, 0.0, 0.8),
 	Style.FIT: Color(1.0, 0.45, 0.0, 1.0),
@@ -23,6 +25,7 @@ const TINTS: Dictionary[Style, Color] = {
 ## How solid a frame is. Places for the item in hand must be plain to see from across the desk.
 const FILLS: Dictionary[Style, float] = {
 	Style.TOUCH: 0.06,
+	Style.POINTED: 0.2,
 	Style.AIMED: 0.2,
 	Style.FITS: 0.25,
 	Style.FIT: 0.45,
@@ -56,7 +59,7 @@ var _seen := []
 func _ready() -> void:
 	top_level = true
 	for style: Style in TINTS:
-		var strong := style in [Style.AIMED, Style.FIT]
+		var strong := style in [Style.POINTED, Style.AIMED, Style.FIT]
 		var glow := _material(preload("glow.gdshader"), style)
 		glow.set_shader_parameter("fill", 0.2 if strong else 0.05)
 		glow.next_pass = _material(preload("outline.gdshader"), style)
@@ -92,7 +95,7 @@ func _process(delta: float) -> void:
 		if _seen:
 			clear()
 		return
-	var now := [actor.pointing, actor.target, actor.active, actor.fit]
+	var now := [actor.pointing, actor.target, actor.active, actor.fit, actor.point]
 	_wait -= delta
 	if now != _seen or _wait <= 0:
 		if actor.pointing and not (_seen and _seen[0]):
@@ -117,7 +120,15 @@ func _choose() -> void:
 		if _touchable(item):
 			shown[item] = Style.TOUCH
 	if is_instance_valid(actor.target) and (actor.choices or actor.movable):
-		shown[actor.target] = Style.AIMED
+		# Of a thing with parts only the part is orange.
+		shown[actor.target] = Style.AIMED if actor.key and not _part() else Style.POINTED
+
+
+func _part() -> TouchPart:
+	for marker in actor.target.points:
+		if marker is TouchPart and marker.name == actor.point:
+			return marker
+	return null
 
 
 ## Colour over a page or the pen would hide what is being written.
@@ -189,10 +200,15 @@ func _light() -> void:
 
 func _place_frames() -> void:
 	var used := 0
+	var part: TouchPart
+	if not actor.active and actor.pointing and actor.key and is_instance_valid(actor.target):
+		part = _part()
 	for item: Variant in shown:
 		if is_instance_valid(item):
 			var found := look(item)
 			for box in found.boxes:
+				if part and item == actor.target and _covers(part, found.body, box):
+					continue
 				_frame(used, found.body.global_transform, box, shown[item])
 				used += 1
 	if actor.active:
@@ -202,8 +218,17 @@ func _place_frames() -> void:
 			for box in use.boxes:
 				_frame(used, use.at, box, Style.FIT if use == actor.fit else Style.FITS)
 				used += 1
+	elif part:
+		_frame(used, part.global_transform, part.box(), Style.AIMED)
+		used += 1
 	for i in range(used, _frames.size()):
 		_frames[i].hide()
+
+
+## Whether a part is the whole of a collision box, so that two frames would hide each other.
+func _covers(part: TouchPart, body: Node3D, box: AABB) -> bool:
+	return (part.size.is_equal_approx(box.size)
+			and (body.global_transform * box.get_center()).distance_to(part.global_position) < 0.001)
 
 
 func _frame(index: int, at: Transform3D, box: AABB, style: Style) -> void:

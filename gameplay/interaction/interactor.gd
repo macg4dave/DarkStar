@@ -14,6 +14,8 @@ const DRAG_SECONDS := 0.25
 const DRAG_PIXELS := 6.0
 ## Metres that one step of the wheel moves a held item away.
 const WHEEL_STEP := 0.05
+## Keeping the use key or button down this long does what a thing offers for holding instead.
+const TAP_SECONDS := 0.35
 ## Seconds between looks for places that take the item in hand.
 const SEEK := 0.1
 
@@ -27,6 +29,8 @@ var active: InteractionAction
 var choices: Array[InteractionAction]
 ## The target can be picked up or collected, which needs the free pointer.
 var movable := false
+## The target can be read or operated, and not just moved, collected or inspected.
+var key := false
 var selected := 0
 var elapsed := 0.0
 var duration := 0.0
@@ -75,6 +79,10 @@ var fit: HeldUse
 var _seek := 0.0
 ## The use key or button went down on something drawn on, and is still down.
 var _drawing := false
+## Seconds the use key has been down on something that can be tapped or held, or less than zero.
+var _tapping := -1.0
+## The action lasts only while the key is down.
+var _long := false
 
 
 func _ready() -> void:
@@ -133,6 +141,8 @@ func hold(item: Interactable) -> void:
 	acquired.emit(item)
 	choices = item.available(point)
 	probe.hit_position = item.global_position
+	# It may come out of a part of something else.
+	probe.point = point
 	for choice in choices:
 		if choice.mode == InteractionAction.Mode.MOVE:
 			_request(choice)
@@ -230,7 +240,7 @@ func _tick(delta: float) -> void:
 	var use := clicked or key
 	var next := _edge("interaction_next")
 	var switch := _edge("interaction_pointer")
-	var cycle := _scrolled + int(next)
+	var cycle := _scrolled
 	var leave := _edge("interaction_cancel") or _dismissed
 	_clicked = false
 	_dismissed = false
@@ -270,6 +280,7 @@ func _tick(delta: float) -> void:
 		found = probe.scan(camera, direction, target, distance, mask)
 	if found != target or (not gripped and point != probe.point) or (entity != "" and not found):
 		cancel("Target lost")
+		_tapping = -1
 		target = found
 		point = probe.point
 		entity = found.entity_id if found else ""
@@ -282,6 +293,8 @@ func _tick(delta: float) -> void:
 			cancel("Cancelled")
 		elif not active in choices:
 			cancel("Unavailable")
+		elif _long and not _pressing():
+			cancel("Let go too soon")
 		else:
 			_reach = clampf(_reach - scroll * WHEEL_STEP, 0.3, distance)
 			_update(delta, use)
@@ -300,6 +313,9 @@ func _tick(delta: float) -> void:
 		_store()
 		return
 	selected = posmod(selected + cycle, choices.size())
+	if _tapping >= 0:
+		_tap(delta)
+		return
 	if clicked and target.drag_action and selected == 0:
 		_pending = target
 	if is_instance_valid(_pending):
@@ -313,26 +329,55 @@ func _tick(delta: float) -> void:
 			_pending = null
 			_request(choices[0])
 		return
-	if use:
+	if use and selected == 0 and long_choice():
+		_tapping = 0
+	elif use:
 		_request(choices[selected])
 
 
-## Picking up and collecting are left to the free pointer. Otherwise the use key only operates
-## things, so that it never takes what the player happens to look at.
+func _pressing() -> bool:
+	return _pressed or Input.is_action_pressed("interact")
+
+
+## What holding the key does on a thing whose first choice is done by a tap.
+func long_choice() -> InteractionAction:
+	if choices.size() < 2 or choices[0].mode != InteractionAction.Mode.INSTANT:
+		return null
+	for choice in choices.slice(1):
+		if choice.mode == InteractionAction.Mode.TIMED:
+			return choice
+	return null
+
+
+func _tap(delta: float) -> void:
+	_tapping += delta
+	var long := long_choice()
+	if not _pressing() or not long:
+		_tapping = -1
+		_request(choices[0])
+	elif _tapping >= TAP_SECONDS:
+		_tapping = -1
+		_request(long)
+		_long = active != null
+## Picking up, collecting and inspecting are left to the free pointer. Otherwise the use key only
+## reads and operates things, so that it never takes what the player happens to look at.
 func _list_choices() -> void:
 	movable = false
+	key = false
 	choices = []
 	if not is_instance_valid(target):
 		return
 	for choice in target.available(point):
-		if pointing or active or not _takes(choice):
+		var plain := _handles(choice)
+		key = key or not plain
+		if pointing or active or not plain:
 			choices.append(choice)
 		else:
 			movable = true
 
 
-func _takes(choice: InteractionAction) -> bool:
-	return choice.mode == InteractionAction.Mode.MOVE or choice.id == &"store"
+func _handles(choice: InteractionAction) -> bool:
+	return choice.mode == InteractionAction.Mode.MOVE or choice.id in [&"store", &"inspect"]
 
 
 func _store() -> void:
@@ -411,7 +456,7 @@ func _update(delta: float, use: bool) -> void:
 		InteractionAction.Mode.TIMED:
 			done = elapsed >= duration
 		InteractionAction.Mode.HOLD:
-			done = not (_pressed or Input.is_action_pressed("interact"))
+			done = not _pressing()
 		InteractionAction.Mode.FOCUS:
 			done = decision.get("complete", false)
 		InteractionAction.Mode.MODAL:
@@ -459,7 +504,7 @@ func _find_fits(delta: float) -> void:
 
 ## Write or wipe while the key is down. A drag that brought the item here does not count.
 func _draw(use: bool) -> void:
-	var pressing := _pressed or Input.is_action_pressed("interact")
+	var pressing := _pressing()
 	if use:
 		_drawing = fit != null and fit.draw.is_valid()
 	if fit and fit.draw.is_valid():
@@ -507,6 +552,7 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	fits = []
 	fit = null
 	_drawing = false
+	_long = false
 	if is_instance_valid(_handle):
 		_handle.let_go()
 	_handle = null

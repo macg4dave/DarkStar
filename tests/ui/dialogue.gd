@@ -37,7 +37,8 @@ func _initialize() -> void:
 	await check_leaving()
 	await check_waiting()
 	room.queue_free()
-	await process_frame
+	# The audio server lets go of playing sounds a little later.
+	await create_timer(0.3).timeout
 	print("DIALOGUE_READY" if failures == 0 else "DIALOGUE_FAILED")
 	quit(int(failures > 0))
 

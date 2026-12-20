@@ -27,6 +27,8 @@ var tray_shape: CollisionShape3D
 var motion: Tween
 ## Closes the tray by pushing it, because an open tray hides its button from above.
 var push := InteractionAction.new()
+## Pushes the floppy out with the button of its drive.
+var release := InteractionAction.new()
 
 
 func _ready() -> void:
@@ -36,12 +38,27 @@ func _ready() -> void:
 	_register(floppies, FLOPPY)
 	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
 	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.148, 0.056)
-	eject = _control("Eject", "CD button", 0.36, 0.14, 0.019)
+	eject = _control("Eject", "CD button", 0.361, 0.034, 0.019)
+	# The button at the right of the CD drive, not the whole strip below the tray.
+	eject.get_parent_node_3d().position.x = 0.056
+	TouchPart.add(eject, &"Button", AABB(Vector3(-0.017, -0.0095, -0.006),
+			Vector3(0.034, 0.019, 0.012)))
+	release.id = &"drive_floppy_release"
+	release.category = &"interaction"
+	release.tags = PackedStringArray(["removable_media"])
+	release.when = {"loaded": true}
+	release.point = &"Button"
+	TouchPart.add(slots[FLOPPY], release.point,
+			AABB(Vector3(0.021, -0.02, -0.006), Vector3(0.031, 0.026, 0.012)))
+	slots[FLOPPY].actions.append(release)
 	push.id = &"drive_disc_push"
 	push.category = &"interaction"
 	push.label = "Close tray"
 	push.tags = PackedStringArray(["removable_media"])
 	push.when = {"open": true}
+	push.point = &"Lip"
+	# The front of the open tray, where a finger pushes it.
+	TouchPart.add(slots[CD], push.point, AABB(Vector3(-0.07, -0.03, 0.1), Vector3(0.14, 0.05, 0.05)))
 	slots[CD].actions.append(push)
 	eject.state.open = false
 	eject.changed.connect(_toggle)
@@ -97,8 +114,11 @@ func refresh() -> void:
 		if kind == CD and not opened:
 			label = "Open tray"
 		elif loaded:
-			label = "Take %s into inventory" % loaded[0].title
+			label = "Take out " + loaded[0].title
 		slots[kind].actions[0].label = label
+		if kind == FLOPPY:
+			slots[kind].state.loaded = not loaded.is_empty()
+			release.label = "Eject " + loaded[0].title if loaded else "Eject"
 
 
 func moving() -> bool:
@@ -221,7 +241,7 @@ func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void
 			machine.set_media("floppy", 0)
 			_feed(loaded[0], false)
 			return
-		inventory.move(loaded[0], "inventory")
+		inventory.give(loaded[0])
 		refresh()
 	else:
 		inventory.picker.choose(slots[kind].title, inventory.matching(kind), "Insert", _selected)
@@ -257,5 +277,5 @@ func _feed(item: Interactable, inserting: bool) -> void:
 	motion.tween_callback(func() -> void:
 		body.hide()
 		if not inserting:
-			inventory.move(item, "inventory")
+			inventory.give(item)
 		refresh())

@@ -36,6 +36,7 @@ when = {"on": true}
 [sub_resource type="Resource" id="start"]
 script = ExtResource("action")
 id = &"computer_start"
+point = &"Button"
 category = &"interaction"
 label = "Switch on"
 mode = 0
@@ -45,6 +46,7 @@ when = {"on": false}
 [sub_resource type="Resource" id="shut_down"]
 script = ExtResource("action")
 id = &"computer_shut_down"
+point = &"Button"
 category = &"interaction"
 label = "Shut down"
 mode = 0
@@ -54,10 +56,21 @@ when = {"on": true}
 [sub_resource type="Resource" id="cut_power"]
 script = ExtResource("action")
 id = &"computer_cut_power"
+point = &"Button"
 category = &"interaction"
 label = "Hold to force off"
 mode = 2
 seconds = 4.0
+when = {"on": true}
+
+[sub_resource type="Resource" id="reset"]
+script = ExtResource("action")
+id = &"computer_reset"
+category = &"interaction"
+label = "Reset"
+point = &"Reset"
+mode = 0
+seconds = 0.0
 when = {"on": true}
 
 [sub_resource type="BoxShape3D" id="glass"]
@@ -67,7 +80,10 @@ size = Vector3(0.334, 0.254, 0.02)
 size = Vector3(0.035, 0.03, 0.03)
 
 [sub_resource type="BoxShape3D" id="button"]
-size = Vector3(0.05, 0.05, 0.03)
+size = Vector3(0.042, 0.048, 0.03)
+
+[sub_resource type="BoxShape3D" id="reset_button"]
+size = Vector3(0.026, 0.026, 0.03)
 
 [node name="Computer" type="Node3D"]
 script = ExtResource("computer")
@@ -123,8 +139,12 @@ state = {"on": true}
 [node name="Power" type="StaticBody3D" parent="Tower"]
 position = Vector3(0.034, 0.214, 0.212)
 
-[node name="Shape" type="CollisionShape3D" parent="Tower/Power"]
+[node name="ButtonShape" type="CollisionShape3D" parent="Tower/Power"]
 shape = SubResource("button")
+
+[node name="ResetShape" type="CollisionShape3D" parent="Tower/Power"]
+position = Vector3(-0.034, 0, 0)
+shape = SubResource("reset_button")
 
 [node name="Interactable" type="Node3D" parent="Tower/Power"]
 script = ExtResource("item")
@@ -132,7 +152,7 @@ entity_id = "home_computer_power"
 definition_id = "desk_computer"
 title = "Computer"
 reach = 1.9
-actions = Array[ExtResource("action")]([SubResource("start"), SubResource("shut_down"), SubResource("cut_power")])
+actions = Array[ExtResource("action")]([SubResource("start"), SubResource("shut_down"), SubResource("cut_power"), SubResource("reset")])
 state = {"on": false}
 
 [node name="Notice" type="SubViewport" parent="."]

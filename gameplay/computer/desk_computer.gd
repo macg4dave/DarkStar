@@ -58,6 +58,10 @@ func _ready() -> void:
 	_read_glass()
 	machine.changed.connect(_refresh)
 	machine.drawn.connect(_show)
+	# The two buttons of the tower stand side by side. Each has its own collision box.
+	_add_button(tower_item, "Button", $Tower/Power/ButtonShape)
+	_add_button(tower_item, "Reset", $Tower/Power/ResetShape)
+	_add_button(monitor_item, "Button", $Monitor/Power/Shape)
 	tower_item.changed.connect(_press_tower)
 	monitor_item.changed.connect(_press_monitor)
 	monitor_item.restored.connect(_restore_monitor)
@@ -80,6 +84,11 @@ func _process(delta: float) -> void:
 		_disk_until = Time.get_ticks_msec() + 120
 	var reading := tower_supply and machine.is_on() and Time.get_ticks_msec() < _disk_until
 	_shine(_disk_light, LIGHT_AMBER, reading)
+
+
+func _add_button(item: Interactable, id: StringName, shape: CollisionShape3D) -> void:
+	var extent := (shape.shape as BoxShape3D).size
+	TouchPart.add(item, id, AABB(shape.position - extent / 2, extent))
 
 
 func describe() -> Dictionary:
@@ -154,6 +163,12 @@ func _press_tower(action: InteractionAction, _decision: Dictionary) -> void:
 				machine.shut_down()
 		&"computer_cut_power":
 			machine.cut_power()
+		&"computer_reset":
+			if machine.state == VirtualMachine.State.FAILED:
+				# A broken computer looks for its disk again.
+				machine.start()
+			else:
+				machine.reset()
 
 
 func _press_monitor(_action: InteractionAction, _decision: Dictionary) -> void:

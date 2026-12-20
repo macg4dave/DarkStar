@@ -32,8 +32,8 @@ func _item(path: String) -> Interactable:
 
 
 func _act(item: Interactable, id: StringName) -> void:
-	for action in item.available(&""):
-		if action.id == id:
+	for action in item.actions:
+		if action.id == id and action.matches(item.state):
 			item.commit(action, {})
 			return
 	_check(false, "%s does not offer %s" % [item.title, id])

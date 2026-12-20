@@ -5,6 +5,8 @@ extends Node
 
 ## The power state changed.
 signal changed
+## The computer started again without losing power.
+signal restarted
 ## A new picture arrived. light is its average colour.
 signal drawn(light: Color)
 ## A fixed status line from the guest, such as "desktop".
@@ -57,6 +59,8 @@ var _error := ""
 var _pipe: FileAccess
 var _reader := Thread.new()
 var _waiting := false
+## The reset button was pressed, and the service has not ended yet.
+var _restarting := false
 var _next := 0
 var _buttons := 0
 var _media: Dictionary[String, int] = {}
@@ -135,6 +139,19 @@ func shut_down() -> void:
 		_enter(State.STOPPING)
 
 
+## Start again at once, as the reset button does. Unsaved work in the guest is lost.
+## The service starts anew, because the boot loader hangs after a warm reset under WHPX. Until then
+## the computer counts as on, so its lights and fan carry on.
+func reset() -> void:
+	if not is_on():
+		return
+	_restarting = true
+	restarted.emit()
+	_send({"op": "off"})
+	if state == State.STOPPING:
+		_enter(State.RUNNING)
+
+
 ## Switch off at once. Unsaved work in the guest is lost.
 func cut_power() -> void:
 	if is_on():
@@ -205,7 +222,12 @@ func _finish() -> void:
 	var switched_off: bool = _reader.wait_to_finish()
 	_pipe = null
 	texture = null
-	if state == State.STOPPING or (switched_off and _error.is_empty()):
+	var again := _restarting and state != State.STOPPING and _error.is_empty()
+	_restarting = false
+	if again:
+		state = State.OFF
+		start()
+	elif state == State.STOPPING or (switched_off and _error.is_empty()):
 		_enter(State.OFF)
 	else:
 		_fail(_error if _error else "the service ended without a reason")

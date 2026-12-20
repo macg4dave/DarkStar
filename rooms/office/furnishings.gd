@@ -203,6 +203,9 @@ func _compartments(tray: OfficeDrawer) -> void:
 	put.label = "Put something in"
 	put.tags = PackedStringArray(["storage"])
 	put.when = {"on": true}
+	# The front closes the drawer and the inside takes things.
+	put.point = &"Inside"
+	TouchPart.add(tray.item, put.point, AABB(Vector3(-0.6, -0.1, -0.17), Vector3(0.57, 0.17, 0.34)))
 	tray.item.actions.append(put)
 	tray.item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == put:

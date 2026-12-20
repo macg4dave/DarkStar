@@ -34,13 +34,16 @@ func _ready() -> void:
 
 func available(point: StringName) -> Array[InteractionAction]:
 	var result: Array[InteractionAction] = []
+	# What one part does comes before what the whole thing does.
+	var whole: Array[InteractionAction] = []
 	if state.get("disabled", false):
 		return result
 	for action in actions:
 		if action.point and action.point != point:
 			continue
 		if action.matches(state):
-			result.append(action)
+			(result if action.point else whole).append(action)
+	result.append_array(whole)
 	return result
 
 

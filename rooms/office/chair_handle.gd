@@ -11,6 +11,8 @@ var swivel := 0.0
 var height := 0.0
 var item: Interactable
 var chair: RigidBody3D
+## The edge of the seat above the height lever.
+var lever: TouchPart
 
 
 func setup(body: RigidBody3D) -> void:
@@ -27,6 +29,8 @@ func setup(body: RigidBody3D) -> void:
 	adjust.id = &"adjust_height"
 	adjust.category = &"interaction"
 	adjust.label = "Adjust height"
+	adjust.point = &"Lever"
+	lever = TouchPart.add(item, adjust.point, _lever())
 	item.actions.append(adjust)
 	item.changed.connect(_use)
 	item.restored.connect(_restore)
@@ -90,7 +94,13 @@ func _back_pose(angle: float) -> Transform3D:
 	return Transform3D(yaw, yaw * Vector3(0.23, 0.82 + height, 0))
 
 
+func _lever() -> AABB:
+	return AABB(Vector3(-0.2, 0.34 + height, 0.15), Vector3(0.28, 0.2, 0.1))
+
+
 func _apply() -> void:
+	lever.transform = Transform3D(Basis(Vector3.UP, swivel)) * Transform3D(Basis.IDENTITY,
+			_lever().get_center())
 	upper.rotation.y = swivel
 	upper.position.y = height
 	back.transform = _back_pose(swivel)

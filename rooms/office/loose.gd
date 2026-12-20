@@ -25,7 +25,9 @@ func _ready() -> void:
 	if hollow:
 		_cup(box)
 	else:
-		_add_box(box.get_center(), box.size.max(Vector3.ONE * THINNEST))
+		var size := box.size.max(Vector3.ONE * THINNEST)
+		# Thicken upwards only, or paper would float above the desk.
+		_add_box(box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0), size)
 	var item := Interactable.new()
 	item.name = "Interactable"
 	item.entity_id = "office_" + String(name).to_snake_case()

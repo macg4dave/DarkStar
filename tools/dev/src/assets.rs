@@ -18,8 +18,8 @@ use std::{
 
 pub const CATALOGUE: &str = "source_assets/catalogue.json";
 const ORIGINALS: &str = "source_assets/originals";
-const FORMATS: [&str; 9] = [
-    "glb", "png", "jpg", "webp", "exr", "hdr", "ogg", "wav", "mp3",
+const FORMATS: [&str; 11] = [
+    "glb", "png", "jpg", "webp", "exr", "hdr", "ogg", "wav", "mp3", "otf", "ttf",
 ];
 const LICENSES: [&str; 6] = [
     "CC0-1.0",

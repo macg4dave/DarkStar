@@ -12,10 +12,13 @@ const QUARTER := PI / 2
 ## Board colours of the ring binders.
 const BOARDS: Array[Color] = [Color("1b4a7d"), Color("1c1c1e"), Color("7d231f"), Color("27523a"),
 		Color("6f7276")]
-## Label and colour of each ring binder, from the left.
-const BINDERS := [["HOUSE", 0], ["BANK", 0], ["TAX 2000", 1], ["TAX 2001", 1], ["INSURANCE", 2],
-		["CAR", 0], ["COMPUTER", 3], ["WARRANTIES", 4], ["RECEIPTS", 4], ["TELEPHONE", 0],
-		["RECIPES", 2]]
+## Label, colour and lettering of each ring binder, from the left. Labelled over several years.
+const BINDERS := [["House", 0, "sans_bold"], ["Bank", 0, "sans_bold"], ["tax 2000", 1, "hand"],
+		["tax 2001", 1, "hand"], ["Insurance", 0, "sans_bold"], ["car", 1, "marker"],
+		["Computer bits", 3, "cursive"], ["guarantees", 4, "hand"], ["receipts", 4, "hand"],
+		["phone + gas", 1, "marker"], ["Recipes", 2, "cursive"]]
+## Books from volumes.glb lying in a pile on the floor, from the bottom, with their thickness.
+const PILE := {21: 0.021, 22: 0.024, 23: 0.033, 24: 0.019}
 ## Which carton stands in each place.
 const STORED := {"Cabinet/BoxLow": "Printer", "Cabinet/BoxHigh": "Books",
 		"Contents/Storage": "Archive"}
@@ -131,7 +134,7 @@ func _pendant() -> void:
 			# The turned shade has no UVs.
 			local.uv1_triplanar = true
 			local.uv1_scale = Vector3.ONE * 5.0
-		local.emission = Color(1, 0.7, 0.3)
+		local.emission = Color(1, 0.8, 0.55)
 		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
 		local.emission_enabled = ceiling.visible
 		mesh.set_surface_override_material(i, local)
@@ -221,8 +224,31 @@ func _shelf() -> void:
 				var number := index if row == "4" else 10 + index
 				_variant(book, titled.find_child("Volume%02d" % number, true, false), block.size)
 				Finish.dress(book)
+	_pile(titled)
 	encyclopedia.free()
 	titled.free()
+
+
+## Books that never made it onto the shelf, spines towards the room.
+func _pile(source: Node) -> void:
+	var height := 0.0
+	for index: int in PILE:
+		var thick: float = PILE[index]
+		var book := LooseProp.new()
+		book.name = "Pile%d" % index
+		book.title = "Book"
+		book.mass = 0.48
+		var part := MeshInstance3D.new()
+		part.mesh = (source.find_child("Volume%02d" % index, true, false) as MeshInstance3D).mesh
+		var bounds := part.get_aabb()
+		part.basis = Basis(Vector3.RIGHT, -QUARTER)
+		part.position = Vector3(0, thick / 2, bounds.get_center().y)
+		book.add_child(part)
+		book.position = Vector3(1.35 + sin(index * 2.0) * 0.015, height, -0.07 + cos(index * 3.0) * 0.012)
+		book.rotation.y = sin(index * 5.0) * 0.16
+		height += thick
+		add_child(book)
+		Finish.dress(book)
 
 
 ## The set stands in order, all one height and depth, with the spines in line.
@@ -265,20 +291,15 @@ func _binder(book: LooseProp, size: Vector3, index: int, boards: Array[ShaderMat
 	source.free()
 	book.title = "Ring binder"
 	(book.get_child(0) as MeshInstance3D).material_override = boards[BINDERS[index][1]]
-	var words := TextMesh.new()
-	words.text = BINDERS[index][0]
-	words.font_size = 64
-	words.pixel_size = 0.00028
-	words.depth = 0.0
-	var label := MeshInstance3D.new()
+	var printed: bool = BINDERS[index][2] == "sans_bold"
+	var label := Finish.lettering(BINDERS[index][0] as String, BINDERS[index][2] as String,
+			0.017 if printed else 0.023, "ink" if printed or index % 2 else "sticker", 0.112)
 	label.name = "Label"
-	label.mesh = words
-	label.material_override = Finish.named("ink")
-	label.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	# The words run down the spine.
-	label.basis = Basis(Vector3.DOWN, Vector3.BACK, Vector3.LEFT)
-	label.scale = Vector3.ONE * minf(1.0, 0.112 / words.get_aabb().size.x)
-	label.position = Vector3(-size.x / 2 - 0.0006, size.y * 0.61, 0)
+	# The words run down the spine, seldom quite straight.
+	label.basis = Basis(Vector3.DOWN, Vector3.BACK, Vector3.LEFT) \
+			* Basis(Vector3.BACK, 0.0 if printed else sin(index * 2.3) * 0.05) * label.basis
+	label.position = Vector3(-size.x / 2 - 0.0006,
+			size.y * 0.61 + (0.0 if printed else sin(index * 4.1) * 0.006), sin(index * 1.7) * 0.002)
 	book.add_child(label)
 
 

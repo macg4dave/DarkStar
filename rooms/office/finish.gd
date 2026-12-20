@@ -15,8 +15,8 @@ const PLAIN := {
 	"key": [Color("d9d0b8"), 0.42, 0.0, 0.45, 0.1, 0.0, 80.0],
 	"worn_key": [Color("cfc5ab"), 0.27, 0.0, 0.55, 0.05, 0.0, 80.0],
 	"key_dark": [Color("aba08a"), 0.45, 0.0, 0.45, 0.1, 0.0, 80.0],
-	"phone": [Color("d8cfb2"), 0.36, 0.0, 0.3, 0.25, 0.0, 60.0],
-	"phone_dark": [Color("b8ad95"), 0.45, 0.0, 0.3, 0.1, 0.0],
+	"phone": [Color("3d4044"), 0.42, 0.0, 0.3, 0.25, 0.0, 60.0],
+	"phone_dark": [Color("2b2d30"), 0.5, 0.0, 0.3, 0.1, 0.0],
 	"casing": [Color("cfcdc4"), 0.42, 0.0, 0.2, 0.2, 0.0, 130.0],
 	"casing_dark": [Color("5c5f63"), 0.5, 0.0, 0.2, 0.25, 0.0, 130.0],
 	"bin_plastic": [Color("3a3d42"), 0.46, 0.0, 0.35, 0.35, 0.0, 130.0],
@@ -24,15 +24,22 @@ const PLAIN := {
 	"cardboard_print": [Color("c9a878"), 0.85, 0.0, 0.2, 0.0, 0.0],
 	"tape": [Color("9a7040"), 0.2, 0.0, 0.2, 0.25, 0.1, 40.0],
 	"smoke": [Color("17191c"), 0.1, 0.0, 0.15, 0.1, 0.0],
-	"cover_red": [Color("8c2a24"), 0.42, 0.0, 0.3, 0.2, 0.05],
-	"cover_navy": [Color("22365a"), 0.4, 0.0, 0.3, 0.2, 0.05],
-	"cover_green": [Color("2f5a3c"), 0.45, 0.0, 0.3, 0.2, 0.05],
-	"cover_teal": [Color("2b6a72"), 0.4, 0.0, 0.3, 0.2, 0.05],
+	"cover_red": [Color("7e332c"), 0.42, 0.0, 0.3, 0.2, 0.05],
+	"cover_navy": [Color("2a3752"), 0.4, 0.0, 0.3, 0.2, 0.05],
+	"cover_green": [Color("3c5443"), 0.45, 0.0, 0.3, 0.2, 0.05],
+	"cover_teal": [Color("3b6064"), 0.4, 0.0, 0.3, 0.2, 0.05],
 	"cover_black": [Color("1d1d20"), 0.38, 0.0, 0.25, 0.25, 0.05],
 	"cover_white": [Color("ddd8cb"), 0.4, 0.0, 0.4, 0.2, 0.05],
 	"cover_cream": [Color("cbb98f"), 0.5, 0.0, 0.4, 0.2, 0.05],
-	"cover_yellow": [Color("d3a52c"), 0.42, 0.0, 0.35, 0.2, 0.05],
-	"cover_orange": [Color("b9592a"), 0.42, 0.0, 0.35, 0.2, 0.05],
+	"cover_yellow": [Color("c2a048"), 0.42, 0.0, 0.35, 0.2, 0.05],
+	"cover_sand": [Color("ac9c80"), 0.6, 0.0, 0.5, 0.25, 0.05],
+	"cover_slate": [Color("66727c"), 0.45, 0.0, 0.4, 0.2, 0.05],
+	"cover_maroon": [Color("4b2426"), 0.6, 0.0, 0.4, 0.25, 0.2],
+	"cover_olive": [Color("66654a"), 0.5, 0.0, 0.4, 0.2, 0.05],
+	"cover_brown": [Color("59432f"), 0.6, 0.0, 0.4, 0.25, 0.2],
+	"sticky": [Color("d9c765"), 0.85, 0.0, 0.1, 0.0],
+	"manila": [Color("b8935f"), 0.8, 0.0, 0.25, 0.05],
+	"cover_orange": [Color("a8623f"), 0.42, 0.0, 0.35, 0.2, 0.05],
 	"pages": [Color("cdbf9d"), 0.9, 0.0, 0.3, 0.3, 0.4, 70.0],
 	"print_white": [Color("e8e4d8"), 0.45, 0.0, 0.1, 0.0, 0.0],
 	"print_gold": [Color("cfa95a"), 0.38, 0.75, 0.1, 0.0, 0.0],
@@ -63,8 +70,13 @@ const MOULDED := {
 	"beige": 1.3, "beige_dark": 1.2, "key": 0.8, "worn_key": 0.15, "key_dark": 0.8, "phone": 0.8,
 	"phone_dark": 0.8, "casing": 0.9, "casing_dark": 1.0, "bin_plastic": 1.0,
 }
-## Framed pictures.
-const PRINTS: Array[String] = ["print_landscape", "print_flowers"]
+## Printed pictures.
+const PRINTS := {
+	"print_landscape": "res://assets/office/print_landscape.jpg",
+	"print_flowers": "res://assets/office/print_flowers.jpg",
+	# Our own desk, on the covers of the magazine and the guide.
+	"print_computer": "res://rooms/office/print_computer.jpg",
+}
 ## Surfaces that give off light: colour and strength.
 const GLOWING := {
 	"led_green": [Color("5dff6a"), 2.5],
@@ -77,11 +89,11 @@ const GLOWING := {
 ## Photographed surfaces: texture set, tint, texture repeats per metre, normal strength, and whether
 ## to map from world space.
 const PHOTO := {
-	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
+	"wallpaper": ["wallpaper", Color("dfd8c4"), 1.1, 0.9, true],
 	"ceiling": ["ceiling", Color(1.0, 1.0, 0.97), 0.7, 0.32, true],
 	"carpet": ["carpet", Color(1.12, 1.14, 1.22), 1.6, 0.8, true],
 	# The picture covers 1.83 m, with the grain upright.
-	"desk_wood": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
+	"desk_wood": ["oak_veneer", Color(0.88, 0.87, 0.74), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"chair_cloth": ["chair_weave", Color(0.5, 0.62, 0.95), 4.0, 1.0, false],
@@ -113,9 +125,9 @@ static func build(id: String) -> Material:
 		return worn(id)
 	if PHOTO.has(id):
 		return photo(id)
-	if id in PRINTS:
+	if PRINTS.has(id):
 		var art := StandardMaterial3D.new()
-		art.albedo_texture = load("res://assets/office/%s.jpg" % id)
+		art.albedo_texture = load(PRINTS[id] as String)
 		art.roughness = 0.6
 		art.cull_mode = BaseMaterial3D.CULL_DISABLED
 		art.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -265,3 +277,24 @@ static func dress(root: Node) -> void:
 			var source := part.mesh.surface_get_material(index)
 			if source and source.resource_name:
 				part.set_surface_override_material(index, named(source.resource_name))
+
+
+## Flat words in one of the fonts in assets/office. height is that of the letters in metres. Words
+## wider than widest are set smaller.
+static func lettering(words: String, font: String, height: float, ink: String,
+		widest: float) -> MeshInstance3D:
+	var mesh := TextMesh.new()
+	mesh.text = words
+	for kind: String in ["otf", "ttf"]:
+		var path := "res://assets/office/font_%s.%s" % [font, kind]
+		if ResourceLoader.exists(path):
+			mesh.font = load(path)
+	mesh.font_size = 64
+	mesh.pixel_size = height / 64
+	mesh.depth = 0.0
+	var label := MeshInstance3D.new()
+	label.mesh = mesh
+	label.material_override = named(ink)
+	label.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	label.scale = Vector3.ONE * minf(1.0, widest / mesh.get_aabb().size.x)
+	return label

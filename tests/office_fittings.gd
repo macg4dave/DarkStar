@@ -178,6 +178,9 @@ func _storage() -> void:
 	for body: Node in room.find_children("Scrap*", "LooseProp", true, false):
 		balls[(body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh] = true
 	_check(balls.size() == 3, "Expected 3 shapes of crumpled paper, found %d" % balls.size())
+	for id: String in ["Bill", "Printout", "Receipt", "OpenedPost"]:
+		var height := (room.get_node("Clutter/" + id) as LooseProp).position.y
+		_check(absf(height - 0.73) < 0.0005, "%s has sunk or risen to %.4f" % [id, height])
 	for i in 14:
 		var case := room.get_node("Furnishings/Case%d" % i) as LooseProp
 		_check(case.basis.z.x < -0.9 or case.basis.z.x > 0.9 or case.basis.y.z > 0.9,

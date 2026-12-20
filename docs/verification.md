@@ -3,13 +3,13 @@
 - Purpose and entry — cargo dev runs [tools/dev](../tools/dev/src/main.rs), which orchestrates validation from the root. It needs Rust stable with Cargo and Godot 4.8 (GODOT_PATH or PATH). Pull Git LFS files first. .cargo/config.toml defines the alias. The first run compiles the tool.
 - Contract — cargo dev MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
 - Status and open work — .github/workflows/check.yml runs test without local integrations. Manual Linux builds await a Linux preset. See [testing](testing.md) for focused suites and CI lanes.
-- Decision — command-line tools are Rust and in-engine tools are GDScript, so the project needs no Python. The exceptions are tools/export.py and tools/prepare.py, because Blender only offers a Python API.
+- Decision — command-line tools are Rust and in-engine tools are GDScript, so the project needs no Python. The only exceptions run inside Blender, which offers just a Python API. docs checks this.
 - Checks and decisions — choose one sufficient mode. Fixture, runtime and visual run every unit suite but not the scenarios, placement or measurement checks in test. Runtime and visual include fixture.
 
 | Mode | Coverage |
 | --- | --- |
 | lint | rustfmt and Clippy for every Rust crate, with warnings denied |
-| docs | Lint and offline tool tests, then agent instruction pairs and size, note links, named paths, index coverage and open work. No engine needed |
+| docs | Lint and offline tool tests, then agent instruction pairs and size, note links, named paths, index coverage, open work and scripts in other languages. No engine needed |
 | unit NAME | Named suites only, e.g. unit simulation. Needs an earlier import |
 | fast | Docs plus the command and content suites |
 | import | Headless resource import |
@@ -18,6 +18,8 @@
 | fixture | Blender GLB generation and headless tests/probe.tscn bounds check |
 | runtime | GoPeak tree before and after Space, log markers and metrics. No images |
 | visual | Explicit visual investigation of the cube only. Inspect .local/probe.png |
+
+Not checks: script runs a one-off Rust file and replace applies a list of exact edits. See [one-off scripts](rust.md#one-off-scripts).
 
 For an unchanged imported fixture, cargo dev probe runs just the MCP step. For actual feature checks target the affected scene instead. Use run-project, inspect-runtime-tree, node properties, inject-action or inject-key (press and release), then verify changed state and get-debug-output. Always stop-project. Run one game at a time.
 

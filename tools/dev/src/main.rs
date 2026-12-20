@@ -8,6 +8,8 @@ mod image;
 mod play;
 mod probe;
 mod process;
+mod replace;
+mod script;
 mod trim;
 
 use anyhow::{bail, Result};
@@ -101,6 +103,10 @@ enum Mode {
         #[command(subcommand)]
         action: assets::Action,
     },
+    /// Run a one-off Rust file
+    Script(script::Args),
+    /// Apply a list of exact text replacements, or none of them
+    Replace(replace::Args),
     /// Derive a smaller GLB
     Trim(trim::Args),
     /// Exercise the runtime fixture over MCP
@@ -181,6 +187,8 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),
         Mode::Assets { action } => assets::main(action),
+        Mode::Script(args) => script::main(&args),
+        Mode::Replace(args) => replace::main(&args),
         Mode::Trim(args) => trim::main(&args),
         Mode::Probe { visual } => probe::main(visual),
         Mode::ReleaseGuard { template } => guard::main(&template),

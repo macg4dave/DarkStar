@@ -1,11 +1,12 @@
 # Office progress
 
-Last updated 2026-12-19.
+Last updated 2026-12-20.
 
 ## Now
 
 - The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
-- Next review: measure the furnished room with a running guest, check the close-up finishes and review the interaction gaps below.
+- The user said on 2026-12-20 that the room still looked AI-made, and chose fixing that over saving time for 3840 x 2160. The light balance, lettering, books, notes and desk papers were redone for it.
+- Next review: whether the room still looks AI-made, then the interaction gaps below.
 
 ## What exists
 
@@ -16,7 +17,9 @@ Last updated 2026-12-19.
 - Wooden furniture has rubbed edges, uneven colour and faint scratches from wear.gdshader, placed in model space so they move with a drawer. cover.gdshader gives the paperbacks seven cloth colours. Drawers darken around their handles. surface.gdshader rubs the edges of plastic, paint and metal. Computer, printer and phone plastic also has a fine moulded texture, finger shine and yellowing. Each prop sets its own age, so the monitor is the yellowest and the printer looks new.
 - Outside, ground.gdshader draws the road, paving and lawns with uneven colour and damp patches. foliage.gdshader moves the trees and hedges in a light breeze, and their shadows follow. Set sways on an OfficeProp to use it.
 - Leads are one smooth skin from lead.gd, which rounds every corner. Keep their guide points at least 22 mm off the wall below 12 cm, because the skirting stands 16 mm out.
-- The shelf holds 21 titled books from volumes() in models.py, 16 encyclopedia volumes in order and 11 labelled ring binders. Titles and labels are general household subjects and real geometry, so they stay sharp close up. Change binder labels in furnishings.gd.
+- The shelf holds 21 titled books from volumes() in models.py, 16 encyclopedia volumes in order and 11 labelled ring binders. Four more books lie on the floor beside it. Titles and labels are general household subjects and real geometry, so they stay sharp close up. Change binder labels in furnishings.gd.
+- Lettering uses nine fonts, assets/office/font_*. In models.py, text() takes a face and write() makes handwriting, where every letter differs. Two people write in this room: hand and cursive. In Godot use Finish.lettering.
+- letters() in models.py makes the bill, letter, printout, receipt and envelopes. clutter.gd lists the sheets that other things lie on in UNDER, because their collision boxes would push them through the desk.
 - The 18 disc cases have readable spines and the three software boxes are printed on every side, from media() and software() in models.py. Titles name plain subjects, with no real brands.
 - The lower floor carton is the printer's, the upper one holds old books and the shelf has an archive box, from cartons() in models.py. Only the box on top of the bookshelf is the adopted one. The wastebasket holds twelve sheets crumpled in three shapes.
 - wear.gdshader draws the marks on walls and ceiling at fixed room positions: paper joints, the paler place of a picture that once hung by the door, filled screw holes and furniture rubs on the shelf wall, and cracks, board joints and an old leak overhead. Move them there if furniture moves.
@@ -35,13 +38,17 @@ Last updated 2026-12-19.
 - Checks, pick the one that covers the change: cargo dev unit home_office for layout, finishes and the computer setup. godot --headless --path . --script tests/office_lived.gd for loose objects, removable media, inventory, saves and drive sounds. The same with tests/office_fittings.gd for drawers, plugs, switches and phone. cargo dev play run office_switch or home_office for player input. cargo dev vm for the guest. The two scripts simulate a running computer without opening a guest disk. cargo dev test runs both.
 - Fixed review cameras are under Views: Doorway, Seat, Shelf, Window and Desk. The player is in gameplay/player.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd. Run it with a window: godot --path . --windowed --resolution 960x540 --script rooms/office/bake.gd -- --small.
-- Lighting: the desk lamp is the main light, with dim blue daylight falling down from the window. The lamp bulb glows only when powered. reflections.gd retakes the reflection probe when a lamp switches or the curtains stop. Bloom is tinted orange, like the halo on film.
+- Lighting: the desk lamp is the main light, with dim blue daylight falling down from the window. The lamp bulb glows only when powered. reflections.gd retakes the reflection probe when a lamp switches or the curtains stop. Lamp colours are paler than a real bulb, as a camera balanced for the lamp would show them, so that white paper looks white. Bloom is faint and saturation is 0.85. Stronger orange, bloom or colour looked like a filter.
 
 ## Measured
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
 After the lighting work on 2026-12-19, the five views in five lighting states took 8.6–11.6 ms at 1920 x 1080. Output to 3840 x 2160 took 12.6–13.3 ms in the three views tried. Both with a still picture on the monitor and no guest. Before the work the 1080 range was 6.3–9.6 ms. With the new plastics and bounce bake the 1080 range is 8.9–12.0 ms, and 12.5 ms close to the keyboard. The trees and hedges then added 0.8–1.1 ms to the Window view, and the ground and breeze another 0.5–0.6 ms. With all of that and the picture on the monitor, the five fixed views take 9.9–13.4 ms in three lighting states. Facing the chair and window together is the slowest view found, at 14.9 ms.
+
+With the real guest running on 2026-12-20, all lights on: at 1920 x 1080 the five fixed views took 10.8–13.4 ms and leaning in to the screen 11.0 ms, the same as with the guest off to within 0.4 ms. 60 frames per second held with the guest idle, its pointer moving or its one processor fully loaded. The slowest standing view of 144 tried, from the middle of the room towards the window, took 15.1 ms. It dropped 13 of 175 frames while the guest was both loaded and moving its pointer. At 3840 x 2160 output the five views took 12.8–15.5 ms, and the Window, Doorway and close disc views ran at about 58 frames per second with the guest on or off.
+
+After the new light balance and papers on 2026-12-20, with a still picture on the monitor and no guest, Doorway, Seat and Desk took 10.2–11.9 ms with the lamp and 10.9–12.9 ms with all lights, within 0.1 ms of before.
 
 Loading the room files took 2.8 s, and 0.85 s since 2026-12-19, when model pictures changed from Basis Universal to BPTC. Building the room adds 0.35 s. Measured headless with the files already in the disk cache.
 
@@ -69,6 +76,8 @@ On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen
 - The chair cushions use ambientCG Fabric030, a coarse office weave tinted navy, chosen on 2026-12-19 from about 130 fabrics on ambientCG and Poly Haven. The other blues were denim, velvet or too fine.
 - The notice board is our own frame and notes with ambientCG Cork004, because the adopted board had an orange weave and shadows painted round blank sheets. That board and the worn paperback are no longer used in the room.
 - Cartons use ambientCG Cardboard002 and the ceiling Plaster001, chosen on 2026-12-19 from their cardboard and plaster sets. The others are torn, flaking or bare concrete. Poly Haven has wicker baskets and a metal trash can but no office basket, and neither site has disc cases or software boxes, so those are our own.
+- Fonts are CC0, chosen on 2026-12-20: Aileron, Vegur, Seshat and Ferrum from dotcolon, CMK Block Handwriting, and Erratic Cursive and Scabber from GGBotNet. The other 40 or so CC0 faces looked at were pixel or novelty designs. Most better-known free fonts use the OFL, which the catalogue does not accept.
+- The magazine and guide covers use a picture of our own desk, print_computer.jpg. Retake it if the computer changes.
 - The framed prints are Constable's Branch Hill Pond, Hampstead and Verelst's Flowers in a Vase, CC0 from the Cleveland Museum of Art, chosen on 2026-12-19. The Met's API has closed and the Art Institute of Chicago refuses automated downloads.
 - The encyclopedia spines use the 4K cover picture from the same Poly Haven set. The 1K one was unreadable.
 - Models come from Poly Haven, surfaces from Poly Haven and ambientCG, all CC0. The computer, phone, mug, desk, window and street are our own, because no suitable free ones were found.

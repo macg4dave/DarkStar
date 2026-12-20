@@ -7,10 +7,19 @@
 
 - **GDScript** — the game and tools that need engine APIs. Follow the [GDScript standards](gdscript.md).
 - **Rust** — services, command-line tools, validation, automation and their tests.
-- **Python** — only tools/export.py and tools/prepare.py and asset generators, because Blender accepts nothing else.
+- **Python** — only code that runs inside Blender: tools/export.py, tools/prepare.py and the asset generators in source_assets/office. Blender accepts nothing else.
 - **Shell** — only small steps whose format another system sets, such as CI steps and the guest operating system installs in tools/vm. No validation or state handling. Do not wrap a Rust program in a script.
 
 Coordinate established tools such as Godot, Blender, QEMU and Git rather than reimplementing them. Validate their output and report their failures.
+
+## One-off scripts
+
+Write a single .rs file in the session scratchpad or .local, never in the repository. A job that will be needed again belongs in tools/dev as a mode.
+
+- **Run a script** — `cargo dev script FILE.rs ARGS`. Start the file with a `---` block holding `[package]` with `edition = "2024"`, and `[dependencies]` if it needs crates. This uses the nightly toolchain, because stable Cargo 1.100 does not run single files.
+- **Edit many places** — `cargo dev replace PLAN.json`. The plan is a list of `{"file", "old", "new", "count"}`, where count is how often the old text must occur and defaults to 1. Edits apply in order. If any count is wrong, nothing is written. Add `--dry-run` to check only. Line endings are kept.
+
+Two guards support this. .claude/settings.json denies Python, Node and Perl commands to Claude, and cargo dev docs fails on a script in another language unless it is one of the four Blender scripts listed in tools/dev/src/docs.rs.
 
 ## Replacing code
 

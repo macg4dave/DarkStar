@@ -20,6 +20,27 @@
 [ext_resource type="PackedScene" path="res://assets/office/stationery.glb" id="stationery"]
 [ext_resource type="PackedScene" path="res://assets/office/notepads.glb" id="notepads"]
 
+[ext_resource type="FontFile" path="res://assets/office/font_hand.ttf" id="hand"]
+
+[sub_resource type="StandardMaterial3D" id="biro"]
+albedo_color = Color(0.1, 0.18, 0.4, 1)
+roughness = 0.5
+
+[sub_resource type="TextMesh" id="jotting"]
+text = "phone man Tues a.m.
+ask about 2nd line
+- how much a quarter?
+
+black ink x2
+discs
+MUST back up!!"
+font = ExtResource("hand")
+font_size = 64
+pixel_size = 0.00024
+depth = 0.0
+horizontal_alignment = 0
+vertical_alignment = 0
+
 [node name="Corner" type="Node3D"]
 
 [node name="Desk" type="Node3D" parent="."]
@@ -189,8 +210,8 @@ part = "stationery_supplies_eraser"
 model = ExtResource("stationery")
 
 [node name="Pad" type="RigidBody3D" parent="."]
-position = Vector3(-0.82, 0.73, -0.71)
-rotation_degrees = Vector3(0, 97, 0)
+position = Vector3(-0.8, 0.733, -0.7)
+rotation_degrees = Vector3(0, 106, 0)
 mass = 0.25
 script = ExtResource("loose")
 title = "Notepad"
@@ -200,6 +221,13 @@ script = ExtResource("prop")
 finished = false
 part = "office_notepads_yellow_pad"
 model = ExtResource("notepads")
+
+[node name="Jotting" type="MeshInstance3D" parent="Pad"]
+position = Vector3(-0.068, 0.0104, -0.112)
+rotation_degrees = Vector3(-90, 0, 1.5)
+gi_mode = 0
+mesh = SubResource("jotting")
+surface_material_override/0 = SubResource("biro")
 
 [node name="Biro" type="RigidBody3D" parent="."]
 position = Vector3(-1.078, 0.532, -0.492)

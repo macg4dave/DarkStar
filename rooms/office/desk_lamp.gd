@@ -226,7 +226,7 @@ func _take_apart(whole: MeshInstance3D) -> void:
 		var finish := whole.get_active_material(surface)
 		if finish.resource_name.ends_with("_light"):
 			bulb = finish.duplicate() as BaseMaterial3D
-			bulb.emission = Color(1, 0.72, 0.42)
+			bulb.emission = Color(1, 0.83, 0.62)
 			# The downloaded glow picture is black over the bulb.
 			bulb.emission_texture = null
 			bulb.emission_energy_multiplier = BULB_GLOW

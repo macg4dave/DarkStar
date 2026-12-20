@@ -11,6 +11,14 @@ use std::{
 
 const ROOT_WORDS: usize = 550;
 const LOCAL_WORDS: usize = 150;
+/// Blender accepts only Python. Everything else is GDScript or Rust, see docs/rust.md.
+const BLENDER_SCRIPTS: [&str; 4] = [
+    "source_assets/office/foliage.py",
+    "source_assets/office/models.py",
+    "tools/export.py",
+    "tools/prepare.py",
+];
+const OTHER_LANGUAGES: [&str; 9] = ["py", "pyw", "js", "mjs", "cjs", "ts", "pl", "rb", "lua"];
 const PATHS: &str = r"(?:^|[^\w/.-])((?:assets|core|docs|gameplay|prefabs|resources|rooms|source_assets|tests|tools|ui)/[\w./-]+)";
 
 type Notes = BTreeMap<String, String>;
@@ -57,6 +65,19 @@ fn anchors(text: &str) -> BTreeSet<String> {
             let heading = heading[1].to_lowercase();
             symbols.replace_all(&heading, "").trim().replace(' ', "-")
         })
+        .collect()
+}
+
+/// Scripts in a language the project does not use.
+fn foreign(files: &BTreeSet<String>) -> Vec<String> {
+    files
+        .iter()
+        .filter(|name| {
+            let kind = name.rsplit_once('.').map_or("", |(_, kind)| kind);
+            OTHER_LANGUAGES.contains(&kind.to_lowercase().as_str())
+                && !BLENDER_SCRIPTS.contains(&name.as_str())
+        })
+        .map(|name| format!("{name}: write this in Rust or GDScript, see docs/rust.md"))
         .collect()
 }
 
@@ -175,7 +196,8 @@ pub fn main() -> Result<usize> {
         let text = fs::read_to_string(name)?.replace("\r\n", "\n");
         notes.insert(name.clone(), text);
     }
-    let found = problems(&notes, &files);
+    let mut found = problems(&notes, &files);
+    found.extend(foreign(&files));
     for line in &found {
         println!("ERROR: {line}");
     }
@@ -255,6 +277,15 @@ mod tests {
             &[(".claude/skills/go/SKILL.md", "")],
             "needs a .claude/skills entry",
         );
+    }
+
+    #[test]
+    fn only_blender_scripts_in_python() {
+        let files = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
+        assert!(foreign(&files(&BLENDER_SCRIPTS)).is_empty());
+        assert!(foreign(&files(&["core/save.gd", "tools/dev/src/main.rs", "py"])).is_empty());
+        let found = foreign(&files(&["tools/new.py", "tools/A.JS", "tools/export.py"]));
+        assert_eq!(found.len(), 2, "{found:?}");
     }
 
     #[test]

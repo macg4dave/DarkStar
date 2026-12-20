@@ -76,7 +76,7 @@ func _printer() -> void:
 	inkjet = OfficePrinter.new()
 	inkjet.name = "Inkjet"
 	add_child(inkjet)
-	inkjet.setup(printer)
+	inkjet.setup(printer, computer.machine)
 	var button := OfficeControl.target(self, "PrinterPower", Vector3(-1.18, 0.788, -0.125),
 			Vector3(0.023, 0.012, 0.023))
 	_connect(OfficeControl.make(button, "Printer", "Switch on", "Switch off", false))

@@ -1,0 +1,52 @@
+#!/bin/sh
+# Prints files, or what it is given. Programs send PostScript from their print window. Plain text is
+# set in a typewriter face. Each page leaves as a picture and its words on a line to the printer,
+# which takes the next one when it is ready. See docs/computers.md.
+port=/dev/printer
+most=10
+dots=150
+wide=1240
+high=1754
+job=$(mktemp -d /dev/shm/print.XXXXXX) || exit 1
+trap 'rm -rf "$job"' EXIT
+cat -- "$@" >"$job/given" || exit 1
+case "$(head -c 4 "$job/given" | tr -d '\0')" in
+  %!*|%PDF) mv "$job/given" "$job/page.ps" ;;
+  *) awk '
+    function start() {
+      print "/Courier findfont 10 scalefont setfont"
+      y = 780
+    }
+    BEGIN { print "%!PS"; start() }
+    {
+      sub(/\r$/, "")
+      gsub(/\t/, "        ")
+      do {
+        if (y < 60) { print "showpage"; start() }
+        line = substr($0, 1, 80)
+        $0 = substr($0, 81)
+        gsub(/[\\()]/, "\\\\&", line)
+        print "57 " y " moveto (" line ") show"
+        y -= 12
+      } while (length($0))
+    }
+    END { print "showpage" }' "$job/given" >"$job/page.ps" ;;
+esac
+draw() { gs -q -dSAFER -dBATCH -dNOPAUSE -dFitPage -r$dots -g${wide}x$high "$@" "$job/page.ps"; }
+draw -sDEVICE=ppmraw -dTextAlphaBits=4 -dGraphicsAlphaBits=4 -sOutputFile="$job/%02d.ppm" &&
+  draw -sDEVICE=txtwrite -sOutputFile="$job/%02d.txt" || {
+  xmessage -center -title Printer "This cannot be printed."
+  exit 1
+}
+(
+  flock 9
+  sent=0
+  for page in "$job"/*.ppm; do
+    [ $((sent += 1)) -gt $most ] && break
+    # Only the dots. Their number is fixed, so the line needs no picture format.
+    tail -c $((wide * high * 3)) "$page" | gzip >"$job/dots"
+    head -c 16000 "${page%.ppm}.txt" >"$job/words"
+    echo "PAGE $(wc -c <"$job/dots") $(wc -c <"$job/words")" | cat - "$job/dots" "$job/words" >$port
+    rm "$page"
+  done
+) 9>/dev/shm/printer.lock

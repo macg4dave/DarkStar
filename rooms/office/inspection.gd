@@ -44,6 +44,9 @@ func show_item(item: Interactable) -> void:
 	span = bounds.get_longest_axis_size() * 1.32
 	if bounds.size.y < bounds.size.z * 0.5:
 		pitch = PI / 2
+	if item.state.has("print"):
+		# The top of a printed page points along X.
+		yaw = PI / 2
 	_frame()
 	_label(item.title, 36, 34, Color("79e5cb"))
 	var details := "No recorded handling"

@@ -1,4 +1,5 @@
 use crate::line::Line;
+use crate::printer::Printer;
 use crate::server::{self, Modem};
 use crate::storage::{qemu, Profile, ACCELERATORS};
 use crate::Hardware;
@@ -19,6 +20,7 @@ pub struct Machine {
     replies: Receiver<Value>,
     pub media: Option<TcpStream>,
     pub modem: Option<Modem>,
+    pub printer: Option<Printer>,
 }
 /// What the drives have done. The CD is told apart by its device name. QEMU does not count
 /// floppy requests, so that drive reports whether its motor runs.
@@ -142,6 +144,14 @@ fn drives(command: &mut Command, port: u16) {
         .args(["-chardev", &channel, "-serial", "chardev:media"]);
 }
 
+/// The line on which printed pages leave the guest.
+fn paper(command: &mut Command, port: u16) {
+    let channel = format!("socket,id=printer,host=127.0.0.1,port={port}");
+    command
+        .args(["-device", "virtio-serial-pci", "-chardev", &channel])
+        .args(["-device", "virtserialport,chardev=printer,name=printer"]);
+}
+
 impl Machine {
     pub fn boot(file: &str, hw: &Hardware, profile: &Profile) -> Result<(Self, Client)> {
         let (picture, port) = listen()?;
@@ -151,6 +161,10 @@ impl Machine {
         let media = profile.home().then(listen).transpose()?;
         if let Some((_, port)) = &media {
             drives(&mut command, *port);
+        }
+        let pages = profile.home().then(listen).transpose()?;
+        if let Some((_, port)) = &pages {
+            paper(&mut command, *port);
         }
         let line = profile.server.then(listen).transpose()?;
         if let Some((_, port)) = &line {
@@ -166,6 +180,7 @@ impl Machine {
             replies,
             media: None,
             modem: None,
+            printer: None,
         };
         ensure!(vm.read()?["QMP"].is_object(), "missing QMP greeting");
         vm.call("qmp_capabilities", json!({}))?;
@@ -173,6 +188,9 @@ impl Machine {
             let channel = vm.accept(socket)?;
             channel.set_write_timeout(Some(Duration::from_secs(1)))?;
             vm.media = Some(channel);
+        }
+        if let Some((socket, _)) = pages {
+            vm.printer = Some(Printer::new(vm.accept(socket)?));
         }
         if let Some((socket, _)) = line {
             let kb = profile.speed.map_or(1000, |speed| speed.modem_kb);

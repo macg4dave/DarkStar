@@ -92,6 +92,12 @@ static func _valid_state(value: Variant) -> bool:
 			"writing":
 				if not value.writing is String or value.writing.length() > WritingSurface.LIMIT:
 					return false
+			"print":
+				if not PrintedPage.valid(value.print):
+					return false
+			"words":
+				if not value.words is String or value.words.length() > PrintedPage.WORDS:
+					return false
 			"op", "display":
 				if not value[key] is String or value[key].length() > 12:
 					return false
@@ -111,6 +117,8 @@ func _busy(items: Array[Interactable]) -> String:
 		return "Wait for the drive to finish."
 	if computer.machine.is_on():
 		return "Shut down the computer first. Room saves exclude its disk."
+	if printer.working():
+		return "The printer still has a page to print."
 	for item in items:
 		if item.busy:
 			return "Finish the current interaction first."

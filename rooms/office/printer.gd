@@ -1,10 +1,19 @@
 class_name OfficePrinter
 extends Node3D
-## Local feed test. No print service or new communication channel into the guest.
+## The colour inkjet in the room. It takes pages from the computer one at a time, when it has power,
+## a closed lid, paper and an empty tray. Until then they wait in the computer. It prints slowly,
+## strip by strip, so the page comes out a little at a time.
 
 ## Sheets in the printer. Each stays in the room once taken.
 const MOST := 30
 const SHEET := Vector3(0.297, 0.001, 0.21)
+## Seconds for the head to print one strip, and for the rollers to pass a strip or a blank one.
+const CROSS := 1.05
+const ROLL := 0.12
+## The middle of the sheet when its edge is at the mouth, and when it lies in the tray.
+const INSIDE := -0.0185
+const OUT := 0.235
+const LEVEL := 0.084
 
 var lid: MeshInstance3D
 var cover: Interactable
@@ -14,10 +23,20 @@ var carriage: Tween
 var powered := false
 var tray: StaticBody3D
 var pages: Array[LooseProp] = []
+var machine: VirtualMachine
+var sound := InkjetSound.new()
+## What lies in the tray or is being printed, and what came after the lid was opened.
+var _shown: PrintedPage
+var _next: PrintedPage
+var _asked := false
 
 
-func setup(printer: LayoutBlock) -> void:
+func setup(printer: LayoutBlock, computer: VirtualMachine) -> void:
 	position = printer.position
+	machine = computer
+	machine.changed.connect(_connected)
+	machine.restarted.connect(_connected)
+	machine.printed.connect(_receive)
 	lid = printer.find_child("Lid", true, false) as MeshInstance3D
 	var cover_body := OfficeControl.target(self, "PrinterCover", Vector3(0.016, 0.2, 0),
 			Vector3(0.22, 0.016, 0.31))
@@ -35,10 +54,13 @@ func setup(printer: LayoutBlock) -> void:
 	page = Finish.block(SHEET, "paper")
 	page.visible = false
 	add_child(page)
-	tray = OfficeControl.target(self, "OutputSheet", Vector3(0.24, 0.087, 0), Vector3(0.14, 0.006, 0.21))
+	tray = OfficeControl.target(self, "OutputSheet", Vector3(0.28, 0.087, 0),
+			Vector3(0.2, 0.006, 0.21))
 	tray.collision_layer = 0
 	var remove := OfficeControl.press(tray, "Output tray", "Take sheet")
 	remove.changed.connect(_remove)
+	sound.position = Vector3(0, 0.12, 0)
+	add_child(sound)
 	_position_lid()
 
 
@@ -47,14 +69,43 @@ func supply(live: bool) -> void:
 	_refresh()
 
 
+## Whether a page is on its way through, which a save would lose.
+func working() -> bool:
+	return _next != null or (carriage != null and carriage.is_valid())
+
+
+func _ready_to_print() -> bool:
+	return powered and not cover.state.on and not page.visible and pages.size() < MOST
+
+
 func _refresh() -> void:
-	var running: bool = powered and not cover.state.on
-	feed.state.disabled = not running or page.visible or pages.size() >= MOST
+	feed.state.disabled = not _ready_to_print()
 	if carriage and carriage.is_valid():
-		if running:
+		if powered and not cover.state.on:
 			carriage.play()
 		else:
 			carriage.pause()
+	if not _ready_to_print():
+		return
+	if _next:
+		var waiting := _next
+		_next = null
+		_print(waiting)
+	elif not _asked and machine.state == VirtualMachine.State.RUNNING:
+		_asked = true
+		machine.take_page()
+
+
+func _connected() -> void:
+	# The new start knows nothing of an earlier request.
+	_asked = false
+	_refresh()
+
+
+func _receive(printed: PrintedPage) -> void:
+	_asked = false
+	_next = printed
+	_refresh()
 
 
 func _position_lid() -> void:
@@ -68,33 +119,79 @@ func _position_lid() -> void:
 
 
 func _feed(_action: InteractionAction, _decision: Dictionary) -> void:
-	if feed.state.disabled:
-		return
-	feed.state.output = true
-	page.visible = true
-	page.position = Vector3(-0.005, 0.084, 0)
+	if not feed.state.disabled:
+		_print(null)
+
+
+## Run one sheet through. The head crosses every strip with ink on it, and blank ones pass quickly.
+func _print(printed: PrintedPage) -> void:
+	_show(printed)
+	page.position = Vector3(INSIDE, LEVEL, 0)
 	feed.state.disabled = true
 	carriage = create_tween()
-	carriage.tween_property(page, "position:x", 0.165, 1.6)
-	carriage.tween_callback(func() -> void: tray.collision_layer = PropHandle.FIXED)
+	var strip := SHEET.x / PrintedPage.STRIPS
+	for i in PrintedPage.STRIPS:
+		if printed and printed.inked and printed.inked[i]:
+			carriage.tween_callback(sound.cross)
+			carriage.tween_interval(CROSS)
+		carriage.tween_callback(sound.roll)
+		var place := minf(INSIDE + strip * (i + 1), OUT)
+		carriage.tween_property(page, "position:x", place, ROLL)
+	carriage.tween_callback(_finish)
+
+
+func _finish() -> void:
+	tray.collision_layer = PropHandle.FIXED
+	# A finished tween still counts as valid here, so forget it.
+	carriage = null
+
+
+func _show(printed: PrintedPage) -> void:
+	_shown = printed
+	feed.state.output = true
+	for old in page.get_children():
+		page.remove_child(old)
+		old.queue_free()
+	feed.state.erase("print")
+	feed.state.erase("words")
+	if printed:
+		feed.state.print = printed.packed
+		feed.state.words = printed.words
+		page.add_child(printed.ink(SHEET.y / 2 + 0.0004))
+	page.visible = true
 
 
 func _remove(_action: InteractionAction, _decision: Dictionary) -> void:
-	_spawn()
+	var sheet := _spawn()
+	_dress(sheet, _shown)
+	_shown = null
 	feed.state.count = pages.size()
 	feed.state.output = false
+	feed.state.erase("print")
+	feed.state.erase("words")
 	page.visible = false
 	tray.collision_layer = 0
+	var inventory := get_tree().get_first_node_in_group(Inventory.OWNER) as Inventory
+	if inventory:
+		inventory.give(sheet.get_node("Interactable") as Interactable)
 	_refresh()
 
 
 func _restore() -> void:
 	if carriage:
 		carriage.kill()
+		carriage = null
+	_next = null
+	if feed.state.output:
+		_show(_saved(feed.state))
 	page.visible = feed.state.output
-	page.position = Vector3(0.165, 0.084, 0)
+	page.position = Vector3(OUT, LEVEL, 0)
 	tray.collision_layer = PropHandle.FIXED if page.visible else 0
 	_refresh()
+
+
+func _saved(state: Dictionary) -> PrintedPage:
+	return PrintedPage.unpack(state.print, state.get("words", "")) if state.has("print") else null
 
 
 func set_sheet_count(count: int) -> void:
@@ -106,7 +203,7 @@ func set_sheet_count(count: int) -> void:
 		_spawn()
 
 
-func _spawn() -> void:
+func _spawn() -> LooseProp:
 	var loose := LooseProp.new()
 	loose.name = "Sheet%d" % pages.size()
 	loose.title = "Printer paper"
@@ -117,3 +214,20 @@ func _spawn() -> void:
 	loose.add_child(Finish.block(SHEET, "paper"))
 	add_child(loose)
 	pages.append(loose)
+	var item := loose.get_node("Interactable") as Interactable
+	item.restored.connect(func() -> void: _dress(loose, _saved(item.state)))
+	return loose
+
+
+## Put a print on a loose sheet, or take it off.
+func _dress(sheet: LooseProp, printed: PrintedPage) -> void:
+	var item := sheet.get_node("Interactable") as Interactable
+	var old := sheet.get_node_or_null("Ink")
+	if old:
+		sheet.remove_child(old)
+		old.queue_free()
+	item.title = "Printed page" if printed else "Printer paper"
+	if printed:
+		item.state.print = printed.packed
+		item.state.words = printed.words
+		sheet.add_child(printed.ink(SHEET.y / 2 + 0.0004))

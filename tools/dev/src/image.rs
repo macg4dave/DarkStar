@@ -3,7 +3,7 @@
 mod media;
 use crate::assets::digest;
 use crate::package::sum;
-use crate::process::{cargo, check, godot, logged, publish};
+use crate::process::{cargo, check, check_within, godot, logged, publish};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -179,7 +179,9 @@ fn core() -> Result<()> {
         build.args(["--exec", "bash", "tools/vm/core/build.sh"]);
         let place = stage.file_name().context("unnamed folder")?;
         build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
-        check("image_core", &mut build, "CORE_READY")?;
+        // It also downloads and compiles the browser.
+        let limit = Duration::from_secs(1200);
+        check_within(limit, "image_core", &mut build, "CORE_READY")?;
         let mut tree = tree(&fs::read_to_string(stage.join("tree"))?)?;
         let os = stage.join("os.qcow2");
         let raw = stage.join("disk.raw");

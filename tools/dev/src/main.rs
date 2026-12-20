@@ -464,6 +464,13 @@ fn vm() -> Result<()> {
         "WEB_READY",
     )?;
     boot(
+        "vm_print",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/print.gd"),
+        "PRINT_READY",
+    )?;
+    boot(
         "vm_disks",
         ".local/images/continuity",
         &home,

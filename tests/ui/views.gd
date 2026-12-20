@@ -12,6 +12,9 @@ extends "res://tests/ui/office_check.gd"
 ## --use=Window/Casement,Curtains/LeftCurtain operates things first, and waits for them to settle.
 ## --film operates them in view instead and saves twelve moments as one picture, to judge movement.
 ## --output=3840x2160 draws off screen at that size, which may be larger than the monitor.
+## --print=.local/print_editor.png prints that picture first. Switch the printer on with --use.
+## --inspect=Electrics/Inkjet/Sheet0 shows a thing close up, after taking a printed page from the
+## tray.
 ## --stages adds the time of every rendering stage. Give Godot --gpu-profile as well.
 ## --weigh lists the heaviest parts of the room by triangles.
 
@@ -22,6 +25,7 @@ const STANDING: Dictionary[String, Array] = {
 	"Close": [Vector3(-0.62, 1.12, -0.72), Vector3(-0.98, 0.76, -0.98)],
 	"Pane": [Vector3(0.25, 1.62, -0.35), Vector3(0.05, 1.35, -2.2)],
 	"Sill": [Vector3(0.15, 1.62, -1.45), Vector3(0.25, 1.0, -2.45)],
+	"Printer": [Vector3(-0.5, 1.3, 0.2), Vector3(-1.05, 0.68, 0.05)],
 }
 ## The lights on besides the desk lamp, which is always on.
 const LIGHTS: Dictionary[String, Array] = {
@@ -71,6 +75,12 @@ func _run() -> void:
 			break
 		act(item(path))
 		await ticks(MOVING)
+	if _option("print", ""):
+		await _print_page(_option("print", ""))
+	if _option("inspect", ""):
+		if _option("print", ""):
+			act(item("Electrics/Inkjet/OutputSheet"))
+		act(item(_option("inspect", "")), &"inspect")
 	print("SIZE %d lines drawn at %.0f" % [height, height * screen.scaling_3d_scale])
 	if "--weigh" in OS.get_cmdline_user_args():
 		_weigh()
@@ -95,6 +105,19 @@ func _run() -> void:
 				else:
 					await _view(camera, _option("label", "now"), lights)
 	await close()
+
+
+func _print_page(path: String) -> void:
+	var picture := Image.load_from_file("res://" + path)
+	check(picture != null, "No picture at " + path)
+	if not picture:
+		return
+	picture.convert(Image.FORMAT_RGB8)
+	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
+	printer.machine.printed.emit(PrintedPage.of(picture, ""))
+	check(printer.page.visible, "The printer does not print. Is it switched on?")
+	while printer.page.visible and printer.working():
+		await ticks(1)
 
 
 func _prepare_screen() -> void:

@@ -1,0 +1,84 @@
+--- a/netsurf/desktop/print.c
++++ b/netsurf/desktop/print.c
+@@ -33,6 +33,7 @@
+ #include "netsurf/content.h"
+ #include "netsurf/plotters.h"
+ #include "content/hlcache.h"
++#include "content/content_protected.h"
+ #include "css/utils.h"
+ #include "html/box.h"
+ 
+@@ -47,6 +48,8 @@
+ static float page_content_width, page_content_height;
+ static struct hlcache_handle *printed_content;
+ static float done_height;
++/* The layout on the screen, which returns after printing. */
++static int screen_width, screen_height;
+ 
+ bool html_redraw_printing = false;
+ int html_redraw_printing_border = 0;
+@@ -83,25 +86,6 @@
+ 
+ 
+ /**
+- * The content passed to the function is duplicated with its boxes, font
+- * measuring functions are being set.
+- *
+- * \param content The content to be printed
+- * \param settings The settings for printing to use
+- * \return true if successful, false otherwise
+- */
+-static struct hlcache_handle *
+-print_init(struct hlcache_handle *content, struct print_settings *settings)
+-{
+-	struct hlcache_handle* printed_content;
+-
+-	hlcache_handle_clone(content, &printed_content);
+-
+-	return printed_content;
+-}
+-
+-
+-/**
+  * The content is resized to fit page width.
+  *
+  * \param content The content to be printed
+@@ -137,7 +121,7 @@
+ 
+ /**
+  * This function prepares the content to be printed. The current browser content
+- * is duplicated and resized, printer initialization is called.
++ * is resized, printer initialization is called.
+  *
+  * \param content The content to be printed
+  * \param printer The printer interface for the printer to be used
+@@ -149,11 +133,16 @@
+ 		const struct printer *printer, struct print_settings *settings,
+ 		double *height)
+ {
+-	printed_content = print_init(content, settings);
++	struct content *page = hlcache_handle_get_content(content);
++
++	/* Contents cannot be duplicated, so print the one on the screen. */
++	printed_content = content;
+ 
+-	if (printed_content == NULL)
++	if (page == NULL)
+ 		return false;
+ 
++	screen_width = page->available_width;
++	screen_height = page->available_height;
+ 	print_apply_settings(printed_content, settings);
+ 
+ 	if (height)
+@@ -233,7 +222,9 @@
+ 	html_redraw_printing = false;
+ 
+ 	if (printed_content) {
+-		hlcache_handle_release(printed_content);
++		content_reformat(printed_content, false,
++				 screen_width, screen_height);
++		printed_content = NULL;
+ 	}
+ 
+ 	free((void *)settings->output);

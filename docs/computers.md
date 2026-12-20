@@ -24,6 +24,8 @@ VirtualMachine.reset restarts the service instead of asking QEMU for a warm rese
 | tools/vm/src/screen.rs | Picture from VNC and frame pacing |
 | tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
 | tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
+| tools/vm/src/printer.rs | Checks printed pages and holds them until the printer is ready |
+| gameplay/computer/printed_page.gd | One printed page: picture, words and saving |
 | gameplay/computer/modem.gd | Dialling sounds and calling the server |
 | tools/vm/src/server.rs | Starts the hidden server for a call |
 | tools/dev/src/image/media.rs | CD and floppy image builder |
@@ -33,9 +35,9 @@ VirtualMachine.reset restarts the service instead of asking QEMU for a warm rese
 
 ## Contract
 
-Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A reply with disk, cd and floppy is sent when one changes. The first two count requests so far. QEMU counts none for a floppy, so floppy tells whether its motor runs, read from the controller. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media, call, paper or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A reply with disk, cd and floppy is sent when one changes. The first two count requests so far. QEMU counts none for a floppy, so floppy tells whether its motor runs, read from the controller. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
-The guest can affect the game only through the exact serial line ATRIUM_OPEN. It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
+The guest can affect the game only through the exact serial line ATRIUM_OPEN and its [printed pages](#printing). It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
 Hardware comes from tools/vm/hardware.json, is compiled into the service and is limited by Hardware.validate. Rebuild after editing it.
 
@@ -118,6 +120,19 @@ The computer has a made-up Internet of our own HTML files. A hidden server, a se
 - **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
 - **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.
 
+## Printing
+
+Every program prints on one printer, the colour inkjet in the room, through its own print window. In a terminal use lpr FILE.
+
+- **In the guest** — tools/vm/core/files/usr/local/bin/lpr draws each A4 page at 150 dots an inch with Ghostscript and reads its words. GTK hands it PostScript, and plain text is set in a typewriter face. A job stops after ten pages.
+- **The browser** — NetSurf never finished its own printing. [netsurf-print.patch](../tools/vm/core/netsurf-print.patch) lays the open page out for the paper, prints it and restores it. build.sh compiles that release and takes only the program. The browser asks for the paper size before the printer.
+- **The line** — a virtio serial port that only leaves the guest. [printer.rs](../tools/vm/src/printer.rs) takes pages of exactly one size, unpacks them within fixed limits and drops everything else. It gives the game one page for each paper request, so the rest waits in the computer, and is lost when that is switched off.
+- **In the room** — [printer.gd](../rooms/office/printer.gd) asks for a page when it has power, paper, a closed lid and an empty tray. It prints strip by strip, and CROSS is the time for each. The sheet goes to the hand and can be inspected, carried, stored and saved.
+- **For the story** — [PrintedPage](../gameplay/computer/printed_page.gd).says(passage) tells whether a passage is on a page, whatever the layout. Text that the player changed no longer matches. The words come from the guest: compare them, and never use them as a path, name or command.
+- Check: tests/vm/print.gd prints from the terminal, editor and browser. tests/office_lived.gd prints in the room.
+
+Choice, 2026-12-20: the lpr print module that GTK 3 already had in the image, and Ghostscript (AGPL, inside the guest only) from Alpine. CUPS would add a service and a driver for one fixed printer. The game gets pictures instead of PDF files, because reading PDF from an untrusted guest would be a risk.
+
 ## Isolation
 
 Guests run with no shared folder or passthrough. The home computer has one network adapter, whose only cable ends in the service and leads to the hidden server. Neither has a route to the host or a real network. The atrium guests have no adapter. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
@@ -133,7 +148,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 | cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
 | cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
 | cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
-| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, go online and time a page, and use it in the office room. Needs .local/vm and .local/images/continuity |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, go online and time a page, print from three programs, and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 

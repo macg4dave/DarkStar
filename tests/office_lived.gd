@@ -8,6 +8,7 @@ var machine: VirtualMachine
 var disc: Interactable
 var floppy: Interactable
 var view: Transform3D
+var printed: Interactable
 
 
 func _initialize() -> void:
@@ -28,7 +29,7 @@ func _initialize() -> void:
 	machine.state = VirtualMachine.State.OFF
 	await ticks(95)
 	_still(placed)
-	for stage: Callable in [_calculator, _printer, _tray, _pick_up, _browse, _drop, _snapshot,
+	for stage: Callable in [_calculator, _printer, _prints, _tray, _pick_up, _browse, _drop, _snapshot,
 			_take_disc, _shelves, _disk_sounds, _drive_sounds]:
 		print("STAGE ", stage.get_method().trim_prefix("_"))
 		await stage.call()
@@ -118,6 +119,7 @@ func _printer() -> void:
 	grip.follow(before, Vector3.RIGHT, 0.2, 0.016)
 	await ticks(115)
 	check(chair.position.x > before.x + 0.05, "Chair did not roll")
+	await _printed(printer)
 	check(printer.tray.collision_layer != 0, "Paper did not emerge")
 	_use("Electrics/Inkjet/OutputSheet")
 	check(printer.pages.size() == 1, "Output not movable")
@@ -131,6 +133,56 @@ func _printer() -> void:
 	check(printer.feed.available(&"").is_empty(), "An empty printer offers another sheet")
 	printer.set_sheet_count(1)
 	printer.supply(true)
+
+
+func _printed(printer: OfficePrinter) -> void:
+	for i in 1200:
+		if not printer.working():
+			return
+		await ticks(1)
+	check(false, "The printer never finished")
+
+
+## A page from the computer comes out strip by strip, waits while the lid is up, and can be taken.
+func _prints() -> void:
+	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
+	var picture := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
+	picture.fill(Color.WHITE)
+	picture.fill_rect(Rect2i(200, 160, 800, 120), Color.DARK_BLUE)
+	var made := PrintedPage.of(picture, "Dear  reader,\nthis is A TEST")
+	check(made.inked.count(1) in [3, 4], "%d strips have ink" % made.inked.count(1))
+	check(made.says("this is a test") and not made.says("a letter") and not made.says(" "),
+			"The words of a page cannot be told")
+	var before := printer.pages.size()
+	var began := Time.get_ticks_msec()
+	machine.printed.emit(made)
+	check(printer.working() and save.save_room().has("error"), "Saved half a page")
+	await ticks(100)
+	_use("Electrics/Inkjet/PrinterCover")
+	var held := printer.page.position.x
+	await ticks(60)
+	check(is_equal_approx(printer.page.position.x, held), "It prints with the lid up")
+	_use("Electrics/Inkjet/PrinterCover")
+	await _printed(printer)
+	var took := (Time.get_ticks_msec() - began) / 1000.0
+	check(took > made.inked.count(1) * OfficePrinter.CROSS + 4.0, "Printed in %.1f s" % took)
+	_use("Electrics/Inkjet/OutputSheet")
+	await ticks(10)
+	check(printer.pages.size() == before + 1, "The printed page cannot be taken")
+	printed = printer.pages[-1].get_node("Interactable")
+	check(printed.title == "Printed page" and printed.get_parent().has_node("Ink"),
+			"The page came out blank")
+	act(printed, &"inspect")
+	var close_up := printed.get_parent().get_node("Inspection")
+	check((close_up.pivot.basis * Vector3.RIGHT).is_equal_approx(Vector3.UP),
+			"An inspected page is not upright")
+	close_up.queue_free()
+	await ticks(2)
+	check(not paused, "Inspecting a page did not end")
+	check(player.interactor.in_hand() == printed or printed.state.location == "inventory",
+			"The page is not with the player")
+	player.interactor.cancel("Checked")
+	drives.inventory.move(printed, "inventory")
 
 
 func _tray() -> void:
@@ -176,8 +228,8 @@ func _browse() -> void:
 	check(picker.visible and paused, "Inventory button did not open")
 	if failures:
 		return
-	check(picker.main.keys() == [item("Clutter/SpareDisc"), floppy],
-			"Expected the CD and the floppy")
+	check(picker.main.keys() == [item("Clutter/SpareDisc"), floppy, printed],
+			"Expected the CD, the floppy and the page, not %s" % [picker.main.keys()])
 	await _press(picker.list.get_child(-1) as Button)
 	check(not paused, "Closing inventory did not resume")
 	_use("Drives/Floppy")
@@ -245,6 +297,10 @@ func _snapshot() -> void:
 	check(machine.media_number("floppy") == 1, "Restore did not reattach floppy")
 	check(loaded.has("generation"), "Load failed %s" % loaded)
 	check(casement.fraction() > 0.99, "The window was loaded at %s" % casement.fraction())
+	var ink := printed.get_parent().get_node_or_null("Ink") as MeshInstance3D
+	check(ink != null and printed.title == "Printed page", "The print was lost on load")
+	check(PrintedPage.valid(printed.state.print) and "TEST" in printed.state.words,
+			"The words of the page were lost on load")
 	await ticks(4)
 	check(notes.position.distance_to(note_at) < 0.015,
 			"Notes moved from %s to %s" % [note_at, notes.position])

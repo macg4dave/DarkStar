@@ -11,6 +11,8 @@ signal restarted
 signal drawn(light: Color)
 ## A fixed status line from the guest, such as "desktop".
 signal reported(words: PackedStringArray)
+## A program in the guest printed a page. It only comes after take_page.
+signal printed(page: PrintedPage)
 
 enum State {
 	OFF,
@@ -106,6 +108,12 @@ func set_media(drive: String, number: int) -> void:
 func dial(number: int) -> void:
 	if state == State.RUNNING:
 		_send({"op": "call", "number": number})
+
+
+## The printer in the room can take one page. Until then pages wait in the computer.
+func take_page() -> void:
+	if state == State.RUNNING:
+		_send({"op": "paper"})
 
 
 func media_number(drive: String) -> int:
@@ -258,6 +266,8 @@ func _report(packet: Dictionary) -> void:
 		for drive: String in _media:
 			if _media[drive]:
 				_send({"op": "media", "drive": drive, "number": _media[drive]})
+	if packet.has("unprintable"):
+		push_warning("Computer %s cannot print: %s" % [station, packet.unprintable])
 	if packet.has("no_answer"):
 		push_warning("Computer %s cannot go online: %s" % [station, packet.no_answer])
 	if packet.get("guest") is String:
@@ -294,20 +304,36 @@ func _read(pipe: FileAccess) -> bool:
 			return false
 		if packet.has("stopped"):
 			return true
+		if packet.has("paper"):
+			var dots := _dots(pipe, Vector2i(packet.paper[0], packet.paper[1]))
+			if not dots:
+				return false
+			_print.call_deferred(PrintedPage.of(dots, packet.words))
+			continue
 		if not packet.has("w"):
 			_report.call_deferred(packet)
 			continue
-		var size := Vector2i(packet.w, packet.h)
-		var pixels := PackedByteArray()
-		while pixels.size() < size.x * size.y * 3:
-			var part := pipe.get_buffer(size.x * size.y * 3 - pixels.size())
-			if part.is_empty():
-				return false
-			pixels.append_array(part)
+		var image := _dots(pipe, Vector2i(packet.w, packet.h))
+		if not image:
+			return false
 		# Prepare the picture here, so that the main thread only uploads it.
-		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pixels)
 		image.convert(Image.FORMAT_RGBA8)
 		image.generate_mipmaps()
 		var last := image.get_data().slice(image.get_mipmap_offset(image.get_mipmap_count()))
 		_show.call_deferred(image, Color8(last[0], last[1], last[2]))
 	return false
+
+
+## Read a picture of this size, or nothing when the service ends first.
+func _dots(pipe: FileAccess, size: Vector2i) -> Image:
+	var pixels := PackedByteArray()
+	while pixels.size() < size.x * size.y * 3:
+		var part := pipe.get_buffer(size.x * size.y * 3 - pixels.size())
+		if part.is_empty():
+			return null
+		pixels.append_array(part)
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pixels)
+
+
+func _print(page: PrintedPage) -> void:
+	printed.emit(page)

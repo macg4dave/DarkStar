@@ -182,7 +182,7 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 ## Worst problems
 
 - The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
-- Leads do not collide along their length. Keyboard, mouse, far speaker and telephone remain movable without a tether; powered equipment with a tether is limited by its lead slack. The printer feeds up to 30 blank sheets and does not print from the guest.
+- Leads do not collide along their length. Keyboard, mouse, far speaker and telephone remain movable without a tether; powered equipment with a tether is limited by its lead slack. The printer holds 30 sheets and cannot be refilled yet.
 - The desk, shelving, filing cabinet and building fittings stay fixed because they are heavy. The lamp slides along its clamped edge. Office equipment and both boards are fixed too. The chair still rolls and turns.
 - Curtain weave shimmers slightly at a distance.
 - The street has no people or moving traffic.

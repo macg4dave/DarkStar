@@ -348,8 +348,11 @@ fn notices(project: &Path, to: &Path) -> Result<()> {
          Its libraries are packages of MSYS2. Source: https://packages.msys2.org\n\n\
          LINUX IN THE VIRTUAL COMPUTERS\n\
          Alpine Linux packages, each under its own licence. Names, versions, licences and\n\
-         source: https://pkgs.alpinelinux.org and https://gitlab.alpinelinux.org/alpine/aports\n\n",
-        version.trim()
+         source: https://pkgs.alpinelinux.org and https://gitlab.alpinelinux.org/alpine/aports\n\n\
+         NetSurf 3.11, GNU GPL version 2, is changed so that it can print. Its source is\n\
+         https://download.netsurf-browser.org/netsurf/releases/source-full/ with this change:\n\n{}\n\n",
+        version.trim(),
+        fs::read_to_string("tools/vm/core/netsurf-print.patch")?
     );
     linux += &image::packages(SYSTEM)?;
     fs::write(to.join("computer.txt"), linux)?;

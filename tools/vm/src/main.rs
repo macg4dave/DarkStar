@@ -2,6 +2,7 @@ mod host;
 mod line;
 mod machine;
 mod media;
+mod printer;
 mod screen;
 mod server;
 mod storage;
@@ -70,6 +71,8 @@ enum Request {
         drive: media::Drive,
         number: u8,
     },
+    /// The printer in the room can take one page.
+    Paper {},
     /// Call a numbered set of sites. Zero hangs up.
     Call {
         number: u8,
@@ -189,6 +192,9 @@ impl Session<'_> {
                 self.report()?;
                 poll = Instant::now() + Duration::from_millis(200);
             }
+            if let Some(printer) = self.vm.printer.as_mut() {
+                printer.serve()?;
+            }
             self.screen.read()?;
             self.screen.show()?;
             let line = match rx.recv_timeout(Duration::from_millis(2)) {
@@ -259,6 +265,10 @@ impl Session<'_> {
                 if let Some(reason) = self.drives.change(self.vm, drive, number)? {
                     println!("{}", json!({"unreadable":reason}));
                 }
+                return Ok(());
+            }
+            Request::Paper {} => {
+                self.vm.printer.as_mut().context("no printer")?.feed();
                 return Ok(());
             }
             Request::Call { number } => {

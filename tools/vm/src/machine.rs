@@ -33,6 +33,8 @@ impl Operations {
             let count = |key: &str| drive["stats"][key].as_u64().unwrap_or(0);
             let used = match drive["qdev"].as_str() {
                 Some("cd") => &mut total.cd,
+                // The modem has no light or sound of reading.
+                Some("web") => continue,
                 _ => &mut total.disk,
             };
             *used += count("rd_operations") + count("wr_operations");
@@ -58,7 +60,25 @@ impl Machine {
         };
         // With snapshot, QEMU opens the file read-only and drops all writes when it ends.
         let snapshot = if profile.keep_changes { "off" } else { "on" };
-        let drive = format!("file={file},format=qcow2,if=virtio,snapshot={snapshot}");
+        let drive = format!("file={file},format=qcow2,if=none,id=disk,snapshot={snapshot}");
+        let drive = match profile.speed {
+            Some(speed) => format!(
+                "{drive},throttling.bps-total={},throttling.iops-total={}",
+                u64::from(speed.disk.kb) * 1024,
+                speed.disk.seeks
+            ),
+            None => drive,
+        };
+        let outside = [
+            "-device",
+            "virtio-blk-pci,drive=disk",
+            "-kernel",
+            "kernel",
+            "-initrd",
+            "initrd",
+            "-append",
+            console,
+        ];
         let mut command = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"));
         if let Some(clock) = &profile.clock {
             command.args(["-rtc", &format!("base={clock},clock=vm")]);
@@ -75,7 +95,9 @@ impl Machine {
                 "-device",
                 "virtio-scsi-pci,id=scsi",
                 "-device",
-                "scsi-cd,bus=scsi.0,id=cd",
+                "scsi-cd,bus=scsi.0,scsi-id=0,id=cd",
+                "-device",
+                "scsi-cd,bus=scsi.0,scsi-id=1,id=web",
                 "-device",
                 "isa-fdc,id=fdc",
                 "-device",
@@ -102,12 +124,6 @@ impl Machine {
                 &format!("VGA,xres={},yres={}", hw.width, hw.height),
                 "-device",
                 "virtio-tablet-pci",
-                "-kernel",
-                "kernel",
-                "-initrd",
-                "initrd",
-                "-append",
-                console,
                 "-drive",
                 &drive,
                 "-qmp",
@@ -121,6 +137,17 @@ impl Machine {
                 "-vnc",
                 &format!("127.0.0.1:{},reverse=on,lock-key-sync=off", port),
             ])
+            .args(if profile.disk_boot {
+                // Only the hard disk is bootable, so a disk left in a drive does not stop the start.
+                &[
+                    "-device",
+                    "virtio-blk-pci,drive=disk,bootindex=0",
+                    "-boot",
+                    "strict=on",
+                ][..]
+            } else {
+                &outside[..]
+            })
             .args(if profile.stations == ["home"] {
                 &["-serial", "chardev:media"][..]
             } else {
@@ -233,7 +260,11 @@ mod tests {
     fn drives_are_counted_apart() {
         let drive = |name: &str, reads: u64, writes: u64| json!({"qdev":name,"stats":{"rd_operations":reads,"wr_operations":writes}});
         let disk = "/machine/peripheral-anon/device[0]/virtio-backend";
-        let used = Operations::count(&json!([drive(disk, 5, 2), drive("cd", 3, 0),]));
+        let used = Operations::count(&json!([
+            drive(disk, 5, 2),
+            drive("cd", 3, 0),
+            drive("web", 9, 0)
+        ]));
         assert_eq!(json!(used), json!({"disk":7,"cd":3,"floppy":false}));
     }
 

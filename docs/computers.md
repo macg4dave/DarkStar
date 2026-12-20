@@ -19,6 +19,7 @@ DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
 | tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
 | tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
+| gameplay/computer/modem.gd | Dialling sounds and connecting the web disk |
 | tools/dev/src/image/media.rs | CD and floppy image builder |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
 | tools/vm/src/host.rs | Windows job containment and QEMU peer checks |
@@ -34,7 +35,11 @@ Hardware comes from tools/vm/hardware.json, is compiled into the service and is 
 
 ## Storage
 
-Each image folder holds an ignored kernel, initrd, base.qcow2 and images.sha256. We build these images and they are frozen: checksums are verified at every start and QEMU never writes to base.qcow2.
+Each image folder holds an ignored base.qcow2 and images.sha256. A system also has core.qcow2, and the older atrium images a separate kernel and initrd. We build these images and they are frozen: checksums are verified at every start and QEMU never writes to base.qcow2.
+
+A system starts from its own hard disk, set by disk_boot in machine.json. The BIOS runs GRUB from the boot sector, which loads /boot/kernel from the one partition. Only the hard disk is bootable, so a CD or floppy left in a drive does not stop the start. The builder writes /boot/grub/grub.cfg from boot_text and bios_seconds, the length of the start-up screen that counts the memory and lists the drives. The atrium computers still get their kernel from QEMU.
+
+speed holds the most kilobytes and seeks each second for disk, cd, floppy and modem, so the computer is as slow as one from 2002 and its lights and sounds follow. QEMU enforces the limits. The service sets them again for every inserted disk. Without speed the drives are as fast as the host.
 
 keep_changes in machine.json decides where guest writes go:
 
@@ -73,7 +78,7 @@ Every new computer is a system: a thin layer of its own files over one shared, f
 | Path | Holds |
 | --- | --- |
 | tools/vm/core | packages to install, files shared by every system, and the install step build.sh |
-| tools/vm/systems/NAME/system.json | clock, keyboard, boot_text, the date of its files and dates for single files by path |
+| tools/vm/systems/NAME/system.json | clock, keyboard, boot_text, bios_seconds, speed, the date of its files and dates for single files by path |
 | tools/vm/systems/NAME/files | Files copied onto the disk at the same path. They replace core files |
 | .local/images/NAME | The built image. Its core is a link, so a system adds about 1 MB and keeps working when the core is rebuilt |
 
@@ -95,6 +100,16 @@ The Alpine release and checksum are fixed in build.sh and packages are signed, b
 
 The office boots continuity unless told otherwise. Only the atrium computers still use the older Debian build in tools/vm/build.sh.
 
+## Internet
+
+The computer has a made-up Internet of our own HTML files, at 5 KB a second. It is one more slow disk, so there is no network and the isolation below is unchanged.
+
+- **Sites** — each folder in tools/vm/media/webN is one site, named after its address, with an index.html. cargo dev image NAME packs them as webN.iso. Use relative links inside a site and full addresses between sites. Old browsers show plain HTML best.
+- **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and then asks the service for drive web. The guest mounts it on /net, /sbin/online serves each folder on its own loopback address, and the browser opens a list of the sites. Hanging up or switching off takes the disk out.
+- **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
+- **Speed** — modem in speed. Pages already read stay in memory, so going back is quick.
+- **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.
+
 ## Isolation
 
 Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
@@ -110,7 +125,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 | cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
 | cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
 | cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
-| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, and use it in the office room. Needs .local/vm and .local/images/continuity |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, go online and time a page, and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 

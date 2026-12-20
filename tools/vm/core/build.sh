@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the Alpine packages of the shared core. Run by cargo dev image core, inside WSL.
-# Writes kernel, initrd, os.qcow2, tree and versions to the folder given.
+# Writes os.qcow2, tree and versions to the folder given.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 out=$(cd "$1" && pwd)
@@ -16,7 +16,7 @@ if [ "${2:-}" != inside ]; then
   echo "$sum  mini.tar.gz" | sha256sum -c --quiet
   unshare -rmpf bash "$src/build.sh" "$out" inside
   "$img" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
-  cp kernel initrd tree versions "$out/"
+  cp tree versions "$out/"
   echo CORE_READY
   exit
 fi
@@ -28,6 +28,15 @@ mount -t proc proc root/proc
 # The image is built by one ordinary user, so file owners are set later.
 chroot root /sbin/apk add --usermode --no-cache --no-interactive $(cat "$src/packages")
 chroot root /sbin/apk list --installed 2>/dev/null | cut -d' ' -f1 | sort > versions
+# A small GRUB that only knows how to read this disk. Its package is not needed afterwards, and its
+# scripts would set up a loader for the machine that builds.
+chroot root /sbin/apk add --usermode --no-cache --no-interactive --no-scripts \
+  --virtual .loader grub-bios
+chroot root /usr/bin/grub-mkimage -O i386-pc -o /loader.img -p "(hd0,msdos1)/boot/grub" \
+  biosdisk part_msdos ext2 normal linux echo sleep
+mv root/loader.img loader.img
+cp root/usr/lib/grub/i386-pc/boot.img sector.img
+chroot root /sbin/apk del --no-cache --no-interactive --no-scripts .loader
 release=$(basename root/lib/modules/*)
 modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse floppy virtio_scsi sr_mod isofs vfat nls_cp437 nls_iso8859-1"
 for m in $modules; do
@@ -63,12 +72,21 @@ mount -t proc proc /proc
 mount -t devtmpfs dev /dev
 for m in /*.ko; do insmod $m; done
 tries=0
-until [ -b /dev/vda ] || [ $tries -gt 50 ]; do sleep 0.1; tries=$((tries + 1)); done
-mount -t ext4 -o ro /dev/vda /root || exec sh
+until [ -b /dev/vda1 ] || [ $tries -gt 50 ]; do sleep 0.1; tries=$((tries + 1)); done
+mount -t ext4 -o ro /dev/vda1 /root || exec sh
 exec switch_root /root /sbin/start
 EOF
 chmod +x early/init
 (cd early && find . | cpio --quiet -o -H newc --owner=0:0 | gzip -9) > initrd
+mkdir -p root/boot/grub
+cp kernel initrd root/boot/
 find root -perm /6000 -type f -exec chmod a-s {} +
 (cd root && find . -mindepth 1 \( -type d -printf 'd %P\n' -o -printf 'f %P\n' \) | sort) > tree
-mkfs.ext4 -q -F -d root disk 1024M
+# A real hard disk: boot sector and loader first, then one partition from 1 MB, as PARTITION in
+# tools/dev/src/image.rs expects.
+truncate -s 1025M disk
+echo "start=2048, type=83, bootable" | sfdisk -q disk
+[ "$(stat -c %s loader.img)" -lt 1000000 ]
+dd if=sector.img of=disk bs=440 count=1 conv=notrunc status=none
+dd if=loader.img of=disk bs=512 seek=1 conv=notrunc status=none
+mkfs.ext4 -q -F -E offset=1048576 -d root disk 1024M

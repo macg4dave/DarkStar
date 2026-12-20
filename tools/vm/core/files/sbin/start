@@ -31,6 +31,11 @@ stty -F /dev/ttyS1 -echo
   while read -r change; do
     options=ro,nosuid,nodev,noexec
     case "$change" in
+      web)
+        if /sbin/online on </dev/null; then say mounted "$(head -c 16 /net/.id | head -n 1)"
+        else say mount_failed web; fi
+        continue ;;
+      no_web) /sbin/online off </dev/null; say removed no_web; continue ;;
       cd|no_cd) drive=CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
       floppy|no_floppy) drive=Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
       *) continue ;;
@@ -80,6 +85,8 @@ while true; do
   fi
   read -r -t 2 word <&3 || { sync; continue; }
   [ "$word" = eject_cd ] && say eject cd
+  [ "$word" = dial ] && say modem dial
+  [ "$word" = hang_up ] && say modem hang_up
   [ "$word" = off ] && break
 done
 say stopping

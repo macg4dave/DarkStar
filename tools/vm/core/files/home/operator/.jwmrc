@@ -3,6 +3,7 @@
 <Program label="Documents">pcmanfm "/home/operator/Documents"</Program>
 <Program label="Text editor">mousepad</Program>
 <Program label="Web browser">netsurf http://start.local/</Program>
+<Program label="Internet">/usr/local/bin/dial</Program>
 <Program label="Terminal">xterm</Program>
 <Separator/>
 <Program label="Shut down">sh -c "echo off > /run/power"</Program>

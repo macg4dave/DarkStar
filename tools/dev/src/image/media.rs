@@ -4,14 +4,14 @@ use anyhow::{ensure, Context, Result};
 use std::{fmt::Write, fs, path::Path, process::Command, time::Duration};
 
 fn extension(id: &str) -> Result<&'static str> {
-    for (prefix, extension) in [("floppy", "img"), ("cd", "iso")] {
+    for (prefix, extension) in [("floppy", "img"), ("cd", "iso"), ("web", "iso")] {
         if let Some(number) = id.strip_prefix(prefix) {
             let n: u8 = number.parse()?;
             ensure!(n > 0 && n.to_string() == number, "invalid disk id {id}");
             return Ok(extension);
         }
     }
-    anyhow::bail!("expected cdN or floppyN, got {id}")
+    anyhow::bail!("expected cdN, floppyN or webN, got {id}")
 }
 
 pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
@@ -27,6 +27,9 @@ pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
         let mut files = Vec::new();
         walk(&entry.path(), "", &mut files)?;
         ensure!(files.iter().any(|(_, dir)| !dir), "empty disk {id}");
+        if id.starts_with("web") {
+            check_sites(&files)?;
+        }
         let file = format!("{id}.{ext}");
         let target = stage.join(&file);
         let dir = stage
@@ -103,6 +106,26 @@ pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
     Ok(())
 }
 
+/// A folder for each site, named after its address, with a first page.
+fn check_sites(files: &[(String, bool)]) -> Result<()> {
+    let address = regex::Regex::new(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")?;
+    let mut sites = 0;
+    for (path, folder) in files.iter().filter(|(path, _)| !path.contains('/')) {
+        ensure!(
+            *folder && address.is_match(path),
+            "{path} is not a site folder such as www.example.com"
+        );
+        let page = format!("{path}/index.html");
+        ensure!(
+            files.iter().any(|(file, dir)| !dir && *file == page),
+            "{path} has no index.html"
+        );
+        sites += 1;
+    }
+    ensure!(sites <= 250, "too many sites");
+    Ok(())
+}
+
 fn tool(name: &str, args: &[&str]) -> Result<()> {
     let mut cmd = Command::new("wsl");
     cmd.arg("--exec");
@@ -128,10 +151,24 @@ fn tool(name: &str, args: &[&str]) -> Result<()> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn sites_are_folders_with_a_first_page() {
+        let check = |paths: &[(&str, bool)]| {
+            let files: Vec<_> = paths.iter().map(|(p, d)| (p.to_string(), *d)).collect();
+            super::check_sites(&files).is_ok()
+        };
+        assert!(check(&[("a.com", true), ("a.com/index.html", false)]));
+        assert!(!check(&[("a.com", true)]));
+        assert!(!check(&[("a com", true), ("a com/index.html", false)]));
+        assert!(!check(&[("index.html", false)]));
+    }
+    #[test]
     fn only_numbered_media() {
         assert_eq!(super::extension("cd3").unwrap(), "iso");
         assert_eq!(super::extension("floppy10").unwrap(), "img");
-        for name in ["cd0", "cd01", "cd256", "floppy", "../cd1", "cd1.iso"] {
+        assert_eq!(super::extension("web1").unwrap(), "iso");
+        for name in [
+            "cd0", "cd01", "cd256", "floppy", "../cd1", "cd1.iso", "web0",
+        ] {
             assert!(super::extension(name).is_err());
         }
     }

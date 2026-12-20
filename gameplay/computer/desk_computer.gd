@@ -49,6 +49,7 @@ var _monitor_light: StandardMaterial3D
 func _ready() -> void:
 	($Monitor as Node3D).global_transform = monitor.global_transform
 	($Tower as Node3D).global_transform = tower.global_transform
+	($Modem as Node3D).global_position = tower.global_position
 	_screen = _own(monitor, "screen") as ShaderMaterial
 	_monitor_light = _own(monitor, "led_green") as StandardMaterial3D
 	_power_light = _own(tower, "led_green") as StandardMaterial3D

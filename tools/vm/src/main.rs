@@ -79,7 +79,7 @@ fn run() -> Result<()> {
     hw.validate()?;
     std::env::set_current_dir(images.unwrap_or_else(|| ".local/vm".into()))?;
     let profile = storage::Profile::load()?;
-    let dep = storage::verify()?;
+    let dep = storage::verify(&profile)?;
     if matches!(id.as_str(), "seal" | "restore") {
         let key = args.next();
         ensure!(
@@ -141,7 +141,7 @@ fn serve(
             }
         }
     });
-    let mut drives = media::Drives::default();
+    let mut drives = media::Drives::new(profile.speed);
     let mut held = HashSet::new();
     let mut pointer = (0, 0);
     let mut pixels = Vec::new();

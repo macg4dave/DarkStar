@@ -1,4 +1,7 @@
-use crate::{machine::Machine, storage};
+use crate::{
+    machine::Machine,
+    storage::{self, Speed},
+};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::json;
@@ -9,6 +12,8 @@ use std::io::Write;
 pub enum Drive {
     Cd,
     Floppy,
+    /// The disk with the sites, read as slowly as a modem. The player never sees a drive for it.
+    Web,
 }
 
 impl Drive {
@@ -16,6 +21,7 @@ impl Drive {
         match self {
             Self::Cd => "cd",
             Self::Floppy => "floppy",
+            Self::Web => "web",
         }
     }
 
@@ -23,6 +29,7 @@ impl Drive {
         match self {
             Self::Cd => format!("cd{number}.iso"),
             Self::Floppy => format!("floppy{number}.img"),
+            Self::Web => format!("web{number}.iso"),
         }
     }
 
@@ -37,16 +44,23 @@ impl Drive {
     }
 }
 
-#[derive(Default)]
 pub struct Drives {
-    loaded: [u8; 2],
+    loaded: [u8; 3],
     listening: bool,
+    speed: Option<Speed>,
 }
 
 impl Drives {
+    pub fn new(speed: Option<Speed>) -> Self {
+        Self {
+            loaded: [0; 3],
+            listening: false,
+            speed,
+        }
+    }
     pub fn ready(&mut self, vm: &mut Machine) -> Result<()> {
         self.listening = true;
-        for drive in [Drive::Cd, Drive::Floppy] {
+        for drive in [Drive::Cd, Drive::Floppy, Drive::Web] {
             if self.loaded[drive as usize] != 0 {
                 drive.notify(vm, true)?;
             }
@@ -83,6 +97,21 @@ impl Drives {
                 json!({
                     "id":id, "filename":file, "format":"raw", "read-only-mode":"read-only",
                     "force":true
+                }),
+            )?;
+        }
+        if let (Some(speed), true) = (self.speed, number != 0) {
+            let pace = match drive {
+                Drive::Cd => speed.cd,
+                Drive::Floppy => speed.floppy,
+                Drive::Web => speed.modem,
+            };
+            // QEMU sets these for the disk in the drive, so a new disk needs them again.
+            vm.call(
+                "block_set_io_throttle",
+                json!({
+                    "id":id, "bps":u64::from(pace.kb) * 1024, "bps_rd":0, "bps_wr":0,
+                    "iops":pace.seeks, "iops_rd":0, "iops_wr":0
                 }),
             )?;
         }

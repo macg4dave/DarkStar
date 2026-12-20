@@ -1,0 +1,20 @@
+#!/bin/sh
+# The Internet icon: connects, or offers to disconnect. The game answers the call.
+if [ -e /run/online ]; then
+  xmessage -center -title Internet -buttons "Stay connected:0,Disconnect:2" -default "Stay connected" \
+    "You are connected to the Internet."
+  [ $? = 2 ] && echo hang_up >/run/power
+  exit
+fi
+echo dial >/run/power
+xmessage -center -title Internet -buttons Cancel:1 "Dialling. Please wait ..." &
+window=$!
+while [ ! -e /run/online ]; do
+  if ! kill -0 $window 2>/dev/null; then
+    echo hang_up >/run/power
+    exit
+  fi
+  sleep 1
+done
+kill $window
+exec netsurf http://links.local/

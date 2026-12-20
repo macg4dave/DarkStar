@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" path="res://gameplay/computer/desk_computer.gd" id="computer"]
 [ext_resource type="Script" path="res://gameplay/computer/virtual_machine.gd" id="machine"]
+[ext_resource type="Script" path="res://gameplay/computer/modem.gd" id="modem"]
 [ext_resource type="Script" path="res://gameplay/interaction/interactable.gd" id="item"]
 [ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="action"]
 
@@ -73,6 +74,10 @@ script = ExtResource("computer")
 
 [node name="Machine" type="Node" parent="."]
 script = ExtResource("machine")
+
+[node name="Modem" type="AudioStreamPlayer3D" parent="." node_paths=PackedStringArray("machine")]
+script = ExtResource("modem")
+machine = NodePath("../Machine")
 
 [node name="Monitor" type="Node3D" parent="."]
 

@@ -399,8 +399,6 @@ fn vm() -> Result<()> {
     }
     let atrium = ["kernel", "initrd", "base.qcow2", "images.sha256"];
     let home = [
-        "kernel",
-        "initrd",
         "core.qcow2",
         "base.qcow2",
         "images.sha256",
@@ -409,6 +407,7 @@ fn vm() -> Result<()> {
         "cd2.iso",
         "floppy1.img",
         "floppy2.img",
+        "web1.iso",
     ];
     for (folder, files) in [
         (".local/vm", &atrium[..]),
@@ -448,6 +447,13 @@ fn vm() -> Result<()> {
         &home,
         &script("tests/vm/read_media.gd"),
         "MEDIA_READY",
+    )?;
+    boot(
+        "vm_web",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/web.gd"),
+        "WEB_READY",
     )?;
     boot(
         "vm_room",

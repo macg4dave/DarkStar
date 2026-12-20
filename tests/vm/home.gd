@@ -35,12 +35,14 @@ func _initialize() -> void:
 			return
 		if not round_number and not await check_media():
 			return
-		await create_timer(5).timeout
+		if not await settle():
+			return
 		if not round_number:
 			await keep_picture()
 			await measure()
 		await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
-		await create_timer(3).timeout
+		if not await settle():
+			return
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
 			# The images must be mounted as file systems, with plain files in them.
@@ -48,6 +50,8 @@ func _initialize() -> void:
 					+ "grep -q 'fd0 /media/Floppy vfat' /proc/mounts && "
 					+ "test ! -L /media/CD-ROM/.id && grep -q cd2 /media/CD-ROM/.id && "
 					+ "grep -q floppy2 /media/Floppy/.id && "
+					# GRUB names the kernel it read from the hard disk.
+					+ "grep -q BOOT_IMAGE /proc/cmdline && "
 					+ "test ! -e \"$HOME/note\" && [ $(date +%Y) = 2002 ] && echo off > /run/power")
 		else:
 			await type_text("echo 'It is here' > note; sync; ls -l note")
@@ -99,6 +103,19 @@ func check_media() -> bool:
 	if not await reach(func() -> bool: return not machine.floppy_motor, 10, "floppy motor stop"):
 		return false
 	return true
+
+
+## Windows that are still loading take the keyboard when they open. The drives are as slow as real
+## ones, so wait until the hard disk has been quiet for a while.
+func settle() -> bool:
+	var seen := {"disk": -1, "since": 0}
+	return await reach(
+			func() -> bool:
+				if machine.disk != seen.disk:
+					seen.disk = machine.disk
+					seen.since = Time.get_ticks_msec()
+				return Time.get_ticks_msec() - seen.since > 2500,
+			30, "quiet hard disk")
 
 
 ## Keep the desktop for a person to look at.
@@ -184,6 +201,7 @@ func type_text(text: String) -> void:
 	const SHIFTED := {
 		"!": KEY_1, "\"": KEY_2, "$": KEY_4, "%": KEY_5, "&": KEY_7, "(": KEY_9, ")": KEY_0,
 		"+": KEY_EQUAL, ">": KEY_PERIOD, "*": KEY_8, ":": KEY_SEMICOLON,
+		"_": KEY_MINUS, "|": KEY_SECTION,
 	}
 	for letter in text:
 		var shifted: Variant = SHIFTED.get(letter)

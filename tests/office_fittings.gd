@@ -372,7 +372,8 @@ func _hooks() -> void:
 	var item := body.get_node("Interactable") as Interactable
 	var grip := body.get_node("Handle") as PropHandle
 	var hook := body.transform
-	_check(item.available(&"").size() == 1, "A hanging picture offers to be hung")
+	_check(item.available(&"").all(func(action: InteractionAction) -> bool:
+		return action.id != &"hang_up"), "A hanging picture offers to be hung")
 	grip.take(body.global_position)
 	body.position += Vector3(0.1, 0.05, 0)
 	grip.let_go()

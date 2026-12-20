@@ -73,6 +73,8 @@ var _pulled := false
 var fits: Array[HeldUse] = []
 var fit: HeldUse
 var _seek := 0.0
+## The use key or button went down on something drawn on, and is still down.
+var _drawing := false
 
 
 func _ready() -> void:
@@ -417,6 +419,7 @@ func _update(delta: float, use: bool) -> void:
 		InteractionAction.Mode.MOVE:
 			if _handle:
 				_find_fits(delta)
+				_draw(use)
 				done = _move(delta) or use
 				if not active:
 					return
@@ -432,7 +435,8 @@ func _update(delta: float, use: bool) -> void:
 	if done and active:
 		var chosen := fit
 		if chosen and chosen.keeps:
-			chosen.act.call()
+			if chosen.act.is_valid():
+				chosen.act.call()
 			_seek = 0.0
 			return
 		_finish(true, active.feedback, decision)
@@ -451,6 +455,17 @@ func _find_fits(delta: float) -> void:
 		var ignored := probe.exclude.duplicate()
 		ignored.append((target.get_parent() as CollisionObject3D).get_rid())
 		fit = HeldUse.aimed(fits, camera, _ahead(), mask, ignored)
+
+
+## Write or wipe while the key is down. A drag that brought the item here does not count.
+func _draw(use: bool) -> void:
+	var pressing := _pressed or Input.is_action_pressed("interact")
+	if use:
+		_drawing = fit != null and fit.draw.is_valid()
+	if fit and fit.draw.is_valid():
+		fit.draw.call(camera.global_position, _ahead(), _drawing and (use or pressing))
+	if not pressing:
+		_drawing = false
 
 
 ## Move the item in hand. Returns true when a drag ends.
@@ -491,6 +506,7 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	gripped = false
 	fits = []
 	fit = null
+	_drawing = false
 	if is_instance_valid(_handle):
 		_handle.let_go()
 	_handle = null

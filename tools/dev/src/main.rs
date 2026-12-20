@@ -365,6 +365,7 @@ fn test() -> Result<()> {
     )?;
     for (label, script, marker) in [
         ("action", "tests/ui/action.gd", "ACTION_READY"),
+        ("writing", "tests/ui/writing.gd", "WRITING_READY"),
         (
             "office_fittings",
             "tests/office_fittings.gd",

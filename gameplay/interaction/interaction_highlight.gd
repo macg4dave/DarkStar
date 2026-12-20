@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 func _choose() -> void:
 	shown.clear()
 	if actor.active:
-		if actor.fits and is_instance_valid(actor.target):
+		if actor.fits and is_instance_valid(actor.target) and not _drawn_on():
 			shown[actor.target] = Style.FIT if actor.fit else Style.FITS
 		return
 	if not actor.pointing:
@@ -118,6 +118,11 @@ func _choose() -> void:
 			shown[item] = Style.TOUCH
 	if is_instance_valid(actor.target) and (actor.choices or actor.movable):
 		shown[actor.target] = Style.AIMED
+
+
+## Colour over a page or the pen would hide what is being written.
+func _drawn_on() -> bool:
+	return actor.fit != null and actor.fit.draw.is_valid()
 
 
 func _touchable(item: Interactable) -> bool:
@@ -156,6 +161,8 @@ func look(item: Interactable) -> Look:
 
 ## Parts that are touched separately keep their own mark.
 func _meshes(node: Node, into: Look) -> void:
+	if node is WritingSurface:
+		return
 	var mesh := node as MeshInstance3D
 	if mesh and mesh.mesh and mesh.is_visible_in_tree():
 		into.meshes.append(mesh)
@@ -190,6 +197,8 @@ func _place_frames() -> void:
 				used += 1
 	if actor.active:
 		for use in actor.fits:
+			if use == actor.fit and _drawn_on():
+				continue
 			for box in use.boxes:
 				_frame(used, use.at, box, Style.FIT if use == actor.fit else Style.FITS)
 				used += 1

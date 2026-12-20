@@ -54,9 +54,12 @@ func _ready() -> void:
 		preload("res://gameplay/interaction/pick_up.tres"),
 		preload("res://gameplay/interaction/inspect.tres"),
 	]
-	if definition and definition.kind:
-		item.add_to_group(&"storable")
-		item.set_meta(&"kind", String(definition.kind))
+	item.add_to_group(&"storable")
+	item.set_meta(&"kind", String(definition.kind) if definition else "")
+	if definition and definition.tool:
+		item.set_meta(&"tool", definition.tool)
+	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
+		page.belong(item)
 	item.changed.connect(_used.bind(item))
 	add_child(item)
 	var handle := PropHandle.new()
@@ -65,6 +68,7 @@ func _ready() -> void:
 	handle.draw_up = draw_up
 	handle.taken.connect(_touch.bind(item))
 	add_child(handle)
+	Inventory.offer(item)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
 	get_tree().physics_frame.connect(_rest, CONNECT_ONE_SHOT)
 

@@ -1,0 +1,21 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/writing/writing_tool.gd" id="2"]
+
+[sub_resource type="Resource" id="tool"]
+script = ExtResource("2")
+kind = &"marker"
+colour = Color(0.66, 0.06, 0.05, 0.95)
+width = 0.0045
+tip = Vector3(0.0305, 0.0086, 0)
+wipes = Vector2(0, 0)
+
+[resource]
+script = ExtResource("1")
+title = "Red marker"
+mass = 0.015
+kind = &"small"
+tool = SubResource("tool")
+id = &"prop_marker_red"
+category = &"prop"

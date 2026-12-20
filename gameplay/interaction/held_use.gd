@@ -18,6 +18,9 @@ var boxes: Array[AABB]
 var act: Callable
 ## The item stays in the hand, as when the way has to be opened first.
 var keeps := false
+## For things done by holding the use key or button, such as writing. Called on each tick that
+## this is aimed at, with the eyes, the line of sight and whether the key is down.
+var draw: Callable
 
 
 static func make(words: String, place: Transform3D, where: Array[AABB], then: Callable) -> HeldUse:

@@ -88,6 +88,9 @@ static func _valid_state(value: Variant) -> bool:
 			"spot":
 				if not World.valid(value.spot):
 					return false
+			"writing":
+				if not value.writing is String or value.writing.length() > WritingSurface.LIMIT:
+					return false
 			"op", "display":
 				if not value[key] is String or value[key].length() > 12:
 					return false
@@ -121,6 +124,9 @@ func save_room(store: Store = null, slot := SLOT) -> Dictionary:
 	if reason:
 		return {"error": reason}
 	lamp.keep()
+	for page: WritingSurface in get_tree().get_nodes_in_group(WritingSurface.GROUP):
+		if get_parent().is_ancestor_of(page):
+			page.keep()
 	if not store:
 		store = create_store(campaign, development)
 	for item in items:

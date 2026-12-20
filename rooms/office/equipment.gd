@@ -19,7 +19,7 @@ func _ready() -> void:
 		_disable("Computer/" + id)
 		if id == "SpeakerNear":
 			speaker.shifted.connect(extras.update_leads)
-	_model("MouseMat", corner.get_node("Mat"), 0.1)
+	_model("MouseMat", corner.get_node("Mat"), 0.1).collectable()
 	_desk("Keyboard", 0.8, Vector3(0.452, 0.034, 0.165))
 	_desk("Mouse", 0.12, Vector3(0.062, 0.038, 0.119))
 	_computer()
@@ -176,6 +176,16 @@ func _wipeboard() -> void:
 	body.box(Vector3(0.34, 0.01, 0.003), Vector3(0, 0.004, 0.0535))
 	add_child(body)
 	body.bind_part(board)
+	var face := WritingSurface.new()
+	face.name = "Face"
+	face.size = Vector2(0.756, 0.476)
+	face.tools = [&"marker", &"wiper"]
+	face.sharpness = 1500.0
+	# The collider is level with the rail, in front of the face.
+	face.depth = 0.008
+	face.position = Vector3(0, 0.26, 0.009)
+	board.add_child(face)
+	face.belong(body.item)
 
 
 ## Leads stop equipment from being carried away. Each starts where its lead last passes

@@ -92,6 +92,10 @@ func _describe_active(lines: Array[String]) -> void:
 			result = player.fit.label.left(1).to_lower() + player.fit.label.substr(1)
 		if player.dragging():
 			use = "Release to"
+		if player.fit and player.fit.draw.is_valid():
+			use = "Hold %s to" % (binding("interact") + (" or click" if player.pointing else ""))
+			if player.dragging():
+				use = "Release, then " + use.to_lower()
 		if player.can_store():
 			turn += binding("interaction_next") + " add to inventory   "
 		lines.append("%s%s %s" % [turn, use, result])

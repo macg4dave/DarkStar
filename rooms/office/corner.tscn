@@ -21,6 +21,12 @@
 [ext_resource type="PackedScene" path="res://assets/office/notepads.glb" id="notepads"]
 
 [ext_resource type="FontFile" path="res://assets/office/font_hand.ttf" id="hand"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pencil_new.tres" id="pencil_new"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pencil_used.tres" id="pencil_used"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pen_blue.tres" id="pen_blue"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pen_red.tres" id="pen_red"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pen_black.tres" id="pen_black"]
+[ext_resource type="Script" path="res://gameplay/writing/writing_surface.gd" id="writing"]
 
 [sub_resource type="StandardMaterial3D" id="biro"]
 albedo_color = Color(0.1, 0.18, 0.4, 1)
@@ -146,7 +152,7 @@ position = Vector3(-1.3497, 0.8079, -0.7337)
 rotation_degrees = Vector3(-0.70, 23.51, 52.57)
 mass = 0.02
 script = ExtResource("loose")
-title = "Pencil"
+definition = ExtResource("pencil_new")
 draw_up = true
 
 [node name="Model" type="Node3D" parent="Pencil1"]
@@ -160,7 +166,7 @@ position = Vector3(-1.3430, 0.7917, -0.7269)
 rotation_degrees = Vector3(-15.57, -68.12, 117.86)
 mass = 0.02
 script = ExtResource("loose")
-title = "Pencil"
+definition = ExtResource("pencil_used")
 draw_up = true
 
 [node name="Model" type="Node3D" parent="Pencil2"]
@@ -174,7 +180,7 @@ position = Vector3(-1.3618, 0.8027, -0.7485)
 rotation_degrees = Vector3(-0.66, 128.40, 59.70)
 mass = 0.02
 script = ExtResource("loose")
-title = "Pen"
+definition = ExtResource("pen_blue")
 draw_up = true
 
 [node name="Model" type="Node3D" parent="Pen1"]
@@ -188,7 +194,7 @@ position = Vector3(-1.3744, 0.8009, -0.6930)
 rotation_degrees = Vector3(0.34, -125.16, 67.63)
 mass = 0.02
 script = ExtResource("loose")
-title = "Pen"
+definition = ExtResource("pen_red")
 draw_up = true
 
 [node name="Model" type="Node3D" parent="Pen2"]
@@ -230,12 +236,19 @@ gi_mode = 0
 mesh = SubResource("jotting")
 surface_material_override/0 = SubResource("biro")
 
+[node name="Page" type="Node3D" parent="Pad"]
+position = Vector3(0, 0.0101, 0)
+rotation_degrees = Vector3(-90, 0, 0)
+script = ExtResource("writing")
+size = Vector2(0.204, 0.288)
+tools = Array[StringName]([&"pen"])
+
 [node name="Biro" type="RigidBody3D" parent="."]
 position = Vector3(-1.078, 0.5241, -0.492)
 rotation_degrees = Vector3(0, 0, 0)
 mass = 0.03
 script = ExtResource("loose")
-title = "Pen"
+definition = ExtResource("pen_black")
 draw_up = true
 
 [node name="Model" type="Node3D" parent="Biro"]

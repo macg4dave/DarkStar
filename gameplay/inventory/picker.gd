@@ -1,7 +1,11 @@
 extends CanvasLayer
 ## One inventory window for taking things out and for choosing what goes into a drive or drawer.
 
+## Part of the window height that a long list may fill before it scrolls.
+const TALLEST := 0.75
+
 var list: VBoxContainer
+var _scroll := ScrollContainer.new()
 var previous_mouse: Input.MouseMode
 var _then: Callable
 
@@ -33,7 +37,10 @@ func _ready() -> void:
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
 	list.custom_minimum_size.x = 300
-	inset.add_child(list)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.add_child(list)
+	inset.add_child(_scroll)
 
 
 ## Offer the items under a verb. The chosen one goes to the callable once play resumes.
@@ -67,6 +74,9 @@ func choose(heading: String, items: Array[Interactable], verb: String, then: Cal
 	previous_mouse = Input.mouse_mode
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	show()
+	var room := get_viewport().get_visible_rect().size.y * TALLEST
+	_scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, room)
+	_scroll.scroll_vertical = 0
 	var first := list.get_child(1) as Button
 	(first if first else cancel).grab_focus()
 

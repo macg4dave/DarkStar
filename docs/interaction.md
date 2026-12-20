@@ -44,7 +44,7 @@ gameplay/interaction/interaction_highlight.gd marks what can be touched. The pla
 - An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
 - It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
 
-To let a held item be used on something new, join the group held_uses and give a method held_uses(item) that returns [HeldUse](../gameplay/interaction/held_use.gd) places, each with a label, boxes to aim at and what to do. The frame, the prompt and Space then follow. Set keeps when the item stays in hand, as when a CD opens the shut tray. Drives, storage spots, plugs and wall hooks do this.
+To let a held item be used on something new, join the group held_uses and give a method held_uses(item) that returns [HeldUse](../gameplay/interaction/held_use.gd) places, each with a label, boxes to aim at and what to do. The frame, the prompt and Space then follow. Set keeps when the item stays in hand, as when a CD opens the shut tray. Drives, storage spots, plugs, wall hooks and writing surfaces do this.
 
 Choice, 2026-12-20: native material_overlay with three small shaders of our own. The built-in stencil outline belongs to each material, so it would mean changing every material in the room. The outline shaders found on [Godot Shaders](https://godotshaders.com/shader/pixel-perfect-outline-shader/) were judged from a search listing only.
 
@@ -68,13 +68,25 @@ Wheel to Inspect on loose office props, including removable media. The preview p
 
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive or storage. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
-- **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight and kind: CD, Floppy, small, or empty for things too big to pocket. Set it on a LooseProp. Any kind makes the item storable.
+- **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can wall items and the mouse mat, through collectable in rooms/office/portable.gd. Equipment on a lead, plugs and fixed furniture cannot.
 - **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until the free pointer ends, and checks again that it is in reach. Anything storable can be dropped on the bar.
 - **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item comes into the hand up to 60 cm ahead, or stays put when nothing there is free. Escape cancels.
 - **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. Set opened on a spot that can be shut. To add one, copy _compartments in rooms/office/furnishings.gd.
 - Check: tests/office_storage.gd.
 
 Choice, reviewed 2026-12-20: native Resources for definitions and our own storage spots. [GLoot](https://github.com/peter-kish/gloot) (MIT) and [Inventory System](https://github.com/expressobits/inventory-system) bring separate item models beside our saved entities. The storage spot follows the idea of the [snap zone](https://godotvr.github.io/godot-xr-tools/docs/snap_zone) in Godot XR Tools, which depends on VR hands.
+
+## Writing
+
+A [WritingSurface](../gameplay/writing/writing_surface.gd) is a flat area that the right tools mark while the use key or left button is held. The wipe board takes markers and the wiper. The notepad takes pens and pencils. Anywhere else the tool is only carried, and Space puts it down.
+
+- **Tools** — a [WritingTool](../gameplay/writing/writing_tool.gd) in a PropDefinition gives the kind, colour, width and the point that touches. A tool with wipes set cleans instead.
+- **A new surface** — add the node with X right, Y up and Z out, set size and tools, and call belong with its Interactable. A LooseProp does that for its direct children.
+- **In the hand** — a surface offers a HeldUse with draw set. The Interactor calls it on each tick that it is aimed at. PropHandle.present holds the tool against the surface, and a marker shows its Open part instead of its capped Model.
+- **Saving** — keep puts the marks as a PNG in the state of the keeper when the room is saved. Both the board and the pad keep them when carried or stored.
+- Check: tests/ui/writing.gd.
+
+Choice, 2026-12-20: the native Image and ImageTexture, drawn on by our own small script. [GDDraw](https://store.godotengine.org/asset/ardonyx-apps/gddraw/) works in the editor and [GPU Texture Painter](https://www.godotengine.org/asset-library/asset/4486) paints whole meshes through the renderer, which would be harder to save and test. Judged from listings only.
 
 ## Settings and keys
 

@@ -64,6 +64,8 @@ func _ready() -> void:
 	grip.taken.connect(_take)
 	grip.dropped.connect(_dropped)
 	add_child(grip)
+	if mounted:
+		collectable()
 	sleeping_state_changed.connect(_sleep_changed)
 	set_physics_process(false)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
@@ -120,6 +122,26 @@ func _dropped() -> void:
 func _changed(action: InteractionAction, _decision: Dictionary, hang: InteractionAction) -> void:
 	if action == hang:
 		hang_up()
+	elif action.id == &"store":
+		item.state.released = true
+
+
+## Let the inventory take it. Not for equipment on a lead.
+func collectable() -> void:
+	visibility_changed.connect(_show_parts)
+	item.add_to_group(&"storable")
+	item.set_meta(&"kind", "")
+	Inventory.offer(item)
+
+
+## On its hook, where the inventory must leave it still.
+func hung() -> bool:
+	return mounted and not item.state.get("released", false)
+
+
+func _show_parts() -> void:
+	for part in parts:
+		part.visible = visible
 
 
 func hang_up() -> void:

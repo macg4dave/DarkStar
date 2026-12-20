@@ -9,8 +9,11 @@ const Picker := preload("picker.gd")
 const Bar := preload("bar.gd")
 ## Kinds that one click collects. Other things are picked up by a click, as before.
 const QUICK: Array[String] = ["CD", "Floppy"]
-## Distances from the eyes tried when taking something out, in metres.
-const REACHES: Array[float] = [0.6, 0.45, 0.3]
+## Distances from the eyes tried when taking something out, in metres. Big things need the last.
+const REACHES: Array[float] = [0.6, 0.45, 0.3, 0.9]
+## And how far below the line of sight, for things too tall to hold at eye level.
+const DROPS: Array[float] = [0.0, 0.35, 0.7, 1.0]
+const OWNER := &"inventory"
 
 @export var player: Player
 var kinds: Dictionary[Interactable, String] = {}
@@ -34,11 +37,29 @@ func _ready() -> void:
 	for item: Interactable in get_tree().get_nodes_in_group(&"storable"):
 		if get_parent().is_ancestor_of(item):
 			_register(item, item.get_meta(&"kind"))
+	add_to_group(OWNER)
+
+
+## Let something made after the room opened, such as a printed page, be collected too.
+static func offer(item: Interactable) -> void:
+	var owner_of := item.get_tree().get_first_node_in_group(OWNER) as Inventory
+	if owner_of and owner_of.get_parent().is_ancestor_of(item):
+		owner_of._register(item, item.get_meta(&"kind"))
+
+
+func _forget(item: Interactable) -> void:
+	for spot: StorageSpot in spots.values():
+		spot.release(item)
+	kinds.erase(item)
 
 
 func _register(item: Interactable, kind: String) -> void:
+	if kinds.has(item):
+		return
 	kinds[item] = kind
 	item.state.location = "world"
+	item.set_meta(&"layer", (item.get_parent() as RigidBody3D).collision_layer)
+	item.tree_exiting.connect(_forget.bind(item))
 	var store := InteractionAction.new()
 	store.id = &"store"
 	store.category = &"interaction"
@@ -84,22 +105,35 @@ func take_out(item: Interactable) -> bool:
 	var camera := player.interactor.camera
 	var body := item.get_parent() as RigidBody3D
 	var space := body.get_world_3d().direct_space_state
-	for reach in REACHES:
-		var pose := Transform3D(Basis(Vector3.UP, camera.global_rotation.y),
-				camera.global_position - camera.global_basis.z * reach)
-		var clear := true
-		for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-			var query := PhysicsShapeQueryParameters3D.new()
-			query.shape = node.shape
-			query.transform = pose * node.transform
-			query.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
-			clear = clear and space.intersect_shape(query, 1).is_empty()
-		if clear:
-			body.global_transform = pose
-			move(item, "world")
-			return true
+	var turned := Basis(Vector3.UP, camera.global_rotation.y)
+	var box := AABB()
+	for part in HeldUse.boxes_of(body):
+		box = box.merge(part) if box.has_surface() else part
+	for drop in DROPS:
+		for reach in REACHES:
+			var middle := camera.global_position - camera.global_basis.z * reach
+			middle.y -= drop
+			# Never on the far side of a wall.
+			var way := PhysicsRayQueryParameters3D.create(camera.global_position, middle,
+					PropHandle.FIXED, [player.get_rid()])
+			var pose := Transform3D(turned, middle - turned * box.get_center())
+			if space.intersect_ray(way).is_empty() and _clear(space, body, pose):
+				body.global_transform = pose
+				move(item, "world")
+				return true
 	player.interactor.tell("No room to take it out here")
 	return false
+
+
+func _clear(space: PhysicsDirectSpaceState3D, body: RigidBody3D, pose: Transform3D) -> bool:
+	for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = node.shape
+		query.transform = pose * node.transform
+		query.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
+		if not space.intersect_shape(query, 1).is_empty():
+			return false
+	return true
 
 
 ## Take something out and keep it in the hand.
@@ -177,8 +211,8 @@ func _sync(item: Interactable) -> void:
 	body.visible = loose or stored
 	body.freeze_mode = (
 			RigidBody3D.FREEZE_MODE_KINEMATIC if stored else RigidBody3D.FREEZE_MODE_STATIC)
-	body.freeze = not loose
-	body.collision_layer = PropHandle.LOOSE if loose or stored else 0
+	body.freeze = not loose or (body.has_method("hung") and body.hung())
+	body.collision_layer = item.get_meta(&"layer") if loose or stored else 0
 	body.collision_mask = (PropHandle.FIXED | PropHandle.LOOSE) if loose else 0
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO

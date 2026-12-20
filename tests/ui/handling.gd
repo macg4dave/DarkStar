@@ -192,7 +192,9 @@ func check_speaker() -> void:
 
 func check_pen() -> void:
 	var pen: LooseProp = corner.get_node("Pen1")
-	var spot := Vector3(-0.72, 0.73, -0.62)
+	# On the way over the notepad, which takes pens too, the pen must still leave the cup upwards.
+	var paper_spot := Vector3(-0.72, 0.73, -0.62)
+	var spot := Vector3(-0.76, 0.73, -0.93)
 	var top := pen.global_transform * pen._bounds().get_center()
 	var far := pen.global_basis.x.normalized() * 0.065
 	await click(top + (far if far.y > 0 else -far))
@@ -208,7 +210,7 @@ func check_pen() -> void:
 	for id: String in ["Bill", "Printout", "Receipt", "OpenedPost"]:
 		var paper := corner.get_node("../Clutter/" + id) as LooseProp
 		check(paper.global_position.y >= 0.727, "%s slipped through the desk" % id)
-	aim(spot)
+	aim(paper_spot)
 	var cup := corner.get_node("PenCup") as LooseProp
 	var rim := cup.global_position.y + cup._bounds().end.y
 	var cleared := false
@@ -219,6 +221,9 @@ func check_pen() -> void:
 			cleared = bounds.position.y > rim
 	check(cleared, "The pen did not clear the rim")
 	check(cup.global_basis.y.y > 0.99, "Taking a pen tipped the cup")
+	check(actor.fit != null and actor.fit.label == "Write", "The notepad takes no pen")
+	aim(spot)
+	await ticks(60)
 	await click(spot)
 	await ticks(120)
 	if held:

@@ -25,6 +25,10 @@ const MAX_SPEED := 1.5
 ## Gentle enough that things inside a cup stay there.
 const MAX_PUSH := 12.0
 const MAX_SPIN := 8.0
+## Pull and top speed of an item shown in use, which has to keep up with the pointer.
+const QUICK := 40.0
+const MAX_SHOW := 4.0
+const BESIDE := 0.15
 ## Fastest an item leaves the hand.
 const TOSS := 2.0
 
@@ -37,6 +41,9 @@ var _wanted: Basis
 var _clear_height := -INF
 ## Height of the middle when picked up, until it has been lifted once.
 var _rest_height := INF
+## Where the item is wanted on this tick, when something shows it in use.
+var _shown: Transform3D
+var _showing := false
 ## This body and what it holds.
 var _own: Array[RID] = []
 @onready var body := get_parent() as RigidBody3D
@@ -64,7 +71,28 @@ func take(at: Vector3) -> void:
 		_clear_height = middle.y + _box.get_longest_axis_size()
 
 
+## Hold the item in one exact place for the next tick, such as a pen against a board. Returns
+## false while a pen still has to be drawn out of its cup.
+func present(pose: Transform3D) -> bool:
+	_shown = pose
+	_showing = (body.global_transform * _box.get_center()).y >= _clear_height - REST
+	return _showing
+
+
+func _follow_shown(delta: float) -> void:
+	_showing = false
+	var way := _shown.origin - body.global_position
+	# Only fast when it is almost there, so that it does not sweep the desk on its way.
+	var most := MAX_SHOW if way.length() < BESIDE else MAX_SPEED
+	body.linear_velocity = (way * minf(QUICK, 0.8 / delta)).limit_length(most)
+	_clear_height = -INF
+	_turn_to(_shown.basis, QUICK, MAX_SPIN * 2, delta)
+
+
 func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
+	if _showing:
+		_follow_shown(delta)
+		return true
 	var middle := body.global_transform * _box.get_center()
 	if middle.distance_to(from) > ARM + 1.0:
 		return false
@@ -107,16 +135,20 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var pace := minf(minf(way.length() * PULL, sqrt(acceleration * way.length())), MAX_SPEED)
 	body.linear_velocity = body.linear_velocity.move_toward(
 		way.normalized() * pace, acceleration * delta)
+	_turn_to(_wanted, PULL, MAX_SPIN, delta)
+	return true
+
+
+func _turn_to(wanted: Basis, pull: float, most: float, delta: float) -> void:
 	var turned := (
-			_wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
+			wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turned.w < 0:
 		turned = -turned
 	var angle := turned.get_angle()
 	body.angular_velocity = Vector3.ZERO
 	if angle > 0.001:
-		body.angular_velocity = turned.get_axis() * minf(angle * PULL,
-				minf(MAX_SPIN, angle / delta))
-	return true
+		body.angular_velocity = turned.get_axis() * minf(angle * pull,
+				minf(most, angle / delta))
 
 
 func turn(angle: float) -> void:

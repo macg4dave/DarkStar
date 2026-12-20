@@ -4,6 +4,11 @@ extends Node3D
 const CAR := preload("res://assets/office/office_1990s_family_sedan.glb")
 const STAPLER := preload("res://assets/office/vintage_stapler.glb")
 const WALKMAN := preload("res://assets/office/portable_cassette_player.glb")
+const MARKERS: Array[PropDefinition] = [
+	preload("res://resources/definitions/props/marker_black.tres"),
+	preload("res://resources/definitions/props/marker_red.tres"),
+	preload("res://resources/definitions/props/marker_blue.tres"),
+]
 const DESK := 0.73
 ## The wipe board, hung over the side table.
 const BOARD := Vector3(1.499, 1.17, 1.02)
@@ -48,9 +53,19 @@ func _side() -> void:
 	var pens := [Vector3(-0.1, 0.0007, 0.0252), Vector3(-0.094, 0.0007, 0.0428),
 			Vector3(0.09, 0.0007, 0.031)]
 	for i in 3:
-		_place("Marker%d" % i, _marker("Marker%d" % i), board.transform * (pens[i] as Vector3),
-				90, 0.015)
-	_place("BoardWiper", _marker("Wiper"), Vector3(1.09, 0.5485, 0.85), 74, 0.04)
+		var pen := Node3D.new()
+		var capped := _marker("Marker%d" % i)
+		capped.name = "Model"
+		pen.add_child(capped)
+		var bare := _marker("Open%d" % i)
+		bare.name = "Open"
+		# Each part is centred on its own length, so line the barrels up again.
+		bare.position = Vector3(-0.015, 0.0004, 0)
+		bare.visible = false
+		pen.add_child(bare)
+		_place("Marker%d" % i, pen, board.transform * (pens[i] as Vector3), 90, 0.015, MARKERS[i])
+	_place("BoardWiper", _marker("Wiper"), Vector3(1.09, 0.5485, 0.85), 74, 0.04,
+			preload("res://resources/definitions/props/board_wiper.tres"))
 	var basket := LooseProp.new()
 	basket.name = "Basket"
 	basket.title = "Basket"
@@ -178,8 +193,10 @@ func _fitted(model: PackedScene, size: Vector3, angle := Vector3.ZERO) -> Node3D
 	return holder
 
 
-func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float) -> void:
+func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float,
+		definition: PropDefinition = null) -> void:
 	var body := LooseProp.new()
+	body.definition = definition
 	body.name = id
 	body.title = OfficeControl.words(id)
 	body.mass = weight

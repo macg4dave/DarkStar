@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await check_cup(Vector3(-1.36, 0.73, -0.72), true)
 	await check_pen()
 	await check_lamp(room.get_node("DeskLamp") as DeskLamp)
+	await check_speaker()
 	hold(false)
 	await ticks(3)
 	DirAccess.remove_absolute(FILE)
@@ -135,6 +136,17 @@ func check_cup(goal: Vector3, slow := false) -> void:
 				await physics_frame
 			start = waypoint
 	else:
+		# The direct path hits the near speaker. Keep pulling against it, then go around.
+		aim(goal)
+		await ticks(60)
+		var speaker := corner.get_node("SpeakerNear") as Node3D
+		var local := speaker.to_local(cup.global_position)
+		check(local.z < -0.085 or absf(local.x) > 0.079, "Cup entered speaker: %s" % local)
+		check(cup.position.x < speaker.position.x, "Cup crossed the speaker")
+		aim(Vector3(-1.27, 0.73, -0.69))
+		await ticks(35)
+		aim(Vector3(-1.08, 0.73, -0.69))
+		await ticks(40)
 		aim(goal)
 	await arrive(cup, goal)
 	check(cup.position.distance_to(goal) < 0.05, "Cup never reached its destination")
@@ -149,6 +161,29 @@ func check_cup(goal: Vector3, slow := false) -> void:
 		var pen: LooseProp = corner.get_node(title)
 		check(pen.position.distance_to(cup.position) < 0.16,
 				"%s fell out, to %s" % [title, pen.position])
+
+
+func check_speaker() -> void:
+	var model := corner.get_node("SpeakerNear") as Node3D
+	var body := corner.get_node("../Equipment/SpeakerNear") as RigidBody3D
+	var start := model.global_position
+	place(Vector3(-0.45, 0, -0.75), start + Vector3.UP * 0.12)
+	await ticks(3)
+	var at := start + Vector3.UP * 0.14
+	aim(at)
+	await ticks(3)
+	button(at, true)
+	await ticks(12)
+	check(player.interactor.target == body.get_node("Interactable"), "Speaker was not picked")
+	var end := Vector3(-1.02, 0.73, -0.81)
+	aim(end)
+	await ticks(75)
+	button(end, false)
+	await ticks(45)
+	check(model.global_position.distance_to(start) > 0.08,
+			"Speaker stuck at %s, body at %s" % [model.global_position, body.global_position])
+	check(model.global_position.distance_to(body.global_position) < 0.002, "Speaker lost its body")
+	check(model.global_position.y > 0.72, "Speaker sank through desk")
 
 
 func check_pen() -> void:

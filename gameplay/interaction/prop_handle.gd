@@ -84,7 +84,7 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 		way = Vector3(0, way.y, 0)
 	# Never faster than it can stop from in the distance left.
 	# Limit hand force on heavier objects without making small stationery twitchy.
-	var acceleration := MAX_PUSH / maxf(1.0, body.mass / 0.35)
+	var acceleration := MAX_PUSH / maxf(1.0, sqrt(body.mass / 0.35))
 	if upright:
 		# Keep the contents seated during descent and braking.
 		acceleration = minf(acceleration, 7.0)

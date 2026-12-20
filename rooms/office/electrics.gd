@@ -19,6 +19,7 @@ var accessories: OfficeAccessories
 var inkjet: OfficePrinter
 var controls: Dictionary[String, Interactable] = {}
 var leads: Dictionary[String, MeshInstance3D] = {}
+var terminals: Dictionary[String, Vector3] = TERMINALS.duplicate()
 var printer_led: MeshInstance3D
 
 
@@ -27,6 +28,7 @@ func _ready() -> void:
 	_switch("CeilingSwitch", "Ceiling light", plate.position + Vector3(0, 0.043, -0.009),
 			PI, false)
 	_switch("LampSwitch", "Desk lamp", Vector3(-1.16, 0.743, -0.372), PI / 2, true)
+	lamp.clamp_switch = controls["LampSwitch"].get_parent() as StaticBody3D
 	var housing := MeshInstance3D.new()
 	var base := BoxMesh.new()
 	base.size = Vector3(0.048, 0.026, 0.03)
@@ -34,6 +36,7 @@ func _ready() -> void:
 	housing.material_override = Finish.named("rubber")
 	housing.position = Vector3(-1.185, 0.743, -0.372)
 	add_child(housing)
+	lamp.clamp_moved.connect(_move_clamp.bind(housing))
 	var desk := walls.get_node("SocketDesk") as LayoutBlock
 	var spare := walls.get_node("SocketShelf") as LayoutBlock
 	desk.shown = false
@@ -48,6 +51,14 @@ func _ready() -> void:
 	accessories.setup(corner)
 	_printer()
 	_refresh()
+
+
+func _move_clamp(housing: MeshInstance3D) -> void:
+	var shift := lamp.position.x - lamp.model.position.x
+	housing.position.x = -1.185 + shift
+	controls["LampSwitch"].get_parent_node_3d().position.x = -1.16 + shift
+	terminals["Lamp"] = TERMINALS["Lamp"] + Vector3.RIGHT * shift
+	_wire("Lamp")
 
 
 func _printer() -> void:
@@ -163,8 +174,14 @@ func _refresh() -> void:
 	computer.supply(_live("Tower"), _live("Monitor"))
 
 
+func rewire(device: String, body: RigidBody3D) -> void:
+	var original: Transform3D = body.initial
+	terminals[device] = body.global_transform * (original.affine_inverse() * TERMINALS[device])
+	_wire(device)
+
+
 func _wire(device: String) -> void:
-	var end := TERMINALS[device]
+	var end := terminals[device]
 	var plug := controls[device + "Plug"].get_parent() as OfficePlug
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
 	var points := OfficeLead.flex(start, plug.guide, plug.length)

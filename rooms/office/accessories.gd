@@ -11,10 +11,13 @@ var speakers: Array[MeshInstance3D] = []
 var powered := false
 var previous := false
 var startup: Tween
+var wires: Array[MeshInstance3D] = []
+var sockets: Array[Transform3D] = []
 
 
 func setup(corner: Node3D) -> void:
 	var strip := OfficeProp.new()
+	strip.name = "StripModel"
 	strip.model = preload("models/strip.glb")
 	strip.position = AT
 	add_child(strip)
@@ -35,6 +38,7 @@ func setup(corner: Node3D) -> void:
 		if i < 2:
 			_plug(i, position_on_strip)
 	var modem := OfficeProp.new()
+	modem.name = "ModemModel"
 	modem.model = preload("models/modem.glb")
 	modem.position = Vector3(-1.2, 1.152, -1.6)
 	modem.rotation.y = PI / 2
@@ -45,6 +49,7 @@ func setup(corner: Node3D) -> void:
 	for id: String in ["SpeakerNear", "SpeakerFar"]:
 		var part := corner.get_node(id).find_child("Body", true, false) as MeshInstance3D
 		speakers.append(part)
+	update_leads()
 	_refresh()
 
 
@@ -80,17 +85,34 @@ func _plug(i: int, at: Vector3) -> void:
 	plugs.append(item)
 	_listen(item)
 	plug.attach(Vector3(-1.43, 0.01, 0.656 + i * 0.04))
+	sockets.append(plug.socket)
 	var wire := MeshInstance3D.new()
+	wires.append(wire)
 	wire.material_override = Finish.named("cable")
 	add_child(wire)
 	plug.moved.connect(_wire.bind(plug, wire, i))
-	_wire(plug, wire, i)
+
+
+func move_sockets() -> void:
+	var strip := get_node("StripModel") as Node3D
+	for i in plugs.size():
+		var plug := plugs[i].get_parent() as OfficePlug
+		plug.socket = strip.global_transform * sockets[i].translated(-AT)
+		if plug.freeze:
+			plug.global_transform = plug.socket
+
+
+func update_leads() -> void:
+	for i in plugs.size():
+		_wire(plugs[i].get_parent() as OfficePlug, wires[i], i)
 
 
 func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
 	var points := OfficeLead.flex(start, plug.guide, plug.length)
-	var end := Vector3(-1.305, 1.155, -1.565) if i == 0 else Vector3(-1.254, 0.76, -0.84)
+	var end := (get_node("ModemModel") as Node3D).to_global(Vector3(-0.035, 0.003, -0.105))
+	if i == 1:
+		end = speakers[0].to_global(Vector3(0, 0.03, -0.054))
 	points.append(Vector3(-1.478, 0.006, 0.55))
 	points.append(Vector3(-1.478, 0.006, end.z))
 	points.append(Vector3(-1.478, 0.13, end.z))

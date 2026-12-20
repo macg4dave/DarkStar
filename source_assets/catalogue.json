@@ -4063,7 +4063,9 @@
     "attribution": "none",
     "author": "PierreB3D",
     "bones": 0,
-    "capabilities": [],
+    "capabilities": [
+      "interaction_move"
+    ],
     "category": "prop",
     "changes": "Packed glTF and textures into GLB with Blender 5.3.1",
     "dependencies": [],

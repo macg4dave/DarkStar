@@ -4,6 +4,8 @@ extends AnimatableBody3D
 ## it is taken apart when the room loads. Two pairs of parallel rods keep the shade level, like
 ## the real thing. The arm bends in the plane x = 0 of the model and the post turns.
 
+signal clamp_moved
+
 enum Part {
 	CLAMP,
 	POST,
@@ -41,6 +43,7 @@ const NEAREST := 0.13
 @export var lights: Array[Light3D]
 ## Turn of the post, then the change of angle of the lower and upper rods, in radians.
 var pose := Vector3.ZERO
+var clamp_switch: StaticBody3D
 var bulb: BaseMaterial3D
 var _parts: Array[MeshInstance3D] = []
 var _rest: Array[Transform3D] = []
@@ -61,10 +64,19 @@ func _ready() -> void:
 	lights[0].visibility_changed.connect(_light_bulb)
 	_light_bulb()
 	_add_shapes()
+	var slide := InteractionAction.new()
+	slide.id = &"slide_clamp"
+	slide.category = &"interaction"
+	slide.mode = InteractionAction.Mode.MOVE
+	slide.label = "Slide clamp along desk"
+	item.actions.append(slide)
 	item.restored.connect(func() -> void:
 		var saved: Variant = item.state.get("pose")
 		if saved is Array and saved.size() == 3:
-			bend(Vector3(saved[0], saved[1], saved[2])))
+			bend(Vector3(saved[0], saved[1], saved[2]))
+		else:
+			bend(Vector3.ZERO)
+		clamp_moved.emit())
 	bend(pose)
 
 
@@ -135,20 +147,22 @@ func _upper(at: Vector3) -> Transform3D:
 	return _along(turn * (ELBOW_PIN + _elbow_shift(at)), turn * (WRIST_PIN + _wrist_shift(at)))
 
 
-func fits(at: Vector3) -> bool:
+func fits(at: Vector3, offset := Vector3.ZERO) -> bool:
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.exclude = [get_rid()]
+	if clamp_switch and not offset.is_zero_approx():
+		query.exclude = [get_rid(), clamp_switch.get_rid()]
 	query.shape = _head_shape.shape
-	query.transform.origin = shade(at)
+	query.transform.origin = shade(at) + offset
 	if space.intersect_shape(query, 1):
 		return false
 	query.shape = _low_shape.shape
-	query.transform = global_transform * _lower(at)
+	query.transform = (global_transform * _lower(at)).translated(offset)
 	if space.intersect_shape(query, 1):
 		return false
 	query.shape = _top_shape.shape
-	query.transform = global_transform * _upper(at)
+	query.transform = (global_transform * _upper(at)).translated(offset)
 	return space.intersect_shape(query, 1).is_empty()
 
 

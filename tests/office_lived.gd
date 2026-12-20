@@ -224,11 +224,14 @@ func _run() -> void:
 	var note_at := notes.position
 	var jack := room.get_node("Electrics/MonitorPlug") as OfficePlug
 	var plug_at := jack.global_position
+	var speaker := room.get_node("Equipment/SpeakerFar") as RigidBody3D
+	var speaker_at := speaker.global_position
 	var saved := save.save_room()
 	_check(saved.has("generation"), "Save failed %s" % saved)
 	if failed:
 		quit(1)
 		return
+	speaker.global_position += Vector3.UP * 0.1
 	_use("Drives/Floppy")
 	for i in 22:
 		await physics_frame
@@ -246,6 +249,9 @@ func _run() -> void:
 	for i in 80:
 		await physics_frame
 	var loaded := save.load_room()
+	var speaker_model := room.get_node("Corner/SpeakerFar") as Node3D
+	_check(speaker.global_position.distance_to(speaker_at) < 0.002, "Speaker was not restored")
+	_check(speaker_model.global_position.distance_to(speaker_at) < 0.002, "Speaker model detached")
 	_check(disc.state.get("mounted", false) and disc.state.has("contact"), "Lost media history")
 	_check(floppy.state.location == "drive", "Lost loaded floppy")
 	_check(pc.machine.media_number("floppy") == 1, "Restore did not reattach floppy")

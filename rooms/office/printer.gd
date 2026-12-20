@@ -131,6 +131,8 @@ func _spawn() -> void:
 	loose.title = "Printer paper"
 	loose.mass = 0.01
 	loose.position = Vector3(0.38, 0.105, 0)
+	loose.transform = global_transform * loose.transform
+	loose.top_level = true
 	var copy := MeshInstance3D.new()
 	copy.mesh = page.mesh
 	copy.material_override = page.material_override

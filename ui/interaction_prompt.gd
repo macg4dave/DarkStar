@@ -87,7 +87,7 @@ func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var action := player.choices[player.selected]
 	lines.append("%s   %s %s" % [item.title, use, action.label])
 	if player.pointing and item.drag_action and player.selected == 0:
-		lines.append("Drag to move or insert   Wheel next")
+		lines.append("Drag to move   Wheel next")
 	elif player.choices.size() > 1:
 		lines.append(("Wheel" if player.pointing else binding("interaction_next")) + " next")
 	var reason: String = player.evaluate(item, action).get("reason", "")

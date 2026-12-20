@@ -67,7 +67,7 @@ static func _valid_state(value: Variant) -> bool:
 			"location":
 				if value[key] not in ["world", "inventory", "drive"]:
 					return false
-			"open", "on", "disabled", "fresh", "output", "mounted":
+			"open", "on", "disabled", "fresh", "output", "mounted", "released":
 				if not value[key] is bool:
 					return false
 			"origin", "contact":
@@ -189,7 +189,7 @@ func _matches(item: Interactable, records: Dictionary) -> bool:
 		return false
 	var state: Dictionary = row.parts.interaction.data
 	for key: String in item.state:
-		if key in ["origin", "contact", "mounted"]:
+		if key in ["origin", "contact", "mounted", "released"]:
 			continue
 		if key not in ["pose", "height", "swivel"] and not state.has(key):
 			return false

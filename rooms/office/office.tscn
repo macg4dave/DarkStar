@@ -1,4 +1,5 @@
 [gd_scene format=3]
+[ext_resource type="Script" path="res://rooms/office/equipment.gd" id="equipment"]
 [ext_resource type="Script" path="res://gameplay/computer/media_drives.gd" id="drives"]
 [ext_resource type="Script" path="res://rooms/office/room_save.gd" id="room_save"]
 [ext_resource type="Script" path="res://rooms/office/sound.gd" id="sound"]
@@ -322,3 +323,6 @@ computer = NodePath("../Computer")
 lamp = NodePath("../DeskLamp")
 player = NodePath("../Player")
 electrics = NodePath("../Electrics")
+
+[node name="Equipment" type="Node3D" parent="."]
+script = ExtResource("equipment")

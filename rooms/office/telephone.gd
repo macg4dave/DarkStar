@@ -45,6 +45,7 @@ func _ready() -> void:
 	hook = OfficeControl.make(body, "Handset", "Lift", "Replace", false)
 	jack.name = "PhonePlug"
 	add_child(jack)
+	jack.top_level = true
 	jack.global_position = socket.global_position + Vector3(0.02, 0.043, 0)
 	jack.global_basis = Basis(Vector3.UP, PI / 2)
 	var hit := CollisionShape3D.new()
@@ -156,6 +157,10 @@ func _refresh() -> void:
 	extended.visible = up
 	jack.connect_power(line.state.on)
 	_update_line(up and line.state.on and not _talking)
+
+
+func update_lead() -> void:
+	_wire()
 
 
 func _wire() -> void:

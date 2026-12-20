@@ -30,6 +30,7 @@ func _ready() -> void:
 
 func _walls() -> void:
 	var board := _original(preload("models/noticeboard.glb"))
+	board.name = "Noticeboard"
 	board.rotation.y = PI / 2
 	board.position = Vector3(-1.499, 1.325, -1.16)
 	var notes := _original(preload("models/pinned.glb"))
@@ -37,6 +38,7 @@ func _walls() -> void:
 	board.add_child(notes)
 	add_child(board)
 	var planner := OfficeProp.new()
+	planner.name = "Calendar"
 	planner.model = preload("models/calendar.glb")
 	planner.position = Vector3(-1.494, 1.32, -0.51)
 	planner.rotation_degrees = Vector3(0, 90, -2)

@@ -36,6 +36,8 @@ Hold interaction_pointer (Alt) to stop the view turning and show the mouse point
 
 ## Moving things
 
+In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Drag a disconnected plug to move it within its lead or click to reconnect. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
 - PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.

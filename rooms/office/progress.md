@@ -30,7 +30,7 @@ Last updated 2026-12-20.
 - wear.gdshader draws the marks on walls and ceiling at fixed room positions: paper joints, the paler place of a picture that once hung by the door, filled screw holes and furniture rubs on the shelf wall, and cracks, board joints and an old leak overhead. Move them there if furniture moves.
 - Disc cases, software boxes and the shelf picture are separate loose things. Fourteen discs stand on edge, because the physics cannot hold up a pile of eighteen.
 - Two bookshelves bow by 7 mm under their books, and furnishings.gd lowers what stands on them to match. The cork board carries written notes, a magazine lies on the boxes and the door has a strike plate and chipped paint.
-- Loose things on the desk can be picked up: mug, pen cup, pens, pencils, eraser, notepad and sticky notes. loose.gd makes their shapes. The phone, keyboard, mouse and speakers stay fixed, because their leads are part of the models.
+- loose.gd builds small props. equipment.gd and portable.gd give the speakers, mouse and mat, keyboard, CRT, tower, printer, telephone, modem, power strip, calendar, noticeboard, picture and clock movable bodies. The four wall items stay attached until picked up. Aim at the casing away from controls.
 - The desk lamp bends by its shade and the light follows. Reduced lamp intensity, specular highlights and room reflections keep paper and disk labels legible. desk_lamp.gd takes the model apart at its pins. On 2026-12-19 the lamp and its light moved 16 cm along the desk edge, away from the wall, because the elbow was inside it.
 - Two CDs and two floppies are on the desk. Use the CD button to open or close the tray. With Alt held, click a disk to store it or drag directly to a drive. The bottom-left Inventory button shows collected items. With Alt held, point to a disk and use its Add button, or drag it to the bar. Click the open tray or floppy slot to choose a matching disk. Open a loaded CD tray and take the disc, or press the floppy eject to return it to inventory. Room saves include locations and tray position. Older snapshots lack the new entities. The guest mounts real read-only ISO and FAT12 images, and each loaded drive is an icon on its desktop. See [building disks](../../docs/computers.md#removable-disks).
 - The computer works and starts the continuity system. Its tower and monitor buttons switch it on and off. Clicking the screen leans in and Escape leaves. It starts from our frozen image each time, so changes are lost at power-off until saves attach snapshots. See [computers](../../docs/computers.md).
@@ -141,7 +141,7 @@ Until answered, the [defaults in the brief](brief.md#12-setting-and-open-decisio
 ## Worst problems
 
 - The room has no campaign save owner yet. Save room and Load room in the menu keep fittings and loose objects, but only while the computer is off and without its disk.
-- Cables do not collide along their length. Plugs return to assigned sockets. The wired peripherals stay fixed. The printer feeds up to 30 blank sheets and does not print from the guest.
-- The wall picture and shelf are fixed.
+- Leads do not collide along their length. Equipment can pull the drawn leads beyond realistic slack. Loose plugs have limited reach and reconnect to assigned sockets. The printer feeds up to 30 blank sheets and does not print from the guest.
+- The desk, shelving, filing cabinet and building fittings stay fixed. The lamp slides along its clamped edge. Removing a wall item makes it a loose object without a rehang action.
 - Curtain weave shimmers slightly at a distance.
 - The street has no people or moving traffic.

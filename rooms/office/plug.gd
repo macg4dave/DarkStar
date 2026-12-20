@@ -9,6 +9,8 @@ const SLACK := 0.12
 var socket: Transform3D
 var guide: Vector3
 var length: float
+var _move: InteractionAction
+var _item: Interactable
 
 
 func _init() -> void:
@@ -21,6 +23,14 @@ func _init() -> void:
 
 
 func attach(at: Vector3) -> void:
+	_item = get_node("Interactable")
+	_move = preload("res://gameplay/interaction/pick_up.tres").duplicate() as InteractionAction
+	_move.when = {"on": false}
+	_move.label = "Move plug"
+	_item.actions.append(_move)
+	var handle := PropHandle.new()
+	handle.name = "Handle"
+	add_child(handle)
 	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		# Baked bounce would stay at the socket when the plug drops.
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -31,6 +41,7 @@ func attach(at: Vector3) -> void:
 
 
 func connect_power(connected: bool) -> void:
+	_item.drag_action = null if connected else _move
 	if connected == freeze:
 		return
 	if connected:

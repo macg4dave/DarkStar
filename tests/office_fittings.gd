@@ -18,8 +18,12 @@ func _check(ok: bool, message: String) -> void:
 func _use(path: String) -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
 	var actions := item.available(&"")
-	_check(actions.size() == 1, "Expected one action for " + path)
-	if actions.size() == 1:
+	var loose: bool = item.get_parent() is OfficePlug and not item.state.on
+	_check(actions.size() == (2 if loose else 1), "Unexpected actions for " + path)
+	if loose and actions.size() == 2:
+		_check(item.drag_action == actions[1] and actions[1].mode == InteractionAction.Mode.MOVE,
+				"Disconnected plug cannot be dragged")
+	if actions:
 		item.commit(actions[0], {})
 
 
@@ -32,7 +36,9 @@ func _aim(path: String, at: Vector3) -> void:
 	eyes.global_position = at
 	eyes.look_at(target.global_position)
 	var hit := actor.probe.scan(eyes, -eyes.global_basis.z, null, actor.distance, actor.mask)
-	_check(hit == target, "%s blocked by %s" % [path, hit.entity_id if hit else "geometry"])
+	_check(hit == target, "%s at %s blocked by %s at %s" % [
+			path, target.global_position, hit.entity_id if hit else "geometry",
+			actor.probe.hit_position])
 	eyes.transform = rest
 
 
@@ -253,6 +259,53 @@ func _clearance() -> void:
 	block.queue_free()
 	await physics_frame
 	_check(handle._clear(next), "Lamp stayed blocked after removal")
+	var saved := lamp.item.snapshot()
+	var start := lamp.global_position
+	var control := room.get_node("Electrics/LampSwitch") as Node3D
+	var offset := control.global_position - start
+	var slide := lamp.item.actions[1]
+	handle.take(lamp.shade())
+	lamp.item.begin(slide)
+	for i in 8:
+		handle.follow(lamp.shade(), Vector3.RIGHT, 0.1, 1.0 / 60)
+	handle.let_go()
+	lamp.item.end(slide, true, {}, 0.14)
+	_check(lamp.global_position.x > start.x + 0.05,
+			"Lamp clamp stuck at %s from %s" % [lamp.global_position, start])
+	_check(control.global_position.is_equal_approx(lamp.global_position + offset),
+			"Switch left the lamp")
+	_check(lamp.item.restore(saved) and control.global_position.is_equal_approx(start + offset),
+			"Clamp failed to restore")
+
+
+func _equipment() -> void:
+	var offsets: Dictionary[Node3D, Transform3D] = {}
+	var starts: Dictionary[RigidBody3D, Vector3] = {}
+	var gear := room.get_node("Equipment")
+	for id: String in ["Keyboard", "Mouse", "MouseMat", "SpeakerNear", "SpeakerFar", "Monitor",
+			"Tower", "Printer", "Telephone", "Modem", "PowerStrip", "Picture", "Clock",
+			"Noticeboard", "Calendar"]:
+		var body := gear.get_node(id) as RigidBody3D
+		var item := body.get_node("Interactable") as Interactable
+		var handle := body.get_node("Handle") as PropHandle
+		var action := item.available(&"")[0]
+		_check(action.mode == InteractionAction.Mode.MOVE, id + " has no move action")
+		starts[body] = body.global_position
+		for part: Node3D in body.parts:
+			offsets[part] = body.global_transform.affine_inverse() * part.global_transform
+		handle.take(item.global_position)
+		_check(not body.freeze and body.collision_layer != 0, id + " pickup is not solid")
+		body.linear_velocity = Vector3.UP * 0.35
+	for tick in 10:
+		await physics_frame
+	for body in starts:
+		_check(body.global_position.distance_to(starts[body]) > 0.01,
+				"%s could not be lifted" % body.name)
+		for part: Node3D in body.parts:
+			var expected := body.global_transform * offsets[part]
+			_check(expected.origin.distance_to(part.global_position) < 0.01,
+					"%s detached from %s" % [part.name, body.name])
+		(body.get_node("Handle") as PropHandle).let_go()
 
 
 func _run() -> void:
@@ -413,6 +466,7 @@ func _run() -> void:
 	var blocked := room.get_node("Furnishings/DeskDrawer0") as OfficeDrawer
 	_check(blocked.position.x > -0.7 and blocked.position.x < -0.6,
 			"Obstruction failed at %s" % blocked.position)
+	await _equipment()
 	room.queue_free()
 	# Allow the audio server to release the room's active sources.
 	var freed := Time.get_ticks_msec()

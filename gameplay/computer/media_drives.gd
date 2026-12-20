@@ -187,6 +187,11 @@ func _slide(offset: float) -> void:
 		body.visible = tray.visible
 
 
+func follow_tower() -> void:
+	if not moving() and eject.state.open:
+		_slide(TRAVEL)
+
+
 func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
 	if moving():
 		return

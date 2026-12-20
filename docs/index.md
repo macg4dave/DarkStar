@@ -10,7 +10,7 @@
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |
 | Virtual computers, guest images and displays | [Computers](computers.md) | tools/vm, tests/vm | cargo dev vm, or cargo dev image NAME for one image |
 | Startup, project settings, packaging | [Application](application.md) | project.godot | cargo dev test |
-| The office room, our main demo | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, or the one that fits in [office progress](../rooms/office/progress.md) |
+| The office room, our canonical demo and interaction testbed | [Office progress](../rooms/office/progress.md) | rooms/office | cargo dev unit home_office, or the one that fits in [office progress](../rooms/office/progress.md) |
 | Rooms, placement, prefab search and assembly | [Environments](environments.md) | tools/layout, source_assets/suite.json | cargo dev layout check source_assets/suite.json, cargo dev unit suite |
 | Model and code repositories, licensing, import or export | [Assets](assets.md) · [Repository shortlist](assets.md#repository-shortlist) | tools/dev/src/assets.rs | cargo dev import |
 | Live commands, logs, spatial queries and scenarios | [Developer console](console.md) | tools/dev/src/debug.rs | cargo dev unit commands |

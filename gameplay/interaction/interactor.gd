@@ -134,6 +134,8 @@ func use_from_bar(item: Interactable) -> void:
 ## Take hold of an item at once, such as one that comes out of the inventory.
 func hold(item: Interactable) -> void:
 	cancel("Took something else")
+	# The click that brought it out does not drag it.
+	_pressed = false
 	target = item
 	point = &""
 	entity = item.entity_id
@@ -299,10 +301,13 @@ func _tick(delta: float) -> void:
 			_reach = clampf(_reach - scroll * WHEEL_STEP, 0.3, distance)
 			_update(delta, use)
 			if next and active and active.mode == InteractionAction.Mode.MOVE:
-				_store_held()
+				store_held()
 		return
 	if leave:
 		_pending = null
+		return
+	if clicked and not pointing and choices.is_empty():
+		# Looking around, a click only does what the orange ring promises.
 		return
 	if choices.is_empty():
 		_pending = null
@@ -316,7 +321,7 @@ func _tick(delta: float) -> void:
 	if _tapping >= 0:
 		_tap(delta)
 		return
-	if clicked and target.drag_action and selected == 0:
+	if clicked and pointing and target.drag_action and selected == 0:
 		_pending = target
 	if is_instance_valid(_pending):
 		if pointer.distance_to(_click_at) >= DRAG_PIXELS:
@@ -367,16 +372,21 @@ func _list_choices() -> void:
 	choices = []
 	if not is_instance_valid(target):
 		return
+	var moves: Array[InteractionAction] = []
 	for choice in target.available(point):
-		var plain := _handles(choice)
-		key = key or not plain
-		if pointing or active or not plain:
-			choices.append(choice)
+		if plain(choice):
+			moves.append(choice)
 		else:
-			movable = true
+			choices.append(choice)
+	# What is orange is read or operated by the first click, and moved by dragging or the wheel.
+	key = not choices.is_empty()
+	if pointing or active:
+		choices.append_array(moves)
+	else:
+		movable = not moves.is_empty()
 
 
-func _handles(choice: InteractionAction) -> bool:
+func plain(choice: InteractionAction) -> bool:
 	return choice.mode == InteractionAction.Mode.MOVE or choice.id in [&"store", &"inspect"]
 
 
@@ -387,9 +397,15 @@ func _store() -> void:
 			return
 
 
-## The next-choice key puts the item in hand straight into the inventory.
-func _store_held() -> void:
-	if can_store():
+## The item in the hand, if any.
+func in_hand() -> Interactable:
+	var holding := active and active.mode == InteractionAction.Mode.MOVE
+	return target if holding and is_instance_valid(target) else null
+
+
+## Put the item in hand straight into the inventory, as the key for it does.
+func store_held() -> void:
+	if in_hand() and can_store():
 		_finish(true, active.feedback, {})
 		choices = target.available(point)
 		_store()
@@ -427,6 +443,7 @@ func _request(action: InteractionAction) -> void:
 	duration = maxf(0, decision.get("seconds", action.seconds))
 	if action.mode in [InteractionAction.Mode.FOCUS, InteractionAction.Mode.MODAL]:
 		_set_pointing(false)
+		_pressed = false
 		captured = true
 		previous_mouse = Input.mouse_mode
 		saved_fov = camera.fov
@@ -517,6 +534,10 @@ func _draw(use: bool) -> void:
 func _move(delta: float) -> bool:
 	if _rotating():
 		_handle.turn(delta * 2)
+	# Keep the place it goes to in sight.
+	_handle.aside = fit != null and not fit.draw.is_valid()
+	if pointing and _dragging and pointer.distance_to(_click_at) >= DRAG_PIXELS:
+		_pulled = true
 	if not _handle.follow(camera.global_position, _ahead(), _reach, delta):
 		cancel("Out of reach")
 		return false
@@ -587,6 +608,10 @@ func _input(event: InputEvent) -> void:
 		_use_pointer(event)
 		return
 	if not captured:
+		var button := event as InputEventMouseButton
+		if button and button.button_index == MOUSE_BUTTON_LEFT:
+			_pressed = button.pressed
+			_clicked = _clicked or button.pressed
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed("interaction_cancel"):
@@ -605,9 +630,12 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_set_pointing(false)
+		_pressed = false
 		cancel("Focus lost")
 	elif what == NOTIFICATION_PAUSED:
+		# The button may come up while a window is open.
 		_set_pointing(false)
+		_pressed = false
 
 
 func describe() -> Dictionary:

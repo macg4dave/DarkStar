@@ -6,6 +6,8 @@ const LINE := 24.0
 ## Radius of the crosshair in pixels, and of its ring over something to read or operate.
 const DOT := 2.0
 const RING := 9.0
+## Metres from the eyes within which places for the item in hand are named.
+const FAR := 4.0
 
 var player: Interactor
 var until := 0
@@ -54,7 +56,8 @@ func _draw() -> void:
 		if not player.active and player.key:
 			var tint := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
 			draw_arc(size / 2, RING, 0, TAU, 32, tint, 2, true)
-	_name_part(item)
+	_name_places()
+	_name_target(item)
 	var lines: Array[String] = []
 	if not (player.captured or player.active):
 		var key := "Press %s to " % binding("interaction_pointer")
@@ -75,31 +78,62 @@ func _draw() -> void:
 	_write(lines)
 
 
-## What the part aimed at does, beside the crosshair, because the parts of small things are close.
-func _name_part(item: Interactable) -> void:
-	if player.captured or player.active or not player.key or not is_instance_valid(item):
+## What is aimed at and what happens to it, beside the crosshair, so that nobody has to guess.
+func _name_target(item: Interactable) -> void:
+	if player.captured or not is_instance_valid(item) or player.over_bar():
 		return
-	if not item.points.any(func(marker: Marker3D) -> bool:
-		return marker is TouchPart and marker.name == player.point):
-			return
-	var at := player.pointer if player.pointing else size / 2
-	var words := player.choices[player.selected].label
+	var orange := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
+	var blue := InteractionHighlight.TINTS[InteractionHighlight.Style.TOUCH]
+	var at := (player.pointer if player.pointing else size / 2) + Vector2(RING + 14, 6)
+	if player.fit:
+		_plate(at, player.fit.place, player.fit.label, orange)
+	elif not player.active and player.choices:
+		var action := player.choices[player.selected]
+		_plate(at, item.title, action.label, blue if player.plain(action) else orange)
+	elif not player.active and player.movable:
+		_plate(at, item.title, "", blue)
+
+
+## A name, with what can be done below it.
+func _plate(at: Vector2, title: String, deed: String, tint: Color) -> void:
 	var font := ThemeDB.fallback_font
-	var start := at + Vector2(RING + 14, 6)
-	draw_rect(Rect2(start - Vector2(6, 17), Vector2(font.get_string_size(words).x + 12, LINE)),
-			Color(0, 0, 0, 0.6))
-	draw_string(font, start, words)
+	var width := maxf(font.get_string_size(title).x, font.get_string_size(deed).x)
+	var lines := 2 if deed else 1
+	draw_rect(Rect2(at - Vector2(6, 17), Vector2(width + 12, 20 * lines + 4)),
+			Color(0, 0, 0, 0.65))
+	draw_string(font, at, title)
+	if deed:
+		draw_string(font, at + Vector2(0, 20), deed, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, tint)
+
+
+## The places for the item in hand, each named once where it is nearest.
+func _name_places() -> void:
+	var nearest: Dictionary[String, HeldUse] = {}
+	var eyes := player.camera.global_position
+	for use in player.fits:
+		if not use.place or (player.fit and use.place == player.fit.place):
+			continue
+		var away := eyes.distance_to(use.middle())
+		if away > FAR or player.camera.is_position_behind(use.middle()):
+			continue
+		if not nearest.has(use.place) or away < eyes.distance_to(nearest[use.place].middle()):
+			nearest[use.place] = use
+	var font := ThemeDB.fallback_font
+	for place in nearest:
+		var spot := player.camera.unproject_position(nearest[place].top())
+		spot -= Vector2(font.get_string_size(place).x / 2, 14)
+		_plate(spot, place, "", Color.WHITE)
 
 
 func _describe_active(lines: Array[String]) -> void:
-	var use := "Click" if player.pointing else binding("interact")
+	var use := "Click" if player.pointing else binding("interact") + " or click"
 	var leave := "Right click" if player.pointing else binding("interaction_cancel")
 	var mode := player.active.mode
 	lines.append("%s   %s cancel" % [player.active.label, leave])
 	if mode == InteractionAction.Mode.MODAL:
 		lines.append(use + " finish")
 	if mode == InteractionAction.Mode.HOLD:
-		lines.append("Release%s to finish" % ("" if player.pointing else " " + use))
+		lines.append("Release to finish")
 	if player.duration > 0:
 		lines.append("%d%%" % (100 * player.elapsed / player.duration))
 	if mode == InteractionAction.Mode.MOVE:
@@ -110,7 +144,7 @@ func _describe_active(lines: Array[String]) -> void:
 		if player.dragging():
 			use = "Release to"
 		if player.fit and player.fit.draw.is_valid():
-			use = "Hold %s to" % (binding("interact") + (" or click" if player.pointing else ""))
+			use = "Hold %s or click to" % binding("interact")
 			if player.dragging():
 				use = "Release, then " + use.to_lower()
 		if player.can_store():
@@ -119,9 +153,7 @@ func _describe_active(lines: Array[String]) -> void:
 
 
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
-	var use := binding("interact")
-	if player.pointing:
-		use += " or click"
+	var use := binding("interact") + " or click"
 	var action := player.choices[player.selected]
 	lines.append("%s   %s %s" % [item.title, use, action.label])
 	var long := player.long_choice()

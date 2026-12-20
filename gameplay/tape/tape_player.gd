@@ -4,12 +4,21 @@ extends Node3D
 ## tape compartment's floor, with Y towards the lid. A tape is any storable thing whose definition
 ## has a recording. Each tape remembers where it was stopped, as a real one does.
 
+## The play key went down.
+signal started
+
 ## Seconds of tape wound back in each second.
 const WIND := 180.0
 const CLICK := preload("res://assets/office/office_metal_click.ogg")
 const LATCH := preload("res://assets/office/office_metal_latch.ogg")
 
 @export var volume_db := -15.0
+## Highest sound the speaker gives, in hertz. The default is a very small one.
+@export var treble := 3800.0
+## A big machine takes the tape at its window only.
+@export var narrow := false
+## Says whether it has power. Without this it always has.
+var live: Callable
 ## Boxes to aim at, measured from the body: the play key, the rewind key and the tape window.
 @export var play_key: AABB
 @export var rewind_key: AABB
@@ -38,6 +47,7 @@ func _ready() -> void:
 	slot.id = item.entity_id + "_tape"
 	slot.noun = "tape"
 	slot.part = &"Window"
+	slot.narrow = narrow
 	slot.accepts = func(tape: Interactable) -> bool: return recording(tape) != null
 	slot.transform = transform
 	slot.filled.connect(func(_tape_in: Interactable) -> void: _sound(LATCH, -16))
@@ -50,8 +60,7 @@ func _ready() -> void:
 	audio.volume_db = volume_db
 	audio.max_db = volume_db + 4
 	audio.unit_size = 1.0
-	# A very small speaker.
-	audio.attenuation_filter_cutoff_hz = 3800
+	audio.attenuation_filter_cutoff_hz = treble
 	add_child(audio)
 	_motor.stream = _whirr()
 	_motor.volume_db = -30
@@ -67,6 +76,11 @@ func _used(action: InteractionAction, _decision: Dictionary) -> void:
 	match action.id:
 		&"tape_play":
 			_sound(CLICK, -20)
+			if not _powered():
+				# After the report that the key was pressed.
+				slot.inventory.player.interactor.tell.call_deferred("It has no power")
+				return
+			started.emit()
 			if _tape.state.wound >= recording(_tape).length():
 				_then_play = true
 				winding = true
@@ -76,8 +90,12 @@ func _used(action: InteractionAction, _decision: Dictionary) -> void:
 			stop()
 		&"tape_rewind":
 			_sound(CLICK, -20)
-			winding = true
-			item.state.on = true
+			winding = _powered()
+			item.state.on = winding
+
+
+func _powered() -> bool:
+	return not live.is_valid() or live.call()
 
 
 ## Taking the tape out of a running player stops it.
@@ -93,6 +111,8 @@ func stop() -> void:
 
 
 func _restored() -> void:
+	# A save from before it could play tapes lacks these.
+	item.state.merge({"on": false, "loaded": false})
 	winding = false
 	_then_play = false
 	# Start again from the saved place.
@@ -108,9 +128,9 @@ func _load() -> void:
 
 
 func _process(delta: float) -> void:
-	var running: bool = item.state.on and _tape != null
-	if winding != _motor.playing:
-		_motor.playing = winding
+	var running: bool = item.state.on and _tape != null and _powered()
+	if (winding and running) != _motor.playing:
+		_motor.playing = winding and running
 	if not running:
 		if audio.playing:
 			audio.stop()

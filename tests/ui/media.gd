@@ -120,13 +120,13 @@ func check_play() -> void:
 	await aim_at("Window")
 	check(offered() == ["Take out " + tape.title], "A running tape cannot be taken out")
 	at = tape.state.wound
-	await tap(KEY_SPACE)
-	await ticks(5)
+	# A slow click must not count as dragging the tape that comes out.
+	await click(30)
 	check(not slot.content and not works.audio.playing, "The running tape did not come out")
-	check(actor.target == tape and actor.active != null, "The tape did not come into the hand")
+	check(actor.target == tape and actor.active != null, "The tape did not stay in the hand")
 	await ticks(25)
 	check(actor.fit != null, "The player does not take the tape back")
-	await tap(KEY_SPACE)
+	await click()
 	check(slot.content == tape and absf(tape.state.wound - at) < 0.2, "The tape lost its place")
 	# With another tape in hand the two change places.
 	var other := item("Clutter/CassetteLove")
@@ -261,9 +261,23 @@ func check_room_book() -> void:
 	await press(KEY_ESCAPE)
 	check(not reader.visible and not paused, "Escape did not close the book")
 	check(not inventory.picker.visible, "A book in the room opened the inventory")
-	act(book, &"read")
-	check(reader.left == last, "The book forgot its page")
+	await click()
+	check(reader.visible and reader.left == last, "A click did not open the book at its page")
 	reader.close()
+	await ticks(3)
+	await tap(KEY_ALT)
+	await ticks(5)
+	check(actor.pointing and actor.target == book and actor.key, "The book is not orange: %s"
+			% actor.describe())
+	check(offered()[0] == "Read", "A click on the orange book would %s" % [offered()])
+	await click()
+	check(reader.visible, "A click with the free pointer did not open the book")
+	reader.close()
+	actor.cancel("Checked")
+	await ticks(3)
+	await click(2, Vector2(20, 0))
+	check(not reader.visible and not actor.active, "Dragging the book opened it")
+	await tap(KEY_ALT)
 
 
 ## A carried book is read from the inventory window, and closing it goes back there.
@@ -353,3 +367,22 @@ func picture(title: String) -> void:
 		for i in 30:
 			await process_frame
 		root.get_texture().get_image().save_png("res://.local/media_%s.png" % title)
+
+
+## A left click, held for some ticks, in the middle of the view or at the free pointer.
+func click(held := 2, moved := Vector2.ZERO) -> void:
+	var middle := root.get_visible_rect().size / 2
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = middle + (Vector2.ZERO if down else moved)
+		root.push_input(event, true)
+		await ticks(held if down else 3)
+		if down and moved:
+			var motion := InputEventMouseMotion.new()
+			motion.position = middle + moved
+			root.push_input(motion, true)
+			await ticks(5)
+			check(actor.active and actor.active.mode == InteractionAction.Mode.MOVE,
+					"Pulling does not move it")

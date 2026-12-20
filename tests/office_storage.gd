@@ -118,12 +118,9 @@ func _run() -> void:
 		_check(item.state.location == "inventory", item.title + " was not stored")
 		_check(not item.get_parent_node_3d().visible, item.title + " is still in the room")
 	_act(drawer.item, &"put_away")
-	var rows := inventory.picker.list
-	_check(paused and rows.get_child_count() == 4, "The drawer should offer the disc and the clip")
-	for row: Node in rows.get_children():
-		if row is Button and (row as Button).text == "Put away " + disc.title:
-			(row as Button).pressed.emit()
-			break
+	var rows := inventory.picker.main
+	_check(paused and rows.keys() == [clip, disc], "The drawer should offer the disc and the clip")
+	rows[disc].pressed.emit()
 	_check(not paused and disc.state.location == "storage", "The disc did not go in the drawer")
 	_check(spot.vacancy(book) == -1, "The address book fits a place that is too small")
 	_check(not inventory.put(clip, spot, int(disc.state.place)), "Two things share one place")
@@ -144,7 +141,8 @@ func _run() -> void:
 	_check(spot.held.is_empty(), "The place was not freed")
 	var loaded := save.load_room(store, saved.get("generation", ""))
 	_check(not loaded.has("error"), "Load failed %s" % loaded)
-	_check(disc.state.location == "storage" and spot.held.get(int(disc.state.get("place", -1))) == disc,
+	var place := int(disc.state.get("place", -1))
+	_check(disc.state.location == "storage" and spot.held.get(place) == disc,
 			"The disc is not back in the drawer")
 	_check(clip.state.location == "inventory", "The clip is not back in the inventory")
 	print("STAGE older save")

@@ -7,8 +7,6 @@ signal changed
 
 const Picker := preload("picker.gd")
 const Bar := preload("bar.gd")
-## Kinds that one click collects. Other things are picked up by a click, as before.
-const QUICK: Array[String] = ["CD", "Floppy"]
 ## Distances from the eyes tried when taking something out, in metres. Big things need the last.
 const REACHES: Array[float] = [0.6, 0.45, 0.3, 0.9]
 ## And how far below the line of sight, for things too tall to hold at eye level.
@@ -28,12 +26,14 @@ var slots: Dictionary[String, ItemSlot] = {}
 @onready var reader := BookReader.new()
 ## The book was opened from the inventory window, so closing it goes back there.
 var _from_window := false
+var _pictures: Dictionary[Interactable, ItemPicture] = {}
 
 
 func _ready() -> void:
 	add_to_group(HeldUse.GROUP)
 	add_child(picker)
 	picker.performed.connect(_perform)
+	picker.inventory = self
 	add_child(reader)
 	reader.closed.connect(_put_book_down)
 	bar.inventory = self
@@ -79,6 +79,9 @@ func _forget(item: Interactable) -> void:
 	for spot: StorageSpot in spots.values():
 		spot.release(item)
 	kinds.erase(item)
+	if _pictures.has(item):
+		_pictures[item].queue_free()
+		_pictures.erase(item)
 
 
 func _register(item: Interactable, kind: String) -> void:
@@ -94,19 +97,53 @@ func _register(item: Interactable, kind: String) -> void:
 	store.label = "Add to inventory"
 	store.feedback = "Added to inventory"
 	store.tags = PackedStringArray(["inventory"])
-	if kind in QUICK:
-		item.drag_action = item.actions[0]
-		item.actions.push_front(store)
-	else:
-		item.actions.append(store)
+	item.actions.append(store)
 	item.changed.connect(_used.bind(item))
 	item.restored.connect(_sync.bind(item))
 	(item.get_node("../Handle") as PropHandle).taken.connect(_taken.bind(item))
 
 
+## The inventory key works whenever nothing else has the keyboard, and so do the numbers of the bar.
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if not key.pressed or key.echo or get_tree().paused or not player.interactor.camera.current:
+		return
+	if event.is_action_pressed("inventory"):
+		get_viewport().set_input_as_handled()
+		browse()
+		return
+	var index := key.physical_keycode - KEY_1
+	if index < 0 or index >= Bar.SLOTS or _bound(event):
+		return
+	get_viewport().set_input_as_handled()
+	if index < bar.items.size():
+		pick(bar.items[index])
+
+
+func _bound(event: InputEvent) -> bool:
+	return GameSettings.ACTIONS.keys().any(func(action: StringName) -> bool:
+		return event.is_action(action))
+
+
 ## Open the inventory window.
 func browse() -> void:
-	picker.choose("", matching(), "Take out", hand)
+	picker.choose("", matching(), "Hold", hand)
+
+
+## A place of the bar was chosen. The item comes into the hand, or goes back when it is there.
+func pick(item: Interactable) -> void:
+	if player.interactor.in_hand() == item:
+		player.interactor.store_held()
+	elif item.state.location == "inventory":
+		hand(item)
+
+
+## The picture of an item. It shows what the item looked like when it was last put away.
+func picture(item: Interactable) -> Texture2D:
+	if not _pictures.has(item):
+		_pictures[item] = ItemPicture.of(item)
+		add_child(_pictures[item])
+	return _pictures[item].get_texture()
 
 
 func _perform(item: Interactable, action: InteractionAction) -> void:
@@ -132,6 +169,8 @@ func matching(kind := "", location := "inventory") -> Array[Interactable]:
 
 func move(item: Interactable, location: String) -> void:
 	item.state.location = location
+	if location == "inventory" and _pictures.has(item):
+		_pictures[item].take()
 	_sync(item)
 
 
@@ -208,8 +247,11 @@ func _clear(space: PhysicsDirectSpaceState3D, body: RigidBody3D, pose: Transform
 	return true
 
 
-## Take something out and keep it in the hand.
+## Take something out and keep it in the hand. What was there goes back to the inventory.
 func hand(item: Interactable) -> void:
+	player.interactor.store_held()
+	# It keeps its number on the bar while it is in the hand.
+	bar.expect(item)
 	if take_out(item):
 		player.interactor.hold(item)
 
@@ -229,7 +271,7 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 			var base := spot.places[place] - Vector3(size.x, 0, size.z) / 2
 			var boxes: Array[AABB] = [AABB(base, size)]
 			found.append(HeldUse.make("Put away", spot.global_transform, boxes,
-					_put_aimed.bind(item, spot, place)))
+					_put_aimed.bind(item, spot, place)).named(spot.title))
 	return found
 
 

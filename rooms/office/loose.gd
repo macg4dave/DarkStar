@@ -65,6 +65,7 @@ func _ready() -> void:
 	if text:
 		item.set_meta(&"text", text)
 		Inventory.add_carried(item, &"read", "Read")
+		item.drag_action = item.actions[0]
 	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
 		page.belong(item)
 	item.changed.connect(_used.bind(item))

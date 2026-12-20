@@ -31,6 +31,7 @@
     {"run":["aim","parcel"]},
     {"run":["pointer","parcel","move"]},
     {"run":["interaction"],"field":"target","expect":"parcel","timeout":2},
+    {"run":["pointer","parcel","next"]},
     {"run":["pointer","parcel","press"]},
     {"run":["pointer","parcel","release"]},
     {"run":["interaction"],"field":"active","expect":"carry","timeout":2},

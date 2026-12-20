@@ -58,6 +58,17 @@ func check_look() -> void:
 	check(actor.key, "The crosshair has no ring over the switch")
 	check(glow.shown.is_empty(), "Looking around marks objects: %s" % glow.shown)
 	check(lamp.state.on == was, "Looking alone used the switch")
+	await click()
+	check(lamp.state.on != was, "A click on the orange switch did nothing")
+	await click()
+	check(lamp.state.on == was, "The second click on the switch did nothing")
+	var mug := item("Corner/Mug")
+	look(mug.global_position + Vector3(0.2, 0.5, 0.5), mug.global_position)
+	await ticks(4)
+	await click()
+	check(actor.active == null and mug.state.location == "world", "A click took a blue thing")
+	look(lamp.global_position + lamp.global_basis.z * 1.2, lamp.global_position)
+	await ticks(4)
 	await tap(KEY_SPACE)
 	check(lamp.state.on != was, "Space did not use the switch")
 	await tap(KEY_SPACE)
@@ -148,7 +159,9 @@ func check_media() -> void:
 	await point(true)
 	await ticks(4)
 	await tap(KEY_SPACE)
-	check(disc.state.location == "inventory", "Space did not collect the CD")
+	check(actor.in_hand() == disc, "Space did not pick up the CD")
+	await tap(KEY_Q)
+	check(disc.state.location == "inventory", "Q did not put the CD away")
 	move_to(inventory.bar.browse.get_global_rect().get_center())
 	await ticks(3)
 	await tap(KEY_SPACE)
@@ -165,7 +178,7 @@ func check_media() -> void:
 	await ticks(20)
 	check(actor.fit != null, "The drive was not aimed at")
 	await frames(3)
-	check(glow.shown == {disc: Style.FIT}, "The CD in hand does not show that it fits")
+	check(glow.shown.is_empty(), "The CD in hand is marked like the place it goes to")
 	await picture("drive")
 	await tap(KEY_SPACE)
 	check(drives.eject.state.open and actor.active != null, "The tray must open, CD in hand")
@@ -478,3 +491,14 @@ func picture(title: String) -> void:
 func point(on: bool) -> void:
 	if actor.pointer_on != on:
 		await tap(KEY_ALT)
+
+
+## A left click, held for some ticks, in the middle of the view or at the free pointer.
+func click(held := 2) -> void:
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = root.get_visible_rect().size / 2
+		root.push_input(event, true)
+		await ticks(held if down else 3)

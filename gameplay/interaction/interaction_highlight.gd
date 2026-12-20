@@ -2,9 +2,9 @@ class_name InteractionHighlight
 extends Node3D
 ## Shows what can be touched. With the free pointer up everything usable in reach is outlined in
 ## blue, stronger under the pointer. There a thing that can be read or operated turns orange, and
-## one that is only moved stays blue. With an item in hand the places it can be used are
-## framed, and the item itself is outlined while there are any. While looking around with empty
-## hands nothing is marked. The ring of the crosshair is enough.
+## one that is only moved stays blue. With an item in hand only the places it can be used are
+## framed, and the prompt names them. While looking around with empty hands nothing is marked. The
+## ring of the crosshair is enough.
 
 ## Seconds between looks at what is in reach.
 const PERIOD := 0.1
@@ -27,8 +27,8 @@ const FILLS: Dictionary[Style, float] = {
 	Style.TOUCH: 0.06,
 	Style.POINTED: 0.2,
 	Style.AIMED: 0.2,
-	Style.FITS: 0.25,
-	Style.FIT: 0.45,
+	Style.FITS: 0.15,
+	Style.FIT: 0.3,
 }
 
 
@@ -111,8 +111,7 @@ func _process(delta: float) -> void:
 func _choose() -> void:
 	shown.clear()
 	if actor.active:
-		if actor.fits and is_instance_valid(actor.target) and not _drawn_on():
-			shown[actor.target] = Style.FIT if actor.fit else Style.FITS
+		# The item in hand stays as it is, so that it can be told from where it goes.
 		return
 	if not actor.pointing:
 		return

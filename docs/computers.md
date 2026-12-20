@@ -2,6 +2,8 @@
 
 MediaDrives records a reported mount only when the guest names the currently attached medium. The office inspection view displays this report. It grants no permissions.
 
+The office computer is part of the movable equipment set. The tower and monitor can be repositioned while their buttons and screen actions remain usable. Leads constrain powered equipment to their available slack; unplug a device before moving it beyond its current connection.
+
 - Purpose and entry — tools/vm is the Rust darkvm service, one process per running computer. gameplay/computer/desk_computer.tscn is the reusable computer, used in the [office room](../rooms/office/progress.md). Set its monitor, tower and glow. [Station](../tests/vm/station.gd) and [office](../tests/vm/office.gd) are the older two-computer demonstration.
 - Status — Works on Windows in the office room and the test scenes. Linux hosts are unsupported.
 

@@ -12,6 +12,7 @@ const ACTIONS: Dictionary[StringName, String] = {
 	&"crouch": "Crouch or stand up",
 	&"interact": "Use or put down",
 	&"interaction_pointer": "Free pointer on or off",
+	&"inventory": "Open inventory",
 	&"interaction_next": "Put held object in inventory",
 	&"interaction_rotate": "Turn held object",
 	&"interaction_cancel": "Cancel or leave",

@@ -367,6 +367,7 @@ fn test() -> Result<()> {
         ("action", "tests/ui/action.gd", "ACTION_READY"),
         ("writing", "tests/ui/writing.gd", "WRITING_READY"),
         ("media", "tests/ui/media.gd", "MEDIA_READY"),
+        ("inventory", "tests/ui/inventory.gd", "INVENTORY_READY"),
         (
             "office_fittings",
             "tests/office_fittings.gd",

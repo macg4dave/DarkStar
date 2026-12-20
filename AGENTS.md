@@ -15,7 +15,7 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 - Trace the execution path, reproduce the issue and fix the root cause narrowly. No workarounds or compatibility layers that hide it.
 - Write GDScript for the game and tools that need engine APIs, and Rust for everything else, including [throwaway scripts](docs/rust.md#one-off-scripts) and bulk edits. Python is only for code inside Blender. Follow the [Rust standards](docs/rust.md). Do not add other languages without approval.
 - Follow the [GDScript standards](docs/gdscript.md) for every script. Reuse existing owners and components, and prefer small composed scenes and native Godot 4.8 APIs. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants. Avoid speculative abstractions and dependencies.
-- Look before you make. For any object, sound, shader, tool or game system, search our project, then Godot 4.8, then online for free open-source code or assets. Make your own only when nothing fits. Compare and record the choice as set out in [find before making](docs/assets.md#find-before-making).
+- Look before you make. For any object, sound, shader, tool, screen or game system, search our project, then Godot 4.8, then online for free open-source work. If something better exists, do not make it again. Use it and improve it for us. Follow [find before making](docs/assets.md#find-before-making).
 - Update the affected note when behaviour, interfaces, status or decisions change.
 
 ## Verification
@@ -33,6 +33,6 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 - Office gameplay, visuals and clipping: follow [rooms/office/AGENTS.md](rooms/office/AGENTS.md).
 - A file from "Promts to be made": use the [implement-brief skill](.agents/skills/implement-brief/SKILL.md). Briefs are user-owned. Do not edit them unless asked.
 - Rooms, props or assets: run cargo dev layout find TERM, then follow [source_assets/AGENTS.md](source_assets/AGENTS.md).
-- Interactive objects or gameplay: follow [gameplay/AGENTS.md](gameplay/AGENTS.md).
+- Interactive objects, inventory or gameplay: follow [gameplay/AGENTS.md](gameplay/AGENTS.md).
 - Game state, saves, events or definitions: follow [core/AGENTS.md](core/AGENTS.md).
 - Virtual computers: follow [Computers](docs/computers.md). Treat every guest as untrusted and preserve its isolation.

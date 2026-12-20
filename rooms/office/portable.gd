@@ -110,7 +110,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func held_uses(held: Interactable) -> Array[HeldUse]:
 	var found: Array[HeldUse] = []
 	if held == item and mounted:
-		found.append(HeldUse.make("Hang up", initial, HeldUse.boxes_of(self), hang_up))
+		found.append(HeldUse.make("Hang up", initial, HeldUse.boxes_of(self),
+				hang_up).named("Its hook"))
 	return found
 
 

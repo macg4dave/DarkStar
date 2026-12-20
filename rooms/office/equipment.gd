@@ -146,7 +146,30 @@ func _radio() -> void:
 	for control: Interactable in [things.power, things.tuning]:
 		body.bind_part(control.get_parent_node_3d())
 	body.bind_part(things.audio)
+	body.item.title = "Cassette deck"
+	_deck(body)
 	body.shifted.connect(power.rewire.bind("Radio", body))
+
+
+## The radio plays cassettes too. Measured on its front, with the bay at the right.
+func _deck(body: Portable) -> void:
+	var works := TapePlayer.new()
+	works.name = "Works"
+	# The tape stands with its label up and its front towards the room.
+	works.transform = Transform3D(Basis(Vector3.UP, Vector3.BACK, Vector3.RIGHT),
+			OfficeAppliances.BAY)
+	works.window = AABB(Vector3(0.005, 0.041, 0.04), Vector3(0.11, 0.076, 0.05))
+	works.play_key = AABB(Vector3(0.061, 0.002, 0.04), Vector3(0.049, 0.036, 0.06))
+	works.rewind_key = AABB(Vector3(0.012, 0.002, 0.04), Vector3(0.049, 0.036, 0.06))
+	works.narrow = true
+	works.volume_db = -13
+	works.treble = 7000
+	works.live = func() -> bool: return power.live("Radio")
+	body.add_child(works)
+	works.started.connect(things.silence)
+	things.power.changed.connect(func(_action: InteractionAction, _decision: Dictionary) -> void:
+		if things.power.state.on:
+			works.stop())
 
 
 func _floor_lamp() -> void:

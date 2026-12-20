@@ -158,7 +158,12 @@ func _run() -> void:
 		click.pressed = false
 		root.push_input(click, true)
 		await physics_frame
-		_check(medium.state.location == "inventory", "Single click missed " + medium.title)
+		_check(save.player.interactor.in_hand() == medium, "Single click missed " + medium.title)
+		Input.action_press("interaction_next")
+		await physics_frame
+		Input.action_release("interaction_next")
+		await physics_frame
+		_check(medium.state.location == "inventory", "The key did not put it away")
 	if failed:
 		quit(1)
 		return
@@ -167,16 +172,13 @@ func _run() -> void:
 	if not drives.inventory.picker.visible:
 		quit(1)
 		return
-	var listing := drives.inventory.picker.list
-	_check(listing.get_child_count() == 4, "Expected two collected items")
-	_check((listing.get_child(1) as Button).text == "Take out " + spare.title, "Missing CD")
-	_check((listing.get_child(2) as Button).text == "Take out " + floppy.title, "Missing floppy")
-	await _click_button(listing.get_child(-1) as Button)
+	var picker := drives.inventory.picker
+	_check(picker.main.keys() == [spare, floppy], "Expected the CD and the floppy")
+	await _click_button(picker.list.get_child(-1) as Button)
 	_check(not paused, "Closing inventory did not resume")
 	_use("Drives/Floppy")
-	_check(drives.inventory.picker.visible and drives.inventory.picker.list.get_child_count() == 3, "Unfiltered inventory")
-	_check((drives.inventory.picker.list.get_child(1) as Button).text == "Insert Floppy 1", "Wrong disk")
-	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
+	_check(picker.visible and picker.main.keys() == [floppy], "Unfiltered inventory")
+	picker.main[floppy].pressed.emit()
 	_check(floppy.state.location == "drive" and not paused, "Floppy did not load")
 	for i in 22:
 		await physics_frame

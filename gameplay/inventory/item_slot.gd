@@ -21,6 +21,8 @@ const LOCATION := "slot"
 @export var noun := "item"
 ## The part of the owner to aim at. Empty is anywhere on it.
 @export var part: StringName
+## Only the part takes the item, not the whole thing. For big things.
+@export var narrow := false
 ## Says whether an item goes in here.
 var accepts: Callable
 var owner_item: Interactable
@@ -82,8 +84,12 @@ func held_uses(held: Interactable) -> Array[HeldUse]:
 	var words := "Insert " + held.title
 	if content:
 		words = "Swap for " + content.title
-	found.append(HeldUse.make(words, body.global_transform, HeldUse.boxes_of(body),
-			swap.bind(held)))
+	var boxes := HeldUse.boxes_of(body)
+	if narrow:
+		var opening := body.get_node(String(part)) as TouchPart
+		boxes = [opening.transform * opening.box()]
+	found.append(HeldUse.make(words, body.global_transform, boxes, swap.bind(held)).named(
+			owner_item.title, swap.bind(held)))
 	return found
 
 
@@ -115,13 +121,5 @@ func _refresh() -> void:
 
 
 func _show() -> void:
-	shown = Node3D.new()
-	var body := content.get_parent_node_3d()
-	var back := body.global_transform.affine_inverse()
-	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		var copy := MeshInstance3D.new()
-		copy.mesh = mesh.mesh
-		copy.material_override = mesh.material_override
-		copy.transform = back * mesh.global_transform
-		shown.add_child(copy)
+	shown = ItemPicture.shape_of(content.get_parent_node_3d())
 	add_child(shown)

@@ -10,10 +10,10 @@ Applies to objects, textures, sounds, shaders, tools and any game system larger 
 2. **Godot 4.8** — check whether the engine already does it.
 3. **Online** — use the [repository shortlist](#repository-shortlist) and search at least two suitable sources with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
 4. **Compare** — inspect the best candidates themselves, not only their listings. For code read the source and check version support, last release, licence, tests and dependencies. For art check [the criteria below](#decide-before-building).
-5. **Choose** — use it as it is, adapt part of it, or make our own. Make our own only when nothing fits, and say why.
+5. **Choose** — if something better than we would make exists, use it and improve it for us, as the user asked on 2026-12-20. Take the whole, or adapt the part we need. Make our own only when nothing fits, and say why after opening the candidates.
 6. **Record** — put the sources searched, the choice and the reason in one or two lines in the owning note. Pin the version and keep the licence of anything adopted.
 
-Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. Ask the user before adding an add-on, a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
+Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. An add-on with an accepted licence may be added once its source is reviewed. Ask the user before adding a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
 
 ## Decide before building
 

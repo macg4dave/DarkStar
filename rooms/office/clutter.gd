@@ -162,6 +162,7 @@ func _stationery() -> void:
 	press.label = "Press stapler"
 	var item := get_node("Stapler/Interactable") as Interactable
 	item.actions.insert(1, press)
+	item.drag_action = item.actions[0]
 	var top := tool.find_child("vintage_stapler_top", true, false) as Node3D
 	item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == press:

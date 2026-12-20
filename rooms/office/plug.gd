@@ -98,11 +98,12 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 		return found
 	var boxes: Array[AABB] = [FACE]
 	if not board:
-		found.append(HeldUse.make("Plug in", socket, boxes, _plug_into.bind("")))
+		found.append(HeldUse.make("Plug in", socket, boxes, _plug_into.bind("")).named("Socket"))
 		return found
 	for id in board.frames:
 		if board.can_take(id, self):
-			found.append(HeldUse.make("Plug in", board.frames[id], boxes, _plug_into.bind(id)))
+			found.append(HeldUse.make("Plug in", board.frames[id], boxes,
+					_plug_into.bind(id)).named("Outlet"))
 	return found
 
 

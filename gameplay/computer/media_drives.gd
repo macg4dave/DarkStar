@@ -36,7 +36,7 @@ func _ready() -> void:
 	global_transform = tower.global_transform
 	_register(discs, CD)
 	_register(floppies, FLOPPY)
-	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
+	slots[CD] = _control("Disc", "CD drive", 0.384, 0.148, 0.028)
 	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.148, 0.056)
 	eject = _control("Eject", "CD button", 0.361, 0.034, 0.019)
 	# The button at the right of the CD drive, not the whole strip below the tray.
@@ -139,6 +139,15 @@ func insert(item: Interactable, kind: String) -> bool:
 	return true
 
 
+## Put a medium in from the inventory, opening the tray for it first.
+func _load(item: Interactable, kind: String) -> void:
+	if kind == CD and not eject.state.open:
+		_toggle(null, {})
+		await motion.finished
+		await get_tree().physics_frame
+	insert(item, kind)
+
+
 func _selected(item: Interactable) -> void:
 	insert(item, inventory.kinds[item])
 
@@ -146,7 +155,7 @@ func _selected(item: Interactable) -> void:
 func _register(paths: Array[NodePath], kind: String) -> void:
 	for i in paths.size():
 		var item := get_node(paths[i]).get_node("Interactable") as Interactable
-		item.title = "%s %d" % [kind, i + 1]
+		item.title = "%s %d" % ["Floppy disk" if kind == FLOPPY else kind, i + 1]
 		numbers[item] = i + 1
 
 
@@ -256,6 +265,7 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 	var body := slots[kind].get_parent() as StaticBody3D
 	var use := HeldUse.make("Insert " + item.title, body.global_transform, HeldUse.boxes_of(body),
 			insert.bind(item, kind))
+	use.named(slots[kind].title, _load.bind(item, kind))
 	if kind == CD and not eject.state.open:
 		use.label = "Open tray"
 		use.act = _toggle.bind(null, {})

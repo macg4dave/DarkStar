@@ -5,6 +5,9 @@ extends Node
 
 ## Whether the turn key does anything.
 @export var turns := true
+## The player is aiming at a place this fits. Hold it beside the line of sight, so that the place
+## stays in view.
+var aside := false
 
 
 ## Begin at the world point that was grabbed.

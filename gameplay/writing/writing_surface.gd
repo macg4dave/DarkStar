@@ -55,6 +55,7 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 	var boxes: Array[AABB] = [AABB(Vector3(-size.x / 2, -size.y / 2, 0),
 			Vector3(size.x, size.y, depth))]
 	var use := HeldUse.make("Wipe" if tool.wipes else "Write", global_transform, boxes, Callable())
+	use.named(keeper.title if keeper else "Writing surface")
 	use.keeps = true
 	use.draw = _draw.bind(item, tool)
 	found.append(use)

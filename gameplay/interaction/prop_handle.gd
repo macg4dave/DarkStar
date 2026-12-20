@@ -29,6 +29,9 @@ const MAX_SPIN := 8.0
 const QUICK := 40.0
 const MAX_SHOW := 4.0
 const BESIDE := 0.15
+## Only things smaller than this step aside. Nothing is held nearer to the eyes than ARM_LEAST.
+const SMALL := 0.3
+const ARM_LEAST := 0.3
 ## Fastest an item leaves the hand.
 const TOSS := 2.0
 
@@ -122,6 +125,9 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 		goal = Vector3(middle.x, _clear_height, middle.z)
 	else:
 		_clear_height = -INF
+	if aside and _box.get_longest_axis_size() < SMALL:
+		goal = _beside(from, ahead, minf(reach, from.distance_to(hit.position) if hit else reach))
+		rising = false
 	var way := goal - middle
 	if rising:
 		# Up first, or it catches on what stands beside it.
@@ -137,6 +143,14 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 		way.normalized() * pace, acceleration * delta)
 	_turn_to(_wanted, PULL, MAX_SPIN, delta)
 	return true
+
+
+## Low and to the right of the line of sight, in front of what is aimed at.
+func _beside(from: Vector3, ahead: Vector3, reach: float) -> Vector3:
+	var right := ahead.cross(Vector3.UP).normalized()
+	var low := ahead.cross(right).normalized()
+	var clear := _box.get_longest_axis_size() * 0.6 + 0.03
+	return from + ahead * maxf(ARM_LEAST, reach - clear) + right * clear + low * clear * 0.6
 
 
 func _turn_to(wanted: Basis, pull: float, most: float, delta: float) -> void:

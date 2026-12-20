@@ -25,6 +25,8 @@ Focus and modal own viewport events and restore mouse mode and FOV. Set in_place
 
 Space is the action button. Look at a thing and press it to use it. Picking up and collecting need the free pointer, as the user asked on 2026-12-20, so Space never takes what the player happens to look at. Space does put down or use an item already in hand. R turns what is in hand. A thing with several uses has [parts](#parts-and-things-that-hold-an-item) to aim at. Press Alt to stop the view turning and show the mouse pointer, and again to look around. A screen, the menu or the inventory takes the mouse while it is open, and the free pointer comes back after it. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
 
+Whatever is orange answers the first left click, as the user asked on 2026-12-20. While looking around, the click does the same as Space, and nothing happens without the orange ring. With the pointer up, reading and operating come before picking up in the list of choices. Give such a thing a drag_action if it can also be moved, as books have. Its click then counts when the button comes up, so that a pull can move it.
+
 Targeting follows the pointer while it is up, so every Interactable works without changes. Walking still works.
 
 - Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel goes on to Inspect and Add to inventory, or changes the distance of an item in hand. Hold the middle button to rotate movable props.
@@ -41,7 +43,7 @@ gameplay/interaction/interaction_highlight.gd marks what can be touched. The pla
 
 - Orange means that the thing can be read or operated. Things that can only be picked up, collected or inspected stay blue and need the free pointer, as the user asked on 2026-12-20. Interactor.key tells them apart.
 - Pointer up: blue on everything with an available action in reach, stronger under the pointer, where a thing to read or operate turns orange. Looking around with empty hands: no marks on objects, only an orange ring round the crosshair over something to read or operate.
-- Item in hand, with or without the pointer: orange on the places it can be used, stronger on the one aimed at. The item turns orange too while there are any. The inventory bar turns orange when it can be dropped there.
+- Item in hand, with or without the pointer: orange frames on the places it can be used, stronger on the one aimed at, each with its name. The item itself is not coloured, and steps down to the right of a place it is aimed at, so that the place stays in view. The inventory bar turns orange round the item in hand.
 - An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
 - It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
 
@@ -51,7 +53,7 @@ Choice, 2026-12-20: native material_overlay with three small shaders of our own.
 
 ## Moving things
 
-In the office press Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+In the office press Alt and drag an equipment casing. Speakers, mouse and mat, keyboard, CRT, tower, printer, telephone, modem, power strip, calendar, noticeboard, picture and clock are movable. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The desk, shelving, filing cabinet and building fittings are heavy and remain fixed.
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
@@ -70,12 +72,16 @@ Wheel to Inspect on loose office props, including removable media. The preview p
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive, storage or slot. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
 - **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can wall items and the mouse mat, through collectable in rooms/office/portable.gd. Equipment on a lead, plugs and fixed furniture cannot.
-- **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until the free pointer ends, and checks again that it is in reach. Anything storable can be dropped on the bar.
-- **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item comes into the hand up to 60 cm ahead, or stays put when nothing there is free. Escape cancels.
+- **Collecting** — a click picks up every loose thing the same way. Q, dropping it on the bar or the Add button beside the bar puts it away.
+- **Quick bar** — the [bar](../gameplay/inventory/bar.gd) is always in view at the bottom and shows up to nine carried items as [pictures](../gameplay/inventory/item_picture.gd) taken from their own models. Keys 1 to 9 take one in hand, and the same key puts it back. With the free pointer, click them. An item keeps its number while it is in the hand. The line above names what is held and what it works with.
+- **Window** — I or the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. Each row has a picture, the name, what it works with, Hold, and a button for everything else it can do, such as Read or Put in Floppy drive when that is in reach. What is held comes up to 60 cm ahead, or stays put when nothing there is free. What was in the hand goes back. I or Escape closes it.
+- **Places** — a HeldUse has a plain name, set with named(). Its second argument does the job straight from the window.
 - **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. Set opened on a spot that can be shut. To add one, copy _compartments in rooms/office/furnishings.gd.
-- Check: tests/office_storage.gd.
+- Check: tests/ui/inventory.gd and tests/office_storage.gd.
 
 Choice, reviewed 2026-12-20: native Resources for definitions and our own storage spots. [GLoot](https://github.com/peter-kish/gloot) (MIT) and [Inventory System](https://github.com/expressobits/inventory-system) bring separate item models beside our saved entities. The storage spot follows the idea of the [snap zone](https://godotvr.github.io/godot-xr-tools/docs/snap_zone) in Godot XR Tools, which depends on VR hands.
+
+Choice, 2026-12-20, for the quick bar, with the source opened: [Inventory System](https://github.com/expressobits/inventory-system) (MIT) has its hotbar in a C++ extension on its own item stacks. [GLoot](https://github.com/peter-kish/gloot) (MIT) has slots but no bar, also on its own items. A 2024 copy of [Cogito](https://github.com/samaritan-sw/Cogito) (MIT) has a hotbar that needs a drawn icon for each item. The listed SwiftInv repository no longer exists. None makes pictures from models, and each would replace our saved entities, so ours is native Controls with a SubViewport for each picture. Numbered places come from them.
 
 ## Writing
 
@@ -103,7 +109,7 @@ The user chose on 2026-12-20 to aim at the part instead of choosing from a list,
 
 ## Cassettes
 
-A [TapePlayer](../gameplay/tape/tape_player.gd) below a LooseProp makes it play tapes. The portable player on the side table has one. Aim at the keys on its left to play, stop and rewind, and at the window to take the tape out or choose one. A held tape fits the player, which turns orange.
+A [TapePlayer](../gameplay/tape/tape_player.gd) below a body with an Interactable makes it play tapes. The portable player on the side table and the cassette deck in the big radio each have one. Aim at the keys to play, stop and rewind, and at the window to take the tape out or choose one. A held tape fits both, which turn orange. Set live for a machine that needs power, treble and volume_db for its speaker, and narrow when only the window takes the tape. On the radio, the tape and the programme stop each other.
 
 - **A new tape** — add a PropDefinition with kind Cassette and a [TapeRecording](../gameplay/tape/tape_recording.gd), which lists the sounds it plays in order, then a row in TAPES in rooms/office/clutter.gd. Register music through [Assets](assets.md).
 - Each tape keeps its place in state.wound. It stops at the end, and Play then winds back first.

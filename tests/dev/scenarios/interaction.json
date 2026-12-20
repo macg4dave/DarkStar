@@ -116,6 +116,7 @@
     {"run":["input","interaction_pointer","press"]},
     {"run":["input","interaction_pointer","release"]},
     {"run":["interaction"],"field":"pointing","expect":true,"timeout":2},
+    {"run":["pointer","parcel","next"]},
     {"run":["input","interact","press"]},
     {"run":["input","interact","release"]},
     {"run":["interaction"],"field":"active","expect":"carry","timeout":2},

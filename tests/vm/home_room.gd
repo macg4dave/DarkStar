@@ -144,12 +144,13 @@ func load_floppy() -> bool:
 	print("STAGE office floppy")
 	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var item := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
-	if not await use(item) or item.state.location != "inventory":
+	if not await use(item) or player.interactor.in_hand() != item:
 		return failed("cannot pick up floppy with one click")
+	player.interactor.store_held()
 	var slot := drives.slots["Floppy"]
 	if not await use(slot) or not drives.inventory.picker.visible:
 		return failed("cannot select floppy from inventory")
-	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
+	(drives.inventory.picker.main.values()[0] as Button).pressed.emit()
 	if not await until(func() -> bool: return heard.get("mounted") == "floppy1", 10):
 		return failed("the office floppy did not mount")
 	if not await use(slot):
@@ -171,14 +172,15 @@ func load_cd() -> bool:
 	print("STAGE office CD")
 	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
-	if not await use(disc) or disc.state.location != "inventory":
+	if not await use(disc) or player.interactor.in_hand() != disc:
 		return failed("cannot pick up the CD with one click")
+	player.interactor.store_held()
 	if not await use(drives.eject) or not await until(
 			func() -> bool: return drives.eject.state.open and not drives.moving(), 3):
 		return failed("the tray did not open")
 	if not await use(drives.slots["CD"]) or not drives.inventory.picker.visible:
 		return failed("cannot select the CD from inventory")
-	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
+	(drives.inventory.picker.main.values()[0] as Button).pressed.emit()
 	var expected := "cd%d" % drives.numbers[disc]
 	if not await until(func() -> bool: return heard.get("mounted") == expected, 10):
 		return failed("the office CD did not mount")

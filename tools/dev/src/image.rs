@@ -136,7 +136,9 @@ fn system(name: &str) -> Result<()> {
     let core = folder("core");
     staged(name, |stage| {
         // A link shares the space, and keeps this system working when the core is rebuilt.
-        fs::hard_link(core.join("core.qcow2"), stage.join("core.qcow2"))?;
+        for file in ["core.qcow2", "server.kernel", "server.initrd"] {
+            fs::hard_link(core.join(file), stage.join(file))?;
+        }
         let raw = stage.join("disk.raw");
         let parent = stage.join("core.qcow2");
         qemu_img(&["convert", "-O", "raw"], &[&parent, &raw])?;
@@ -162,7 +164,7 @@ fn system(name: &str) -> Result<()> {
             settings.machine().to_string().as_bytes(),
         )?;
         let mut sums = String::new();
-        for file in ["core.qcow2", "base.qcow2"] {
+        for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
             writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
         }
         media::build(stage, &mut sums, seconds(&settings.clock)?)?;
@@ -194,7 +196,7 @@ struct Settings {
     /// Length of the start-up screen that counts the memory and finds the drives.
     #[serde(default)]
     bios_seconds: usize,
-    /// Most kilobytes and seeks each second for disk, cd, floppy and modem. darkvm checks them.
+    /// Most kilobytes and seeks each second for each drive, and modem_kb for the Internet. darkvm checks them.
     speed: Option<Value>,
     /// Date of every file without one of its own.
     date: String,
@@ -261,6 +263,7 @@ impl Settings {
             "clock": self.clock,
             "keyboard": self.keyboard,
             "disk_boot": true,
+            "server": true,
         });
         if let Some(speed) = &self.speed {
             machine["speed"] = speed.clone();

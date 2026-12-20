@@ -7,7 +7,7 @@
     "disk": { "kb": 12000, "seeks": 200 },
     "cd": { "kb": 3000, "seeks": 12 },
     "floppy": { "kb": 30, "seeks": 60 },
-    "modem": { "kb": 5, "seeks": 20 }
+    "modem_kb": 5
   },
   "date": "2002-10-28T09:15:00",
   "dates": {

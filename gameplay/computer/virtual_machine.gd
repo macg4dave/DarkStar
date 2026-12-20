@@ -89,6 +89,12 @@ func set_media(drive: String, number: int) -> void:
 		_send({"op": "media", "drive": drive, "number": number})
 
 
+## Ask the modem to call a set of sites, such as 1 for web1. Zero hangs up.
+func dial(number: int) -> void:
+	if state == State.RUNNING:
+		_send({"op": "call", "number": number})
+
+
 func media_number(drive: String) -> int:
 	return _media.get(drive, 0)
 
@@ -221,6 +227,8 @@ func _report(packet: Dictionary) -> void:
 		for drive: String in _media:
 			if _media[drive]:
 				_send({"op": "media", "drive": drive, "number": _media[drive]})
+	if packet.has("no_answer"):
+		push_warning("Computer %s cannot go online: %s" % [station, packet.no_answer])
 	if packet.get("guest") is String:
 		reported.emit((packet.guest as String).trim_prefix("ATRIUM_TEST ").split(" "))
 

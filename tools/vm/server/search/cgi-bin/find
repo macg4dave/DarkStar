@@ -1,0 +1,28 @@
+#!/bin/sh
+# Lists the pages that contain every word asked for. Only letters and digits are kept from the
+# question, so nothing in it can act as a pattern, an option or a command.
+export PATH=/bin
+words=$(echo "$QUERY_STRING" | sed -n 's/^q=\([^&]*\).*/\1/p' | sed 's/%[0-9A-Fa-f][0-9A-Fa-f]/ /g' |
+  tr -c 'A-Za-z0-9' ' ' | cut -c 1-80)
+echo "Content-type: text/html"
+echo
+echo "<html><head><title>Search</title></head><body bgcolor=\"#ffffff\"><h2>Search</h2>"
+echo "<form action=\"/cgi-bin/find\"><input type=\"text\" name=\"q\" size=\"40\" value=\"$(echo $words)\">"
+echo "<input type=\"submit\" value=\"Search\"></form>"
+cd /net || exit
+if [ -z "$(echo $words)" ]; then
+  pages=$(ls -d */index.html)
+else
+  pages=$(find . -name '*.htm*' -type f | sed 's|^\./||')
+  for word in $words; do
+    [ -n "$pages" ] && pages=$(echo "$pages" | tr '\n' '\0' | xargs -0 grep -il -e "$word")
+  done
+fi
+[ -n "$pages" ] || echo "<p>No pages found.</p>"
+echo "<ul>"
+echo "$pages" | head -n 20 | while read -r page; do
+  [ -n "$page" ] || continue
+  title=$(tr '\r\n' '  ' <"$page" | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee]>\([^<]*\)<.*/\1/p' | cut -c 1-80)
+  echo "<li><a href=\"http://${page%index.html}\">${title:-$page}</a><br><small>${page%index.html}</small></li>"
+done
+echo "</ul></body></html>"

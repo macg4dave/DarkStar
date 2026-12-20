@@ -1,2 +1,0 @@
-# The second CD device is the modem's disk. Probing it would use up the slow line.
-KERNEL=="sr1", ENV{UDEV_DISABLE_PERSISTENT_STORAGE_RULES_FLAG}="1"

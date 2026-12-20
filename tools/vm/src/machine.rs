@@ -1,3 +1,5 @@
+use crate::line::Line;
+use crate::server::{self, Modem};
 use crate::storage::{Profile, BIN};
 use crate::Hardware;
 use anyhow::{bail, ensure, Result};
@@ -17,6 +19,7 @@ pub struct Machine {
     pub process: Child,
     replies: Receiver<Value>,
     pub media: Option<TcpStream>,
+    pub modem: Option<Modem>,
 }
 /// What the drives have done. The CD is told apart by its device name. QEMU does not count
 /// floppy requests, so that drive reports whether its motor runs.
@@ -33,8 +36,6 @@ impl Operations {
             let count = |key: &str| drive["stats"][key].as_u64().unwrap_or(0);
             let used = match drive["qdev"].as_str() {
                 Some("cd") => &mut total.cd,
-                // The modem has no light or sound of reading.
-                Some("web") => continue,
                 _ => &mut total.disk,
             };
             *used += count("rd_operations") + count("wr_operations");
@@ -95,9 +96,7 @@ impl Machine {
                 "-device",
                 "virtio-scsi-pci,id=scsi",
                 "-device",
-                "scsi-cd,bus=scsi.0,scsi-id=0,id=cd",
-                "-device",
-                "scsi-cd,bus=scsi.0,scsi-id=1,id=web",
+                "scsi-cd,bus=scsi.0,id=cd",
                 "-device",
                 "isa-fdc,id=fdc",
                 "-device",
@@ -105,6 +104,15 @@ impl Machine {
                 "-chardev",
                 &format!("socket,id=media,host=127.0.0.1,port={}", address.port()),
             ]);
+        }
+        let mut line = None;
+        if profile.server {
+            let socket = TcpListener::bind("127.0.0.1:0")?;
+            let cable = server::cable(socket.local_addr()?.port());
+            command
+                .args(["-netdev", &cable])
+                .args(["-device", "virtio-net-pci,netdev=line,romfile="]);
+            line = Some(socket);
         }
         let mut process = command
             .args([
@@ -171,6 +179,7 @@ impl Machine {
             process,
             replies,
             media: None,
+            modem: None,
         };
         ensure!(vm.read()?["QMP"].is_object(), "missing QMP greeting");
         vm.call("qmp_capabilities", json!({}))?;
@@ -178,6 +187,10 @@ impl Machine {
             let channel = vm.accept(socket)?;
             channel.set_write_timeout(Some(Duration::from_secs(1)))?;
             vm.media = Some(channel);
+        }
+        if let Some(socket) = line {
+            let kb = profile.speed.map_or(1000, |speed| speed.modem_kb);
+            vm.modem = Some(Modem::new(Line::new(vm.accept(socket)?, kb)?));
         }
         let stream = vm.accept(listener)?;
         let mut client = Client::from_tcp_stream(stream, false, |_| Some(AuthChoice::None))?;
@@ -260,11 +273,7 @@ mod tests {
     fn drives_are_counted_apart() {
         let drive = |name: &str, reads: u64, writes: u64| json!({"qdev":name,"stats":{"rd_operations":reads,"wr_operations":writes}});
         let disk = "/machine/peripheral-anon/device[0]/virtio-backend";
-        let used = Operations::count(&json!([
-            drive(disk, 5, 2),
-            drive("cd", 3, 0),
-            drive("web", 9, 0)
-        ]));
+        let used = Operations::count(&json!([drive(disk, 5, 2), drive("cd", 3, 0),]));
         assert_eq!(json!(used), json!({"disk":7,"cd":3,"floppy":false}));
     }
 

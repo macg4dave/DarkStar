@@ -1,6 +1,6 @@
 #!/bin/bash
 # Installs the Alpine packages of the shared core. Run by cargo dev image core, inside WSL.
-# Writes os.qcow2, tree and versions to the folder given.
+# Writes os.qcow2, tree, versions and the hidden server to the folder given.
 set -euo pipefail
 src=$(cd "$(dirname "$0")" && pwd)
 out=$(cd "$1" && pwd)
@@ -16,7 +16,7 @@ if [ "${2:-}" != inside ]; then
   echo "$sum  mini.tar.gz" | sha256sum -c --quiet
   unshare -rmpf bash "$src/build.sh" "$out" inside
   "$img" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
-  cp tree versions "$out/"
+  cp tree versions server.kernel server.initrd "$out/"
   echo CORE_READY
   exit
 fi
@@ -38,10 +38,27 @@ mv root/loader.img loader.img
 cp root/usr/lib/grub/i386-pc/boot.img sector.img
 chroot root /sbin/apk del --no-cache --no-interactive --no-scripts .loader
 release=$(basename root/lib/modules/*)
-modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse floppy virtio_scsi sr_mod isofs vfat nls_cp437 nls_iso8859-1"
+modules="bochs virtio_pci virtio_blk ext4 virtio_input evdev button atkbd i8042 psmouse floppy virtio_scsi virtio_net sr_mod isofs vfat nls_cp437 nls_iso8859-1"
 for m in $modules; do
   chroot root /sbin/modprobe -S "$release" --show-depends $m | awk '$1 == "insmod" {print $2}'
 done | awk '!seen[$0]++' > needed
+# The hidden server runs from memory with only these drivers. See tools/vm/server/init.
+mkdir -p server/{bin,dev,proc,sys,lib}
+cp root/bin/busybox.static server/bin/busybox
+cp root/bin/busybox-extras server/bin/
+for name in ld-musl libc.musl; do cp -L root/lib/$name-x86_64.so.1 server/lib/; done
+cp "$src/../server/init" server/init
+cp -r "$src/../server/search" server/
+chmod +x server/init server/search/cgi-bin/find
+n=10
+for m in virtio_pci virtio_blk virtio_net isofs; do
+  chroot root /sbin/modprobe -S "$release" --show-depends $m | awk '$1 == "insmod" {print $2}'
+done | awk '!seen[$0]++' > server.needed
+while read -r f; do
+  case $f in *.gz) zcat "root/$f";; *.zst) zstd -dc "root/$f";; *) cat "root/$f";; esac > server/$n.ko
+  n=$((n + 1))
+done < server.needed
+(cd server && find . | cpio --quiet -o -H newc --owner=0:0 | gzip -9) > server.initrd
 # Keep only the drivers of the fixed virtual hardware. Nothing here has a 3D card.
 mkdir kept
 while read -r f; do cp --parents "root/$f" kept/; done < needed
@@ -52,6 +69,7 @@ chroot root /sbin/depmod "$release"
 rm -rf root/usr/lib/libLLVM* root/usr/lib/libgallium* root/usr/lib/dri root/usr/lib/girepository-1.0 \
   root/var/cache/apk/* root/etc/resolv.conf root/usr/share/{man,doc,gtk-doc}
 cp root/boot/vmlinuz-virt kernel
+cp kernel server.kernel
 rm -rf root/boot/*
 chroot root /bin/busybox adduser -D -H -s /bin/sh -u 1000 -h /home/operator operator
 mkdir -p root/home/operator

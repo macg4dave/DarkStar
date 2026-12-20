@@ -31,11 +31,18 @@ stty -F /dev/ttyS1 -echo
   while read -r change; do
     options=ro,nosuid,nodev,noexec
     case "$change" in
-      web)
-        if /sbin/online on </dev/null; then say mounted "$(head -c 16 /net/.id | head -n 1)"
-        else say mount_failed web; fi
+      online)
+        # Only the hidden server is on this line. There is no route to anywhere else.
+        ip addr add 10.78.2.1/16 dev eth0 2>/dev/null
+        ip link set eth0 mtu 576 up
+        echo >/run/online
+        say modem connected
         continue ;;
-      no_web) /sbin/online off </dev/null; say removed no_web; continue ;;
+      offline)
+        rm -f /run/online
+        ip link set eth0 down
+        say modem disconnected
+        continue ;;
       cd|no_cd) drive=CD-ROM; dev=/dev/sr0; fs=iso9660 ;;
       floppy|no_floppy) drive=Floppy; dev=/dev/fd0; fs=vfat; options=$options,iocharset=iso8859-1 ;;
       *) continue ;;
@@ -80,7 +87,7 @@ ready=
 while true; do
   if [ -z "$ready" ] && pidof jwm >/dev/null && pidof pcmanfm >/dev/null; then
     ready=1
-    if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ls /sys/class/net)" = lo ]; then say isolated; fi
+    if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ip -o link show up | wc -l)" = 1 ]; then say isolated; fi
     say desktop
   fi
   read -r -t 2 word <&3 || { sync; continue; }

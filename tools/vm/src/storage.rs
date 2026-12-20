@@ -30,6 +30,9 @@ pub struct Profile {
     /// the frozen image again.
     #[serde(default)]
     pub keep_changes: bool,
+    /// The image has a hidden server, which the modem can call.
+    #[serde(default)]
+    pub server: bool,
     /// Without this the drives are as fast as the host.
     pub speed: Option<Speed>,
 }
@@ -48,7 +51,8 @@ pub struct Speed {
     pub disk: Pace,
     pub cd: Pace,
     pub floppy: Pace,
-    pub modem: Pace,
+    /// Kilobytes over the telephone line.
+    pub modem_kb: u32,
 }
 impl Profile {
     pub fn load() -> Result<Self> {
@@ -61,6 +65,7 @@ impl Profile {
                 disk_boot: false,
                 boot_text: false,
                 keep_changes: true,
+                server: false,
                 speed: None,
             });
         }
@@ -78,12 +83,16 @@ impl Profile {
             "bad station names"
         );
         ensure!(
+            profile.speed.is_none_or(|s| [s.disk, s.cd, s.floppy]
+                .iter()
+                .all(|p| (1..=1_000_000).contains(&p.kb) && (1..=100_000).contains(&p.seeks))),
+            "bad drive speed"
+        );
+        ensure!(
             profile
                 .speed
-                .is_none_or(|s| [s.disk, s.cd, s.floppy, s.modem]
-                    .iter()
-                    .all(|p| (1..=1_000_000).contains(&p.kb) && (1..=100_000).contains(&p.seeks))),
-            "bad drive speed"
+                .is_none_or(|s| (1..=1000).contains(&s.modem_kb)),
+            "bad modem speed"
         );
         // Both values become QEMU arguments, so accept only exact shapes.
         ensure!(
@@ -282,7 +291,7 @@ mod tests {
         let accepts = |disk: &str| {
             let pace = r#"{"kb":30,"seeks":60}"#;
             Profile::parse(&format!(
-                r#"{{"stations":["home"],"speed":{{"disk":{disk},"cd":{pace},"floppy":{pace},"modem":{pace}}}}}"#
+                r#"{{"stations":["home"],"speed":{{"disk":{disk},"cd":{pace},"floppy":{pace},"modem_kb":5}}}}"#
             ))
             .is_ok()
         };

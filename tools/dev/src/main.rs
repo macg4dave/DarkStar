@@ -408,6 +408,8 @@ fn vm() -> Result<()> {
         "floppy1.img",
         "floppy2.img",
         "web1.iso",
+        "server.kernel",
+        "server.initrd",
     ];
     for (folder, files) in [
         (".local/vm", &atrium[..]),

@@ -1,7 +1,7 @@
 class_name Modem
 extends AudioStreamPlayer3D
 ## Connects a virtual machine to the made-up Internet. The guest asks to dial, the modem makes its
-## noises, then the disk with the sites goes in. The service reads that disk as slowly as a modem.
+## noises, then the service starts the hidden server and joins the line at the speed of a modem.
 
 const RATE := DiskSound.RATE
 ## Seconds of each part of a call. The call is answered when the last one ends.
@@ -19,6 +19,8 @@ const HIGH: Array[float] = [1209, 1336, 1477, 1209, 1336, 1477, 1209, 1336, 1477
 ## Which set of sites the call reaches, as in tools/vm/media/web1. Change it as the story moves on.
 @export var web := 1
 
+## Whether the guest is online.
+var connected := false
 var _random := RandomNumberGenerator.new()
 
 
@@ -33,26 +35,24 @@ func _ready() -> void:
 	machine.changed.connect(_power)
 
 
-func connected() -> bool:
-	return machine.media_number("web") != 0
-
-
 func hang_up() -> void:
 	stop()
-	machine.set_media("web", 0)
+	connected = false
+	machine.dial(0)
 
 
 func _reported(words: PackedStringArray) -> void:
-	if words == PackedStringArray(["modem", "dial"]) and not connected() and not playing:
+	if words == PackedStringArray(["modem", "dial"]) and not connected and not playing:
 		play()
 	elif words == PackedStringArray(["modem", "hang_up"]):
 		hang_up()
+	elif words == PackedStringArray(["modem", "connected"]):
+		connected = true
 
 
 ## stop() does not emit finished, so a cancelled call is never answered.
 func _answered() -> void:
-	if machine.state == VirtualMachine.State.RUNNING:
-		machine.set_media("web", web)
+	machine.dial(web)
 
 
 func _power() -> void:

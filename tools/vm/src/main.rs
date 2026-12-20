@@ -1,8 +1,10 @@
 mod host;
+mod line;
 mod machine;
 mod media;
+mod server;
 mod storage;
-use anyhow::{bail, ensure, Result};
+use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::io::Write;
@@ -48,8 +50,15 @@ impl Hardware {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
-    Key { code: u32, down: bool },
-    Pointer { x: u16, y: u16, buttons: u8 },
+    Key {
+        code: u32,
+        down: bool,
+    },
+    Pointer {
+        x: u16,
+        y: u16,
+        buttons: u8,
+    },
     Release {},
     Pause {},
     Resume {},
@@ -58,7 +67,14 @@ enum Request {
     Off {},
     Status {},
     Frame {},
-    Media { drive: media::Drive, number: u8 },
+    Media {
+        drive: media::Drive,
+        number: u8,
+    },
+    /// Call a numbered set of sites. Zero hangs up.
+    Call {
+        number: u8,
+    },
 }
 fn main() {
     if let Err(e) = run() {
@@ -178,6 +194,16 @@ fn serve(
             if serial.len() > 1024 {
                 serial.clear()
             }
+            if let Some(modem) = vm.modem.as_mut() {
+                match modem.answered() {
+                    Ok(true) => media::notify(vm, "online")?,
+                    Ok(false) => {}
+                    Err(reason) => {
+                        modem.dial(0)?;
+                        println!("{}", json!({"no_answer":format!("{reason:#}")}));
+                    }
+                }
+            }
             let now = vm.operations()?;
             if now != used {
                 println!("{}", json!(now));
@@ -259,6 +285,15 @@ fn serve(
                 ensure!(profile.stations == ["home"], "no removable drives");
                 if let Some(reason) = drives.change(vm, drive, number)? {
                     println!("{}", json!({"unreadable":reason}));
+                }
+            }
+            Request::Call { number } => {
+                let modem = vm.modem.as_mut().context("no modem")?;
+                if let Err(reason) = modem.dial(number) {
+                    println!("{}", json!({"no_answer":format!("{reason:#}")}));
+                }
+                if number == 0 {
+                    media::notify(vm, "offline")?;
                 }
             }
             Request::Release {} => {

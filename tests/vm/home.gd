@@ -201,7 +201,7 @@ func type_text(text: String) -> void:
 	const SHIFTED := {
 		"!": KEY_1, "\"": KEY_2, "$": KEY_4, "%": KEY_5, "&": KEY_7, "(": KEY_9, ")": KEY_0,
 		"+": KEY_EQUAL, ">": KEY_PERIOD, "*": KEY_8, ":": KEY_SEMICOLON,
-		"_": KEY_MINUS, "|": KEY_SECTION,
+		"_": KEY_MINUS, "|": KEY_SECTION, "?": KEY_SLASH,
 	}
 	for letter in text:
 		var shifted: Variant = SHIFTED.get(letter)

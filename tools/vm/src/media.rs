@@ -12,8 +12,6 @@ use std::io::Write;
 pub enum Drive {
     Cd,
     Floppy,
-    /// The disk with the sites, read as slowly as a modem. The player never sees a drive for it.
-    Web,
 }
 
 impl Drive {
@@ -21,7 +19,6 @@ impl Drive {
         match self {
             Self::Cd => "cd",
             Self::Floppy => "floppy",
-            Self::Web => "web",
         }
     }
 
@@ -29,23 +26,26 @@ impl Drive {
         match self {
             Self::Cd => format!("cd{number}.iso"),
             Self::Floppy => format!("floppy{number}.img"),
-            Self::Web => format!("web{number}.iso"),
         }
     }
 
     fn notify(self, vm: &mut Machine, loaded: bool) -> Result<()> {
         let prefix = if loaded { "" } else { "no_" };
-        let data = format!("{prefix}{}\n", self.id());
-        vm.media
-            .as_mut()
-            .context("no media channel")?
-            .write_all(data.as_bytes())?;
-        Ok(())
+        notify(vm, &format!("{prefix}{}", self.id()))
     }
 }
 
+/// Tell the guest with one of the fixed words it knows.
+pub fn notify(vm: &mut Machine, word: &str) -> Result<()> {
+    vm.media
+        .as_mut()
+        .context("no media channel")?
+        .write_all(format!("{word}\n").as_bytes())?;
+    Ok(())
+}
+
 pub struct Drives {
-    loaded: [u8; 3],
+    loaded: [u8; 2],
     listening: bool,
     speed: Option<Speed>,
 }
@@ -53,14 +53,14 @@ pub struct Drives {
 impl Drives {
     pub fn new(speed: Option<Speed>) -> Self {
         Self {
-            loaded: [0; 3],
+            loaded: [0; 2],
             listening: false,
             speed,
         }
     }
     pub fn ready(&mut self, vm: &mut Machine) -> Result<()> {
         self.listening = true;
-        for drive in [Drive::Cd, Drive::Floppy, Drive::Web] {
+        for drive in [Drive::Cd, Drive::Floppy] {
             if self.loaded[drive as usize] != 0 {
                 drive.notify(vm, true)?;
             }
@@ -104,7 +104,6 @@ impl Drives {
             let pace = match drive {
                 Drive::Cd => speed.cd,
                 Drive::Floppy => speed.floppy,
-                Drive::Web => speed.modem,
             };
             // QEMU sets these for the disk in the drive, so a new disk needs them again.
             vm.call(

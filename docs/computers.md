@@ -19,7 +19,8 @@ DeskComputer.supply(tower_live, monitor_live) accepts independent feeds from the
 | tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
 | tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
 | tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
-| gameplay/computer/modem.gd | Dialling sounds and connecting the web disk |
+| gameplay/computer/modem.gd | Dialling sounds and calling the server |
+| tools/vm/src/server.rs | Starts the hidden server for a call |
 | tools/dev/src/image/media.rs | CD and floppy image builder |
 | tools/vm/src/storage.rs | Image checksums, locks, overlays and checkpoint branches |
 | tools/vm/src/host.rs | Windows job containment and QEMU peer checks |
@@ -39,7 +40,7 @@ Each image folder holds an ignored base.qcow2 and images.sha256. A system also h
 
 A system starts from its own hard disk, set by disk_boot in machine.json. The BIOS runs GRUB from the boot sector, which loads /boot/kernel from the one partition. Only the hard disk is bootable, so a CD or floppy left in a drive does not stop the start. The builder writes /boot/grub/grub.cfg from boot_text and bios_seconds, the length of the start-up screen that counts the memory and lists the drives. The atrium computers still get their kernel from QEMU.
 
-speed holds the most kilobytes and seeks each second for disk, cd, floppy and modem, so the computer is as slow as one from 2002 and its lights and sounds follow. QEMU enforces the limits. The service sets them again for every inserted disk. Without speed the drives are as fast as the host.
+speed holds the most kilobytes and seeks each second for disk, cd and floppy, so the computer is as slow as one from 2002 and its lights and sounds follow. QEMU enforces the limits. The service sets them again for every inserted disk. Without speed the drives are as fast as the host.
 
 keep_changes in machine.json decides where guest writes go:
 
@@ -102,17 +103,18 @@ The office boots continuity unless told otherwise. Only the atrium computers sti
 
 ## Internet
 
-The computer has a made-up Internet of our own HTML files, at 5 KB a second. It is one more slow disk, so there is no network and the isolation below is unchanged.
+The computer has a made-up Internet of our own HTML files. A hidden server, a second virtual machine with 128 MB and no screen or disk of its own, holds the sites. A telephone line joins the two at 5 KB a second.
 
-- **Sites** — each folder in tools/vm/media/webN is one site, named after its address, with an index.html. cargo dev image NAME packs them as webN.iso. Use relative links inside a site and full addresses between sites. Old browsers show plain HTML best.
-- **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and then asks the service for drive web. The guest mounts it on /net, /sbin/online serves each folder on its own loopback address, and the browser opens a list of the sites. Hanging up or switching off takes the disk out.
+- **Sites** — each folder in tools/vm/media/web1 is one site, named after its address, with an index.html. cargo dev image NAME packs them as web1.iso. Folders web2 and up hold other sets. Use relative links inside a site and full addresses between sites. Old browsers show plain HTML best.
+- **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and sends the service a call request with the number of the set. The service starts the server, joins the line when it answers and tells the guest. The browser opens http://search.local/, which lists the sites and searches their pages. Hanging up or switching off ends the server.
+- **Server** — tools/vm/server has its init and the search page. It starts from memory on the kernel of the core, answers for every address and forgets everything after a call. Pages on the sites cannot run programs. Rebuild the core after a change.
+- **Line** — tools/vm/src/line.rs passes whole packets between the two machines during a call only, and drops what does not fit, as a modem does. Set modem_kb in speed.
 - **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
-- **Speed** — modem in speed. Pages already read stay in memory, so going back is quick.
 - **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.
 
 ## Isolation
 
-Guests run with no network adapter, shared folder or passthrough. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
+Guests run with no shared folder or passthrough. The home computer has one network adapter, whose only cable ends in the service and leads to the hidden server. Neither has a route to the host or a real network. The atrium guests have no adapter. The internal site is served inside each guest on loopback, so the two computers cannot reach each other yet. VNC and drive notifications use verified reverse loopback connections. The job object kills QEMU when the service exits. Virtualisation does not protect against hypervisor vulnerabilities.
 
 ## Build and check
 

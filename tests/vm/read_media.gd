@@ -75,12 +75,12 @@ func shot(label: String) -> void:
 		machine.texture.get_image().save_png("res://.local/media_" + label + ".png")
 
 
-## Wait until the guest has drawn and read nothing new for a second.
+## Wait until the guest has drawn and read nothing new for two seconds.
 func rest() -> void:
 	var began := Time.get_ticks_msec()
 	var changed := began
 	var seen := [0, 0, 0]
-	while Time.get_ticks_msec() - changed < 1000 and Time.get_ticks_msec() - began < 25000:
+	while Time.get_ticks_msec() - changed < 2000 and Time.get_ticks_msec() - began < 25000:
 		await process_frame
 		var now := [machine.frames, machine.disk, machine.cd_reads]
 		if now != seen or machine.floppy_motor:

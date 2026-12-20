@@ -39,8 +39,8 @@ Targeting follows the pointer while it is up, so every Interactable works withou
 
 gameplay/interaction/interaction_highlight.gd marks what can be touched. The player makes it, so every room has it.
 
-- Pointer up: blue on everything with an available action in reach, orange on the thing under the pointer. Looking around: orange on the thing looked at only, also when it can only be moved, with a ring round the crosshair.
-- Item in hand: green frames on the places it can be used, brighter on the one aimed at. The item turns green too while there are any. The inventory bar turns green when it can be dropped there.
+- Pointer up: blue on everything with an available action in reach, orange on the thing under the pointer. Looking around with empty hands: no marks on objects, only a ring round the crosshair over something usable.
+- Item in hand, with or without the pointer: orange on the places it can be used, stronger on the one aimed at. The item turns orange too while there are any. The inventory bar turns orange when it can be dropped there.
 - An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
 - It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
 

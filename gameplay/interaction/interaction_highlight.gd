@@ -2,8 +2,8 @@ class_name InteractionHighlight
 extends Node3D
 ## Shows what can be touched. With the free pointer up everything usable in reach is outlined and
 ## the thing under the pointer stands out. With an item in hand the places it can be used are
-## framed, and the item itself is outlined while there are any. While looking around only the
-## thing looked at is outlined.
+## framed, and the item itself is outlined while there are any. While looking around with empty
+## hands nothing is marked. The ring of the crosshair is enough.
 
 ## Seconds between looks at what is in reach.
 const PERIOD := 0.1
@@ -15,8 +15,17 @@ enum Style { TOUCH, AIMED, FITS, FIT }
 const TINTS: Dictionary[Style, Color] = {
 	Style.TOUCH: Color(0.2, 0.75, 1.0, 0.85),
 	Style.AIMED: Color(1.0, 0.45, 0.0, 1.0),
-	Style.FITS: Color(0.45, 1.0, 0.6, 0.75),
-	Style.FIT: Color(0.75, 1.0, 0.8, 1.0),
+	Style.FITS: Color(1.0, 0.45, 0.0, 0.8),
+	Style.FIT: Color(1.0, 0.45, 0.0, 1.0),
+}
+
+
+## How solid a frame is. Places for the item in hand must be plain to see from across the desk.
+const FILLS: Dictionary[Style, float] = {
+	Style.TOUCH: 0.06,
+	Style.AIMED: 0.2,
+	Style.FITS: 0.25,
+	Style.FIT: 0.45,
 }
 
 
@@ -54,7 +63,7 @@ func _ready() -> void:
 		glow.next_pass.set_shader_parameter("pixels", 4.0 if strong else 2.0)
 		_overlays[style] = glow
 		_edges[style] = _material(preload("frame.gdshader"), style)
-		_edges[style].set_shader_parameter("fill", 0.2 if strong else 0.06)
+		_edges[style].set_shader_parameter("fill", FILLS[style])
 		_edges[style].set_shader_parameter("pixels", 3.0 if strong else 1.5)
 
 
@@ -102,10 +111,11 @@ func _choose() -> void:
 		if actor.fits and is_instance_valid(actor.target):
 			shown[actor.target] = Style.FIT if actor.fit else Style.FITS
 		return
-	if actor.pointing:
-		for item: Interactable in get_tree().get_nodes_in_group("interactable"):
-			if _touchable(item):
-				shown[item] = Style.TOUCH
+	if not actor.pointing:
+		return
+	for item: Interactable in get_tree().get_nodes_in_group("interactable"):
+		if _touchable(item):
+			shown[item] = Style.TOUCH
 	if is_instance_valid(actor.target) and (actor.choices or actor.movable):
 		shown[actor.target] = Style.AIMED
 

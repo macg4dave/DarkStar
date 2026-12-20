@@ -54,7 +54,8 @@ func check_look() -> void:
 	await ticks(4)
 	var was: bool = lamp.state.on
 	check(actor.target == lamp, "The switch was not found: %s" % actor.describe())
-	check(glow.shown == {lamp: Style.AIMED}, "Looking must mark only the switch: %s" % glow.shown)
+	check(not actor.choices.is_empty(), "The crosshair has no ring over the switch")
+	check(glow.shown.is_empty(), "Looking around marks objects: %s" % glow.shown)
 	check(lamp.state.on == was, "Looking alone used the switch")
 	await tap(KEY_SPACE)
 	check(lamp.state.on != was, "Space did not use the switch")
@@ -88,7 +89,7 @@ func check_pointer() -> void:
 	await point(false)
 	await ticks(4)
 	await frames(3)
-	check(glow.shown.size() == 1, "The marks outlast the pointer")
+	check(glow.shown.is_empty(), "The marks outlast the pointer")
 
 
 func check_carry() -> void:
@@ -97,7 +98,8 @@ func check_carry() -> void:
 	look(keyboard.global_position + Vector3(0.3, 0.7, 0.2), keyboard.global_position)
 	await ticks(4)
 	await frames(3)
-	check(glow.shown == {keyboard: Style.AIMED}, "The crosshair does not mark what can be moved")
+	check(actor.target == keyboard and actor.movable, "No ring over what can be moved")
+	check(glow.shown.is_empty(), "The crosshair marks the keyboard itself")
 	await picture("crosshair")
 	await tap(KEY_SPACE)
 	check(actor.active == null, "Space picked something up without the free pointer")
@@ -171,6 +173,13 @@ func check_drawer() -> void:
 	inventory.hand(clip)
 	await ticks(15)
 	check(actor.fit == null, "A closed drawer takes things")
+	check(labels() == ["Insert " + clip.title], "The floppy drive is not marked: %s" % [labels()])
+	var slot := drives.slots["Floppy"] as Interactable
+	look(Vector3(-0.4, 1.35, -0.95), slot.global_position + Vector3(0, -0.12, 0.1))
+	await ticks(30)
+	await picture("floppy")
+	look(Vector3(0.1, 1.5, -0.3), spot.to_global(spot.places[1]))
+	await ticks(15)
 	drawer.commit(drawer.available(&"")[0], {})
 	await ticks(90)
 	look(spot.to_global(spot.places[1]) + Vector3(0.5, 0.8, 0.1), spot.to_global(spot.places[1]))

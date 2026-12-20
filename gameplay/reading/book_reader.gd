@@ -1,5 +1,5 @@
 class_name BookReader
-extends CanvasLayer
+extends PauseScreen
 ## Shows a BookText as an open book, two pages at a time, and pauses play. The book remembers the
 ## page it was left at.
 
@@ -26,7 +26,7 @@ var left := 0
 var sides: Array[VBoxContainer] = []
 var _numbers: Array[Label] = []
 var _buttons: Dictionary[String, Button] = {}
-var _previous_mouse: Input.MouseMode
+
 var _sound := AudioStreamPlayer.new()
 
 
@@ -48,7 +48,7 @@ func _ready() -> void:
 	column.add_theme_constant_override("separation", 16)
 	center.add_child(column)
 	var cover := PanelContainer.new()
-	cover.add_theme_stylebox_override("panel", _box(COVER, 12, 8))
+	cover.add_theme_stylebox_override("panel", plate(COVER, 8, Vector2i(12, 12)))
 	column.add_child(cover)
 	var open := HBoxContainer.new()
 	open.add_theme_constant_override("separation", 0)
@@ -70,26 +70,18 @@ func _ready() -> void:
 		_buttons[entry[0]] = button
 
 
-func _exit_tree() -> void:
-	if visible:
-		_release()
-
-
 func open(book: Interactable, text: BookText) -> void:
 	item = book
 	pages = flow(text)
 	left = clampi(int(item.state.get("page", 0)), 0, pages.size() - 1)
 	left -= left % 2
-	get_tree().paused = true
-	_previous_mouse = Input.mouse_mode
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	show()
+	pause()
 	_sound.play()
 	_fill()
 
 
 func close() -> void:
-	_release()
+	resume()
 	closed.emit()
 
 
@@ -215,7 +207,7 @@ func _link(block: Dictionary) -> Button:
 func _make_side(side: int) -> Control:
 	var sheet := PanelContainer.new()
 	sheet.custom_minimum_size = PAGE
-	sheet.add_theme_stylebox_override("panel", _box(PAPER, 0, 3))
+	sheet.add_theme_stylebox_override("panel", plate(PAPER, 3, Vector2i.ZERO))
 	# The paper darkens towards the fold.
 	var fold := TextureRect.new()
 	var ramp := Gradient.new()
@@ -228,14 +220,11 @@ func _make_side(side: int) -> Control:
 	fold.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fold.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	sheet.add_child(fold)
-	var inset := MarginContainer.new()
-	for edge: String in ["left", "right"]:
-		inset.add_theme_constant_override("margin_" + edge, int(MARGIN.x))
-	inset.add_theme_constant_override("margin_top", int(MARGIN.y))
-	inset.add_theme_constant_override("margin_bottom", 34)
-	sheet.add_child(inset)
+	var edge := inset(Vector2i(MARGIN))
+	edge.add_theme_constant_override("margin_bottom", 34)
+	sheet.add_child(edge)
 	var column := VBoxContainer.new()
-	inset.add_child(column)
+	edge.add_child(column)
 	var text := VBoxContainer.new()
 	text.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	text.add_theme_constant_override("separation", int(GAP))
@@ -249,20 +238,6 @@ func _make_side(side: int) -> Control:
 	column.add_child(number)
 	_numbers.append(number)
 	return sheet
-
-
-static func _box(colour: Color, inset: int, corner: int) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = colour
-	box.set_content_margin_all(inset)
-	box.set_corner_radius_all(corner)
-	return box
-
-
-func _release() -> void:
-	hide()
-	Input.mouse_mode = _previous_mouse
-	get_tree().paused = false
 
 
 func _input(event: InputEvent) -> void:

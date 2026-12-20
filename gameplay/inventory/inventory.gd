@@ -57,18 +57,13 @@ static func offer(item: Interactable) -> void:
 		owner_of._register(item, item.get_meta(&"kind"))
 
 
-## Add an action that also works from the inventory window. It goes after Pick up and before
+## Add an action that also works from the inventory window. It goes after Pick up, if any, and before
 ## Inspect. A part limits it to one part of the item.
 static func add_carried(item: Interactable, id: StringName, label: String, when := {},
 		part := &"") -> InteractionAction:
-	var action := InteractionAction.new()
-	action.id = id
-	action.category = &"interaction"
-	action.label = label
-	action.when = when
-	action.point = part
+	var action := InteractionAction.make(id, label, when, part)
 	action.tags = PackedStringArray([CARRIED])
-	var place := 1
+	var place := mini(1, item.actions.size())
 	while place < item.actions.size() and CARRIED in item.actions[place].tags:
 		place += 1
 	item.actions.insert(place, action)
@@ -91,10 +86,7 @@ func _register(item: Interactable, kind: String) -> void:
 	item.state.location = "world"
 	item.set_meta(&"layer", (item.get_parent() as RigidBody3D).collision_layer)
 	item.tree_exiting.connect(_forget.bind(item))
-	var store := InteractionAction.new()
-	store.id = &"store"
-	store.category = &"interaction"
-	store.label = "Add to inventory"
+	var store := InteractionAction.make(&"store", "Add to inventory")
 	store.feedback = "Added to inventory"
 	store.tags = PackedStringArray(["inventory"])
 	item.actions.append(store)
@@ -218,9 +210,7 @@ func _hold_out(item: Interactable) -> bool:
 	var body := item.get_parent() as RigidBody3D
 	var space := body.get_world_3d().direct_space_state
 	var turned := Basis(Vector3.UP, camera.global_rotation.y)
-	var box := AABB()
-	for part in HeldUse.boxes_of(body):
-		box = box.merge(part) if box.has_surface() else part
+	var box := ItemShape.join(ItemShape.boxes(body))
 	for drop in DROPS:
 		for reach in REACHES:
 			var middle := camera.global_position - camera.global_basis.z * reach
@@ -229,22 +219,11 @@ func _hold_out(item: Interactable) -> bool:
 			var way := PhysicsRayQueryParameters3D.create(camera.global_position, middle,
 					PropHandle.FIXED, [player.get_rid()])
 			var pose := Transform3D(turned, middle - turned * box.get_center())
-			if space.intersect_ray(way).is_empty() and _clear(space, body, pose):
+			if space.intersect_ray(way).is_empty() and ItemShape.clear(body, pose):
 				body.global_transform = pose
 				move(item, "world")
 				return true
 	return false
-
-
-func _clear(space: PhysicsDirectSpaceState3D, body: RigidBody3D, pose: Transform3D) -> bool:
-	for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = node.shape
-		query.transform = pose * node.transform
-		query.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
-		if not space.intersect_shape(query, 1).is_empty():
-			return false
-	return true
 
 
 ## Take something out and keep it in the hand. What was there goes back to the inventory.
@@ -281,10 +260,7 @@ func _put_aimed(item: Interactable, spot: StorageSpot, place: int) -> void:
 
 
 func _offer(spot: StorageSpot) -> void:
-	var items: Array[Interactable] = []
-	for item in matching():
-		if spot.vacancy(item) >= 0:
-			items.append(item)
+	var items := matching().filter(func(item: Interactable) -> bool: return spot.vacancy(item) >= 0)
 	picker.choose(spot.title, items, "Put away", func(item: Interactable) -> void:
 		put(item, spot, spot.vacancy(item)))
 
@@ -296,7 +272,7 @@ func _used(action: InteractionAction, _decision: Dictionary, item: Interactable)
 		if item.state.location in ["world", "storage"]:
 			move(item, "inventory")
 	elif action.mode == InteractionAction.Mode.MOVE:
-		if player.interactor.over_bar():
+		if player.interactor.pointer.over_bar():
 			move(item, "inventory")
 			return
 		for spot: StorageSpot in spots.values():

@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends PauseScreen
 ## One inventory window for taking things out and for choosing what goes into a drive or drawer.
 
 ## Something is to be done with an item while it stays in the inventory.
@@ -14,19 +14,14 @@ var main: Dictionary[Interactable, Button] = {}
 var list: VBoxContainer
 var _scroll := ScrollContainer.new()
 var _body := MarginContainer.new()
-var previous_mouse: Input.MouseMode
+
 var _then: Callable
 
 
 func _input(event: InputEvent) -> void:
 	if visible and (event.is_action_pressed("menu") or event.is_action_pressed("inventory")):
 		get_viewport().set_input_as_handled()
-		_close()
-
-
-func _exit_tree() -> void:
-	if visible:
-		_close()
+		resume()
 
 
 func _ready() -> void:
@@ -39,14 +34,9 @@ func _ready() -> void:
 	var panel := PanelContainer.new()
 	center.add_child(panel)
 	# Solid enough that the room behind does not show through the words.
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(0.08, 0.1, 0.12, 0.95)
-	back.set_corner_radius_all(6)
-	panel.add_theme_stylebox_override("panel", back)
-	var inset := MarginContainer.new()
-	for edge: String in ["left", "right", "top", "bottom"]:
-		inset.add_theme_constant_override("margin_" + edge, 18)
-	panel.add_child(inset)
+	panel.add_theme_stylebox_override("panel", plate(Color(0.08, 0.1, 0.12, 0.95), 6, Vector2i.ZERO))
+	var edge := inset(Vector2i(18, 18))
+	panel.add_child(edge)
 	list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 10)
 	list.custom_minimum_size.x = 620
@@ -58,7 +48,7 @@ func _ready() -> void:
 	_body.add_theme_constant_override("margin_bottom", 4)
 	_body.add_child(list)
 	_scroll.add_child(_body)
-	inset.add_child(_scroll)
+	edge.add_child(_scroll)
 
 
 ## Offer the items under a verb. The chosen one goes to the callable once play resumes.
@@ -83,17 +73,13 @@ func choose(heading: String, items: Array[Interactable], verb: String, then: Cal
 		list.add_child(_row(item, verb, browse))
 	var cancel := Button.new()
 	cancel.text = "Close" if browse else "Cancel"
-	cancel.pressed.connect(_close)
+	cancel.pressed.connect(resume)
 	list.add_child(cancel)
-	# Pausing first releases the free pointer back to mouse-look.
-	get_tree().paused = true
-	previous_mouse = Input.mouse_mode
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	show()
+	pause()
 	for button: Button in list.find_children("*", "Button", true, false):
 		button.custom_minimum_size = Vector2(104, 40)
-		button.add_theme_stylebox_override("normal", _face(Color(0.2, 0.24, 0.28)))
-		button.add_theme_stylebox_override("hover", _face(Color(0.3, 0.36, 0.42)))
+		for look: Array in [["normal", Color(0.2, 0.24, 0.28)], ["hover", Color(0.3, 0.36, 0.42)]]:
+			button.add_theme_stylebox_override(look[0], plate(look[1], 4, Vector2i(14, 0)))
 	var room := get_viewport().get_visible_rect().size.y * TALLEST
 	_scroll.custom_minimum_size.y = minf(_body.get_combined_minimum_size().y, room)
 	_scroll.scroll_vertical = 0
@@ -104,11 +90,8 @@ func choose(heading: String, items: Array[Interactable], verb: String, then: Cal
 func _row(item: Interactable, verb: String, browse: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 14)
-	var view := TextureRect.new()
-	view.texture = inventory.picture(item)
+	var view := picture(inventory.picture(item))
 	view.custom_minimum_size = Vector2.ONE * PICTURE
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	row.add_child(view)
 	var about := VBoxContainer.new()
 	about.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -148,32 +131,16 @@ func _button(row: Control, words: String, then: Callable) -> Button:
 	return button
 
 
-func _face(color: Color) -> StyleBoxFlat:
-	var face := StyleBoxFlat.new()
-	face.bg_color = color
-	face.set_corner_radius_all(4)
-	face.content_margin_left = 14
-	face.content_margin_right = 14
-	return face
-
-
 func _do(act: Callable) -> void:
-	_close()
+	resume()
 	act.call()
 
 
 func _perform(item: Interactable, action: InteractionAction) -> void:
-	_close()
+	resume()
 	performed.emit(item, action)
 
 
 func _select(item: Interactable) -> void:
-	_close()
+	resume()
 	_then.call(item)
-
-
-func _close() -> void:
-	hide()
-	get_viewport().gui_release_focus()
-	Input.mouse_mode = previous_mouse
-	get_tree().paused = false

@@ -1,6 +1,12 @@
 # Started as the operator once the display is up.
 # Found before the system tools, so the eject arrow works.
 export PATH=/usr/local/bin:$PATH
-pcmanfm --desktop --profile default &
+# It draws the desktop and every folder window, and can crash when a disk with an open window goes
+# out. Start it again, or the icons stay away until the computer restarts.
+while :; do
+  pcmanfm --desktop --profile default
+  echo "pcmanfm ended with $?"
+  sleep 0.5
+done &
 [ -s /etc/notice ] && xmessage -center -title Notice -buttons Accept -default Accept -file /etc/notice &
 exec jwm

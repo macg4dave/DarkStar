@@ -153,36 +153,37 @@ impl Profile {
         file.try_lock().map_err(|_| anyhow::anyhow!("{id} busy"))?;
         Ok(Some(file))
     }
+    /// This is the computer with removable drives.
+    pub fn home(&self) -> bool {
+        self.stations == ["home"]
+    }
+    /// Check the frozen files it starts from. The digest of the list names the image.
+    pub fn verify(&self) -> Result<String> {
+        let mut names = vec!["base.qcow2"];
+        if !self.disk_boot {
+            names.extend(["kernel", "initrd"]);
+        }
+        // Layered images rest on a shared core, which must be just as frozen.
+        if Path::new(CORE).try_exists()? {
+            names.push(CORE);
+        }
+        Ok(format!("{:x}", Sha256::digest(verify(&names)?)))
+    }
 }
-pub fn verify(profile: &Profile) -> Result<String> {
+/// Check that files are still exactly as the image was built, and return the list of sums.
+pub fn verify(names: &[&str]) -> Result<String> {
     let manifest = fs::read_to_string("images.sha256")?;
-    let mut names = vec!["base.qcow2"];
-    if !profile.disk_boot {
-        names.extend(["kernel", "initrd"]);
-    }
-    // Layered images rest on a shared core, which must be just as frozen.
-    if Path::new(CORE).try_exists()? {
-        names.push(CORE);
-    }
     for name in names {
-        verify_file(name, &manifest)?;
+        regular(name)?;
+        let mut hash = Sha256::new();
+        io::copy(&mut File::open(name)?, &mut hash)?;
+        let expected = format!("{:x}  {name}", hash.finalize());
+        ensure!(
+            manifest.lines().any(|line| line == expected),
+            "bad dependency {name}"
+        );
     }
-    Ok(format!("{:x}", Sha256::digest(manifest)))
-}
-pub fn verify_file(name: &str, manifest: &str) -> Result<()> {
-    let path = Path::new(name);
-    ensure!(
-        path.symlink_metadata()?.is_file(),
-        "not a regular image {name}"
-    );
-    let mut hash = Sha256::new();
-    io::copy(&mut File::open(path)?, &mut hash)?;
-    let expected = format!("{:x}  {name}", hash.finalize());
-    ensure!(
-        manifest.lines().any(|line| line == expected),
-        "bad dependency {name}"
-    );
-    Ok(())
+    Ok(manifest)
 }
 fn valid(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit())
@@ -210,7 +211,10 @@ fn create(file: &str, parent: &str) -> Result<()> {
     Ok(())
 }
 fn regular(file: &str) -> Result<()> {
-    ensure!(fs::symlink_metadata(file)?.is_file(), "unsafe overlay");
+    ensure!(
+        fs::symlink_metadata(file)?.is_file(),
+        "not a regular file {file}"
+    );
     Ok(())
 }
 /// The disk to start a computer from.

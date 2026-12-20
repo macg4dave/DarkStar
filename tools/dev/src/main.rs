@@ -3,12 +3,14 @@ mod assets;
 mod debug;
 mod discover;
 mod docs;
+mod functions;
 mod guard;
 mod image;
 mod package;
 mod play;
 mod probe;
 mod process;
+mod release;
 mod replace;
 mod script;
 mod trim;
@@ -27,6 +29,21 @@ use std::{
 const DEV: &str = "tools/dev/Cargo.toml";
 const LAYOUT: &str = "tools/layout/Cargo.toml";
 const VM: &str = "tools/vm/Cargo.toml";
+
+/// Checks that play the office. Each extends tests/ui/office_check.gd, which prints NAME_READY.
+const OFFICE: [&str; 11] = [
+    "ui/menu",
+    "ui/dialogue",
+    "ui/handling",
+    "ui/reach",
+    "ui/action",
+    "ui/writing",
+    "ui/media",
+    "ui/inventory",
+    "office_fittings",
+    "office_lived",
+    "office_storage",
+];
 
 /// DarkStar development tools. See docs/verification.md
 #[derive(Parser)]
@@ -104,6 +121,11 @@ enum Mode {
         #[command(subcommand)]
         action: assets::Action,
     },
+    /// List the functions that exist in files or folders, before writing one
+    Functions {
+        #[arg(required = true)]
+        paths: Vec<String>,
+    },
     /// Run a one-off Rust file
     Script(script::Args),
     /// Apply a list of exact text replacements, or none of them
@@ -117,6 +139,11 @@ enum Mode {
     },
     /// Build the game as a folder and a zip for any Windows PC
     Package,
+    /// Check a version and its package before publishing
+    Release {
+        #[command(subcommand)]
+        action: release::Action,
+    },
     /// Check that a release export refuses the developer console
     ReleaseGuard { template: PathBuf },
 }
@@ -190,11 +217,13 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),
         Mode::Assets { action } => assets::main(action),
+        Mode::Functions { paths } => functions::list(&paths),
         Mode::Script(args) => script::main(&args),
         Mode::Replace(args) => replace::main(&args),
         Mode::Trim(args) => trim::main(&args),
         Mode::Probe { visual } => probe::main(visual),
         Mode::Package => package::main(),
+        Mode::Release { action } => release::main(&action),
         Mode::ReleaseGuard { template } => guard::main(&template),
     }
 }
@@ -221,7 +250,10 @@ fn docs_stage() -> Result<()> {
         &mut cargo("test", DEV, &[]),
         "test result: ok",
     )?;
-    println!("docs OK ({} notes)", docs::main()?);
+    // Both run, so that one look at the output shows all that is wrong.
+    let (notes, files) = (docs::main(), functions::check());
+    println!("docs OK ({} notes)", notes?);
+    println!("functions OK ({} files)", files?);
     Ok(())
 }
 
@@ -232,7 +264,7 @@ fn catalogue() -> Result<()> {
 
 fn import() -> Result<()> {
     // A fresh checkout compresses the pictures of every model, which is slow on a small machine.
-    let limit = Duration::from_secs(600);
+    let limit = Duration::from_secs(1800);
     check_within(limit, "import", &mut godot(["--headless", "--import"]), "")
 }
 
@@ -338,60 +370,27 @@ fn test() -> Result<()> {
         bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
     }
     all_units()?;
-    check(
-        "menu",
-        &mut godot(["--headless", "--path", ".", "--script", "tests/ui/menu.gd"]),
-        "MENU_READY",
-    )?;
-    check(
-        "dialogue",
-        &mut godot([
-            "--headless",
-            "--path",
-            ".",
-            "--script",
-            "tests/ui/dialogue.gd",
-        ]),
-        "DIALOGUE_READY",
-    )?;
-    check(
-        "handling",
-        &mut godot([
-            "--headless",
-            "--fixed-fps",
-            "60",
-            "--path",
-            ".",
-            "--script",
-            "tests/ui/handling.gd",
-        ]),
-        "HANDLING_READY",
-    )?;
-    let reach = ["--headless", "--fixed-fps", "60", "--path", ".", "--script"];
-    check(
-        "reach",
-        godot(reach).arg("tests/ui/reach.gd"),
-        "REACH_READY",
-    )?;
-    for (label, script, marker) in [
-        ("action", "tests/ui/action.gd", "ACTION_READY"),
-        ("writing", "tests/ui/writing.gd", "WRITING_READY"),
-        ("media", "tests/ui/media.gd", "MEDIA_READY"),
-        ("inventory", "tests/ui/inventory.gd", "INVENTORY_READY"),
-        (
-            "office_fittings",
-            "tests/office_fittings.gd",
-            "OFFICE FITTINGS OK",
-        ),
-        ("office_lived", "tests/office_lived.gd", "LIVED OFFICE OK"),
-        (
-            "office_storage",
-            "tests/office_storage.gd",
-            "OFFICE STORAGE OK",
-        ),
-    ] {
-        let args = ["--headless", "--path", ".", "--script", script];
-        check(label, &mut godot(args), marker)?;
+    // Every check runs, so that one look at the output shows all that is wrong.
+    let mut failed = Vec::new();
+    for script in OFFICE {
+        let label = script.rsplit('/').next().unwrap_or(script);
+        // These two measure movement, which must not depend on how fast this PC is.
+        let steady: &[&str] = match label {
+            "handling" | "reach" => &["--fixed-fps", "60"],
+            _ => &[],
+        };
+        let mut command = godot(["--headless", "--path", "."]);
+        command
+            .args(steady)
+            .args(["--script", &format!("tests/{script}.gd")]);
+        let marker = format!("{}_READY", label.to_uppercase());
+        if let Err(error) = check(label, &mut command, &marker) {
+            println!("{error:#}");
+            failed.push(label);
+        }
+    }
+    if !failed.is_empty() {
+        bail!("office checks failed: {}", failed.join(", "));
     }
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;

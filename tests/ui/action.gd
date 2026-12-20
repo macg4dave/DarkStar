@@ -1,35 +1,15 @@
-extends SceneTree
+extends "office_check.gd"
 ## Uses the office with the use key alone and checks what is highlighted. Run by cargo dev test.
 ## Pass --keep-pictures in a small window to save .local/action_*.png.
 
-const FILE := "user://action_check.cfg"
 const Style := InteractionHighlight.Style
-var failures := 0
-var room: Node
-var player: Player
-var actor: Interactor
 var glow: InteractionHighlight
-var inventory: Inventory
 var drives: MediaDrives
 
 
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
-
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
-	player.set_physics_process(false)
-	actor = player.interactor
+	await open()
 	glow = player.find_children("*", "InteractionHighlight", true, false)[0]
-	inventory = room.get_node("Inventory")
 	drives = room.get_node("Drives")
 	await ticks(5)
 	await check_look()
@@ -41,12 +21,7 @@ func _initialize() -> void:
 	await check_plug()
 	await check_dropped()
 	await check_hook()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time.
-	await create_timer(0.3).timeout
-	print("ACTION_READY" if failures == 0 else "ACTION_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
 func check_look() -> void:
@@ -93,9 +68,9 @@ func check_pointer() -> void:
 		check(not thing.available(thing.points[0].name if thing.points else &"").is_empty(),
 				"%s is marked but does nothing" % thing.title)
 	for path: String in ["Furnishings/RollingChair", "Computer/Tower/Power", "Drives/Eject",
-			"Equipment/Keyboard", "Clutter/Disc"]:
+			"Clutter/Stapler", "Clutter/Disc"]:
 		check(glow.shown.has(item(path)), path + " can be touched but is not marked")
-	for path: String in ["Layout/Door/Handle", "Equipment/Wipeboard",
+	for path: String in ["Layout/Door/Handle", "Equipment/Wipeboard", "Equipment/Keyboard",
 			"Electrics/Inkjet/OutputSheet"]:
 		check(not glow.shown.has(item(path)), path + " is marked but cannot be touched from here")
 	check(eyes == player.eyes.global_position, "The view moved")
@@ -118,13 +93,13 @@ func check_pointer() -> void:
 
 func check_carry() -> void:
 	var mug := item("Corner/Mug")
-	var keyboard := item("Equipment/Keyboard")
-	look(keyboard.global_position + Vector3(0.3, 0.7, 0.2), keyboard.global_position)
+	var disc := item("Clutter/Disc")
+	look(Vector3(-0.3, 1.45, -0.6), disc.global_position)
 	await ticks(4)
 	await frames(3)
-	check(actor.target == keyboard and actor.movable and not actor.key,
+	check(actor.target == disc and actor.movable and not actor.key,
 			"A ring over what can only be moved")
-	check(glow.shown.is_empty(), "The crosshair marks the keyboard itself")
+	check(glow.shown.is_empty(), "The crosshair marks the CD itself")
 	await picture("crosshair")
 	await tap(KEY_SPACE)
 	check(actor.active == null, "Space picked something up without the free pointer")
@@ -139,7 +114,7 @@ func check_carry() -> void:
 	await ticks(3)
 	await frames(3)
 	check(actor.active != null and actor.target == mug, "Space did not pick up the mug")
-	check(actor.fits.is_empty(), "A mug fits nowhere special")
+	check(actor.hand.fits.is_empty(), "A mug fits nowhere special")
 	check(glow.shown.is_empty(), "With the mug in hand other things are still marked")
 	await point(true)
 	await ticks(10)
@@ -176,7 +151,7 @@ func check_media() -> void:
 	var slot := drives.slots["CD"] as Interactable
 	look(Vector3(-0.22, 1.4, -1.05), slot.global_position)
 	await ticks(20)
-	check(actor.fit != null, "The drive was not aimed at")
+	check(actor.hand.fit != null, "The drive was not aimed at")
 	await frames(3)
 	check(glow.shown.is_empty(), "The CD in hand is marked like the place it goes to")
 	await picture("drive")
@@ -331,7 +306,7 @@ func check_drawer() -> void:
 	look(Vector3(0.1, 1.5, -0.3), spot.to_global(spot.places[1]))
 	inventory.hand(clip)
 	await ticks(15)
-	check(actor.fit == null, "A closed drawer takes things")
+	check(actor.hand.fit == null, "A closed drawer takes things")
 	check(labels() == ["Insert " + clip.title], "The floppy drive is not marked: %s" % [labels()])
 	var slot := drives.slots["Floppy"] as Interactable
 	look(Vector3(-0.4, 1.35, -0.95), slot.global_position + Vector3(0, -0.12, 0.1))
@@ -339,11 +314,11 @@ func check_drawer() -> void:
 	await picture("floppy")
 	look(Vector3(0.1, 1.5, -0.3), spot.to_global(spot.places[1]))
 	await ticks(15)
-	drawer.commit(drawer.available(&"")[0], {})
+	act(drawer)
 	await ticks(90)
 	look(spot.to_global(spot.places[1]) + Vector3(0.5, 0.8, 0.1), spot.to_global(spot.places[1]))
 	await ticks(15)
-	check(actor.fit != null and actor.fit.label == "Put away", "The open drawer takes nothing")
+	check(actor.hand.fit != null and actor.hand.fit.label == "Put away", "The open drawer takes nothing")
 	await picture("drawer")
 	await tap(KEY_SPACE)
 	check(clip.state.location == "storage", "Space did not put it away: %s" % clip.state)
@@ -358,7 +333,7 @@ func check_plug() -> void:
 	var body := plug.get_parent() as OfficePlug
 	var board := body.board
 	for pulled: Interactable in [plug, item("Electrics/FloorLampPlug")]:
-		pulled.commit(pulled.available(&"")[0], {})
+		act(pulled)
 	look(Vector3(0.7, 1.0, 0.35), body.global_position)
 	await ticks(60)
 	actor.hold(plug)
@@ -367,7 +342,7 @@ func check_plug() -> void:
 	for id in board.frames:
 		if board.can_take(id, body):
 			open.append(id)
-	check(open.size() > 1 and actor.fits.size() == open.size(), "Free outlets are not all framed")
+	check(open.size() > 1 and actor.hand.fits.size() == open.size(), "Free outlets are not all framed")
 	var other := ""
 	for id in open:
 		if id != body.outlet() and board.frames[id].origin.x > 1.0:
@@ -376,7 +351,7 @@ func check_plug() -> void:
 	look(Vector3(0.7, 1.0, 0.35), board.frames[other].origin)
 	await ticks(40)
 	await picture("plug")
-	check(actor.fit != null, "The outlet was not aimed at: %s" % actor.describe())
+	check(actor.hand.fit != null, "The outlet was not aimed at: %s" % actor.describe())
 	var electrics := room.get_node("Electrics") as OfficeElectrics
 	check_lead(body, electrics.leads["Radio"])
 	check_lead(item("Electrics/FloorLampPlug").get_parent(), electrics.leads["FloorLamp"])
@@ -393,7 +368,7 @@ func check_dropped() -> void:
 	var lifted := {}
 	for path: String in leads:
 		var plug := item(path)
-		plug.commit(plug.available(&"")[0], {})
+		act(plug)
 		# Some outlets are almost on the floor.
 		plug.get_parent_node_3d().global_position += Vector3(0.05, 0.15, 0)
 		lifted[path] = plug.global_position
@@ -413,92 +388,22 @@ func check_lead(plug: OfficePlug, lead: MeshInstance3D) -> void:
 
 
 func check_hook() -> void:
-	var board := item("Equipment/Wipeboard")
-	var body := board.get_parent_node_3d()
+	var board := item("Equipment/Calendar")
+	var body := board.get_parent() as RigidBody3D
 	var home := body.global_transform
-	look(home.origin + Vector3(-1.1, 0.1, 0), home.origin)
+	var middle := home * ItemShape.boxes(body)[0].get_center()
+	look(middle + Vector3(1.1, 0.1, 0), middle)
 	await ticks(4)
 	actor.hold(board)
 	# Set it back as if it had been carried off.
-	body.global_position += Vector3(-0.6, -0.5, -0.5)
+	body.global_position += Vector3(0.6, -0.4, 0.5)
 	await ticks(4)
 	check(labels() == ["Hang up"], "The empty hook is not framed: %s" % [labels()])
 	await picture("hook")
-	check(actor.fit != null, "The hook was not aimed at")
+	check(actor.hand.fit != null, "The hook was not aimed at")
 	await tap(KEY_SPACE)
 	check(body.global_transform.is_equal_approx(home), "Space did not hang it up")
 
 
 func labels() -> Array:
-	return actor.fits.map(func(use: HeldUse) -> String: return use.label)
-
-
-func item(path: String) -> Interactable:
-	return room.get_node(path + "/Interactable") as Interactable
-
-
-func look(from: Vector3, at: Vector3) -> void:
-	player.eyes.global_position = from
-	player.eyes.look_at(at)
-
-
-func move_to(at: Vector2) -> void:
-	var event := InputEventMouseMotion.new()
-	event.position = at
-	root.push_input(event, true)
-
-
-func send(key: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func press(key: Key) -> void:
-	send(key, true)
-	await process_frame
-	send(key, false)
-	await process_frame
-
-
-func tap(key: Key) -> void:
-	send(key, true)
-	await ticks(2)
-	send(key, false)
-	await ticks(3)
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func frames(count: int) -> void:
-	for i in count:
-		await process_frame
-
-
-func picture(title: String) -> void:
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 30:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/action_%s.png" % title)
-
-
-func point(on: bool) -> void:
-	if actor.pointer_on != on:
-		await tap(KEY_ALT)
-
-
-## A left click, held for some ticks, in the middle of the view or at the free pointer.
-func click(held := 2) -> void:
-	for down: bool in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = down
-		event.position = root.get_visible_rect().size / 2
-		root.push_input(event, true)
-		await ticks(held if down else 3)
+	return actor.hand.fits.map(func(use: HeldUse) -> String: return use.label)

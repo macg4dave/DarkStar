@@ -19,17 +19,10 @@ func setup(body: RigidBody3D) -> void:
 	chair = body
 	item = OfficeControl.press(chair, "Office chair", "Sit")
 	item.actions[0].feedback = "Move to stand"
-	var roll := InteractionAction.new()
-	roll.id = &"roll"
-	roll.category = &"interaction"
+	var roll := InteractionAction.make(&"roll", "Roll and swivel")
 	roll.mode = InteractionAction.Mode.MOVE
-	roll.label = "Roll and swivel"
 	item.actions.append(roll)
-	var adjust := InteractionAction.new()
-	adjust.id = &"adjust_height"
-	adjust.category = &"interaction"
-	adjust.label = "Adjust height"
-	adjust.point = &"Lever"
+	var adjust := InteractionAction.make(&"adjust_height", "Adjust height", {}, &"Lever")
 	lever = TouchPart.add(item, adjust.point, _lever())
 	item.actions.append(adjust)
 	item.changed.connect(_use)

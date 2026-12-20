@@ -1,6 +1,7 @@
 //! Builds the game as one folder that runs on any Windows PC, and a zip of it. See
 //! docs/application.md
 use crate::process::{cargo, check_within, godot, tools_home};
+use crate::release::Version;
 use crate::{assets, image};
 use anyhow::{ensure, Context, Result};
 use serde_json::Value;
@@ -16,7 +17,10 @@ use std::{
 };
 
 const ROOT: &str = ".local/package";
-const NAME: &str = "DarkStar";
+pub const NAME: &str = "DarkStar";
+/// Says inside the package which version and commit it is.
+pub const VERSION: &str = "VERSION.txt";
+pub const SUMS: &str = "SHA256SUMS.txt";
 const SYSTEM: &str = "continuity";
 const QEMU: &str = r"C:\Program Files\qemu";
 /// The only parts of the project that reach players.
@@ -52,6 +56,8 @@ binary_format/embed_pck=false
 texture_format/s3tc_bptc=true
 texture_format/etc2_astc=false
 application/modify_resources=true
+application/file_version="NUMBERS"
+application/product_version="NUMBERS"
 application/product_name="DarkStar"
 application/file_description="DarkStar"
 "#;
@@ -69,6 +75,8 @@ Licences and credits are in the licences folder.
 pub fn main() -> Result<()> {
     ensure!(cfg!(windows), "The game is packaged on Windows");
     let template = template()?;
+    let version = Version::current()?;
+    let commit = commit()?;
     let root = std::path::absolute(ROOT)?;
     let target = root.join(NAME);
     fs::create_dir_all(&root)?;
@@ -80,24 +88,52 @@ pub fn main() -> Result<()> {
     fs::create_dir_all(computer.join("images"))?;
     fs::create_dir(&licences)?;
     fs::write(target.join("README.txt"), README)?;
+    fs::write(target.join(VERSION), stamp(&version, &commit))?;
 
     service(&root, &computer)?;
     image::release(SYSTEM, &computer.join("images").join(SYSTEM))?;
     qemu(Path::new(QEMU), &computer.join("qemu"))?;
     let project = root.join("project");
-    stage(&project, &template)?;
+    stage(&project, &template, &version)?;
     notices(&project, &licences)?;
     export(&project, &target)?;
     try_out(&project, &target)?;
 
-    let archive = root.join(format!("{NAME}.zip"));
+    let archive = root.join(archive(&version));
     pack(&target, &archive)?;
+    fs::write(root.join(SUMS), sum(&archive)?)?;
     let size = |files: &BTreeMap<String, u64>| files.values().sum::<u64>() / 1_000_000;
     println!("Folder {} ({} MB)", target.display(), size(&list(&target)?));
     let zipped = fs::metadata(&archive)?.len() / 1_000_000;
     println!("Zip {} ({zipped} MB)", archive.display());
     println!("PACKAGED");
     Ok(())
+}
+
+pub fn archive(version: &Version) -> String {
+    format!("{NAME}-{}-windows.zip", version.text)
+}
+
+pub fn stamp(version: &Version, commit: &str) -> String {
+    format!("{NAME} {}\nCommit {commit}\n", version.text)
+}
+
+/// The line that sha256sum checks.
+pub fn sum(archive: &Path) -> Result<String> {
+    let name = archive.file_name().context("no name")?.to_string_lossy();
+    Ok(format!("{}  {name}\n", assets::digest(archive)?))
+}
+
+/// The commit being packaged. Anything uncommitted is marked, and a release refuses it.
+fn commit() -> Result<String> {
+    let git = |args: &[&str]| -> Result<String> {
+        let output = Command::new("git").args(args).output()?;
+        ensure!(output.status.success(), "git {} failed", args[0]);
+        Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+    };
+    let head = git(&["rev-parse", "HEAD"])?;
+    let clean = git(&["status", "--porcelain"])?.is_empty();
+    Ok(if clean { head } else { head + " with changes" })
 }
 
 fn template() -> Result<PathBuf> {
@@ -186,7 +222,7 @@ fn mentioned(program: &[u8]) -> Result<BTreeSet<String>> {
 
 /// A copy of the project with nothing but the shipped parts, so tests and tools cannot get into a
 /// release and an open editor is left alone. Its import cache stays for the next time.
-fn stage(project: &Path, template: &Path) -> Result<()> {
+fn stage(project: &Path, template: &Path, version: &Version) -> Result<()> {
     fs::create_dir_all(project)?;
     for entry in fs::read_dir(project)? {
         let entry = entry?;
@@ -213,7 +249,9 @@ fn stage(project: &Path, template: &Path) -> Result<()> {
     let template = template.to_string_lossy().replace('\\', "/");
     fs::write(
         project.join("export_presets.cfg"),
-        PRESET.replace("TEMPLATE", &template),
+        PRESET
+            .replace("TEMPLATE", &template)
+            .replace("NUMBERS", &version.windows()),
     )?;
     let mut import = godot(["--headless", "--path"]);
     import.arg(project).arg("--import");
@@ -450,7 +488,7 @@ mod tests {
         let archive = folder.path().join("a.zip");
         pack(&folder.path().join("game"), &archive).unwrap();
         let zip = zip::ZipArchive::new(File::open(archive).unwrap()).unwrap();
-        let names: Vec<_> = zip.file_names().collect();
+        let names: Vec<_> = zip.file_names().map(Result::unwrap).collect();
         assert_eq!(names, ["DarkStar/computer/a.txt"]);
     }
 }

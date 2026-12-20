@@ -1,5 +1,5 @@
 class_name DialoguePopup
-extends CanvasLayer
+extends PauseScreen
 ## Shows scripted conversations one line at a time and pauses the game meanwhile.
 
 ## The player picked a reply that has an id.
@@ -23,7 +23,6 @@ var speaker := Label.new()
 var words := Label.new()
 var _choices := VBoxContainer.new()
 var _queue: Array[DialogueScript] = []
-var _previous_mouse: Input.MouseMode
 
 
 func _init() -> void:
@@ -31,8 +30,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	var panel := PanelContainer.new()
-	var surface := StyleBoxFlat.new()
-	surface.bg_color = Color("101b24fa")
+	var surface := plate(Color("101b24fa"), 0, Vector2i.ZERO)
 	surface.border_width_top = 3
 	surface.border_color = ACCENT
 	surface.shadow_size = 16
@@ -45,13 +43,11 @@ func _init() -> void:
 	panel.offset_bottom = -GAP
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	add_child(panel)
-	var inset := MarginContainer.new()
-	for edge: String in ["left", "right", "top", "bottom"]:
-		inset.add_theme_constant_override("margin_" + edge, MARGIN)
-	panel.add_child(inset)
+	var edge := inset(Vector2i(MARGIN, MARGIN))
+	panel.add_child(edge)
 	var rows := VBoxContainer.new()
 	rows.add_theme_constant_override("separation", 18)
-	inset.add_child(rows)
+	edge.add_child(rows)
 	var heading := HBoxContainer.new()
 	rows.add_child(heading)
 	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -74,14 +70,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(not _queue.is_empty())
-
-
-func _exit_tree() -> void:
-	if visible:
-		hide()
-		current = null
-		Input.mouse_mode = _previous_mouse
-		get_tree().paused = false
 
 
 ## Runs only while a conversation waits for its turn.
@@ -126,11 +114,7 @@ func _open_next() -> void:
 	if not (visible or busy or get_tree().paused or _queue.is_empty()):
 		current = _queue.pop_front()
 		index = 0
-		# Pausing first releases the free pointer back to mouse-look.
-		get_tree().paused = true
-		_previous_mouse = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		show()
+		pause()
 		_show_line()
 	set_process(not _queue.is_empty())
 
@@ -159,12 +143,7 @@ func _add_button(title: String, pressed: Callable) -> void:
 	var button := Button.new()
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_font_size_override("font_size", 23)
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("20303c")
-	normal.content_margin_left = 22
-	normal.content_margin_right = 22
-	normal.content_margin_top = 12
-	normal.content_margin_bottom = 12
+	var normal := plate(Color("20303c"), 0, Vector2i(22, 12))
 	button.add_theme_stylebox_override("normal", normal)
 	var highlight := normal.duplicate() as StyleBoxFlat
 	highlight.bg_color = Color("29504f")
@@ -201,9 +180,6 @@ func _advance(next: String) -> void:
 func _close(completed: bool) -> void:
 	var done := current.id
 	current = null
-	hide()
-	get_viewport().gui_release_focus()
-	Input.mouse_mode = _previous_mouse
-	get_tree().paused = false
+	resume()
 	set_process(not _queue.is_empty())
 	finished.emit(done, completed)

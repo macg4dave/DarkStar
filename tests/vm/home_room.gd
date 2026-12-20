@@ -11,6 +11,7 @@ var pictures := "--keep-pictures" in OS.get_cmdline_user_args()
 var room: Node3D
 var computer: DeskComputer
 var player: Player
+var drives: MediaDrives
 var heard := {}
 
 
@@ -20,6 +21,7 @@ func _initialize() -> void:
 	await process_frame
 	computer = room.get_node("Computer")
 	player = room.get_node("Player")
+	drives = (room.get_node("RoomSave") as OfficeSave).drives
 	computer.machine.reported.connect(
 			func(words: PackedStringArray) -> void:
 				heard[words[0]] = words[1] if words.size() > 1 else "")
@@ -35,6 +37,14 @@ func _initialize() -> void:
 
 
 func play() -> bool:
+	for stage: Callable in [start, use_window, load_floppy, lean_in, type, lean_back,
+			close_tray, reset, shut_down, fail_to_start]:
+		if not await stage.call():
+			return false
+	return true
+
+
+func start() -> bool:
 	player.position = Vector3(-0.25, 0, -1.3)
 	# Let the body settle on the floor and clear of the chair before aiming from it.
 	for i in 30:
@@ -58,10 +68,10 @@ func play() -> bool:
 	await keep("desktop")
 	if heard.get("mounted") != "cd%d" % loaded_number():
 		return failed("the CD from before the start is not mounted")
-	if not await use_window():
-		return false
-	if not await load_floppy():
-		return false
+	return true
+
+
+func lean_in() -> bool:
 	if not await use(computer.screen_item) or not player.interactor.captured:
 		return failed("cannot use the screen")
 	await create_timer(1).timeout
@@ -75,6 +85,10 @@ func play() -> bool:
 		var got := Vector2(computer._touch(on_glass(place / size)))
 		if got.distance_to(place) > 3:
 			return failed("pointing at %s gave %s" % [place, got])
+	return true
+
+
+func type() -> bool:
 	print("STAGE typing")
 	await chord([KEY_CTRL, KEY_ALT], KEY_T)
 	if not await settle():
@@ -91,10 +105,13 @@ func play() -> bool:
 		var held := [KEY_SHIFT] if letter != letter.to_lower() else []
 		await chord(held, letter.to_upper().unicode_at(0) as Key)
 	await chord([], KEY_ENTER)
-	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	if not await until(func() -> bool:
 			return drives.eject.state.open and heard.get("removed") == "no_cd", 10):
 		return failed("the eject arrow did not open the tray")
+	return true
+
+
+func lean_back() -> bool:
 	print("STAGE leaving")
 	Input.action_press("interaction_cancel")
 	await physics_frame
@@ -113,11 +130,19 @@ func play() -> bool:
 		return failed("the monitor did not switch off")
 	await keep("monitor_off")
 	await use(computer.monitor_item)
+	return true
+
+
+func close_tray() -> bool:
 	print("STAGE closing the tray")
 	var lip := drives.slots["CD"].get_node("../Lip") as Node3D
 	if not await use(drives.slots["CD"], lip.global_position) or not await until(
 			func() -> bool: return not drives.eject.state.open and not drives.moving(), 3):
 		return failed("the tray did not close")
+	return true
+
+
+func reset() -> bool:
 	print("STAGE reset")
 	heard.erase("desktop")
 	var button := computer.tower_item.get_node("../Reset") as Node3D
@@ -127,12 +152,20 @@ func play() -> bool:
 		return failed("the computer did not start again after a reset")
 	if not await settle():
 		return failed("the hard disk never rested")
+	return true
+
+
+func shut_down() -> bool:
 	print("STAGE shutting down")
 	if not await use(computer.tower_item):
 		return failed("cannot shut down")
 	if not await until(
 			func() -> bool: return computer.machine.state == VirtualMachine.State.OFF, 30):
 		return failed("did not shut down")
+	return true
+
+
+func fail_to_start() -> bool:
 	print("STAGE fault")
 	computer.machine.station = "missing"
 	# The runner rejects any logged error, so check this expected one here instead.
@@ -150,7 +183,6 @@ func play() -> bool:
 
 func load_floppy() -> bool:
 	print("STAGE office floppy")
-	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var item := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
 	if not await use(item) or player.interactor.in_hand() != item:
 		return failed("cannot pick up floppy with one click")
@@ -177,7 +209,6 @@ func load_floppy() -> bool:
 
 
 func loaded_number() -> int:
-	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	return drives.numbers[drives.inventory.matching("CD", "drive")[0]]
 
 
@@ -185,7 +216,6 @@ func loaded_number() -> int:
 ## eject arrow in that window opens the real tray, and pushing the tray in opens the window again.
 ## Then the icon on the desktop does the same.
 func use_window() -> bool:
-	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var opened := func() -> bool: return drives.eject.state.open and not drives.moving()
 	var lip := drives.slots["CD"].get_node("../Lip") as Node3D
 	for way: String in ["left in at the start", "put in later", "opened by its icon"]:
@@ -237,7 +267,6 @@ func click_screen(place: Vector2) -> void:
 
 func load_cd() -> bool:
 	print("STAGE office CD")
-	var drives := (room.get_node("RoomSave") as OfficeSave).drives
 	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
 	if not await use(disc) or player.interactor.in_hand() != disc:
 		return failed("cannot pick up the CD with one click")
@@ -284,7 +313,7 @@ func until(done: Callable, seconds: float) -> bool:
 
 ## Opening a window takes the key, so press it only when the pointer is not yet as wanted.
 func switch_pointer(on: bool) -> void:
-	if player.interactor.pointer_on == on:
+	if player.interactor.pointer.wanted == on:
 		return
 	for down: bool in [true, false]:
 		if down:

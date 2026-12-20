@@ -1,28 +1,24 @@
 class_name Interactor
 extends Node
+## Finds what the player aims at and runs one action on it at a time. The pointer and the item in
+## the hand look after themselves.
 
 signal lifecycle(entity: String, action: StringName, phase: String, reason: String)
 signal acquired(item: Interactable)
 ## The use key was pressed with the free pointer over the action bar.
 signal bar_used(at: Vector2)
 
-## Metres from the eyes to a carried item.
+## Metres from the eyes to a carried item without a handle.
 const CARRY_DISTANCE := 1.2
-## A click held this long drags, and letting go of the button puts the item down.
-const DRAG_SECONDS := 0.25
-## Window pixels of hand jitter allowed for a click on a draggable item.
-const DRAG_PIXELS := 6.0
-## Metres that one step of the wheel moves a held item away.
-const WHEEL_STEP := 0.05
 ## Keeping the use key or button down this long does what a thing offers for holding instead.
 const TAP_SECONDS := 0.35
-## Seconds between looks for places that take the item in hand.
-const SEEK := 0.1
 
 @export var distance := 3.5
 @export_flags_3d_physics var mask := 1
 @onready var camera := get_parent() as Camera3D
 var probe := InteractionProbe.new()
+var pointer := InteractionPointer.new()
+var hand := HeldItem.new()
 var policy: Callable
 var target: Interactable
 var active: InteractionAction
@@ -47,38 +43,13 @@ var down := {}
 var history: Array[Dictionary] = []
 var suspended := false
 var debug_draw := false
-## The view stays still and the mouse picks things in it.
-var pointing := false
-## The pointer key was pressed to ask for that. It gives way to a screen or menu and comes back.
-var pointer_on := false
-## Window position of the free pointer.
-var pointer := Vector2.ZERO
-## The room action bar receives ordinary GUI clicks before world targeting.
-var action_bar: Control
-var _bar_item: Interactable
-var _pointer_mouse: Input.MouseMode
-var _click_at := Vector2.ZERO
-var _pending: Interactable
-var _turning := false
-var _clicked := false
-var _pressed := false
-var _dismissed := false
-var _scrolled := 0
 ## An action begun with the pointer stays on the spot it took hold of, wherever the mouse goes.
 var gripped := false
 var _grip := Vector3.ZERO
-## Answers for the item in hand. Such an item is never lost from sight.
-var _handle: MoveHandle
-var _reach := 0.0
-var _dragging := false
-## The drag began by pulling, so even a short one puts the item down.
-var _pulled := false
-## Everything the item in hand can be used on now, and the one aimed at.
-var fits: Array[HeldUse] = []
-var fit: HeldUse
-var _seek := 0.0
-## The use key or button went down on something drawn on, and is still down.
-var _drawing := false
+## The player clicked this in the action bar.
+var _bar_item: Interactable
+## The button went down on this draggable thing. Pulling drags it and letting go uses it.
+var _pending: Interactable
 ## Seconds the use key has been down on something that can be tapped or held, or less than zero.
 var _tapping := -1.0
 ## The action lasts only while the key is down.
@@ -115,11 +86,6 @@ func evaluate(item: Interactable, action: InteractionAction) -> Dictionary:
 		"seconds": action.seconds}
 
 
-func over_bar() -> bool:
-	return pointing and action_bar and action_bar.is_visible_in_tree() and (
-			action_bar.get_global_rect().has_point(pointer))
-
-
 ## Show the player why something did not happen.
 func tell(reason: String) -> void:
 	_report(&"", "failed", reason)
@@ -127,7 +93,7 @@ func tell(reason: String) -> void:
 
 ## Recheck the selected item against the world on the next physics tick.
 func use_from_bar(item: Interactable) -> void:
-	if pointing and not active:
+	if pointer.on and not active:
 		_bar_item = item
 
 
@@ -135,12 +101,9 @@ func use_from_bar(item: Interactable) -> void:
 func hold(item: Interactable) -> void:
 	cancel("Took something else")
 	# The click that brought it out does not drag it.
-	_pressed = false
-	target = item
+	pointer.pressed = false
 	point = &""
-	entity = item.entity_id
-	selected = 0
-	acquired.emit(item)
+	_acquire(item)
 	choices = item.available(point)
 	probe.hit_position = item.global_position
 	# It may come out of a part of something else.
@@ -151,6 +114,13 @@ func hold(item: Interactable) -> void:
 			return
 
 
+func _acquire(item: Interactable) -> void:
+	target = item
+	entity = item.entity_id if item else ""
+	selected = 0
+	acquired.emit(item)
+
+
 func _physics_process(delta: float) -> void:
 	var start := Time.get_ticks_usec()
 	_tick(delta)
@@ -158,74 +128,41 @@ func _physics_process(delta: float) -> void:
 
 
 ## Whether an action began since the last tick, also when it was let go again between two ticks.
-func _edge(key: String) -> bool:
-	var pressed := Input.is_action_pressed(key)
-	var began := pressed or Input.is_action_just_pressed(key)
-	var fresh: bool = began and not down.get(key, false)
-	down[key] = pressed
+func _edge(name_id: String) -> bool:
+	var pressed := Input.is_action_pressed(name_id)
+	var began := pressed or Input.is_action_just_pressed(name_id)
+	var fresh: bool = began and not down.get(name_id, false)
+	down[name_id] = pressed
 	return fresh
 
 
-func _set_pointing(on: bool) -> void:
-	if pointing == on:
+func _set_pointing(up: bool) -> void:
+	if pointer.on == up:
 		return
-	var gripping := _pressed
-	pointing = on
+	var gripping := pointer.pressed
+	pointer.show(up, get_viewport())
 	selected = 0
 	_bar_item = null
 	_pending = null
-	_turning = false
-	_clicked = false
-	_dragging = false
-	_pressed = false
-	_dismissed = false
-	_scrolled = 0
-	if on:
-		_pointer_mouse = Input.mouse_mode
-		Input.mouse_mode = Input.MOUSE_MODE_CONFINED
-		pointer = get_viewport().get_visible_rect().size / 2
-		get_viewport().warp_mouse(pointer)
+	hand.dragging = false
+	if up:
 		if active and not gripped:
 			_take_grip()
-	else:
-		Input.mouse_mode = _pointer_mouse
-		if gripping and active and active.mode == InteractionAction.Mode.HOLD:
-			cancel("Pointer released")
-
-
-## Left uses, right cancels and the wheel changes the choice.
-func _use_pointer(event: InputEventMouse) -> void:
-	var button := event as InputEventMouseButton
-	if not button:
-		return
-	match button.button_index:
-		MOUSE_BUTTON_LEFT:
-			if button.pressed:
-				_click_at = pointer
-			_pressed = button.pressed
-			_clicked = _clicked or button.pressed
-		MOUSE_BUTTON_MIDDLE:
-			_turning = button.pressed
-		MOUSE_BUTTON_RIGHT:
-			_dismissed = _dismissed or button.pressed
-		MOUSE_BUTTON_WHEEL_DOWN:
-			_scrolled += int(button.pressed)
-		MOUSE_BUTTON_WHEEL_UP:
-			_scrolled -= int(button.pressed)
+	elif gripping and active and active.mode == InteractionAction.Mode.HOLD:
+		cancel("Pointer released")
 
 
 func _take_grip() -> void:
-	var body := target.get_parent_node_3d()
 	gripped = true
 	# A carried item turns, so hold it by the middle.
 	_grip = Vector3.ZERO
 	if active.mode != InteractionAction.Mode.MOVE:
-		_grip = body.to_local(probe.hit_position)
+		_grip = target.get_parent_node_3d().to_local(probe.hit_position)
 
 
 ## Where the player is pointing: under the mouse, or the middle of the view.
 func _ahead() -> Vector3:
-	return camera.project_ray_normal(pointer) if pointing else -camera.global_basis.z
+	return camera.project_ray_normal(pointer.at) if pointer.on else -camera.global_basis.z
 
 
 ## Where to look for the target.
@@ -237,17 +174,14 @@ func _direction() -> Vector3:
 
 
 func _tick(delta: float) -> void:
-	var clicked := _clicked
-	var key := _edge("interact")
-	var use := clicked or key
+	var clicked := pointer.clicked
+	var pressed := _edge("interact")
+	var use := clicked or pressed
 	var next := _edge("interaction_next")
 	var switch := _edge("interaction_pointer")
-	var cycle := _scrolled
-	var leave := _edge("interaction_cancel") or _dismissed
-	_clicked = false
-	_dismissed = false
-	var scroll := _scrolled
-	_scrolled = 0
+	var leave := _edge("interaction_cancel") or pointer.dismissed
+	var scroll := pointer.scrolled
+	pointer.settle()
 	if (
 			suspended or not camera.current or get_viewport().gui_get_focus_owner()
 			or (captured and Input.mouse_mode != used_mouse)
@@ -256,92 +190,108 @@ func _tick(delta: float) -> void:
 		cancel("Input lost")
 		return
 	if switch and not captured:
-		pointer_on = not pointer_on
+		pointer.wanted = not pointer.wanted
 	# A fast click and the key that ends pointing may arrive before the same physics tick.
-	var finishing := pointing and not _pressed and (clicked or _pending != null or _dragging)
-	_set_pointing(not captured and (pointer_on or finishing))
-	if key and not active and over_bar():
-		bar_used.emit(pointer)
+	var finishing := pointer.on and not pointer.pressed and (
+			clicked or _pending != null or hand.dragging)
+	_set_pointing(not captured and (pointer.wanted or finishing))
+	if pressed and not active and pointer.over_bar():
+		bar_used.emit(pointer.at)
 		return
 	var requested := _bar_item
 	_bar_item = null
-	var held := is_instance_valid(_handle) and is_instance_valid(target)
-	var direction := _direction()
-	if pointing and not active and (clicked or is_instance_valid(_pending)):
-		direction = camera.project_ray_normal(_click_at)
+	if not _aim(requested, clicked, use):
+		return
+	_list_choices()
+	selected = clampi(selected, 0, maxi(0, choices.size() - 1))
+	if active:
+		_go_on(delta, use, next, leave, scroll)
+	elif leave:
+		_pending = null
+	elif requested and choices:
+		_store()
+	else:
+		_begin(delta, clicked, use, scroll)
+
+
+## Find the target. Returns false when what was clicked in the action bar cannot be reached.
+func _aim(requested: Interactable, clicked: bool, use: bool) -> bool:
 	var found: Interactable
-	if held:
+	if is_instance_valid(hand.handle) and is_instance_valid(target):
 		found = target
 	elif is_instance_valid(requested):
-		direction = camera.global_position.direction_to(requested.global_position)
-		found = probe.scan(camera, direction, null, distance, mask)
+		var way := camera.global_position.direction_to(requested.global_position)
+		found = probe.scan(camera, way, null, distance, mask)
 		if found != requested:
-			_report(&"", "failed", "Item out of reach or blocked")
-			return
-	elif not over_bar() or _pending or use:
+			tell("Item out of reach or blocked")
+			return false
+	elif not pointer.over_bar() or _pending or use:
+		var direction := _direction()
+		if pointer.on and not active and (clicked or is_instance_valid(_pending)):
+			direction = camera.project_ray_normal(pointer.click_at)
 		found = probe.scan(camera, direction, target, distance, mask)
 	if found != target or (not gripped and point != probe.point) or (entity != "" and not found):
 		cancel("Target lost")
 		_tapping = -1
-		target = found
 		point = probe.point
-		entity = found.entity_id if found else ""
-		selected = 0
-		acquired.emit(found)
-	_list_choices()
-	selected = clampi(selected, 0, maxi(0, choices.size() - 1))
-	if active:
-		if leave:
-			cancel("Cancelled")
-		elif not active in choices:
-			cancel("Unavailable")
-		elif _long and not _pressing():
-			cancel("Let go too soon")
-		else:
-			_reach = clampf(_reach - scroll * WHEEL_STEP, 0.3, distance)
-			_update(delta, use)
-			if next and active and active.mode == InteractionAction.Mode.MOVE:
-				store_held()
-		return
+		_acquire(found)
+	return true
+
+
+## Keep up with the action under way.
+func _go_on(delta: float, use: bool, next: bool, leave: bool, scroll: int) -> void:
 	if leave:
-		_pending = null
-		return
-	if clicked and not pointing and choices.is_empty():
-		# Looking around, a click only does what the orange ring promises.
-		return
+		cancel("Cancelled")
+	elif not active in choices:
+		cancel("Unavailable")
+	elif _long and not _pressing():
+		cancel("Let go too soon")
+	else:
+		hand.shift(scroll, distance)
+		_update(delta, use)
+		if next:
+			store_held()
+
+
+## Start what the player asks of the target.
+func _begin(delta: float, clicked: bool, use: bool, scroll: int) -> void:
 	if choices.is_empty():
+		if clicked and not pointer.on:
+			# Looking around, a click only does what the orange ring promises.
+			return
 		_pending = null
 		if use and not movable:
-			_report(&"", "failed", probe.reason if not target else "Unavailable")
+			tell(probe.reason if not target else "Unavailable")
 		return
-	if requested:
-		_store()
-		return
-	selected = posmod(selected + cycle, choices.size())
+	selected = posmod(selected + scroll, choices.size())
 	if _tapping >= 0:
 		_tap(delta)
 		return
-	if clicked and pointing and target.drag_action and selected == 0:
+	if clicked and pointer.on and target.drag_action and selected == 0:
 		_pending = target
 	if is_instance_valid(_pending):
-		if pointer.distance_to(_click_at) >= DRAG_PIXELS:
-			_pending = null
-			if target.drag_action in choices:
-				_request(target.drag_action)
-				_dragging = active != null
-				_pulled = _dragging
-		elif not _pressed:
-			_pending = null
-			_request(choices[0])
-		return
-	if use and selected == 0 and long_choice():
+		_pull()
+	elif use and selected == 0 and long_choice():
 		_tapping = 0
 	elif use:
 		_request(choices[selected])
 
 
+## The button went down on something draggable. See whether it is pulled or let go.
+func _pull() -> void:
+	if pointer.pulled():
+		_pending = null
+		if target.drag_action in choices:
+			_request(target.drag_action)
+			if active:
+				hand.drag()
+	elif not pointer.pressed:
+		_pending = null
+		_request(choices[0])
+
+
 func _pressing() -> bool:
-	return _pressed or Input.is_action_pressed("interact")
+	return pointer.pressed or Input.is_action_pressed("interact")
 
 
 ## What holding the key does on a thing whose first choice is done by a tap.
@@ -364,6 +314,8 @@ func _tap(delta: float) -> void:
 		_tapping = -1
 		_request(long)
 		_long = active != null
+
+
 ## Picking up, collecting and inspecting are left to the free pointer. Otherwise the use key only
 ## reads and operates things, so that it never takes what the player happens to look at.
 func _list_choices() -> void:
@@ -380,7 +332,7 @@ func _list_choices() -> void:
 			choices.append(choice)
 	# What is orange is read or operated by the first click, and moved by dragging or the wheel.
 	key = not choices.is_empty()
-	if pointing or active:
+	if pointer.on or active:
 		choices.append_array(moves)
 	else:
 		movable = not moves.is_empty()
@@ -429,37 +381,36 @@ func _request(action: InteractionAction) -> void:
 		_report(action.id, "failed", reason)
 		return
 	active = action
-	if pointing:
+	if pointer.on:
 		_take_grip()
 	if moves and handle:
-		_handle = handle
-		_reach = camera.global_position.distance_to(probe.hit_position)
-		_dragging = _pressed
-		_pulled = false
-		_seek = 0.0
-		handle.take(probe.hit_position)
+		hand.take(handle, probe.hit_position, camera.global_position, pointer.pressed)
 	target.busy = true
 	elapsed = 0
 	duration = maxf(0, decision.get("seconds", action.seconds))
 	if action.mode in [InteractionAction.Mode.FOCUS, InteractionAction.Mode.MODAL]:
-		_set_pointing(false)
-		_pressed = false
-		captured = true
-		previous_mouse = Input.mouse_mode
-		saved_fov = camera.fov
-		if action.mode == InteractionAction.Mode.FOCUS and not target.in_place:
-			camera.fov = minf(45, saved_fov)
-		used_mouse = (
-				Input.MOUSE_MODE_CONFINED_HIDDEN if target.in_place else Input.MOUSE_MODE_VISIBLE
-		)
-		Input.mouse_mode = used_mouse
-		# Some displays, such as the headless one, keep their own mode.
-		used_mouse = Input.mouse_mode
+		_capture(action.mode == InteractionAction.Mode.FOCUS)
 	_report(action.id, "started", "")
 	if active:
 		target.begin(action)
 	if active and action.mode == InteractionAction.Mode.INSTANT:
 		_finish(true, action.feedback, decision)
+
+
+## Give the mouse and keyboard to the target.
+func _capture(zooms: bool) -> void:
+	_set_pointing(false)
+	pointer.pressed = false
+	captured = true
+	previous_mouse = Input.mouse_mode
+	saved_fov = camera.fov
+	if zooms and not target.in_place:
+		camera.fov = minf(45, saved_fov)
+	Input.mouse_mode = (
+			Input.MOUSE_MODE_CONFINED_HIDDEN if target.in_place else Input.MOUSE_MODE_VISIBLE
+	)
+	# Some displays, such as the headless one, keep their own mode.
+	used_mouse = Input.mouse_mode
 
 
 func _update(delta: float, use: bool) -> void:
@@ -479,85 +430,41 @@ func _update(delta: float, use: bool) -> void:
 		InteractionAction.Mode.MODAL:
 			done = use or decision.get("complete", false)
 		InteractionAction.Mode.MOVE:
-			if _handle:
-				_find_fits(delta)
-				_draw(use)
-				done = _move(delta) or use
-				if not active:
+			if hand.handle:
+				var eyes := camera.global_position
+				hand.find(target, self, _ahead(), delta)
+				hand.draw(eyes, _ahead(), use, _pressing())
+				if not hand.move(eyes, _ahead(), _rotating(), delta):
+					cancel("Out of reach")
 					return
+				done = hand.dropped(pointer, elapsed) or use
 			else:
-				var body := target.get_parent() as CharacterBody3D
-				var destination := camera.global_position + _ahead() * CARRY_DISTANCE
-				body.move_and_collide((destination - body.global_position).limit_length(3 * delta))
-				if _rotating():
-					var pose := body.global_transform.rotated_local(Vector3.UP, delta)
-					if not body.test_move(pose, Vector3.ZERO, null, 0.001, true):
-						body.global_transform = pose
+				_carry(target.get_parent() as CharacterBody3D, delta)
 	target.activity.emit(active, "updated", elapsed)
 	if done and active:
-		var chosen := fit
+		var chosen := hand.fit
 		if chosen and chosen.keeps:
 			if chosen.act.is_valid():
 				chosen.act.call()
-			_seek = 0.0
+			hand.look_again()
 			return
 		_finish(true, active.feedback, decision)
 		if chosen:
 			chosen.act.call()
 
 
-## Keep up with what the item in hand can be used on, and which of those is aimed at.
-func _find_fits(delta: float) -> void:
-	_seek -= delta
-	if _seek <= 0:
-		_seek = SEEK
-		fits = HeldUse.gather(get_tree(), target)
-	fit = null
-	if fits and not over_bar():
-		var ignored := probe.exclude.duplicate()
-		ignored.append((target.get_parent() as CollisionObject3D).get_rid())
-		fit = HeldUse.aimed(fits, camera, _ahead(), mask, ignored)
-
-
-## Write or wipe while the key is down. A drag that brought the item here does not count.
-func _draw(use: bool) -> void:
-	var pressing := _pressing()
-	if use:
-		_drawing = fit != null and fit.draw.is_valid()
-	if fit and fit.draw.is_valid():
-		fit.draw.call(camera.global_position, _ahead(), _drawing and (use or pressing))
-	if not pressing:
-		_drawing = false
-
-
-## Move the item in hand. Returns true when a drag ends.
-func _move(delta: float) -> bool:
+## Move a body that has no handle of its own.
+func _carry(body: CharacterBody3D, delta: float) -> void:
+	var destination := camera.global_position + _ahead() * CARRY_DISTANCE
+	body.move_and_collide((destination - body.global_position).limit_length(3 * delta))
 	if _rotating():
-		_handle.turn(delta * 2)
-	# Keep the place it goes to in sight.
-	_handle.aside = fit != null and not fit.draw.is_valid()
-	if pointing and _dragging and pointer.distance_to(_click_at) >= DRAG_PIXELS:
-		_pulled = true
-	if not _handle.follow(camera.global_position, _ahead(), _reach, delta):
-		cancel("Out of reach")
-		return false
-	if not _dragging or _pressed:
-		return false
-	_dragging = false
-	return _pulled or elapsed > DRAG_SECONDS
+		var pose := body.global_transform.rotated_local(Vector3.UP, delta)
+		if not body.test_move(pose, Vector3.ZERO, null, 0.001, true):
+			body.global_transform = pose
 
 
 func _rotating() -> bool:
-	return _turning or Input.is_action_pressed("interaction_rotate")
-
-
-func dragging() -> bool:
-	return _dragging
-
-
-## Whether the turn key does anything to the item in hand.
-func turns() -> bool:
-	return not _handle or _handle.turns
+	return pointer.turning or Input.is_action_pressed("interaction_rotate")
 
 
 func cancel(reason := "Interrupted") -> void:
@@ -570,13 +477,8 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	var action := active
 	active = null
 	gripped = false
-	fits = []
-	fit = null
-	_drawing = false
 	_long = false
-	if is_instance_valid(_handle):
-		_handle.let_go()
-	_handle = null
+	hand.let_go()
 	if captured:
 		captured = false
 		Input.mouse_mode = previous_mouse
@@ -600,42 +502,44 @@ func _report(id: StringName, stage: String, reason: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if pointing and event is InputEventMouse:
-		pointer = event.position
-		if over_bar() and not (active or _pressed or _pending):
+	if pointer.on and event is InputEventMouse:
+		pointer.at = event.position
+		if pointer.over_bar() and not (active or pointer.pressed or _pending):
 			return
 		get_viewport().set_input_as_handled()
-		_use_pointer(event)
+		pointer.use(event)
 		return
 	if not captured:
 		var button := event as InputEventMouseButton
 		if button and button.button_index == MOUSE_BUTTON_LEFT:
-			_pressed = button.pressed
-			_clicked = _clicked or button.pressed
+			pointer.press(button.pressed)
 		return
 	get_viewport().set_input_as_handled()
 	if event.is_action_pressed("interaction_cancel"):
 		cancel("Cancelled")
 	elif is_instance_valid(target) and event is InputEventFromWindow:
-		var mapped := event.duplicate() as InputEvent
-		if mapped is InputEventMouse:
-			var ratio := target.surface_size / get_viewport().get_visible_rect().size
-			mapped.position = event.position * ratio
-			mapped.global_position = mapped.position
-			if mapped is InputEventMouseMotion:
-				mapped.relative = event.relative * ratio
-		target.routed.emit(mapped)
+		_route(event)
+
+
+## Pass an event to the screen in use, measured on that screen.
+func _route(event: InputEvent) -> void:
+	var mapped := event.duplicate() as InputEvent
+	if mapped is InputEventMouse:
+		var ratio := target.surface_size / get_viewport().get_visible_rect().size
+		mapped.position = event.position * ratio
+		mapped.global_position = mapped.position
+		if mapped is InputEventMouseMotion:
+			mapped.relative = event.relative * ratio
+	target.routed.emit(mapped)
 
 
 func _notification(what: int) -> void:
+	# While the game is paused the button may come up in a window.
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
+		_set_pointing(false)
+		pointer.pressed = false
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
-		_set_pointing(false)
-		_pressed = false
 		cancel("Focus lost")
-	elif what == NOTIFICATION_PAUSED:
-		# The button may come up while a window is open.
-		_set_pointing(false)
-		_pressed = false
 
 
 func describe() -> Dictionary:
@@ -645,9 +549,9 @@ func describe() -> Dictionary:
 			rows.append({"id": action.id, "mode": InteractionAction.Mode.keys()[action.mode],
 				"requirements": action.requirements, "decision": evaluate(target, action)})
 	return {"target": entity, "point": point, "actions": rows, "selected": selected, "phase": phase,
-		"active": active.id if active else &"", "pointing": pointing,
-		"uses": fits.map(func(use: HeldUse) -> String: return use.label),
-		"use": fit.label if fit else "",
+		"active": active.id if active else &"", "pointing": pointer.on,
+		"uses": hand.fits.map(func(use: HeldUse) -> String: return use.label),
+		"use": hand.fit.label if hand.fit else "",
 		"owner": entity if captured else "player",
 		"reason": probe.reason, "message": message, "history": history, "elapsed": elapsed,
 		"us": cost_us, "rays": probe.rays}

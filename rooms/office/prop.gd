@@ -38,12 +38,27 @@ extends Node3D
 	set(value):
 		sways = value
 		rebuild()
+## How long the model keeps its detail with distance. Below 1 it is background: it is simplified
+## sooner and casts no shadow.
+@export_range(0, 1) var detail := 1.0:
+	set(value):
+		detail = value
+		rebuild()
 ## Last, so that a scene sets everything else before the model is built.
 @export var model: PackedScene:
 	set(value):
 		model = value
 		rebuild()
 var content: Node3D
+
+
+## A model made by code. Piece picks one item from a set. A downloaded one keeps its own materials.
+static func of(scene: PackedScene, piece := "", downloaded := false) -> OfficeProp:
+	var prop := OfficeProp.new()
+	prop.part = piece
+	prop.finished = not downloaded
+	prop.model = scene
+	return prop
 
 
 func rebuild() -> void:
@@ -76,6 +91,9 @@ func rebuild() -> void:
 		mesh.layers = layers
 		if mesh is MeshInstance3D:
 			(mesh as MeshInstance3D).set_instance_shader_parameter("age", age)
+			if detail < 1.0:
+				(mesh as MeshInstance3D).lod_bias = detail
+				(mesh as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if finished:
 		Finish.dress(self)
 	elif sways:

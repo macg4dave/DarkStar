@@ -70,15 +70,6 @@ static func gather(tree: SceneTree, item: Interactable) -> Array[HeldUse]:
 	return found
 
 
-## The collision boxes of a body that are in use now.
-static func boxes_of(body: CollisionObject3D) -> Array[AABB]:
-	var found: Array[AABB] = []
-	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-		if shape.shape and not shape.disabled:
-			found.append(shape.transform * shape.shape.get_debug_mesh().get_aabb())
-	return found
-
-
 ## Metres along a line of sight to this place, or infinity when the line misses it.
 func depth(from: Vector3, ahead: Vector3) -> float:
 	var back := at.affine_inverse()

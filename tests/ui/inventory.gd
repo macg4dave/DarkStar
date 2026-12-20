@@ -1,44 +1,18 @@
-extends SceneTree
+extends "office_check.gd"
 ## Checks that the player can tell what everything is and where it goes: the quick bar, the
 ## inventory window, names, the cassette deck, and rules that hold for every interactive object.
 ## Run by cargo dev test. Pass --keep-pictures in a small window to save .local/inventory_*.png.
 
-const FILE := "user://inventory_check.cfg"
-var failures := 0
-var room: Node
-var player: Player
-var actor: Interactor
-var inventory: Inventory
-
-
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
 
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
-	player.set_physics_process(false)
-	actor = player.interactor
-	inventory = room.get_node("Inventory")
+	await open()
 	await ticks(5)
 	check_rules()
 	await check_bar()
 	await check_window()
 	await check_aside()
 	await check_deck()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time.
-	await create_timer(0.3).timeout
-	print("INVENTORY_READY" if failures == 0 else "INVENTORY_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
 ## What .agents/skills/add-interaction asks of every object, as far as a machine can tell.
@@ -108,7 +82,7 @@ func check_window() -> void:
 	look(Vector3(-0.35, 1.5, -1.3), front.to_global(Vector3(0, 0.28, 0.2)))
 	await press(KEY_I)
 	await picture("window")
-	var into := button("Put in Floppy drive")
+	var into := choice("Put in Floppy drive")
 	check(into != null, "The window cannot put the floppy in the drive beside the player")
 	if into:
 		into.pressed.emit()
@@ -123,7 +97,7 @@ func check_aside() -> void:
 	var floppy := item("Clutter/FloppyDisk")
 	inventory.hand(floppy)
 	await ticks(60)
-	check(actor.fit != null and actor.fit.place == "Floppy drive", "Not aimed at the drive")
+	check(actor.hand.fit != null and actor.hand.fit.place == "Floppy drive", "Not aimed at the drive")
 	var eyes := player.eyes
 	var middle := floppy.get_parent_node_3d().global_position
 	var off := eyes.unproject_position(middle).distance_to(root.get_visible_rect().size / 2)
@@ -138,13 +112,13 @@ func check_deck() -> void:
 	var things := room.get_node("Appliances") as OfficeAppliances
 	var deck := room.get_node("Equipment/Radio") as Node3D
 	var works := deck.get_node("Works") as TapePlayer
-	things.power.commit(things.power.available(&"")[0], {})
+	act(things.power)
 	check(things.audio.playing, "The radio is off")
 	var from := deck.global_position + Vector3(-0.65, 0.4, 0.1)
 	look(from, (deck.get_node("Window") as Node3D).global_position)
 	inventory.hand(tape)
 	await ticks(60)
-	check(actor.fit != null and actor.fit.place == "Cassette deck", "The bay takes no tape: %s"
+	check(actor.hand.fit != null and actor.hand.fit.place == "Cassette deck", "The bay takes no tape: %s"
 			% actor.describe())
 	await picture("deck")
 	await tap(KEY_SPACE)
@@ -156,10 +130,10 @@ func check_deck() -> void:
 	check(works.audio.playing and not things.audio.playing, "The tape does not replace the radio")
 	await picture("playing")
 	var outlet := item("Electrics/SpareRightOutlet")
-	outlet.commit(outlet.available(&"")[0], {})
+	act(outlet)
 	await ticks(5)
 	check(not works.audio.playing, "The deck plays without power")
-	outlet.commit(outlet.available(&"")[0], {})
+	act(outlet)
 	await ticks(5)
 	check(works.audio.playing, "The tape did not go on with the power back")
 	look(from, (things.power.get_parent_node_3d()).global_position)
@@ -174,60 +148,3 @@ func check_deck() -> void:
 	await ticks(5)
 	check(actor.in_hand() == tape and not works.slot.content, "The tape did not come out")
 	actor.store_held()
-
-
-func item(path: String) -> Interactable:
-	return room.get_node(path + "/Interactable") as Interactable
-
-
-func button(text: String) -> Button:
-	for found: Button in inventory.picker.list.find_children("*", "Button", true, false):
-		if found.text == text:
-			return found
-	return null
-
-
-func look(from: Vector3, at: Vector3) -> void:
-	player.eyes.global_position = from
-	player.eyes.look_at(at)
-
-
-func send(key: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func tap(key: Key) -> void:
-	send(key, true)
-	await ticks(2)
-	send(key, false)
-	await ticks(3)
-
-
-## For windows that pause play.
-func press(key: Key) -> void:
-	send(key, true)
-	await process_frame
-	send(key, false)
-	await process_frame
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func frames(count: int) -> void:
-	for i in count:
-		await process_frame
-
-
-func picture(title: String) -> void:
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 30:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/inventory_%s.png" % title)

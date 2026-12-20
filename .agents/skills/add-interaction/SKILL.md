@@ -11,7 +11,7 @@ The player must know, without trying, what a thing is, what a click will do and 
 
 1. Say in one sentence what the player expects from the look of the thing. A deck with a tape bay plays tapes. A drawer opens. If it looks as if it works, make it work or make it look otherwise.
 2. List every object in the room that an item seems to fit, and make all of them take it. One that refuses is a bug, even if nobody asked for it.
-3. Look for something better than building it, as in docs/assets.md#find-before-making. Use and improve what is there.
+3. List the functions that touch it and work with them, as in docs/assets.md#work-with-what-exists. Then look for something better than building it.
 4. Read the sections of docs/interaction.md for parts, slots, held items and the inventory. Reuse TouchPart, ItemSlot, HeldUse, Inventory.add_carried and Inventory.give.
 
 ## Rules
@@ -19,6 +19,7 @@ The player must know, without trying, what a thing is, what a click will do and 
 - **One gesture, one meaning.** A click picks up anything loose. A click on orange reads or operates it at once. Holding and pulling moves it. Never give one kind of item its own gesture.
 - **Aim at the part.** Each button, key, lid or slot does its own job. No menus of choices and no key that cycles them.
 - **Colours.** Orange can be read, operated or takes the item in hand. Blue can only be moved. Nothing else is marked.
+- **Big or useful things stay put.** The player uses a computer, radio or wipe board where it stands, and cannot pick it up, drag it or put it in the inventory. Only small things can be carried.
 - **Names.** Give everything a plain title, as printed on a shop label: Floppy disk 1, not Floppy or a node name. Name every HeldUse with named(). Labels say the deed: Take out Bach, not Use.
 - **The item in hand never hides its place,** and is never coloured like it.
 - **What goes in comes out,** at any time, by aiming at the same part, and into the hand.

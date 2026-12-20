@@ -1,36 +1,16 @@
-extends SceneTree
+extends "office_check.gd"
 ## Plays cassettes in the portable player and reads books, through real input. Run by cargo dev
 ## test. Pass --keep-pictures in a small window to save .local/media_*.png.
 
-const FILE := "user://media_check.cfg"
 const PLAYER := "Clutter/CassettePlayer"
 const BOOK := "Furnishings/Book4_9"
 const STAND := Vector3(0.55, 1.35, 1.0)
-var failures := 0
-var room: Node
-var player: Player
-var actor: Interactor
-var inventory: Inventory
 var works: TapePlayer
 var slot: ItemSlot
 
 
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
-
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
-	player.set_physics_process(false)
-	actor = player.interactor
-	inventory = room.get_node("Inventory")
+	await open()
 	works = room.get_node(PLAYER + "/Works")
 	await ticks(5)
 	slot = works.slot
@@ -42,12 +22,7 @@ func _initialize() -> void:
 	await check_end()
 	await check_room_book()
 	await check_window_book()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time.
-	await create_timer(0.3).timeout
-	print("MEDIA_READY" if failures == 0 else "MEDIA_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
 ## Nothing may be lost or run over the edge when a text is divided into pages.
@@ -85,7 +60,8 @@ func check_insert() -> void:
 	look(STAND, item(PLAYER).get_parent_node_3d().global_position)
 	inventory.hand(tape)
 	await ticks(25)
-	check(actor.fit != null and actor.fit.label.begins_with("Insert"), "No place for the tape: %s"
+	check(actor.hand.fit != null and actor.hand.fit.label.begins_with("Insert"),
+			"No place for the tape: %s"
 			% actor.describe())
 	await tap(KEY_SPACE)
 	check(slot.content == tape, "Space did not insert the tape")
@@ -125,7 +101,7 @@ func check_play() -> void:
 	check(not slot.content and not works.audio.playing, "The running tape did not come out")
 	check(actor.target == tape and actor.active != null, "The tape did not stay in the hand")
 	await ticks(25)
-	check(actor.fit != null, "The player does not take the tape back")
+	check(actor.hand.fit != null, "The player does not take the tape back")
 	await click()
 	check(slot.content == tape and absf(tape.state.wound - at) < 0.2, "The tape lost its place")
 	# With another tape in hand the two change places.
@@ -133,7 +109,8 @@ func check_play() -> void:
 	inventory.move(other, "inventory")
 	inventory.hand(other)
 	await ticks(25)
-	check(actor.fit != null and actor.fit.label == "Swap for " + tape.title, "No swap offered: %s"
+	check(actor.hand.fit != null and actor.hand.fit.label == "Swap for " + tape.title,
+			"No swap offered: %s"
 			% actor.describe())
 	await tap(KEY_SPACE)
 	await ticks(5)
@@ -178,7 +155,7 @@ func check_carried() -> void:
 			"The music does not follow the player")
 	inventory.move(item(BOOK), "inventory")
 	inventory.browse()
-	var stop := button("Stop tape")
+	var stop := choice("Stop tape")
 	check(stop != null, "The window cannot stop the tape")
 	await picture("window")
 	if stop:
@@ -241,7 +218,7 @@ func check_room_book() -> void:
 	var body := book.get_parent() as RigidBody3D
 	body.freeze = true
 	look(player.eyes.global_position,
-			body.global_transform * HeldUse.boxes_of(body)[0].get_center())
+			body.global_transform * ItemShape.boxes(body)[0].get_center())
 	await ticks(5)
 	check(actor.target == book and actor.key, "No orange ring over a book that can be read")
 	await tap(KEY_SPACE)
@@ -267,7 +244,7 @@ func check_room_book() -> void:
 	await ticks(3)
 	await tap(KEY_ALT)
 	await ticks(5)
-	check(actor.pointing and actor.target == book and actor.key, "The book is not orange: %s"
+	check(actor.pointer.on and actor.target == book and actor.key, "The book is not orange: %s"
 			% actor.describe())
 	check(offered()[0] == "Read", "A click on the orange book would %s" % [offered()])
 	await click()
@@ -284,7 +261,7 @@ func check_room_book() -> void:
 func check_window_book() -> void:
 	inventory.move(item(BOOK), "inventory")
 	inventory.browse()
-	var read := button("Read")
+	var read := choice("Read")
 	check(read != null, "The window cannot open a book")
 	if not read:
 		return
@@ -307,82 +284,3 @@ func labels(thing: Interactable) -> Array:
 		if Inventory.CARRIED in action.tags and action.matches(thing.state):
 			found.append(action.label)
 	return found
-
-
-func button(text: String) -> Button:
-	for found: Button in inventory.picker.list.find_children("*", "Button", true, false):
-		if found.text == text:
-			return found
-	return null
-
-
-func act(thing: Interactable, id: StringName) -> void:
-	for action in thing.actions:
-		if action.id == id and action.matches(thing.state):
-			thing.commit(action, {})
-			return
-	check(false, "%s does not offer %s" % [thing.title, id])
-
-
-func item(path: String) -> Interactable:
-	return room.get_node(path + "/Interactable") as Interactable
-
-
-func look(from: Vector3, at: Vector3) -> void:
-	player.eyes.global_position = from
-	player.eyes.look_at(at)
-
-
-func send(key: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func tap(key: Key) -> void:
-	send(key, true)
-	await ticks(2)
-	send(key, false)
-	await ticks(3)
-
-
-## For windows that pause play.
-func press(key: Key) -> void:
-	send(key, true)
-	await process_frame
-	send(key, false)
-	await process_frame
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func picture(title: String) -> void:
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 30:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/media_%s.png" % title)
-
-
-## A left click, held for some ticks, in the middle of the view or at the free pointer.
-func click(held := 2, moved := Vector2.ZERO) -> void:
-	var middle := root.get_visible_rect().size / 2
-	for down: bool in [true, false]:
-		var event := InputEventMouseButton.new()
-		event.button_index = MOUSE_BUTTON_LEFT
-		event.pressed = down
-		event.position = middle + (Vector2.ZERO if down else moved)
-		root.push_input(event, true)
-		await ticks(held if down else 3)
-		if down and moved:
-			var motion := InputEventMouseMotion.new()
-			motion.position = middle + moved
-			root.push_input(motion, true)
-			await ticks(5)
-			check(actor.active and actor.active.mode == InteractionAction.Mode.MOVE,
-					"Pulling does not move it")

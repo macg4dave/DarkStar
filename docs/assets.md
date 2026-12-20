@@ -4,9 +4,9 @@
 
 ## Find before making
 
-Applies to objects, textures, sounds, shaders, tools and any game system larger than a small piece of glue code. Search before designing or writing it.
+Applies to objects, textures, sounds, shaders, tools, game systems and code of any size. Search before designing or writing it.
 
-1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits.
+1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits. For code, [work with what exists](#work-with-what-exists).
 2. **Godot 4.8** — check whether the engine already does it.
 3. **Online** — use the [repository shortlist](#repository-shortlist) and search at least two suitable sources with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
 4. **Compare** — inspect the best candidates themselves, not only their listings. For code read the source and check version support, last release, licence, tests and dependencies. For art check [the criteria below](#decide-before-building).
@@ -14,6 +14,35 @@ Applies to objects, textures, sounds, shaders, tools and any game system larger 
 6. **Record** — put the sources searched, the choice and the reason in one or two lines in the owning note. Pin the version and keep the licence of anything adopted.
 
 Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. An add-on with an accepted licence may be added once its source is reviewed. Ask the user before adding a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
+
+## Work with what exists
+
+Code changes by adding to what is there or by deleting it, as the user asked on 2026-12-20. Twelve checks each had their own copy of one wait, so the same fault came back in one file after another.
+
+1. **List** — cargo dev functions PATHS prints every function in the files you will change and their folder, with its length and purpose. Then rg for anything that does a similar job. Read the ones that are close, and who calls them.
+2. **Choose** — in this order: use one as it is, widen one, merge two, move one to a shared owner, and write a new one last. Say in your reply which you looked at when you write a new one.
+3. **Fix the cause once** — a fault in copied code is a reason to merge the copies, not to mend one of them. Look for the same fault everywhere before finishing.
+4. **Delete** — everything the change leaves without a caller, in the same change. Never keep an old way beside a new one.
+5. **Keep parts small** — a function does one job and a file is about one thing. When a part of a file has its own state and several functions, move it to its own script, as HeldItem left Interactor. A long check becomes one function for each stage.
+6. **Read your own diff** — for each function it adds, ask which existing one could have done it. A fix that only adds lines needs a reason.
+
+Merge only what does the same job for the same reason. Two things that merely look alike stay apart.
+
+cargo dev docs fails on copies, on functions over 100 lines and on GDScript functions that nobody calls. It cannot see two functions that do one job in different ways, so the steps above still matter. Shared owners:
+
+| Job | Owner |
+| --- | --- |
+| Solid shapes, sizes and free space | ItemShape |
+| Actions and items made by code | InteractionAction.make, Interactable.make, OfficeControl |
+| Parts to aim at | TouchPart.add, OfficeControl.target |
+| The free pointer, and the item in the hand | InteractionPointer, HeldItem |
+| Windows that pause play, their backgrounds and margins | PauseScreen |
+| Generated sound and speakers in the room | Synth |
+| Models, plain blocks and materials | OfficeProp.of, Finish |
+| A model or loose thing in place of a layout block | LayoutBlock.fit and loosen |
+| Checks that play the office | tests/ui/office_check.gd |
+| Starting QEMU and opening local ports | emulator and listen in tools/vm/src/machine.rs |
+| Sums of released and built files | sum in tools/dev/src/package.rs |
 
 ## Decide before building
 

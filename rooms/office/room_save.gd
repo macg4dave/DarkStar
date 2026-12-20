@@ -8,6 +8,7 @@ const Drives := preload("res://gameplay/computer/media_drives.gd")
 const Store := preload("res://core/save_store.gd")
 const World := preload("res://core/world_state.gd")
 const SLOT := "office"
+const MISMATCH := {"error": "This save does not match the office."}
 
 @export var menu: SettingsMenu
 @export var computer: DeskComputer
@@ -113,6 +114,8 @@ func _busy(items: Array[Interactable]) -> String:
 	for item in items:
 		if item.busy:
 			return "Finish the current interaction first."
+		if item.get_parent() is OfficeCasement and item.get_parent().is_physics_processing():
+			return "Wait for the window to stop."
 		if item.get_parent() is OfficeDrawer and item.get_parent().is_physics_processing():
 			return "Wait for the drawers to stop."
 	return ""
@@ -150,15 +153,26 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 	var result := store.restore(generation)
 	if result.has("error"):
 		return result
-	var records := store.world.records
-	var mismatch := {"error": "This save does not match the office."}
+	var count := _sheets(store.world.records)
+	if count < 0 or not _items_match(items, store.world.records):
+		return MISMATCH
+	player.stand()
+	printer.set_sheet_count(count)
+	for item in _items():
+		if not _restore(item, store.world):
+			return MISMATCH
+	drives.refresh()
+	return result
+
+
+## Whether a save fits this room: every item as it is known, and no more than one thing in each
+## drive and slot.
+func _items_match(items: Array[Interactable], records: Dictionary) -> bool:
 	for item in items:
 		if item.get_parent() is LooseProp and item.get_parent() in printer.pages:
 			continue
-		if not records.has(item.entity_id):
-			continue
-		if not _matches(item, records):
-			return mismatch
+		if records.has(item.entity_id) and not _matches(item, records):
+			return false
 	var occupied: Array[String] = []
 	for item: Interactable in drives.inventory.kinds:
 		if not records.has(item.entity_id):
@@ -167,53 +181,52 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 		if state.location == ItemSlot.LOCATION:
 			var slot: ItemSlot = drives.inventory.slots.get(state.get("spot", ""))
 			if not slot or not slot.accepts.call(item) or slot.id in occupied:
-				return mismatch
+				return false
 			occupied.append(slot.id)
 		if state.location == "drive":
 			var kind := drives.inventory.kinds[item]
-			if kind not in drives.slots:
-				return mismatch
-			if kind in occupied:
-				return mismatch
+			if kind not in drives.slots or kind in occupied:
+				return false
 			occupied.append(kind)
+	return true
+
+
+## How many sheets a save has in the room, or -1 when that cannot be right.
+func _sheets(records: Dictionary) -> int:
 	if not records.has(printer.feed.entity_id):
-		return mismatch
+		return -1
 	var paper: Dictionary = records[printer.feed.entity_id].parts.interaction.data
 	var count := int(paper.get("count", -1))
 	if count < 0 or count > OfficePrinter.MOST or count != paper.count:
-		return mismatch
+		return -1
 	for i in count:
 		var row: Dictionary = records.get("office_sheet_%d" % i, {})
 		if (
 				row.get("definition") != "office_loose"
 				or not row.parts.has_all(["interaction", "pose"])
 		):
-			return mismatch
-	player.stand()
-	printer.set_sheet_count(count)
-	for item in _items():
-		var body := item.get_parent_node_3d()
-		# A synced tray defers its transform and leaves the contents unsupported on load.
-		if body is OfficeDrawer:
-			body.sync_to_physics = false
-		var known := records.has(item.entity_id)
-		var restored := (
-				store.world.restore(item) if known else item.restore(starts[item.entity_id])
-		)
-		if body is OfficeDrawer:
-			body.force_update_transform()
-			body.sync_to_physics = true
-		if not restored:
-			return mismatch
-		if body is RigidBody3D:
-			body.linear_velocity = Vector3.ZERO
-			body.angular_velocity = Vector3.ZERO
-			body.sleeping = true
-			# Supply refresh can release a plug. Apply the saved free end after release.
-			if known and body is OfficePlug and not body.freeze:
-				store.world.restore(item)
-	drives.refresh()
-	return result
+			return -1
+	return count
+
+
+func _restore(item: Interactable, world: World) -> bool:
+	var body := item.get_parent_node_3d()
+	# A synced tray defers its transform and leaves the contents unsupported on load.
+	if body is OfficeDrawer:
+		body.sync_to_physics = false
+	var known := world.records.has(item.entity_id)
+	var restored := world.restore(item) if known else item.restore(starts[item.entity_id])
+	if body is OfficeDrawer:
+		body.force_update_transform()
+		body.sync_to_physics = true
+	if restored and body is RigidBody3D:
+		body.linear_velocity = Vector3.ZERO
+		body.angular_velocity = Vector3.ZERO
+		body.sleeping = true
+		# Supply refresh can release a plug. Apply the saved free end after release.
+		if known and body is OfficePlug and not body.freeze:
+			world.restore(item)
+	return restored
 
 
 func _matches(item: Interactable, records: Dictionary) -> bool:

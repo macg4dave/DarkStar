@@ -1,0 +1,44 @@
+# Publishes a draft after its package was played on a PC. Started by hand only. See docs/releases.md
+#   gh workflow run publish.yml -f version=0.1.0-beta.1
+# The package must match its checksum and say it was built from the commit that release.yml checked.
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version of the tested draft
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the draft and its package
+        run: |
+          draft=$(gh release view "v$VERSION" --json isDraft,targetCommitish)
+          if [ "$(jq -r .isDraft <<< "$draft")" != true ]; then
+            echo "::error::v$VERSION is already published"
+            exit 1
+          fi
+          target=$(jq -r .targetCommitish <<< "$draft")
+          gh release download "v$VERSION" --dir "$RUNNER_TEMP/package"
+          cargo dev release verify "$VERSION" "$target" "$RUNNER_TEMP/package"
+      - name: Publish
+        run: |
+          gh release edit "v$VERSION" --draft=false
+          gh release view "v$VERSION" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"

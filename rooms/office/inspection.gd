@@ -1,10 +1,10 @@
-extends CanvasLayer
+extends PauseScreen
 ## Inspect a frozen copy of the visible surfaces without moving the physical object.
 
 const TURN := 0.008
 var pivot := Node3D.new()
 var camera := Camera3D.new()
-var previous: Input.MouseMode
+
 var zoom := 1.0
 var span := 1.0
 var pitch := 0.0
@@ -16,9 +16,7 @@ func show_item(item: Interactable) -> void:
 	name = "Inspection"
 	layer = 18
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	get_tree().paused = true
-	previous = Input.mouse_mode
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	pause()
 	var shade := ColorRect.new()
 	shade.color = Color("0c151df5")
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -29,12 +27,9 @@ func show_item(item: Interactable) -> void:
 	view.size = Vector2i(1920, 1080)
 	view.msaa_3d = Viewport.MSAA_4X
 	add_child(view)
-	var picture := TextureRect.new()
-	picture.texture = view.get_texture()
-	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(picture)
+	var shown := picture(view.get_texture())
+	shown.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(shown)
 	view.add_child(camera)
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.position.z = 2
@@ -69,21 +64,11 @@ func _point(values: Array) -> Vector3:
 
 
 func _copy(body: Node3D, state: Dictionary) -> AABB:
-	var bounds := AABB()
-	var model := Node3D.new()
+	var model := ItemPicture.shape_of(body)
 	pivot.add_child(model)
-	for source: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
-		if not source.is_visible_in_tree() or not source.mesh:
-			continue
-		var copy := MeshInstance3D.new()
-		copy.mesh = source.mesh
-		copy.transform = body.global_transform.affine_inverse() * source.global_transform
-		for i in source.mesh.get_surface_count():
-			copy.set_surface_override_material(i, source.get_active_material(i))
-		model.add_child(copy)
-		var box := copy.transform * source.get_aabb()
-		bounds = bounds.merge(box) if bounds.has_surface() else box
-		if state.has("contact"):
+	var bounds := ItemShape.seen(model)
+	if state.has("contact"):
+		for copy: MeshInstance3D in model.get_children():
 			var film := ShaderMaterial.new()
 			film.shader = preload("print.gdshader")
 			var local := copy.transform.affine_inverse() * _point(state.contact)
@@ -131,8 +116,3 @@ func _input(event: InputEvent) -> void:
 			pan += Vector2(-event.relative.x, event.relative.y) * camera.size / height
 			pan = pan.limit_length(span * 0.55)
 	_frame()
-
-
-func _exit_tree() -> void:
-	Input.mouse_mode = previous
-	get_tree().paused = false

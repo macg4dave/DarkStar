@@ -35,7 +35,8 @@ func _ready() -> void:
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 	continuous_cd = true
 	angular_damp = 1.5
-	var box := _bounds()
+	Finish.unbaked(self)
+	var box := ItemShape.seen(self)
 	if hollow:
 		_cup(box)
 	elif tray:
@@ -45,12 +46,8 @@ func _ready() -> void:
 		if sheet:
 			size.y = 0.001
 		# Thicken upwards only, or paper would float above the desk.
-		_add_box(box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0), size)
-	var item := Interactable.new()
-	item.name = "Interactable"
-	item.entity_id = "office_" + String(name).to_snake_case()
-	item.definition_id = "office_loose"
-	item.title = title
+		ItemShape.add_box(self, size, box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0))
+	var item := Interactable.make("office_" + String(name).to_snake_case(), "office_loose", title)
 	item.reach = 2.0
 	item.actions = [
 		preload("res://gameplay/interaction/pick_up.tres"),
@@ -78,11 +75,7 @@ func _ready() -> void:
 	add_child(handle)
 	Inventory.offer(item)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
-	get_tree().physics_frame.connect(_rest, CONNECT_ONE_SHOT)
-
-
-func _rest() -> void:
-	sleeping = true
+	get_tree().physics_frame.connect(set_sleeping.bind(true), CONNECT_ONE_SHOT)
 
 
 func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
@@ -105,17 +98,6 @@ func _touch(at: Vector3, item: Interactable) -> void:
 	item.state.contact = [local.x, local.y, local.z]
 
 
-func _bounds() -> AABB:
-	var box := AABB()
-	var into := global_transform.affine_inverse()
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		# Baked bounce would stay behind when the thing is moved. It still receives bounced light.
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		var part := into * mesh.global_transform * mesh.get_aabb()
-		box = box.merge(part) if box.has_volume() else part
-	return box
-
-
 ## A floor and a ring of staves, so things can stand inside.
 func _cup(box: AABB) -> void:
 	# Jolt merges the contacts of the many parts of a body unless it reports them. Merged, they
@@ -131,38 +113,38 @@ func _cup(box: AABB) -> void:
 	var base := CylinderShape3D.new()
 	base.radius = hollow
 	base.height = WALL
-	_add(base, Transform3D(Basis.IDENTITY, Vector3(0, WALL / 2, 0)))
+	ItemShape.add(self, base, Transform3D(Basis.IDENTITY, Vector3(0, WALL / 2, 0)))
 	var width := 2 * hollow * tan(PI / STAVES)
 	for i in STAVES:
 		var turned := Basis(Vector3.UP, TAU * i / STAVES)
 		var at := turned * Vector3(0, height / 2, hollow - WALL / 2)
-		_add_box(at, Vector3(width, height, WALL), turned)
+		ItemShape.add_box(self, Vector3(width, height, WALL), at, turned)
 	var spare := box.end.x - hollow
 	if spare > 0.01:
-		_add_box(Vector3(hollow + spare / 2, height / 2, 0), Vector3(spare, height * 0.6, 0.014))
+		ItemShape.add_box(self, Vector3(spare, height * 0.6, 0.014),
+				Vector3(hollow + spare / 2, height / 2, 0))
 
 
 func _tray(box: AABB) -> void:
 	contact_monitor = true
 	max_contacts_reported = 8
 	var middle := box.get_center()
-	_add_box(Vector3(middle.x, box.position.y + tray / 2, middle.z),
-			Vector3(box.size.x, tray, box.size.z))
+	ItemShape.add_box(self, Vector3(box.size.x, tray, box.size.z),
+			Vector3(middle.x, box.position.y + tray / 2, middle.z))
 	for side: float in [-0.5, 0.5]:
-		_add_box(middle + Vector3(side * (box.size.x - tray), 0, 0),
-				Vector3(tray, box.size.y, box.size.z))
-		_add_box(middle + Vector3(0, 0, side * (box.size.z - tray)),
-				Vector3(box.size.x, box.size.y, tray))
+		ItemShape.add_box(self, Vector3(tray, box.size.y, box.size.z),
+				middle + Vector3(side * (box.size.x - tray), 0, 0))
+		ItemShape.add_box(self, Vector3(box.size.x, box.size.y, tray),
+				middle + Vector3(0, 0, side * (box.size.z - tray)))
 
 
-func _add_box(at: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	_add(shape, Transform3D(turned, at))
-
-
-func _add(shape: Shape3D, at: Transform3D) -> void:
-	var node := CollisionShape3D.new()
-	node.shape = shape
-	node.transform = at
-	add_child(node)
+## Look like a copy of this part, stretched to a size.
+func wear(part: MeshInstance3D, size: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = part.mesh
+	var bounds := mesh.get_aabb()
+	size.z -= 0.001
+	mesh.scale = size / bounds.size
+	mesh.position = mesh.basis * -bounds.get_center()
+	mesh.position.y = -bounds.position.y * mesh.scale.y
+	add_child(mesh)

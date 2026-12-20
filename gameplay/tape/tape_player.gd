@@ -176,29 +176,17 @@ func _place_sound() -> void:
 
 func _sound(stream: AudioStream, db: float) -> void:
 	_place_sound()
-	var speaker := AudioStreamPlayer3D.new()
-	speaker.stream = stream
-	speaker.volume_db = db
-	speaker.max_db = db + 4
-	speaker.pitch_scale = 1.3
-	add_child(speaker)
-	speaker.global_position = audio.global_position
-	speaker.finished.connect(speaker.queue_free)
-	speaker.play()
+	Synth.once(self, stream, audio.global_position, db, 1.3)
 
 
 ## A small motor and the rustle of tape, for winding back.
 static func _whirr() -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(DiskSound.RATE)
+	var samples := Synth.silence(1.0)
 	var random := RandomNumberGenerator.new()
 	random.seed = 3
 	var air := 0.0
 	for i in samples.size():
-		var time := float(i) / DiskSound.RATE
+		var time := float(i) / Synth.RATE
 		air = lerpf(air, random.randf_range(-1, 1), 0.3)
 		samples[i] = 0.3 * sin(TAU * 310 * time) + 0.15 * sin(TAU * 620 * time) + 0.5 * air
-	var sound := DiskSound.wave(samples)
-	sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	sound.loop_end = samples.size()
-	return sound
+	return Synth.wave(samples, true)

@@ -23,6 +23,6 @@ near = 0.03
 
 [node name="Interactor" type="Node" parent="Eyes"]
 script = ExtResource("2")
-mask = 3
+mask = 7
 
 [node name="Hud" type="CanvasLayer" parent="."]

@@ -33,7 +33,7 @@ Targeting follows the pointer while it is up, so every Interactable works withou
 - Ending the free pointer keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
 - With a storable item in hand, Q puts it straight into the inventory.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
-- Opening a screen, the menu or another window pauses pointing and returns the mouse mode. pointer_on remembers what the player asked for.
+- Opening a screen, the menu or another window pauses pointing and returns the mouse mode. pointer.wanted remembers what the player asked for.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
 - Choice, 2026-12-19: a web search found no addon that frees the pointer on a key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
 
@@ -58,7 +58,7 @@ In the office press Alt and drag an equipment casing. Speakers, mouse and mat, k
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
 - PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises before it moves sideways, crosses and sets down on top of low loose things such as disks and paper. Pressing on to the surface below forced thin things through a cup. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.
-- Fixed things are on physics layer 1, loose things on layer 2. Project Settings names these and the render layers. The player walks through loose things and can target both.
+- Fixed things are on physics layer 1, loose things on layer 2. Layer 3 holds boxes that only the pointer meets, such as those of the curtains. Project Settings names these and the render layers. The player walks through loose things and can target both.
 - rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
 - The prompt stands in the bottom right corner.
 - A body made of many shapes needs contact_monitor on. Without it Jolt merges their contacts and a cup with a handle stands at a slant.
@@ -71,7 +71,7 @@ Wheel to Inspect on loose office props, including removable media. The preview p
 
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive, storage or slot. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
-- **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can wall items and the mouse mat, through collectable in rooms/office/portable.gd. Movable equipment can be repositioned in the room but is not inventory-collectible. Plugs and fixed furniture cannot be collected.
+- **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can the small wall items that hang on a hook: the two pictures, clock and calendar. Big and useful things stay where they are, as the user decided on 2026-12-20: the wipe board, notice board, computer, printer, telephone, modem, speakers, power strip, radio, floor lamp and ironing board. Their buttons, plugs and slots still work. Give new fixed furniture a block in layout.tscn and fit a model to it in furnishings.gd.
 - **Collecting** — a click picks up every loose thing the same way. Q, dropping it on the bar or the Add button beside the bar puts it away.
 - **Quick bar** — the [bar](../gameplay/inventory/bar.gd) is always in view at the bottom and shows up to nine carried items as [pictures](../gameplay/inventory/item_picture.gd) taken from their own models. Keys 1 to 9 take one in hand, and the same key puts it back. With the free pointer, click them. An item keeps its number while it is in the hand. The line above names what is held and what it works with.
 - **Window** — I or the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. Each row has a picture, the name, what it works with, Hold, and a button for everything else it can do, such as Read or Put in Floppy drive when that is in reach. What is held comes up to 60 cm ahead, or stays put when nothing there is free. What was in the hand goes back. I or Escape closes it.
@@ -91,7 +91,7 @@ A [WritingSurface](../gameplay/writing/writing_surface.gd) is a flat area that t
 - **A new surface** — add the node with X right, Y up and Z out, set size and tools, and call belong with its Interactable. A LooseProp does that for its direct children.
 - **In the hand** — a surface offers a HeldUse with draw set. The Interactor calls it on each tick that it is aimed at. PropHandle.present holds the tool against the surface, and a marker shows its Open part instead of its capped Model.
 - **Let go** — a tool with a home() on the surface goes back to it when it is let go there, if the place is free. The three markers and the wiper lie end to end in the tray of the wipe board, so that none hides another.
-- **Saving** — keep puts the marks as a PNG in the state of the keeper when the room is saved. Both the board and the pad keep them when carried or stored.
+- **Saving** — keep puts the marks as a PNG in the state of the keeper when the room is saved. The pad keeps them when carried or stored.
 - Check: tests/ui/writing.gd.
 
 Choice, 2026-12-20: the native Image and ImageTexture, drawn on by our own small script. [GDDraw](https://store.godotengine.org/asset/ardonyx-apps/gddraw/) works in the editor and [GPU Texture Painter](https://www.godotengine.org/asset-library/asset/4486) paints whole meshes through the renderer, which would be harder to save and test. Judged from listings only.
@@ -120,7 +120,7 @@ A [TapePlayer](../gameplay/tape/tape_player.gd) below a body with an Interactabl
 
 ## Reading
 
-A [BookText](../gameplay/reading/book_text.gd) in resources/definitions/books has a title, a subtitle and sections of plain text. Put it in the text field of a LooseProp, and the thing offers Read, both where it lies and in the inventory window. The [reader](../gameplay/reading/book_reader.gd) divides the text into pages, makes the contents page and remembers the page in state.page. Closing a book opened from the inventory goes back there. For a book on the office shelf, add a line to TEXTS in rooms/office/furnishings.gd.
+A [BookText](../gameplay/reading/book_text.gd) in resources/definitions/books has a title, a subtitle and sections of plain text. Put it in the text field of a LooseProp, and the thing offers Read, both where it lies and in the inventory window. The [reader](../gameplay/reading/book_reader.gd) divides the text into pages, makes the contents page and remembers the page in state.page. Closing a book opened from the inventory goes back there. For a book on the office shelf, add a line to TEXTS in rooms/office/bookshelf.gd.
 
 Tag an action with Inventory.CARRIED to offer it in the inventory window beside Take out. Read and the cassette buttons do this.
 

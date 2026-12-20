@@ -1,39 +1,19 @@
-extends SceneTree
+extends "office_check.gd"
 ## Stands where a person could stand and tries to take everything loose with the real pointer.
 ## Finds things that can be seen but not picked up. Run by cargo dev test.
 
-const FILE := "user://reach_check.cfg"
 const STANDING := 1.62
 const CROUCHED := 0.87
 ## Standing places tried for each thing, nearest first.
 const PLACES := 8
-var failures := 0
-var room: Node
-var player: Player
-var actor: Interactor
-var inventory: Inventory
 var spots: Array[Vector3] = []
 ## What was in the way of each thing that could not be reached.
 var why: Dictionary[Interactable, Dictionary] = {}
 var taken := 0
 
 
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
-
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
-	player.set_physics_process(false)
-	actor = player.interactor
-	inventory = room.get_node("Inventory")
+	await open()
 	await ticks(30)
 	_find_spots()
 	check(spots.size() > 10, "Only %d places to stand" % spots.size())
@@ -56,12 +36,7 @@ func _initialize() -> void:
 	for thing in left:
 		check(false, "%s can never be taken: %s" % [thing.title, why[thing]])
 	check(taken > 100, "Only %d things were taken" % taken)
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time.
-	await create_timer(0.3).timeout
-	print("REACH_READY" if failures == 0 else "REACH_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
 ## Free floor, as wide as the player.
@@ -128,8 +103,20 @@ func aimed(mark: Vector3) -> Interactable:
 			actor.mask)
 
 
+## Taking the cup drops its pens. Wait until things lie still, as a person would.
+func settle() -> void:
+	for i in 240:
+		var moving := inventory.kinds.keys().any(func(thing: Interactable) -> bool:
+			var body := thing.get_parent() as RigidBody3D
+			return body.visible and not body.freeze and body.linear_velocity.length() > 0.02)
+		if not moving:
+			return
+		await physics_frame
+
+
 ## Click it and turn away with it in hand, as someone does. False when nothing but it is in the way.
 func take(thing: Interactable) -> bool:
+	await settle()
 	var body := thing.get_parent_node_3d()
 	var marks := samples(body)
 	var best := 0
@@ -213,19 +200,3 @@ func samples(body: Node3D) -> Array[Vector3]:
 			marks.append(body.global_transform * (box.get_center()
 					+ box.size * Vector3(x, 0.45, z)))
 	return marks
-
-
-func point(on: bool) -> void:
-	if actor.pointer_on == on:
-		return
-	for down: bool in [true, false]:
-		if down:
-			Input.action_press("interaction_pointer")
-		else:
-			Input.action_release("interaction_pointer")
-		await ticks(2)
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame

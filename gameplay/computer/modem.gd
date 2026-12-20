@@ -3,7 +3,7 @@ extends AudioStreamPlayer3D
 ## Connects a virtual machine to the made-up Internet. The guest asks to dial, the modem makes its
 ## noises, then the service starts the hidden server and joins the line at the speed of a modem.
 
-const RATE := DiskSound.RATE
+
 ## Seconds of each part of a call. The call is answered when the last one ends.
 const TONE := 1.2
 const DIGIT := 0.11
@@ -82,7 +82,7 @@ func _call() -> AudioStreamWAV:
 	_add(samples, ANSWER, func(t: float) -> float:
 		return 0.3 * sin(TAU * 2100 * t + PI * floorf(t / 0.45)))
 	_add(samples, TRAIN, _train)
-	return DiskSound.wave(samples)
+	return Synth.wave(samples)
 
 
 func _train(t: float) -> float:
@@ -106,8 +106,8 @@ func _pair(low: float, high: float, t: float) -> float:
 
 func _add(samples: PackedFloat32Array, seconds: float, sound: Callable) -> void:
 	var start := samples.size()
-	var count := int(seconds * RATE)
+	var count := int(seconds * Synth.RATE)
 	samples.resize(start + count)
 	for i in count:
 		var edge := minf(1.0, minf(i, count - i) / 60.0)
-		samples[start + i] = edge * (sound.call(float(i) / RATE) as float)
+		samples[start + i] = edge * (sound.call(float(i) / Synth.RATE) as float)

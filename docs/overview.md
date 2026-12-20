@@ -18,19 +18,19 @@ DarkStar is a first-person 3D espionage RPG in Godot 4.8. The player investigate
 
 ## Briefs
 
-The [brief folder](../Promts%20to%20be%20made) holds the full requirements. Read only the brief for the current task, starting with its headings. Briefs state intent. Code and subsystem notes state what exists. Status last reviewed 2026-12-19 from code and notes, not by auditing every requirement.
+The early briefs were removed on 2026-12-20. Git history keeps them: git show fe9bf65:"Promts to be made/NAME". The office brief is still a file. Briefs state intent. Code and subsystem notes state what exists. Status last reviewed 2026-12-19 from code and notes, not by auditing every requirement.
 
 | Brief | Scope | Status | Current facts |
 | --- | --- | --- | --- |
-| [Data-driven Godot game architecture](../Promts%20to%20be%20made/Data-driven%20Godot%20game%20architecture) | Developer console, despite the filename | Foundation built | [Console](console.md) |
-| [auto-gameplay](../Promts%20to%20be%20made/auto-gameplay) | Automated gameplay testing | Foundation built | [Testing](testing.md) |
-| [auto-proform](../Promts%20to%20be%20made/auto-proform) | Profiling, budgets and regression | Partial. Baseline, comparison and soak exist. No versioned resource budgets | [Testing](testing.md#measurements-and-ci) |
-| [uni-first](../Promts%20to%20be%20made/uni-first) | First-person interaction | Foundation built | [Interaction](interaction.md) |
-| [persistent-world](../Promts%20to%20be%20made/persistent-world) | World state and saves | Foundation built | [Persistence](persistence.md) |
-| [mod-events](../Promts%20to%20be%20made/mod-events) | Event-driven simulation | Foundation built | [Simulation](simulation.md) |
-| [vm-setups](../Promts%20to%20be%20made/vm-setups) | Virtual computers | Proof of concept | [Computers](computers.md) |
-| [npcs](../Promts%20to%20be%20made/npcs) | NPC simulation | Superseded on 2026-12-19. The office phone uses scripted text pop-ups | [Dialogue](dialogue.md) |
-| [world-stuff](../Promts%20to%20be%20made/world-stuff) | Emails, documents and other digital content | Not started. Depends on computers. Its NPC simulation parts are superseded | None |
+| Data-driven Godot game architecture | Developer console, despite the filename | Foundation built | [Console](console.md) |
+| auto-gameplay | Automated gameplay testing | Foundation built | [Testing](testing.md) |
+| auto-proform | Profiling, budgets and regression | Partial. Baseline, comparison and soak exist. No versioned resource budgets | [Testing](testing.md#measurements-and-ci) |
+| uni-first | First-person interaction | Foundation built | [Interaction](interaction.md) |
+| persistent-world | World state and saves | Foundation built | [Persistence](persistence.md) |
+| mod-events | Event-driven simulation | Foundation built | [Simulation](simulation.md) |
+| vm-setups | Virtual computers | Proof of concept | [Computers](computers.md) |
+| npcs | NPC simulation | Superseded on 2026-12-19. The office phone uses scripted text pop-ups | [Dialogue](dialogue.md) |
+| world-stuff | Emails, documents and other digital content | Not started. Depends on computers. Its NPC simulation parts are superseded | None |
 | [office](../rooms/office/brief.md) | Main demo: one detailed office with a working computer | Stage 3, computer, in progress | [Progress](../rooms/office/progress.md) |
 
 Update a row when its status changes. Keep implementation detail in the subsystem note.

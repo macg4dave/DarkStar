@@ -1,343 +1,335 @@
-extends SceneTree
+extends "ui/office_check.gd"
 ## godot --headless --path . --script tests/office_lived.gd
+## One evening in the office. Each stage goes on from the last.
 
-var room: Node
-var failed := false
+var save: OfficeSave
+var drives: MediaDrives
+var machine: VirtualMachine
+var disc: Interactable
+var floppy: Interactable
+var view: Transform3D
 
 
 func _initialize() -> void:
-	_run.call_deferred()
+	print("STAGE load")
+	await open(true)
+	# Where things were put, before physics can move them.
+	var placed := _places(room.get_node("Furnishings").get_children())
+	save = room.get_node("RoomSave")
+	save.development = true
+	save.campaign = "fixture_%d" % Time.get_ticks_usec()
+	drives = save.drives
+	machine = (room.get_node("Computer") as DeskComputer).machine
+	disc = item("Clutter/Disc")
+	floppy = item("Clutter/FloppyDisk")
+	check(save.load_room().has("error"), "Unexpected initial save")
+	machine.state = VirtualMachine.State.RUNNING
+	check(save.save_room().has("error"), "Saved a running guest")
+	machine.state = VirtualMachine.State.OFF
+	await ticks(95)
+	_still(placed)
+	for stage: Callable in [_calculator, _printer, _tray, _pick_up, _browse, _drop, _snapshot,
+			_take_disc, _shelves, _disk_sounds, _drive_sounds]:
+		print("STAGE ", stage.get_method().trim_prefix("_"))
+		await stage.call()
+		if failures:
+			break
+	await close()
 
 
-func _switch_pointer() -> void:
-	for down: bool in [true, false]:
-		if down:
-			Input.action_press("interaction_pointer")
-		else:
-			Input.action_release("interaction_pointer")
+## Where each loose thing of a list lies.
+func _places(things: Array[Node]) -> Dictionary[LooseProp, Vector3]:
+	var found: Dictionary[LooseProp, Vector3] = {}
+	for body in things:
+		if body is LooseProp:
+			var prop: LooseProp = body
+			found[prop] = prop.position
+	return found
+
+
+func _still(placed: Dictionary[LooseProp, Vector3]) -> void:
+	check(not placed.is_empty(), "Nothing to watch")
+	for body in placed:
+		check(body.position.distance_to(placed[body]) < 0.01,
+				"%s moved from %s to %s" % [body.name, placed[body], body.position])
+
+
+func _use(path: String, part := &"") -> void:
+	act(item(path), &"", part)
+
+
+## Click a button, or drag from a place in the view to it.
+func _press(button: Button, from := Vector2.INF) -> void:
+	if from.is_finite():
+		mouse(from, true)
 		await physics_frame
+	# The bar makes room for what is picked up, so only now is the button where it stays.
+	var at := button.get_global_rect().get_center()
+	check(root.get_visible_rect().has_point(at), "Button off screen")
+	if from.is_finite():
+		move_to(at)
 		await physics_frame
-
-
-func _check(ok: bool, message: String) -> void:
-	if not ok:
-		push_error(message)
-		failed = true
-
-
-func _use(path: String, index := 0, part := &"") -> void:
-	var item := room.get_node(path + "/Interactable") as Interactable
-	var choices := item.available(part)
-	_check(choices.size() > index, "Action not available on " + path)
-	if choices.size() > index:
-		item.commit(choices[index], {})
-
-
-func _click_button(button: Button) -> void:
-	var mouse := InputEventMouseButton.new()
-	mouse.button_index = MOUSE_BUTTON_LEFT
-	mouse.position = button.get_global_rect().get_center()
-	_check(root.get_visible_rect().has_point(mouse.position), "Button off screen")
-	for down: bool in [true, false]:
-		mouse.pressed = down
-		root.push_input(mouse, true)
+	else:
+		mouse(at, true)
+	mouse(at, false)
 	await physics_frame
 	await process_frame
 
 
-func _run() -> void:
-	print("STAGE load")
-	room = preload("res://rooms/office/office.tscn").instantiate()
-	root.add_child(room)
-	# Where things were put, before physics can move them.
-	var placed := {}
-	for body: Node in room.get_node("Furnishings").get_children():
-		if body is LooseProp:
-			placed[body] = body.position
-	var save := room.get_node("RoomSave") as OfficeSave
-	save.development = true
-	save.campaign = "fixture_%d" % Time.get_ticks_usec()
-	var pc := room.get_node("Computer") as DeskComputer
-	_check(save.load_room().has("error"), "Unexpected initial save")
-	pc.machine.state = VirtualMachine.State.RUNNING
-	_check(save.save_room().has("error"), "Saved a running guest")
-	pc.machine.state = VirtualMachine.State.OFF
-	for i in 5:
+func _drag(from: Vector2, to: Vector2) -> void:
+	mouse(from, true)
+	if from != to:
 		await physics_frame
-	print("STAGE settled")
-	for i in 90:
+		move_to(to)
 		await physics_frame
-	for body: LooseProp in placed:
-		_check(body.position.distance_to(placed[body]) < 0.01,
-				"%s fell from %s to %s" % [body.name, placed[body], body.position])
-	print("STAGE calculator and printer")
-	var calc := room.get_node("Clutter/Calculator/Interactable") as Interactable
+	mouse(to, false)
+	await physics_frame
+
+
+func _seen(at: Vector3) -> Vector2:
+	return player.eyes.unproject_position(at)
+
+
+func _calculator() -> void:
+	var calc := item("Clutter/Calculator")
 	for digit: String in ["2", "+", "3", "="]:
-		var point := StringName("Button%d" % DeskCalculator.KEYS.find(digit))
-		var key := calc.available(point)[0]
-		calc.commit(key, {})
-	_check(float(calc.state.display) == 5, "Calculator total")
+		act(calc, &"", StringName("Button%d" % DeskCalculator.KEYS.find(digit)))
+	check(float(calc.state.display) == 5, "Calculator total")
+
+
+func _printer() -> void:
 	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
-	_check(printer.feed.available(&"").is_empty(), "Printer feeds while off")
+	check(printer.feed.available(&"").is_empty(), "Printer feeds while off")
 	_use("Electrics/PrinterPower")
 	_use("Electrics/Inkjet/PrinterCover")
-	_check(printer.feed.available(&"").is_empty(), "Printer feeds with lid raised")
+	check(printer.feed.available(&"").is_empty(), "Printer feeds with lid raised")
 	_use("Electrics/Inkjet/PrinterCover")
 	_use("Electrics/Inkjet/PaperFeed")
 	_use("Furnishings/DeskDrawer0")
 	_use("Electrics/MonitorPlug")
 	_use("Electrics/CeilingSwitch")
-	_use("Furnishings/RollingChair", 0, &"Lever")
+	_use("Furnishings/RollingChair", &"Lever")
 	var chair := room.get_node("Furnishings/RollingChair") as RigidBody3D
 	var grip := chair.get_node("Handle") as ChairHandle
 	grip.turn(0.28)
-	_check(grip.swivel > 0.2 and grip.height > 0.06, "Chair adjustment")
+	check(grip.swivel > 0.2 and grip.height > 0.06, "Chair adjustment")
 	var before := chair.position
 	grip.take(before)
 	grip.follow(before, Vector3.RIGHT, 0.2, 0.016)
-	for i in 115:
-		await physics_frame
-	_check(chair.position.x > before.x + 0.05, "Chair did not roll")
-	_check(printer.tray.collision_layer != 0, "Paper did not emerge")
+	await ticks(115)
+	check(chair.position.x > before.x + 0.05, "Chair did not roll")
+	check(printer.tray.collision_layer != 0, "Paper did not emerge")
 	_use("Electrics/Inkjet/OutputSheet")
-	_check(printer.pages.size() == 1, "Output not movable")
+	check(printer.pages.size() == 1, "Output not movable")
 	var sound := room.get_node("Sound")
 	var voices := sound.get_child_count()
 	_use("Electrics/Inkjet/Sheet0")
-	_check(sound.get_child_count() == voices + 1, "A printed sheet makes no sound")
-	_check(not printer.feed.available(&"").is_empty(), "The printer stopped after one sheet")
+	check(sound.get_child_count() == voices + 1, "A printed sheet makes no sound")
+	check(not printer.feed.available(&"").is_empty(), "The printer stopped after one sheet")
 	printer.set_sheet_count(OfficePrinter.MOST)
 	printer.supply(true)
-	_check(printer.feed.available(&"").is_empty(), "An empty printer offers another sheet")
+	check(printer.feed.available(&"").is_empty(), "An empty printer offers another sheet")
 	printer.set_sheet_count(1)
 	printer.supply(true)
-	print("STAGE drives")
-	var drives := save.drives
-	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
-	var floppy := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
-	for item: Interactable in drives.numbers:
-		var at := item.get_parent_node_3d().global_position
-		_check(at.y > 0.72 and at.y < 0.76, "%s off desk %s" % [item.title, at])
-	_check(not drives.insert(disc, "CD"), "Loaded a closed tray")
-	_check(not drives.insert(disc, "Floppy"), "Wrong drive accepted CD")
-	var camera := save.player.interactor.camera
-	var original := camera.global_transform
-	save.player.set_physics_process(false)
-	camera.global_position = Vector3(-0.22, 1.51, -1.05)
-	camera.look_at(drives.eject.global_position)
-	Input.action_press("interact")
-	await physics_frame
-	Input.action_release("interact")
-	_check(drives.eject.state.open, "The use key did not open the tray")
-	for i in 40:
-		await physics_frame
+
+
+func _tray() -> void:
+	for medium: Interactable in drives.numbers:
+		var at := medium.get_parent_node_3d().global_position
+		check(at.y > 0.72 and at.y < 0.76, "%s off desk %s" % [medium.title, at])
+	check(not drives.insert(disc, "CD"), "Loaded a closed tray")
+	check(not drives.insert(disc, "Floppy"), "Wrong drive accepted CD")
+	view = player.eyes.global_transform
+	player.set_physics_process(false)
+	look(Vector3(-0.22, 1.51, -1.05), drives.eject.global_position)
+	await tap(KEY_SPACE)
+	check(drives.eject.state.open, "The use key did not open the tray")
+	await ticks(40)
 	_use("Drives/Eject")
-	for i in 40:
-		await physics_frame
-	await _switch_pointer()
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	var spare := room.get_node("Clutter/SpareDisc/Interactable") as Interactable
-	camera.look_at(floppy.global_position)
-	for medium: Interactable in [spare, floppy]:
-		click.position = camera.unproject_position(medium.global_position)
-		if medium == spare:
-			var hover := InputEventMouseMotion.new()
-			hover.position = click.position
-			root.push_input(hover, true)
-			await physics_frame
-			await process_frame
-			_check(drives.inventory.bar.store.visible, "No action to store a CD")
-			await _click_button(drives.inventory.bar.store)
-			_check(spare.state.location == "inventory", "Action bar missed CD")
-			continue
-		click.pressed = true
-		root.push_input(click, true)
-		await physics_frame
-		click.position += Vector2(2, 1)
-		click.pressed = false
-		root.push_input(click, true)
-		await physics_frame
-		_check(save.player.interactor.in_hand() == medium, "Single click missed " + medium.title)
-		Input.action_press("interaction_next")
-		await physics_frame
-		Input.action_release("interaction_next")
-		await physics_frame
-		_check(medium.state.location == "inventory", "The key did not put it away")
-	if failed:
-		quit(1)
+	await ticks(40)
+
+
+## The free pointer picks things up, and they go into the inventory.
+func _pick_up() -> void:
+	await point(true)
+	player.eyes.look_at(floppy.global_position)
+	var spare := item("Clutter/SpareDisc")
+	move_to(_seen(spare.global_position))
+	await physics_frame
+	await process_frame
+	check(inventory.bar.store.visible, "No action to store a CD")
+	await _press(inventory.bar.store)
+	check(spare.state.location == "inventory", "Action bar missed CD")
+	var at := _seen(floppy.global_position)
+	mouse(at, true)
+	await physics_frame
+	mouse(at + Vector2(2, 1), false)
+	await physics_frame
+	check(actor.in_hand() == floppy, "Single click missed the floppy")
+	await tap(KEY_Q)
+	check(floppy.state.location == "inventory", "The key did not put it away")
+
+
+func _browse() -> void:
+	var picker := inventory.picker
+	await _press(inventory.bar.browse)
+	check(picker.visible and paused, "Inventory button did not open")
+	if failures:
 		return
-	await _click_button(drives.inventory.bar.browse)
-	_check(drives.inventory.picker.visible and paused, "Inventory button did not open")
-	if not drives.inventory.picker.visible:
-		quit(1)
-		return
-	var picker := drives.inventory.picker
-	_check(picker.main.keys() == [spare, floppy], "Expected the CD and the floppy")
-	await _click_button(picker.list.get_child(-1) as Button)
-	_check(not paused, "Closing inventory did not resume")
+	check(picker.main.keys() == [item("Clutter/SpareDisc"), floppy],
+			"Expected the CD and the floppy")
+	await _press(picker.list.get_child(-1) as Button)
+	check(not paused, "Closing inventory did not resume")
 	_use("Drives/Floppy")
-	_check(picker.visible and picker.main.keys() == [floppy], "Unfiltered inventory")
+	check(picker.visible and picker.main.keys() == [floppy], "Unfiltered inventory")
 	picker.main[floppy].pressed.emit()
-	_check(floppy.state.location == "drive" and not paused, "Floppy did not load")
-	for i in 22:
-		await physics_frame
-	var second := room.get_node("Clutter/SpareFloppy/Interactable") as Interactable
-	click.position = camera.unproject_position(second.global_position)
-	click.pressed = true
-	root.push_input(click, true)
-	await physics_frame
-	var drag_to_bar := InputEventMouseMotion.new()
-	drag_to_bar.position = drives.inventory.bar.browse.get_global_rect().get_center()
-	root.push_input(drag_to_bar, true)
-	await physics_frame
-	click.position = drag_to_bar.position
-	click.pressed = false
-	root.push_input(click, true)
-	await physics_frame
-	_check(second.state.location == "inventory", "Dropping onto the bar missed the floppy")
-	_check(not paused and not drives.inventory.picker.visible, "Drop also opened inventory")
-	camera.look_at(drives.eject.global_position)
-	click.position = camera.unproject_position(drives.eject.global_position)
-	for down: bool in [true, false]:
-		click.pressed = down
-		root.push_input(click, true)
-	for i in 40:
-		await physics_frame
-	_check(drives.tray.visible, "Button did not open tray")
-	camera.look_at(drives.to_global(Vector3(-0.52, 0.2, 0.25)))
-	click.position = camera.unproject_position(disc.global_position)
-	click.pressed = true
-	root.push_input(click, true)
-	await physics_frame
-	var drag := InputEventMouseMotion.new()
-	drag.position = camera.unproject_position(drives.tray.global_position)
-	root.push_input(drag, true)
-	await physics_frame
-	_check(save.player.interactor.active != null, "Could not grab CD")
-	click.pressed = false
-	click.position = camera.unproject_position(drives.tray.global_position)
-	root.push_input(click, true)
-	await physics_frame
-	await _switch_pointer()
-	camera.global_transform = original
-	save.player.set_physics_process(true)
-	_check(disc.state.location == "drive", "Direct CD drop missed tray")
-	for i in 40:
-		await physics_frame
-	_check(not drives.eject.state.open and not disc.get_parent_node_3d().visible, "Tray open")
-	_check(pc.machine.media_number("cd") == 1, "Closed tray did not attach CD")
-	_check(pc.machine.media_number("floppy") == 1, "Floppy did not attach")
-	print("STAGE snapshot")
-	_check(disc.state.has("contact"), "Dragging left no handling mark")
-	pc.machine.state = VirtualMachine.State.RUNNING
-	pc.machine.reported.emit(PackedStringArray(["mounted", "cd2"]))
-	_check(not disc.state.has("mounted"), "A mismatched mount marked the disc")
-	pc.machine.reported.emit(PackedStringArray(["mounted", "cd1"]))
-	_check(disc.state.get("mounted", false), "The loaded disc lost its mount report")
-	pc.machine.state = VirtualMachine.State.OFF
+	check(floppy.state.location == "drive" and not paused, "Floppy did not load")
+	await ticks(22)
+
+
+## Drag a floppy to the bar, and a CD into the open tray.
+func _drop() -> void:
+	var second := item("Clutter/SpareFloppy")
+	await _press(inventory.bar.browse, _seen(second.global_position))
+	check(second.state.location == "inventory", "Dropping onto the bar missed the floppy")
+	check(not paused and not inventory.picker.visible, "Drop also opened inventory")
+	player.eyes.look_at(drives.eject.global_position)
+	var eject := _seen(drives.eject.global_position)
+	await _drag(eject, eject)
+	await ticks(39)
+	check(drives.tray.visible, "Button did not open tray")
+	player.eyes.look_at(drives.to_global(Vector3(-0.52, 0.2, 0.25)))
+	await _drag(_seen(disc.global_position), _seen(drives.tray.global_position))
+	check(disc.state.location == "drive", "Direct CD drop missed tray")
+	await point(false)
+	player.eyes.global_transform = view
+	player.set_physics_process(true)
+	await ticks(40)
+	check(not drives.eject.state.open and not disc.get_parent_node_3d().visible, "Tray open")
+	check(machine.media_number("cd") == 1, "Closed tray did not attach CD")
+	check(machine.media_number("floppy") == 1, "Floppy did not attach")
+
+
+func _snapshot() -> void:
+	check(disc.state.has("contact"), "Dragging left no handling mark")
+	machine.state = VirtualMachine.State.RUNNING
+	machine.reported.emit(PackedStringArray(["mounted", "cd2"]))
+	check(not disc.state.has("mounted"), "A mismatched mount marked the disc")
+	machine.reported.emit(PackedStringArray(["mounted", "cd1"]))
+	check(disc.state.get("mounted", false), "The loaded disc lost its mount report")
+	machine.state = VirtualMachine.State.OFF
 	var notes := room.get_node("Furnishings/DrawerNotes") as LooseProp
 	var note_at := notes.position
 	var jack := room.get_node("Electrics/MonitorPlug") as OfficePlug
 	var plug_at := jack.global_position
 	var speaker := room.get_node("Equipment/SpeakerFar") as RigidBody3D
 	var speaker_at := speaker.global_position
+	var casement := (room.get_node("Window") as OfficeWindow).casement
+	act(casement.item)
+	check(save.save_room().has("error"), "Saved a window on the move")
+	await ticks(100)
 	var saved := save.save_room()
-	_check(saved.has("generation"), "Save failed %s" % saved)
-	if failed:
-		quit(1)
+	check(saved.has("generation"), "Save failed %s" % saved)
+	if failures:
 		return
 	speaker.global_position += Vector3.UP * 0.1
+	act(casement.item)
+	await ticks(100)
+	await _disturb()
+	var loaded := save.load_room()
+	var speaker_model := room.get_node("Corner/SpeakerFar") as Node3D
+	check(speaker.global_position.distance_to(speaker_at) < 0.002, "Speaker was not restored")
+	check(speaker_model.global_position.distance_to(speaker_at) < 0.002, "Speaker model detached")
+	check(disc.state.get("mounted", false) and disc.state.has("contact"), "Lost media history")
+	check(floppy.state.location == "drive", "Lost loaded floppy")
+	check(machine.media_number("floppy") == 1, "Restore did not reattach floppy")
+	check(loaded.has("generation"), "Load failed %s" % loaded)
+	check(casement.fraction() > 0.99, "The window was loaded at %s" % casement.fraction())
+	await ticks(4)
+	check(notes.position.distance_to(note_at) < 0.015,
+			"Notes moved from %s to %s" % [note_at, notes.position])
+	var pc := room.get_node("Computer") as DeskComputer
+	check(not pc.monitor_supply and not jack.freeze, "Plug state lost")
+	check(jack.global_position.distance_to(plug_at) < 0.03, "Plug moved on load")
+	check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")
+
+
+## Change what the save holds, so that loading has something to put back.
+func _disturb() -> void:
 	_use("Drives/Floppy")
-	for i in 22:
-		await physics_frame
-	var hand := save.player.interactor
-	_check(floppy.state.location == "world" and hand.target == floppy and hand.active != null,
+	await ticks(22)
+	check(floppy.state.location == "world" and actor.target == floppy and actor.active != null,
 			"The ejected floppy is not in the hand")
-	hand.cancel("Checked")
-	drives.inventory.move(floppy, "inventory")
-	_check(pc.machine.media_number("floppy") == 0, "Floppy still attached")
+	actor.cancel("Checked")
+	inventory.move(floppy, "inventory")
+	check(machine.media_number("floppy") == 0, "Floppy still attached")
 	_use("Drives/Floppy")
-	var escape := InputEventAction.new()
-	escape.action = &"menu"
-	escape.pressed = true
-	root.push_input(escape)
-	_check(not paused and not drives.inventory.picker.visible, "Inventory did not cancel")
+	check(inventory.picker.visible, "The empty drive did not ask for a floppy")
+	await press(KEY_ESCAPE)
+	check(not paused and not inventory.picker.visible, "Inventory did not cancel")
 	_use("Electrics/MonitorPlug")
 	_use("Electrics/CeilingSwitch")
 	_use("Furnishings/DeskDrawer0")
-	for i in 80:
-		await physics_frame
-	var loaded := save.load_room()
-	var speaker_model := room.get_node("Corner/SpeakerFar") as Node3D
-	_check(speaker.global_position.distance_to(speaker_at) < 0.002, "Speaker was not restored")
-	_check(speaker_model.global_position.distance_to(speaker_at) < 0.002, "Speaker model detached")
-	_check(disc.state.get("mounted", false) and disc.state.has("contact"), "Lost media history")
-	_check(floppy.state.location == "drive", "Lost loaded floppy")
-	_check(pc.machine.media_number("floppy") == 1, "Restore did not reattach floppy")
-	_check(loaded.has("generation"), "Load failed %s" % loaded)
-	for i in 4:
-		await physics_frame
-	_check(notes.position.distance_to(note_at) < 0.015,
-			"Notes moved from %s to %s" % [note_at, notes.position])
-	_check(not pc.monitor_supply and not jack.freeze, "Plug state lost")
-	_check(jack.global_position.distance_to(plug_at) < 0.03, "Plug moved on load")
-	_check((room.get_node("Lighting/Ceiling") as Light3D).visible, "Switch lost on load")
+	await ticks(80)
+
+
+func _take_disc() -> void:
 	_use("Drives/Eject")
-	for i in 40:
-		await physics_frame
-	_check(pc.machine.media_number("cd") == 0, "Open tray still attached")
-	_check(disc.get_parent_node_3d().visible, "Loaded CD missing from open tray")
+	await ticks(40)
+	check(machine.media_number("cd") == 0, "Open tray still attached")
+	check(disc.get_parent_node_3d().visible, "Loaded CD missing from open tray")
 	_use("Drives/Disc")
 	await physics_frame
-	_check(disc.state.location == "world" and hand.target == disc, "CD not taken from tray")
-	hand.cancel("Checked")
-	drives.inventory.move(disc, "inventory")
-	var slot: Interactable = room.get_node("Drives/Disc/Interactable")
-	_check(slot.available(&"Lip")[0].label == "Close tray", "The front of the tray does not push")
-	slot.commit(slot.available(&"Lip")[0], {})
-	for i in 40:
-		await physics_frame
-	_check(not room.get_node("Drives/Eject/Interactable").state.open, "Pushing did not close the tray")
-	_check(slot.available(&"Lip").size() == 1, "A closed tray can still be pushed")
-	print("STAGE shelf contents")
-	var rested := {}
+	check(disc.state.location == "world" and actor.target == disc, "CD not taken from tray")
+	actor.cancel("Checked")
+	inventory.move(disc, "inventory")
+	var slot := item("Drives/Disc")
+	check(slot.available(&"Lip")[0].label == "Close tray", "The front of the tray does not push")
+	act(slot, &"", &"Lip")
+	await ticks(40)
+	check(not item("Drives/Eject").state.open, "Pushing did not close the tray")
+	check(slot.available(&"Lip").size() == 1, "A closed tray can still be pushed")
+
+
+func _shelves() -> void:
+	var things: Array[Node] = []
 	for id: String in ["Book3_8", "Book4_5", "Book4_9", "Plant", "Picture", "Case0", "Case17",
-		"Pack1"]:
-		var body := room.get_node("Furnishings/" + id) as LooseProp
-		rested[body] = body.position
+			"Pack1"]:
+		things.append(room.get_node("Furnishings/" + id))
+	var rested := _places(things)
+	for body in rested:
 		body.sleeping = false
-	for i in 90:
-		await physics_frame
-	for body: LooseProp in rested:
-		_check(body.position.distance_to(rested[body]) < 0.01,
-				"%s moved from %s to %s" % [body.name, rested[body], body.position])
-	print("STAGE disk sounds")
+	await ticks(90)
+	_still(rested)
+
+
+func _disk_sounds() -> void:
 	var disk := room.get_node("Sound/Disk") as DiskSound
 	var made: Array[int] = []
-	pc.machine.disk += 5
+	machine.disk += 5
 	await create_timer(0.4).timeout
 	made.append(disk.seeks)
-	pc.machine.state = VirtualMachine.State.RUNNING
-	pc.machine.changed.emit()
+	_switch(VirtualMachine.State.RUNNING)
 	for operations: int in [0, 1, 400]:
 		var sofar := disk.seeks
-		pc.machine.disk += operations
+		machine.disk += operations
 		await create_timer(0.4).timeout
 		made.append(disk.seeks - sofar)
 	var rising := disk._idle
 	Engine.time_scale = 20
 	paused = true
 	await create_timer(DiskSound.SPIN_UP * 1.5).timeout
-	_check(disk._idle == rising, "The disk reached full speed in a paused game")
+	check(disk._idle == rising, "The disk reached full speed in a paused game")
 	paused = false
 	await create_timer(DiskSound.SPIN_UP * 1.5).timeout
-	_check(disk._idle != rising, "The disk never reached full speed")
+	check(disk._idle != rising, "The disk never reached full speed")
 	Engine.time_scale = 1
-	pc.machine.state = VirtualMachine.State.OFF
-	pc.machine.changed.emit()
-	_check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])
-	print("STAGE drive sounds")
+	_switch(VirtualMachine.State.OFF)
+	check(made == [0, 0, 1, DiskSound.MOST], "Disk sounds do not follow the disk: %s" % [made])
+
+
+func _drive_sounds() -> void:
+	var disk := room.get_node("Sound/Disk") as DiskSound
 	var media := room.get_node("Sound/Media") as MediaSound
 	var moves: Array[String] = []
 	drives.tray_moved.connect(func(opening: bool) -> void: moves.append("tray %s" % opening))
@@ -345,37 +337,35 @@ func _run() -> void:
 	if not drives.eject.state.open:
 		_use("Drives/Eject")
 		await create_timer(0.7).timeout
-	pc.machine.cd_reads = 4
-	pc.machine.floppy_motor = true
+	machine.cd_reads = 4
+	machine.floppy_motor = true
 	await create_timer(0.1).timeout
-	_check(media.cd_reads == 0 and media.floppy_reads == 0, "A dead drive made reading sounds")
-	pc.machine.floppy_motor = false
-	pc.machine.state = VirtualMachine.State.RUNNING
-	pc.machine.changed.emit()
+	check(media.cd_reads == 0 and media.floppy_reads == 0, "A dead drive made reading sounds")
+	machine.floppy_motor = false
+	_switch(VirtualMachine.State.RUNNING)
 	moves.clear()
-	_check(drives.insert(disc, "CD"), "Tray refused the disc")
+	check(drives.insert(disc, "CD"), "Tray refused the disc")
 	await create_timer(0.7).timeout
-	_check(media.turning and media.cd_reads == 0, "A new disc did not spin up quietly")
+	check(media.turning and media.cd_reads == 0, "A new disc did not spin up quietly")
 	var knocks := disk.seeks
-	pc.machine.cd_reads += 9
+	machine.cd_reads += 9
 	await create_timer(0.1).timeout
-	_check(media.cd_reads == 1 and media.floppy_reads == 0, "Reading the CD made no sound")
-	pc.machine.floppy_motor = true
+	check(media.cd_reads == 1 and media.floppy_reads == 0, "Reading the CD made no sound")
+	machine.floppy_motor = true
 	await create_timer(0.1).timeout
-	_check(media.floppy_reads == 1 and media.cd_reads == 1, "Reading the floppy made no sound")
-	pc.machine.floppy_motor = false
-	_check(disk.seeks == knocks, "A removable drive moved the hard disk")
+	check(media.floppy_reads == 1 and media.cd_reads == 1, "Reading the floppy made no sound")
+	machine.floppy_motor = false
+	check(disk.seeks == knocks, "A removable drive moved the hard disk")
 	_use("Drives/Eject")
 	await create_timer(0.1).timeout
-	_check(not media.turning, "The disc still turns in an open tray")
+	check(not media.turning, "The disc still turns in an open tray")
 	await create_timer(0.7).timeout
 	_use("Drives/Floppy")
 	await create_timer(0.4).timeout
-	_check(moves == ["tray false", "tray true", "floppy false"], "Drive movements: %s" % [moves])
-	pc.machine.state = VirtualMachine.State.OFF
-	pc.machine.changed.emit()
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later.
-	await create_timer(0.3).timeout
-	print("FAILED" if failed else "LIVED OFFICE OK")
-	quit(int(failed))
+	check(moves == ["tray false", "tray true", "floppy false"], "Drive movements: %s" % [moves])
+	_switch(VirtualMachine.State.OFF)
+
+
+func _switch(state: VirtualMachine.State) -> void:
+	machine.state = state
+	machine.changed.emit()

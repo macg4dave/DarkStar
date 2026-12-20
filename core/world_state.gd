@@ -11,11 +11,6 @@ static func valid(value: Variant) -> bool:
 	return value is String and value.length() <= 64 and value.is_valid_ascii_identifier()
 
 
-func register_content(registry: ContentRegistry, revision: int) -> void:
-	for id in registry.ids():
-		definitions[String(id)] = revision
-
-
 func component(key: String, version: int, accepts: Callable, migrate := Callable()) -> void:
 	schemas[key] = {"version": version, "check": accepts, "upgrade": migrate}
 

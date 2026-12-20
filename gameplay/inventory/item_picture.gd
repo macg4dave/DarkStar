@@ -59,10 +59,7 @@ func take() -> void:
 		_model.free()
 	var body := item.get_parent_node_3d()
 	_model = shape_of(body)
-	var box := AABB()
-	for mesh: MeshInstance3D in _model.get_children():
-		var part := mesh.transform * mesh.get_aabb()
-		box = box.merge(part) if box.has_surface() else part
+	var box := ItemShape.seen(_model)
 	# Flat things are seen from above with the long side across, and others a little from the side.
 	var yaw := PI / 2 if box.size.z > box.size.x * 1.2 else 0.0
 	var flat := box.size.y < maxf(box.size.x, box.size.z) * 0.5

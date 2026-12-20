@@ -1,34 +1,14 @@
-extends SceneTree
+extends "office_check.gd"
 ## Collects everything loose and writes with held pens through real input. Run by cargo dev test.
 ## Pass --keep-pictures in a small window to save .local/writing_*.png.
 
-const FILE := "user://writing_check.cfg"
 const STAND := Vector3(0.75, 1.5, 1.02)
-var failures := 0
-var room: Node
-var player: Player
-var actor: Interactor
-var inventory: Inventory
 var board: WritingSurface
 var pad: WritingSurface
 
 
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
-
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	room = (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
-	player.set_physics_process(false)
-	actor = player.interactor
-	inventory = room.get_node("Inventory")
+	await open()
 	board = room.get_node("Clutter/Wipeboard/Face")
 	pad = room.get_node("Corner/Pad/Page")
 	await ticks(5)
@@ -40,28 +20,24 @@ func _initialize() -> void:
 	await check_save()
 	await check_wiper()
 	await check_return()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time.
-	await create_timer(0.3).timeout
-	print("WRITING_READY" if failures == 0 else "WRITING_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
-## Only equipment on a lead, plugs and fixed furniture stay out of the inventory.
+## Big and useful things, plugs and furniture stay in the room.
 func check_collectable() -> void:
 	for thing: Interactable in get_nodes_in_group("interactable"):
 		if thing.get_parent() is LooseProp:
 			check(inventory.kinds.has(thing), thing.title + " cannot be collected")
-	for path: String in ["Equipment/Wipeboard", "Equipment/Calendar", "Equipment/MouseMat"]:
+	for path: String in ["Equipment/Picture", "Equipment/Calendar", "Equipment/Clock"]:
 		check(inventory.kinds.has(item(path)), path + " cannot be collected")
-	for path: String in ["Equipment/Monitor", "Electrics/RadioPlug", "Furnishings/RollingChair"]:
+	for path: String in ["Equipment/Monitor", "Equipment/Wipeboard", "Equipment/Noticeboard",
+			"Electrics/RadioPlug", "Furnishings/RollingChair"]:
 		check(not inventory.kinds.has(item(path)), path + " must stay in the room")
 
 
 func check_collecting() -> void:
 	look(Vector3(0.3, 1.6, 0.5), Vector3(0.3, 1.4, -1.0))
-	for path: String in ["Corner/Mug", "Furnishings/IroningBoard", "Furnishings/Bin",
+	for path: String in ["Corner/Mug", "Furnishings/Plant", "Furnishings/Bin",
 			"Equipment/Picture"]:
 		var thing := item(path)
 		var body := thing.get_parent() as RigidBody3D
@@ -90,7 +66,7 @@ func check_marker() -> void:
 	look(STAND, middle + Vector3(0, 0.05, -0.2))
 	inventory.hand(marker)
 	await ticks(40)
-	check(actor.fit != null and actor.fit.label == "Write", "The board takes no marker: %s"
+	check(actor.hand.fit != null and actor.hand.fit.label == "Write", "The board takes no marker: %s"
 			% actor.describe())
 	check(not board.image, "Hovering left a mark")
 	check(bare(marker), "The cap is still on")
@@ -110,7 +86,7 @@ func check_marker() -> void:
 	var sofar := inked(board)
 	look(STAND, middle + Vector3(0, 0.5, 0.1))
 	await ticks(15)
-	check(actor.fit == null and not bare(marker), "The wall takes a marker")
+	check(actor.hand.fit == null and not bare(marker), "The wall takes a marker")
 	await tap(KEY_SPACE)
 	check(actor.active == null and inked(board) == sofar, "The marker wrote on the wall")
 
@@ -123,11 +99,11 @@ func check_mouse() -> void:
 	inventory.hand(marker)
 	await tap(KEY_ALT)
 	var sofar := inked(board)
-	move_to(middle + Vector3(0, -0.1, -0.15))
+	aim(middle + Vector3(0, -0.1, -0.15))
 	await ticks(20)
 	button(middle + Vector3(0, -0.1, -0.15), true)
 	for i in 30:
-		move_to(middle + Vector3(0, -0.1, -0.15 + i * 0.01))
+		aim(middle + Vector3(0, -0.1, -0.15 + i * 0.01))
 		await physics_frame
 	button(middle + Vector3(0, -0.1, 0.14), false)
 	await ticks(3)
@@ -145,13 +121,13 @@ func check_pad() -> void:
 	inventory.move(marker, "inventory")
 	inventory.hand(marker)
 	await ticks(10)
-	check(not actor.fits.any(_on_pad), "The notepad takes a marker")
+	check(not actor.hand.fits.any(_on_pad), "The notepad takes a marker")
 	actor.cancel("Checked")
 	inventory.move(marker, "inventory")
 	inventory.move(pen, "inventory")
 	inventory.hand(pen)
 	await ticks(40)
-	check(actor.fit != null and actor.fit.label == "Write", "The notepad takes no pen: %s"
+	check(actor.hand.fit != null and actor.hand.fit.label == "Write", "The notepad takes no pen: %s"
 			% actor.describe())
 	var across := pad.global_basis.x
 	send(KEY_SPACE, true)
@@ -194,7 +170,7 @@ func check_wiper() -> void:
 	look(STAND, middle)
 	inventory.hand(wiper)
 	await ticks(30)
-	check(actor.fit != null and actor.fit.label == "Wipe", "The board takes no wiper")
+	check(actor.hand.fit != null and actor.hand.fit.label == "Wipe", "The board takes no wiper")
 	var before := inked(board)
 	send(KEY_SPACE, true)
 	for row in 7:
@@ -218,7 +194,7 @@ func check_return() -> void:
 			look(STAND, board.global_position + Vector3(0, 0, across))
 			inventory.hand(tool)
 			await ticks(30)
-			check(actor.fit != null, tool.title + " is not at the board")
+			check(actor.hand.fit != null, tool.title + " is not at the board")
 			actor.cancel("Checked")
 			await ticks(60)
 			var spot := board.to_local(tool.global_position)
@@ -242,54 +218,3 @@ func inked(surface: WritingSurface) -> int:
 
 func bare(marker: Interactable) -> bool:
 	return (marker.get_parent().find_child("Open", true, false) as Node3D).visible
-
-
-func item(path: String) -> Interactable:
-	return room.get_node(path + "/Interactable") as Interactable
-
-
-func look(from: Vector3, at: Vector3) -> void:
-	player.eyes.global_position = from
-	player.eyes.look_at(at)
-
-
-func move_to(at: Vector3) -> void:
-	var event := InputEventMouseMotion.new()
-	event.position = player.eyes.unproject_position(at)
-	root.push_input(event, true)
-
-
-func button(at: Vector3, down: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = down
-	event.position = player.eyes.unproject_position(at)
-	root.push_input(event, true)
-
-
-func send(key: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func tap(key: Key) -> void:
-	send(key, true)
-	await ticks(2)
-	send(key, false)
-	await ticks(3)
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func picture(title: String) -> void:
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 30:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/writing_%s.png" % title)

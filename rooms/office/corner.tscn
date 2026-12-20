@@ -298,6 +298,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge1" type="Node3D" parent="Garden"]
@@ -306,6 +307,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge2" type="Node3D" parent="Garden"]
@@ -314,6 +316,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge3" type="Node3D" parent="Garden"]
@@ -322,6 +325,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge4" type="Node3D" parent="Garden"]
@@ -330,6 +334,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge5" type="Node3D" parent="Garden"]
@@ -338,6 +343,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge6" type="Node3D" parent="Garden"]
@@ -346,6 +352,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge7" type="Node3D" parent="Garden"]
@@ -354,6 +361,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge8" type="Node3D" parent="Garden"]
@@ -362,6 +370,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge9" type="Node3D" parent="Garden"]
@@ -370,6 +379,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge10" type="Node3D" parent="Garden"]
@@ -378,6 +388,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Hedge11" type="Node3D" parent="Garden"]
@@ -386,6 +397,7 @@ script = ExtResource("prop")
 layers = 4
 finished = false
 sways = true
+detail = 0.06
 model = ExtResource("garden_hedge")
 
 [node name="Tree0" type="Node3D" parent="Garden"]

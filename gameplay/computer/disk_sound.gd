@@ -3,7 +3,7 @@ extends AudioStreamPlayer3D
 ## The hard disk of a virtual machine: spinning up, running, moving its heads and parking them.
 ## The heads follow the real reads and writes of the guest, the same count that blinks the light.
 
-const RATE := 22050
+
 ## The service counts reads and writes about this often. The seeks of one report are spread over it.
 const REPORT := 0.2
 const MOST := 11
@@ -38,17 +38,9 @@ func _ready() -> void:
 			_short.append(_seek(reach))
 	_up = _spin(SPIN_UP, 0.0, 1.0)
 	_run = _spin(2.0, 1.0, 1.0)
-	_run.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_run.loop_end = int(2.0 * RATE)
+
 	_park = _spin(2.4, 1.0, 0.0)
-	var voices := AudioStreamPolyphonic.new()
-	voices.polyphony = 24
-	stream = voices
-	volume_db = -14
-	max_db = -8
-	unit_size = 1.5
-	play()
-	_voices = get_stream_playback()
+	_voices = Synth.voices(self, 24, -14)
 	machine.changed.connect(_power)
 	_power()
 
@@ -110,45 +102,23 @@ func _settle(start: int) -> void:
 
 ## The arm starts with one knock and stops with another. The gap between them is the distance.
 func _seek(reach: float) -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(0.07 * RATE))
+	var samples := Synth.silence(0.07)
 	var ring := _random.randf_range(0.92, 1.08)
 	for knock: Array in [[0.001, 0.75], [0.001 + reach, 1.0]]:
-		var first := int(knock[0] * RATE)
+		var first := int(knock[0] * Synth.RATE)
 		for i in range(first, samples.size()):
-			var t := float(i - first) / RATE
+			var t := float(i - first) / Synth.RATE
 			var body := sin(TAU * 210 * ring * t) * exp(-t * 95) * 0.5
 			var arm := sin(TAU * 1150 * ring * t) * exp(-t * 320) * 0.55
 			var tick := sin(TAU * 3400 * ring * t) * exp(-t * 900) * 0.4
 			var grit := _random.randf_range(-1, 1) * exp(-t * 700) * 0.3
 			samples[i] += (body + arm + tick + grit) * knock[1] * 0.55
-	return wave(samples)
+	return Synth.wave(samples)
 
 
 ## The spindle at 5400 turns a minute, with its bearing whine, moving between two speeds.
 func _spin(seconds: float, from: float, to: float) -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(seconds * RATE))
-	var turn := 0.0
-	var air := 0.0
-	for i in samples.size():
-		var part := float(i) / samples.size()
-		var speed := lerpf(from, to, 1.0 - (1.0 - part) ** 2)
-		turn += 90.0 * speed / RATE
-		air = lerpf(air, _random.randf_range(-1, 1), 0.2)
-		var edge := minf(1.0, minf(i, samples.size() - i) / 200.0) if from == to else 1.0
-		samples[i] = speed * edge * (0.3 * sin(TAU * turn) + 0.12 * sin(TAU * turn * 4) \
-				+ 0.07 * sin(TAU * turn * 12) + 0.35 * air)
-	return wave(samples)
-
-
-static func wave(samples: PackedFloat32Array) -> AudioStreamWAV:
-	var data := PackedByteArray()
-	data.resize(samples.size() * 2)
-	for i in samples.size():
-		data.encode_s16(i * 2, roundi(clampf(samples[i], -1, 1) * 32000))
-	var sound := AudioStreamWAV.new()
-	sound.format = AudioStreamWAV.FORMAT_16_BITS
-	sound.mix_rate = RATE
-	sound.data = data
-	return sound
+	return Synth.spin(seconds, from, to, 90.0, Vector2(0.2, 0), _random,
+			func(turn: float, air: float, _speed: float) -> float:
+		return (0.3 * sin(TAU * turn) + 0.12 * sin(TAU * turn * 4) + 0.07 * sin(TAU * turn * 12)
+				+ 0.35 * air))

@@ -11,6 +11,7 @@ config_version=5
 [application]
 
 config/name="DarkStar"
+config/version="0.1.0"
 run/main_scene="res://rooms/office/office.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
@@ -295,6 +296,7 @@ inventory={
 3d_render/layer_4="Ceiling shade"
 3d_physics/layer_1="Fixed"
 3d_physics/layer_2="Loose and people"
+3d_physics/layer_3="Pointer only"
 
 [physics]
 
@@ -305,10 +307,14 @@ inventory={
 lights_and_shadows/directional_shadow/soft_shadow_filter_quality=3
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 lights_and_shadows/positional_shadow/soft_shadow_filter_quality=3
-global_illumination/voxel_gi/quality=1
+global_illumination/voxel_gi/quality=0
 textures/default_filters/anisotropic_filtering_level=4
+reflections/reflection_atlas/reflection_size=1024
+reflections/reflection_atlas/reflection_count=4
 environment/ssao/quality=3
 environment/ssao/half_size=false
 environment/ssil/quality=3
+environment/volumetric_fog/volume_size=128
+environment/volumetric_fog/volume_depth=96
 anti_aliasing/quality/use_debanding=true
 lights_and_shadows/positional_shadow/atlas_size=8192

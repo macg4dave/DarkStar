@@ -21,12 +21,8 @@ func fit(body: LooseProp) -> void:
 		point.position = Vector3(-0.03 + (i % 4) * 0.02, 0.018, -0.016 + floorf(i / 4.0) * 0.022)
 		item.add_child(point)
 		item.points.append(point)
-		var key := InteractionAction.new()
-		key.id = StringName("calc_%d" % i)
-		key.category = &"interaction"
-		key.label = "Press " + KEYS[i]
-		key.point = point.name
-		item.actions.push_front(key)
+		item.actions.push_front(InteractionAction.make("calc_%d" % i, "Press " + KEYS[i], {},
+				point.name))
 	item.state = {"display": "0", "lhs": 0.0, "op": "", "fresh": true}
 	item.changed.connect(_press)
 	item.restored.connect(_show)

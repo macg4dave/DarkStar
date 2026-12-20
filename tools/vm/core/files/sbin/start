@@ -27,7 +27,9 @@ udevadm settle
 mkdir -p /media/CD-ROM /media/Floppy /run/shown
 # As in autorun, a disk opens its own window, once for each time it goes in.
 show_disk() {
-  mountpoint -q "/media/$1" && pidof pcmanfm >/dev/null && mkdir "/run/shown/$1" 2>/dev/null || return 0
+  # The file manager may be starting again, see .session.
+  for try in 1 2 3 4 5 6; do pidof pcmanfm >/dev/null && break; sleep 0.5; done
+  mountpoint -q "/media/$1" && mkdir "/run/shown/$1" 2>/dev/null || return 0
   su operator -c "DISPLAY=:0 pcmanfm /media/$1" >/dev/null 2>&1 &
 }
 stty -F /dev/ttyS1 -echo

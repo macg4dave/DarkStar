@@ -1,87 +1,141 @@
-name: Godot checks
+# Checks master and makes a draft release. Started by hand only. See docs/releases.md
+#   gh workflow run release.yml -f version=0.1.0-beta.1
+# The game itself is packaged on the owner's PC, which has the computer images, and added to the
+# draft there. Then publish.yml checks and publishes it.
+name: Release
 on:
-  push:
-  pull_request:
   workflow_dispatch:
     inputs:
-      graphics:
-        type: boolean
-        default: false
-  schedule:
-    - cron: "23 3 * * 0"
+      version:
+        description: X.Y.Z-beta.N for a beta, or X.Y.Z
+        required: true
+        type: string
 permissions:
   contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
-  computers:
-    if: github.event_name != 'schedule'
-    runs-on: windows-latest
+  ready:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      # Drafts are only visible with write access.
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      prerelease: ${{ steps.check.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
-      - run: cargo dev lint
-      - run: cargo test --locked --manifest-path tools/vm/Cargo.toml
-  check:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: check
+        run: cargo dev release check "$VERSION" >> "$GITHUB_OUTPUT"
+      - name: The version must be new
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[].tag_name' > "$RUNNER_TEMP/taken"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name' >> "$RUNNER_TEMP/taken"
+          # A beta of X.Y.Z must also come before X.Y.Z.
+          for tag in "v$VERSION" "v${VERSION%%-beta.*}"; do
+            if grep -qxF -- "$tag" "$RUNNER_TEMP/taken"; then
+              echo "::error::$tag already exists"
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: .local/release_notes.md
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  game:
+    needs: ready
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        lane: ${{ fromJSON(github.event_name == 'schedule' && '["integration","stability","performance"]' || inputs.graphics && '["integration","graphics"]' || '["integration","fast"]') }}
-    timeout-minutes: 20
+        lane: [test, stability]
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
+          persist-credentials: false
       - name: Install Godot standard
         working-directory: ${{ runner.temp }}
         run: |
           file=Godot_v4.8-stable_linux.x86_64
-          curl -fsSLO "https://github.com/godotengine/godot/releases/download/4.8-stable/$file.zip"
+          curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/$file.zip"
           echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  $file.zip" | sha512sum -c
-          unzip "$file.zip"
+          unzip -q "$file.zip"
           chmod +x "$file"
           echo "GODOT_PATH=$PWD/$file" >> "$GITHUB_ENV"
-      - if: matrix.lane != 'integration'
-        run: cargo dev import
-      - if: matrix.lane == 'fast'
-        run: cargo dev fast
-      - if: matrix.lane == 'integration'
+      - if: matrix.lane == 'test'
         run: cargo dev test
-      - if: matrix.lane == 'graphics'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb mesa-vulkan-drivers
-          xvfb-run -a cargo dev play run --window
       - if: matrix.lane == 'stability'
         run: |
+          cargo dev import
           cargo dev play random --count 50 --seed 100
           cargo dev play soak --count 300 --seconds 600
-      - if: matrix.lane == 'performance'
-        run: |
-          cargo dev play baseline
-          cargo dev play perf
-      - name: Build Linux when a Linux preset exists
-        if: matrix.lane == 'integration' && github.event_name == 'workflow_dispatch' && hashFiles('export_presets.cfg') != ''
-        run: |
-          file=Godot_v4.8-stable_export_templates.tpz
-          base=https://github.com/godotengine/godot/releases/download/4.8-stable
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "$base/$file"
-          curl -fsSL "$base/SHA512-SUMS.txt" | grep -F "  $file" | sha512sum -c
-          dest="$HOME/.local/share/godot/export_templates/4.8.stable"
-          mkdir -p "$dest"
-          unzip -j "$file" 'templates/linux_release.x86_64' -d "$dest"
-          cd "$GITHUB_WORKSPACE"
-          mkdir -p build
-          "$GODOT_PATH" --headless --export-release Linux build/DarkStar.x86_64
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: checks-and-build-${{ matrix.lane }}
+          name: logs-${{ matrix.lane }}
           include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 14
           path: |
             .local/*.log
             .local/play.json
             .local/failure.json
-            .local/baseline.json
             .local/progress.json
-            build/
+  windows:
+    needs: ready
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo dev lint
+      - run: cargo test --locked --manifest-path tools/vm/Cargo.toml
+  advisories:
+    needs: ready
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [dev, layout, vm]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          manifest-path: tools/${{ matrix.crate }}/Cargo.toml
+          command: check advisories
+          arguments: --all-features --locked
+  draft:
+    needs: [ready, game, windows, advisories]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      PRERELEASE: ${{ needs.ready.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: notes
+      - run: |
+          gh release create "v$VERSION" --draft "--prerelease=$PRERELEASE" --target "$GITHUB_SHA" \
+            --title "DarkStar $VERSION" --notes-file release_notes.md
+          echo "Draft v$VERSION is ready for the package built from $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

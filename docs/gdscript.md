@@ -5,9 +5,9 @@
 
 ## Before writing
 
-1. Search our code with rg, then the Godot 4.8 class reference. Confirm that a method or property exists in 4.8 instead of recalling it. Many online examples are for Godot 3.
+1. List the functions that exist and [work with them](assets.md#work-with-what-exists). Then search the Godot 4.8 class reference. Confirm that a method or property exists in 4.8 instead of recalling it. Many online examples are for Godot 3.
 2. Search online as set out in [find before making](assets.md#find-before-making).
-3. Write only what is left, in the folder that owns the feature.
+3. Write only what is left, in the folder that owns the feature. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants.
 
 ## Types
 

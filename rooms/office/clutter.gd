@@ -3,6 +3,8 @@ extends Node3D
 
 const CAR := preload("res://assets/office/office_1990s_family_sedan.glb")
 const STAPLER := preload("res://assets/office/vintage_stapler.glb")
+const PENS := preload("models/marker.glb")
+const SCRAP := preload("models/scrap.glb")
 const WALKMAN := preload("res://assets/office/portable_cassette_player.glb")
 const MARKERS: Array[PropDefinition] = [
 	preload("res://resources/definitions/props/marker_black.tres"),
@@ -36,17 +38,16 @@ func _ready() -> void:
 
 
 func _walls() -> void:
-	var board := _original(preload("models/noticeboard.glb"))
+	var board := OfficeProp.of(preload("models/noticeboard.glb"))
 	board.name = "Noticeboard"
 	board.rotation.y = PI / 2
 	board.position = Vector3(-1.499, 1.325, -1.16)
-	var notes := _original(preload("models/pinned.glb"))
+	var notes := OfficeProp.of(preload("models/pinned.glb"))
 	notes.position.z = 0.0122
 	board.add_child(notes)
 	add_child(board)
-	var planner := OfficeProp.new()
+	var planner := OfficeProp.of(preload("models/calendar.glb"))
 	planner.name = "Calendar"
-	planner.model = preload("models/calendar.glb")
 	planner.position = Vector3(-1.494, 1.32, -0.51)
 	planner.rotation_degrees = Vector3(0, 90, -2)
 	add_child(planner)
@@ -54,7 +55,7 @@ func _walls() -> void:
 
 ## The wipe board with its pens, and what has collected on the side table.
 func _side() -> void:
-	var board := _original(preload("models/wipeboard.glb"))
+	var board := OfficeProp.of(preload("models/wipeboard.glb"))
 	board.name = "Wipeboard"
 	board.position = BOARD
 	board.rotation.y = -PI / 2
@@ -64,17 +65,18 @@ func _side() -> void:
 			Vector3(0.062, 0.0007, 0.03)]
 	for i in 3:
 		var pen := Node3D.new()
-		var capped := _marker("Marker%d" % i)
+		var capped := OfficeProp.of(PENS, "Marker%d" % i)
 		capped.name = "Model"
 		pen.add_child(capped)
-		var bare := _marker("Open%d" % i)
+		var bare := OfficeProp.of(PENS, "Open%d" % i)
 		bare.name = "Open"
 		# Each part is centred on its own length, so line the barrels up again.
 		bare.position = Vector3(-0.015, 0.0004, 0)
 		bare.visible = false
 		pen.add_child(bare)
 		_place("Marker%d" % i, pen, board.transform * (pens[i] as Vector3), 90, 0.015, MARKERS[i])
-	_place("BoardWiper", _marker("Wiper"), board.transform * Vector3(0.204, 0.0007, 0.027), 90, 0.04,
+	_place("BoardWiper", OfficeProp.of(PENS, "Wiper"), board.transform * Vector3(0.204, 0.0007, 0.041),
+			90, 0.04,
 			preload("res://resources/definitions/props/board_wiper.tres"))
 	var basket := LooseProp.new()
 	basket.name = "Basket"
@@ -83,10 +85,7 @@ func _side() -> void:
 	basket.tray = 0.012
 	basket.position = Vector3(1.23, 0.0512, 1.03)
 	basket.rotation_degrees.y = 87
-	var wicker := OfficeProp.new()
-	wicker.finished = false
-	wicker.model = preload("res://assets/office/wicker_basket_01.glb")
-	basket.add_child(wicker)
+	basket.add_child(OfficeProp.of(preload("res://assets/office/wicker_basket_01.glb"), "", true))
 	add_child(basket)
 	var player := _lying(["portable_cassette_player", "portable_cassette_player_lid"])
 	_place("CassettePlayer", player, Vector3(1.165, 0.5485, 1.0), -72, 0.28)
@@ -109,38 +108,25 @@ func _side() -> void:
 		# Reads towards the edge that says which side is up.
 		words.basis = Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP) * words.basis
 		words.position = Vector3(0.0168, 0.01195, 0)
-		var sticker := MeshInstance3D.new()
-		var paper := BoxMesh.new()
-		paper.size = Vector3(0.0135, 0.0002, 0.066)
-		sticker.mesh = paper
-		sticker.material_override = Finish.named("pages")
+		var sticker := Finish.block(Vector3(0.0135, 0.0002, 0.066), "pages")
 		sticker.position = Vector3(0.0168, 0.01178, 0)
 		tape.add_child(sticker)
 		tape.add_child(words)
 		_place(row[0], tape, row[3], row[4], 0.04, row[1])
 
 
-func _marker(part: String) -> OfficeProp:
-	var prop := OfficeProp.new()
-	prop.part = part
-	prop.model = preload("models/marker.glb")
-	return prop
-
-
 ## Parts of the cassette player together on their back, resting on this node.
 func _lying(parts: Array[String]) -> Node3D:
 	var source := WALKMAN.instantiate()
 	var holder := Node3D.new()
-	var bounds := AABB()
 	var down := Basis(Vector3.RIGHT, -PI / 2)
 	for id in parts:
 		var part := MeshInstance3D.new()
 		part.mesh = (source.find_child(id, true, false) as MeshInstance3D).mesh
 		part.basis = down
 		holder.add_child(part)
-		var box := part.transform * part.get_aabb()
-		bounds = bounds.merge(box) if bounds.has_surface() else box
 	source.free()
+	var bounds := ItemShape.seen(holder)
 	var base := bounds.get_center()
 	base.y = bounds.position.y
 	for part: Node3D in holder.get_children():
@@ -157,10 +143,7 @@ func _stationery() -> void:
 	var stand := Node3D.new()
 	stand.add_child(tool)
 	_place("Stapler", stand, Vector3(-1.34, DESK, -0.445), -8, 0.38)
-	var press := InteractionAction.new()
-	press.id = &"press_stapler"
-	press.category = &"interaction"
-	press.label = "Press stapler"
+	var press := InteractionAction.make(&"press_stapler", "Press stapler")
 	var item := get_node("Stapler/Interactable") as Interactable
 	item.actions.insert(1, press)
 	item.drag_action = item.actions[0]
@@ -178,16 +161,11 @@ func _bin() -> void:
 			var angle := (i + 0.5 * layer) * PI / 2
 			var at := bin.position + Vector3(cos(angle) * 0.055, 0.008 + layer * 0.066,
 					sin(angle) * 0.055)
-			var ball := OfficeProp.new()
-			ball.part = "Ball%d" % ((i + layer) % 3)
-			ball.model = preload("models/scrap.glb")
+			var ball := OfficeProp.of(SCRAP, "Ball%d" % ((i + layer) % 3))
 			_place("Scrap%d" % (i + layer * 4), ball, at, 47 * i + 80 * layer, 0.009)
 
 	# One missed.
-	var stray := OfficeProp.new()
-	stray.part = "Ball1"
-	stray.model = preload("models/scrap.glb")
-	_place("Scrap12", stray, bin.position + Vector3(0.21, 0, 0.16), 20, 0.009)
+	_place("Scrap12", OfficeProp.of(SCRAP, "Ball1"), bin.position + Vector3(0.21, 0, 0.16), 20, 0.009)
 
 
 func _street() -> void:
@@ -197,38 +175,20 @@ func _street() -> void:
 
 ## A car by the far kerb. The tint repaints a copy of its material.
 func _park(x: float, angle: float, tint: Color) -> void:
-	var car := _fitted(CAR, Vector3(1.75, 1.42, 4.42))
+	var car := OfficeProp.new()
+	car.finished = false
+	car.fitted = Vector3(1.75, 1.42, 4.42)
+	car.layers = 4
+	car.model = CAR
 	car.position = Vector3(x, -2.795, -10.21)
 	car.rotation.y = angle
-	var shell := car.get_child(0) as MeshInstance3D
-	shell.layers = 4
+	var shell := car.content as MeshInstance3D
 	if tint != Color.WHITE:
 		for i in shell.mesh.get_surface_count():
 			var paint := shell.mesh.surface_get_material(i).duplicate() as BaseMaterial3D
 			paint.albedo_color *= tint
 			shell.set_surface_override_material(i, paint)
 	add_child(car)
-
-
-func _original(model: PackedScene) -> OfficeProp:
-	var prop := OfficeProp.new()
-	prop.model = model
-	return prop
-
-
-func _fitted(model: PackedScene, size: Vector3, angle := Vector3.ZERO) -> Node3D:
-	var source := model.instantiate()
-	var original := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-	var part := MeshInstance3D.new()
-	part.mesh = original.mesh
-	source.free()
-	part.rotation_degrees = angle
-	part.scale = size / part.get_aabb().size
-	var bounds := part.transform * part.get_aabb()
-	part.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
-	var holder := Node3D.new()
-	holder.add_child(part)
-	return holder
 
 
 func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float,

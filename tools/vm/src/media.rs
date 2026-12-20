@@ -79,8 +79,7 @@ impl Drives {
         let file = drive.file(number);
         let mut unreadable = None;
         if number != 0 {
-            let manifest = std::fs::read_to_string("images.sha256")?;
-            if let Err(reason) = storage::verify_file(&file, &manifest) {
+            if let Err(reason) = storage::verify(&[&file]) {
                 unreadable = Some(format!("{file}: {reason:#}"));
                 number = 0;
             }

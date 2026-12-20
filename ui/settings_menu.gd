@@ -1,5 +1,5 @@
 class_name SettingsMenu
-extends CanvasLayer
+extends PauseScreen
 ## Pause and settings menu. Escape opens it, and closes it again. Every change is saved at once.
 
 const IDLE := "Changes are saved as you make them."
@@ -48,11 +48,6 @@ func _ready() -> void:
 	_apply()
 
 
-func _exit_tree() -> void:
-	if visible:
-		get_tree().paused = false
-
-
 ## Runs before the buttons, so a key being chosen does not also press one.
 func _input(event: InputEvent) -> void:
 	if not visible:
@@ -76,9 +71,7 @@ func open() -> void:
 		return
 	note.text = IDLE
 	_refresh()
-	show()
-	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	pause()
 	(%Resume as Button).grab_focus()
 
 
@@ -86,9 +79,7 @@ func close() -> void:
 	if not visible:
 		return
 	_waiting = &""
-	hide()
-	get_viewport().gui_release_focus()
-	get_tree().paused = false
+	resume()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

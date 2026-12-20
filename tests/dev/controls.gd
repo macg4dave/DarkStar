@@ -217,7 +217,7 @@ func aim(id: String) -> Variant:
 func pointer(id: String, mode: String) -> Variant:
 	var actor := tree.get_first_node_in_group("interactor") as Interactor
 	var component := lookup(id)
-	if not actor or not actor.pointing or not component:
+	if not actor or not actor.pointer.on or not component:
 		return DevCommands.fail("Expected the free pointer and an entity")
 	if actor.camera.is_position_behind(component.global_position):
 		return DevCommands.fail("Entity is behind the view")

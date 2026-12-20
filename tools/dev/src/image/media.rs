@@ -1,7 +1,13 @@
 //! One source directory per disc. The system and removable images publish together.
-use super::{digest, logged, walk};
+use super::{logged, walk};
 use anyhow::{ensure, Context, Result};
-use std::{collections::HashSet, fmt::Write, fs, path::Path, process::Command, time::Duration};
+use std::{
+    collections::HashSet,
+    fs,
+    path::Path,
+    process::Command,
+    time::{Duration, SystemTime},
+};
 
 fn extension(id: &str) -> Result<&'static str> {
     for (prefix, extension) in [("floppy", "img"), ("cd", "iso"), ("web", "iso")] {
@@ -15,20 +21,16 @@ fn extension(id: &str) -> Result<&'static str> {
 }
 
 /// local holds the files that Git ignores, which a release leaves out.
-pub(super) fn build(
-    stage: &Path,
-    sums: &mut String,
-    clock: i64,
-    local: &HashSet<String>,
-) -> Result<()> {
+pub(super) fn build(stage: &Path, clock: i64, local: &HashSet<String>) -> Result<Vec<String>> {
     let modified = std::time::UNIX_EPOCH + Duration::from_secs(clock.try_into()?);
+    let mut built = Vec::new();
     for entry in fs::read_dir(super::MEDIA)? {
         let entry = entry?;
         let id = entry
             .file_name()
             .into_string()
             .map_err(|_| anyhow::anyhow!("bad disk name"))?;
-        let ext = extension(&id)?;
+        let extension = extension(&id)?;
         ensure!(entry.file_type()?.is_dir(), "expected directory for {id}");
         let mut files = Vec::new();
         walk(&entry.path(), "", &mut files)?;
@@ -39,79 +41,93 @@ pub(super) fn build(
         if id.starts_with("web") {
             check_sites(&files)?;
         }
-        let file = format!("{id}.{ext}");
-        let target = stage.join(&file);
-        let dir = stage
-            .file_name()
-            .and_then(|s| s.to_str())
-            .context("invalid image path")?;
-        let output = format!("{}/{dir}/{file}", super::IMAGES);
-        let label = id.to_ascii_uppercase();
-        // Keep real host dates off the period desktop. The source folder stays untouched.
         let staging = tempfile::tempdir_in(stage)?;
-        let leaf = staging
-            .path()
-            .file_name()
-            .and_then(|s| s.to_str())
-            .context("bad temporary path")?;
-        let source = format!("{}/{dir}/{leaf}", super::IMAGES);
-        for (path, folder) in &files {
-            let copy = staging.path().join(path);
-            if *folder {
-                fs::create_dir(&copy)?;
-            } else {
-                fs::copy(entry.path().join(path), &copy)?;
-                fs::File::options()
-                    .write(true)
-                    .open(copy)?
-                    .set_modified(modified)?;
-            }
-        }
-        let marker = staging.path().join("ID.TXT");
-        if marker.exists() {
-            ensure!(
-                fs::read_to_string(&marker)?.lines().next() == Some(&id),
-                "bad ID.TXT for {id}"
-            );
-        } else {
-            fs::write(&marker, format!("{id}\n"))?;
-            fs::File::options()
-                .write(true)
-                .open(marker)?
-                .set_modified(modified)?;
-        }
-        // The guest reports the ID to the host. The leading dot hides it from the player.
-        fs::rename(staging.path().join("ID.TXT"), staging.path().join(".id"))?;
-        files.retain(|(path, _)| path != "ID.TXT");
-        files.push((".id".to_owned(), false));
+        fill(staging.path(), &entry.path(), &id, &files, modified)?;
+        let file = format!("{id}.{extension}");
         println!("Building {file}");
-        if ext == "iso" {
-            tool(
-                "genisoimage",
-                &["-quiet", "-r", "-J", "-V", &label, "-o", &output, &source],
-            )?;
-            ensure!(
-                fs::metadata(&target)?.len() <= 700 * 1024 * 1024,
-                "{file} exceeds 700 MiB"
-            );
+        let target = stage.join(&file);
+        let label = id.to_ascii_uppercase();
+        if extension == "iso" {
+            disc(staging.path(), &target, &label)?;
         } else {
-            tool(
-                "mformat",
-                &["-i", &output, "-C", "-f", "1440", "-v", &label, "::"],
-            )?;
-            let paths: Vec<_> = files
-                .iter()
-                .filter(|(p, _)| !p.contains('/'))
-                .map(|(p, _)| format!("{source}/{p}"))
-                .collect();
-            let mut args = vec!["-i", &output, "-s", "-m"];
-            args.extend(paths.iter().map(String::as_str));
-            args.push("::");
-            tool("mcopy", &args)?;
-            ensure!(fs::metadata(&target)?.len() == 1_474_560, "bad floppy size");
+            floppy(staging.path(), &target, &label)?;
         }
-        writeln!(sums, "{}  {file}", digest(&target)?)?;
+        built.push(file);
     }
+    Ok(built)
+}
+
+/// Copy the files of a disk with the date of the period. The source folder stays untouched.
+fn fill(
+    staging: &Path,
+    source: &Path,
+    id: &str,
+    files: &[(String, bool)],
+    modified: SystemTime,
+) -> Result<()> {
+    for (path, folder) in files {
+        if *folder {
+            fs::create_dir(staging.join(path))?;
+        } else {
+            fs::copy(source.join(path), staging.join(path))?;
+            date(&staging.join(path), modified)?;
+        }
+    }
+    let marker = staging.join("ID.TXT");
+    if marker.exists() {
+        ensure!(
+            fs::read_to_string(&marker)?.lines().next() == Some(id),
+            "bad ID.TXT for {id}"
+        );
+    } else {
+        fs::write(&marker, format!("{id}\n"))?;
+        date(&marker, modified)?;
+    }
+    // The guest reports the ID to the host. The leading dot hides it from the player.
+    fs::rename(marker, staging.join(".id"))?;
+    Ok(())
+}
+
+fn date(path: &Path, modified: SystemTime) -> Result<()> {
+    let file = fs::File::options().write(true).open(path)?;
+    Ok(file.set_modified(modified)?)
+}
+
+/// The path as WSL sees it from the root of the project.
+fn unix(path: &Path) -> Result<String> {
+    let path = path.strip_prefix(std::env::current_dir()?).unwrap_or(path);
+    let path = path.to_str().context("invalid image path")?;
+    Ok(path.replace('\\', "/"))
+}
+
+fn disc(source: &Path, target: &Path, label: &str) -> Result<()> {
+    let (source, output) = (unix(source)?, unix(target)?);
+    tool(
+        "genisoimage",
+        &["-quiet", "-r", "-J", "-V", label, "-o", &output, &source],
+    )?;
+    ensure!(
+        fs::metadata(target)?.len() <= 700 * 1024 * 1024,
+        "{output} exceeds 700 MiB"
+    );
+    Ok(())
+}
+
+fn floppy(source: &Path, target: &Path, label: &str) -> Result<()> {
+    let output = unix(target)?;
+    tool(
+        "mformat",
+        &["-i", &output, "-C", "-f", "1440", "-v", label, "::"],
+    )?;
+    let mut paths = fs::read_dir(source)?
+        .map(|entry| unix(&entry?.path()))
+        .collect::<Result<Vec<_>>>()?;
+    paths.sort();
+    let mut args = vec!["-i", &output, "-s", "-m"];
+    args.extend(paths.iter().map(String::as_str));
+    args.push("::");
+    tool("mcopy", &args)?;
+    ensure!(fs::metadata(target)?.len() == 1_474_560, "bad floppy size");
     Ok(())
 }
 

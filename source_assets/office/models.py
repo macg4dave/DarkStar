@@ -956,38 +956,54 @@ def window():
     y, low, high = 0.17, 0.95, 2.05
     for name, size, x, z in (("Left", (0.055, 0.07, 1.1), -0.5725, 1.5), ("Right", (0.055, 0.07, 1.1), 0.5725, 1.5),
                              ("Bottom", (1.2, 0.07, 0.055), 0, low + 0.0275), ("Top", (1.2, 0.07, 0.055), 0, high - 0.0275),
-                             ("Mullion", (0.06, 0.07, 1.0), 0, 1.5)):
+                             ("Mullion", (0.06, 0.07, 1.0), 0, 1.5), ("Transom", (0.53, 0.07, 0.055), -0.2875, 1.6875)):
         box("Frame" + name, size, (x, y, z), "gloss", 0.004, segments=3)
-    for side in (-1, 1):
-        cx = side * 0.2875
-        for name, size, dx, dz in (("A", (0.042, 0.045, 0.98), -0.234, 0), ("B", (0.042, 0.045, 0.98), 0.234, 0),
-                                   ("C", (0.43, 0.045, 0.042), 0, -0.469), ("D", (0.43, 0.045, 0.042), 0, 0.469)):
-            box(f"Sash{name}{side}", size, (cx + dx, y - 0.018, 1.5 + dz), "gloss", 0.005, segments=3)
-        box(f"Glass{side}", (0.43, 0.004, 0.9), (cx, y - 0.01, 1.5), "glass", 0)
-        box(f"Stay{side}", (0.2, 0.008, 0.012), (cx, y - 0.05, low + 0.072), "metal", 0.003)
-        box(f"Catch{side}", (0.018, 0.016, 0.09), (cx + side * 0.234, y - 0.049, 1.45), "metal", 0.005, segments=3)
+
+    def light(name, left, right, bottom, top, at, rail, depth=0.04):
+        """A glazed sash of four rails, its glass held by beads on the room side."""
+        middle, centre = (left + right) / 2, (bottom + top) / 2
+        wide, tall = right - left, top - bottom
+        made = [box(name + "Glass", (wide - rail, 0.004, tall - rail), (middle, at, centre), "glass", 0)]
+        for side in (-1, 1):
+            made.append(box(f"{name}Stile{side}", (rail, depth, tall), (middle + side * (wide - rail) / 2, at, centre), "gloss", 0.005, segments=3))
+            made.append(box(f"{name}Rail{side}", (wide - 2 * rail, depth, rail), (middle, at, centre + side * (tall - rail) / 2), "gloss", 0.005, segments=3))
+            made.append(box(f"{name}BeadV{side}", (0.008, 0.01, tall - 2 * rail), (middle + side * (wide / 2 - rail - 0.003), at - 0.007, centre), "gloss", 0.003))
+            made.append(box(f"{name}BeadH{side}", (wide - 2 * rail, 0.01, 0.008), (middle, at - 0.007, centre + side * (tall / 2 - rail - 0.003)), "gloss", 0.003))
+        return made
+
+    # The left half never opens: one large light with a small one above, neither with a handle.
+    light("Fixed", -0.545, -0.03, low + 0.055, 1.66, y - 0.01, 0.03)
+    light("Top", -0.545, -0.03, 1.715, high - 0.055, y - 0.01, 0.034)
+    # The right half laps the outside of the frame and turns on hinges at its outer corner.
+    casement = light("Casement", 0.022, 0.553, low + 0.047, high - 0.047, 0.227, 0.046)
+    casement += [box("HandlePlate", (0.018, 0.004, 0.07), (0.046, 0.205, 1.47), "metal", 0.0015),
+                 lathe("HandlePost", [(0.008, 0), (0.007, 0.004), (0.006, 0.02)], "metal", (0.046, 0.204, 1.47), FRONT, 20),
+                 tube("Handle", [(0.046, 0.182, 1.472), (0.047, 0.18, 1.45), (0.05, 0.177, 1.41), (0.052, 0.172, 1.375)], 0.0055, "metal", 12),
+                 box("StayFoot", (0.03, 0.008, 0.02), (0.383, 0.204, 1.02), "metal", 0.002)]
+    for z in (1.15, 1.85):
+        casement.append(lathe(f"HingeSash{z}", [(0.006, 0), (0.006, 0.034)], "metal", (0.553, 0.247, z), steps=16))
+        lathe(f"HingeFrame{z}", [(0.006, 0), (0.006, 0.034)], "metal", (0.553, 0.247, z + 0.035), steps=16)
+        box(f"HingeLeaf{z}", (0.04, 0.003, 0.034), (0.574, 0.2455, z + 0.052), "metal", 0.001)
+    for obj in casement:
+        obj["group"] = "Casement"
+    # The stay lies from the sash to a pin on the frame, and slides over the pin.
+    stay = [box("StayArm", (0.3, 0.012, 0.003), (0.383 - 0.14, 0.2, 1.016), "metal", 0.001),
+            lathe("StayKnob", [(0.004, 0), (0.0075, 0.004), (0.0075, 0.009), (0.003, 0.013)], "metal", (0.383 - 0.285, 0.2, 1.017), steps=20)]
+    for obj in stay:
+        obj["group"] = "Stay"
+    lathe("StayPin", [(0.009, 0), (0.009, 0.004), (0.0035, 0.005), (0.0035, 0.018), (0.005, 0.02), (0.002, 0.022)], "metal", (0.3, 0.165, 1.004), steps=20)
     box("Sill", (1.28, 0.2, 0.03), (0, 0.082, low + 0.003), "gloss", 0.01, segments=4)
-    tube("Rail", [(-0.98, -0.07, 2.17), (0, -0.07, 2.17), (0.98, -0.07, 2.17)], 0.011, "metal", 16)
+    # Outside: a deep painted concrete sill with a drip lip, and boards that line the opening.
+    box("Ledge", (1.3, 0.36, 0.05), (0, 0.38, low + 0.01), "gloss_dark", 0.008, segments=3)
+    box("LedgeLip", (1.3, 0.03, 0.03), (0, 0.545, low - 0.025), "gloss_dark", 0.006, segments=3)
     for side in (-1, 1):
-        lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.07, 2.17), (0, side * 90, 0), 24)
-        box(f"Bracket{side}", (0.018, 0.075, 0.03), (side * 0.95, -0.035, 2.17), "metal", 0.004)
-        random.seed(side + 5)
-        across, down = 110, 44
-        shift = [random.uniform(-0.5, 0.5) for _ in range(5)]
-        grid = []
-        for j in range(down + 1):
-            t = j / down
-            row = []
-            for i in range(across + 1):
-                s = i / across
-                fold = 0.034 * (0.55 + 0.45 * t) * math.sin(TAU * 6.5 * s + shift[0] + 0.5 * math.sin(3 * t + shift[1]) + 0.8 * math.sin(TAU * s * 1.3 + shift[2]))
-                fold += 0.009 * math.sin(TAU * 15 * s + shift[3] + 2 * t) * t
-                hem = 0.006 * math.sin(TAU * 2.2 * s + shift[4]) * t
-                row.append((side * (0.93 - s * (0.36 + 0.035 * t * t)), -0.08 + fold * 0.75, 2.165 - t * 1.43 + hem))
-            grid.append(row)
-        curtain = sheet(f"Curtain{side}", grid, "curtain", lambda i, j: (i / across * 0.85, -j / down * 1.43))
-        curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
-        curtain["part"] = True
+        box(f"Reveal{side}", (0.012, 0.05, 1.1), (side * 0.606, 0.23, 1.5), "gloss", 0.002)
+    box("RevealTop", (1.2, 0.05, 0.012), (0, 0.23, high + 0.002), "gloss", 0.002)
+    # The curtains are cloth, made and hung on this rail by curtains.gd.
+    tube("Rail", [(-0.98, -0.09, 2.17), (0, -0.09, 2.17), (0.98, -0.09, 2.17)], 0.011, "metal", 16)
+    for side in (-1, 1):
+        lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.09, 2.17), (0, side * 90, 0), 24)
+        box(f"Bracket{side}", (0.018, 0.095, 0.03), (side * 0.95, -0.045, 2.17), "metal", 0.004)
     # Panel radiator with pressed flutes.
     count, steps = 30, 12
     def press(i):
@@ -1661,7 +1677,7 @@ SAG = .007
 
 
 def board():
-    """One shelf, bowed by years of books. furnishings.gd uses the same SAG."""
+    """One shelf, bowed by years of books. bookshelf.gd uses the same SAG."""
     w, d, t = .86, .28, .02
     rings = []
     for i in range(25):
@@ -1717,8 +1733,8 @@ def wipeboard():
     for x in (-1, 1):
         for z in (.011, .509):
             pad("Corner", .03, .03, .019, .008, "casing_dark", (x * .387, .0005, z), .003, FRONT)
-    # The tray is bent from one strip. Its lip stops the pens rolling off.
-    section = [(0, .0005), (-.052, .0005), (-.052, .009), (-.0535, .009), (-.0535, -.001), (0, -.001)]
+    # The tray is bent from one strip, deep enough for the wiper. Its lip stops the pens rolling off.
+    section = [(0, .0005), (-.066, .0005), (-.066, .009), (-.0675, .009), (-.0675, -.001), (0, -.001)]
     loft("Tray", [[(x, y, z) for y, z in section] for x in (-.28, .28)], "metal", smooth=20)
 
 

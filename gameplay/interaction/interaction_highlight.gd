@@ -95,10 +95,10 @@ func _process(delta: float) -> void:
 		if _seen:
 			clear()
 		return
-	var now := [actor.pointing, actor.target, actor.active, actor.fit, actor.point]
+	var now := [actor.pointer.on, actor.target, actor.active, actor.hand.fit, actor.point]
 	_wait -= delta
 	if now != _seen or _wait <= 0:
-		if actor.pointing and not (_seen and _seen[0]):
+		if actor.pointer.on and not (_seen and _seen[0]):
 			# Things may have gained or lost parts since the last time.
 			_looks.clear()
 		_seen = now
@@ -113,7 +113,7 @@ func _choose() -> void:
 	if actor.active:
 		# The item in hand stays as it is, so that it can be told from where it goes.
 		return
-	if not actor.pointing:
+	if not actor.pointer.on:
 		return
 	for item: Interactable in get_tree().get_nodes_in_group("interactable"):
 		if _touchable(item):
@@ -128,11 +128,6 @@ func _part() -> TouchPart:
 		if marker is TouchPart and marker.name == actor.point:
 			return marker
 	return null
-
-
-## Colour over a page or the pen would hide what is being written.
-func _drawn_on() -> bool:
-	return actor.fit != null and actor.fit.draw.is_valid()
 
 
 func _touchable(item: Interactable) -> bool:
@@ -161,7 +156,7 @@ func look(item: Interactable) -> Look:
 		models = [made.body]
 	for model in models:
 		_meshes(model, made)
-	var boxes := HeldUse.boxes_of(made.body)
+	var boxes := ItemShape.boxes(made.body)
 	for box in boxes:
 		made.cover(box)
 	if made.meshes.is_empty():
@@ -200,7 +195,7 @@ func _light() -> void:
 func _place_frames() -> void:
 	var used := 0
 	var part: TouchPart
-	if not actor.active and actor.pointing and actor.key and is_instance_valid(actor.target):
+	if not actor.active and actor.pointer.on and actor.key and is_instance_valid(actor.target):
 		part = _part()
 	for item: Variant in shown:
 		if is_instance_valid(item):
@@ -211,11 +206,11 @@ func _place_frames() -> void:
 				_frame(used, found.body.global_transform, box, shown[item])
 				used += 1
 	if actor.active:
-		for use in actor.fits:
-			if use == actor.fit and _drawn_on():
+		for use in actor.hand.fits:
+			if use == actor.hand.fit and actor.hand.on_paper():
 				continue
 			for box in use.boxes:
-				_frame(used, use.at, box, Style.FIT if use == actor.fit else Style.FITS)
+				_frame(used, use.at, box, Style.FIT if use == actor.hand.fit else Style.FITS)
 				used += 1
 	elif part:
 		_frame(used, part.global_transform, part.box(), Style.AIMED)

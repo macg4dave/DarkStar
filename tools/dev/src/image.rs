@@ -2,6 +2,7 @@
 //! layer of its own files over that core. See docs/computers.md
 mod media;
 use crate::assets::digest;
+use crate::package::sum;
 use crate::process::{cargo, check, godot, logged, publish};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
@@ -19,6 +20,8 @@ const SYSTEMS: &str = "tools/vm/systems";
 const MEDIA: &str = "tools/vm/media";
 const IMAGES: &str = ".local/images";
 const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
+/// The files of every system that never change once it is built.
+const FROZEN: [&str; 4] = ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"];
 const CORE_DATE: &str = "2002-01-15T12:00:00";
 /// Where the only partition starts on the disk, as tools/vm/core/build.sh makes it.
 const PARTITION: &str = "disk.raw?offset=1048576";
@@ -82,23 +85,30 @@ pub fn release(name: &str, target: &Path) -> Result<()> {
     let stage = tempfile::Builder::new()
         .prefix(".release-")
         .tempdir_in(IMAGES)?;
-    let mut sums = String::new();
-    for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
+    for file in FROZEN {
         fs::copy(built.join(file), stage.path().join(file))?;
-        let line = format!("{}  {file}", digest(&stage.path().join(file))?);
         ensure!(
-            manifest.lines().any(|known| known == line),
+            manifest.contains(&sum(&stage.path().join(file))?),
             "{file} changed"
         );
-        writeln!(sums, "{line}")?;
     }
     fs::copy(
         built.join("machine.json"),
         stage.path().join("machine.json"),
     )?;
-    media::build(stage.path(), &mut sums, seconds(&settings.clock)?, &local)?;
-    fs::write(stage.path().join("images.sha256"), sums)?;
+    finish(stage.path(), &settings, &local)?;
     fs::rename(stage.path(), target)?;
+    Ok(())
+}
+
+/// Add the discs to a system, and the list of sums that the computer service checks.
+fn finish(stage: &Path, settings: &Settings, local: &HashSet<String>) -> Result<()> {
+    let discs = media::build(stage, seconds(&settings.clock)?, local)?;
+    let files = FROZEN.into_iter().chain(discs.iter().map(String::as_str));
+    let sums: String = files
+        .map(|file| sum(&stage.join(file)))
+        .collect::<Result<_>>()?;
+    fs::write(stage.join("images.sha256"), sums)?;
     Ok(())
 }
 
@@ -227,12 +237,7 @@ fn system(name: &str) -> Result<()> {
             &stage.join("machine.json"),
             settings.machine().to_string().as_bytes(),
         )?;
-        let mut sums = String::new();
-        for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
-            writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
-        }
-        media::build(stage, &mut sums, seconds(&settings.clock)?, &HashSet::new())?;
-        fs::write(stage.join("images.sha256"), sums)?;
+        finish(stage, &settings, &HashSet::new())?;
         let size = fs::metadata(layer)?.len() / 1024;
         println!("{} files, {size} KB over the core", used.len());
         Ok(())

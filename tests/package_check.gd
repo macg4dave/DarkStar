@@ -4,6 +4,7 @@ extends SceneTree
 ## online, so every bundled program and image is used. Run by cargo dev package.
 
 const LIMIT := 150.0
+var passed := false
 
 
 func _initialize() -> void:
@@ -13,11 +14,13 @@ func _initialize() -> void:
 		if words[0] == "desktop":
 			machine.dial(1)
 		elif words[0] == "modem" and words.size() > 1 and words[1] == "connected":
+			passed = true
 			print("PACKAGE_READY")
 			quit()
 	)
 	machine.changed.connect(func() -> void:
-		if not machine.is_on():
+		# Quitting cuts the power, so a passed check ends with the computer off.
+		if not passed and not machine.is_on():
 			push_error("The computer stopped: %s" % machine.describe())
 			quit(1)
 	)

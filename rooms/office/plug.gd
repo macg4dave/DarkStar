@@ -46,9 +46,7 @@ func attach(at: Vector3, spare := SLACK) -> void:
 	var handle := PropHandle.new()
 	handle.name = "Handle"
 	add_child(handle)
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		# Baked bounce would stay at the socket when the plug drops.
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	Finish.unbaked(self)
 	socket = global_transform
 	guide = at
 	length = socket.origin.distance_to(guide) + spare
@@ -116,11 +114,6 @@ func _plug_into(id: String) -> void:
 		if action.id == &"plug_in":
 			_item.commit(action, {})
 			return
-
-
-func pull_out() -> void:
-	_item.state.on = false
-	connect_power(false)
 
 
 func connect_power(connected: bool) -> void:

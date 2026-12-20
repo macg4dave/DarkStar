@@ -20,7 +20,8 @@ VirtualMachine.reset restarts the service instead of asking QEMU for a warm rese
 | gameplay/computer/media_drives.gd | Physical CD tray, floppy slot and [inventory](interaction.md#inventory). The closed tray and inserted floppy supply the guest drives |
 | gameplay/computer/disk_sound.gd | Hard disk sounds, driven by the count of reads and writes |
 | gameplay/computer/media_sound.gd | CD and floppy drive sounds, driven by the moving tray and disks, the CD request count and the floppy motor |
-| tools/vm/src/main.rs | Hardware validation, request loop, frame pacing, guest messages |
+| tools/vm/src/main.rs | Hardware validation, requests and guest messages |
+| tools/vm/src/screen.rs | Picture from VNC and frame pacing |
 | tools/vm/src/machine.rs | QEMU devices, QMP and verified loopback connections |
 | tools/vm/src/media.rs | Image selection, QMP loading and serial notifications |
 | gameplay/computer/modem.gd | Dialling sounds and calling the server |
@@ -63,6 +64,7 @@ To keep it easy for anyone to use:
 
 - A disk opens its own window, as autorun did, when it goes in or once the desktop is ready if it was in the drive at power-on. The user reported the missing window on 2026-12-20.
 - The file manager and text editor open side by side, from the tiled group in .jwmrc and the window sizes in pcmanfm.conf and 90_desk.gschema.override. The two widths must fit 1024 pixels together.
+- pcmanfm draws the desktop and the folder windows in one process, and sometimes crashes when a disk with an open window goes out. .session starts it again within a second, so the icons come back. A disk waits for it before opening its window. The fault is in the packaged program. vm_room found it on 2026-12-20.
 - The eject arrow runs our umount in usr/local/bin. For a CD it reports eject cd on COM1, and MediaDrives opens the tray only if it holds a disc. PC floppy drives eject by hand, so the floppy arrow says to press the button on the drive.
 - The disk ID is in .id, which the file manager hides.
 
@@ -141,7 +143,7 @@ In the [console](console.md), load scene vm for the office with two test station
 
 - Move the atrium computers to the shared core, then delete the Debian build. Nothing uses its home image in .local/vm_home any more.
 - Attach home computer snapshots to the save game. Until then its changes are lost at power-off.
-- CI runs only the Rust tests, because it has no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
-- The QEMU path and the overlay naming are fixed in code.
+- The release checks on GitHub run only the Rust tests, because they have no images. Run cargo dev vm locally after changing the service, station, office or checkpoint code. The west computer is not booted by the check.
+- The overlay naming and the path of an installed QEMU are fixed in code. A [packaged game](application.md#packaging) brings its own QEMU.
 - Quitting the game cuts the power to a running computer. Shut it down first.
 - There is no shared guest network or file-change check across save and restore.

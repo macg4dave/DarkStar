@@ -1,36 +1,19 @@
-extends SceneTree
+extends "office_check.gd"
 ## Moves things on the office desk with the free pointer. Run by cargo dev test.
 ## Pass --keep-pictures in a small window to save .local/handling_*.png.
 
-const FILE := "user://handling_check.cfg"
-const AUDIO_RELEASE_MS := 300
-var failures := 0
-var player: Player
 var corner: Node3D
 
 
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
-
-
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	var room := (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
-	(room.get_node("Menu") as SettingsMenu).path = FILE
-	var began := Time.get_ticks_msec()
-	root.add_child(room)
-	print("ROOM_MS ", Time.get_ticks_msec() - began)
-	await process_frame
-	player = room.get_node("Player")
+	await open(true)
 	corner = room.get_node("Corner")
 	check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics",
 			"Jolt is off")
 	await check_rest()
 	place(Vector3(-0.3, 0, -1.2), Vector3(-1.1, 0.8, -1.2))
 	await picture("before")
-	await point()
+	await point(true)
 	await check_mug()
 	await check_inspection()
 	await check_cup(Vector3(-1.03, 0.73, -0.86))
@@ -38,15 +21,8 @@ func _initialize() -> void:
 	await check_pen()
 	await check_lamp(room.get_node("DeskLamp") as DeskLamp)
 	await check_speaker()
-	await point()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	# The audio server lets go of playing sounds a little later, in real time. Fixed frames run faster.
-	var freed := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - freed < AUDIO_RELEASE_MS:
-		await process_frame
-	print("HANDLING_READY" if failures == 0 else "HANDLING_FAILED")
-	quit(int(failures > 0))
+	await point(false)
+	await close()
 
 
 ## Everything must lie where the scene puts it, also once woken.
@@ -72,14 +48,14 @@ func check_rest() -> void:
 func check_mug() -> void:
 	var mug: LooseProp = corner.get_node("Mug")
 	var goal := Vector3(-0.965, 0.73, -1.2)
-	await click(mug.global_position + Vector3(0, 0.05, 0))
+	await click_at(mug.global_position + Vector3(0, 0.05, 0))
 	check(player.interactor.target == mug.get_node("Interactable"),
 			"The mug was not picked: %s" % player.interactor.describe())
 	aim(goal)
 	await arrive(mug, goal)
 	check(player.interactor.active != null, "The mug slipped: " + player.interactor.message)
 	await picture("mug")
-	await click(goal)
+	await click_at(goal)
 	check(player.interactor.active == null, "The mug was not put down")
 	await ticks(90)
 	var off := Vector2(mug.position.x - goal.x, mug.position.z - goal.z).length()
@@ -100,7 +76,7 @@ func check_inspection() -> void:
 	wheel.pressed = true
 	root.push_input(wheel, true)
 	await ticks(2)
-	await click(at)
+	await click_at(at)
 	check(paused and mug.has_node("Inspection"), "Inspection did not open")
 	if paused:
 		await picture("inspect")
@@ -167,9 +143,9 @@ func check_cup(goal: Vector3, slow := false) -> void:
 				"%s fell out, to %s" % [title, pen.position])
 
 
+## Equipment stays where it is, however hard it is pulled.
 func check_speaker() -> void:
 	var model := corner.get_node("SpeakerNear") as Node3D
-	var body := corner.get_node("../Equipment/SpeakerNear") as RigidBody3D
 	var start := model.global_position
 	place(Vector3(-0.45, 0, -0.75), start + Vector3.UP * 0.12)
 	await ticks(3)
@@ -178,16 +154,13 @@ func check_speaker() -> void:
 	await ticks(3)
 	button(at, true)
 	await ticks(12)
-	check(player.interactor.target == body.get_node("Interactable"), "Speaker was not picked")
+	check(player.interactor.active == null, "The speaker was picked up")
 	var end := Vector3(-1.02, 0.73, -0.81)
 	aim(end)
-	await ticks(75)
+	await ticks(40)
 	button(end, false)
-	await ticks(45)
-	check(model.global_position.distance_to(start) > 0.08,
-			"Speaker stuck at %s, body at %s" % [model.global_position, body.global_position])
-	check(model.global_position.distance_to(body.global_position) < 0.002, "Speaker lost its body")
-	check(model.global_position.y > 0.72, "Speaker sank through desk")
+	await ticks(10)
+	check(model.global_position.is_equal_approx(start), "The speaker moved to %s" % model.global_position)
 
 
 func check_pen() -> void:
@@ -195,9 +168,9 @@ func check_pen() -> void:
 	# On the way over the notepad, which takes pens too, the pen must still leave the cup upwards.
 	var paper_spot := Vector3(-0.72, 0.73, -0.62)
 	var spot := Vector3(-0.76, 0.73, -0.93)
-	var top := pen.global_transform * pen._bounds().get_center()
+	var top := pen.global_transform * ItemShape.seen(pen).get_center()
 	var far := pen.global_basis.x.normalized() * 0.065
-	await click(top + (far if far.y > 0 else -far))
+	await click_at(top + (far if far.y > 0 else -far))
 	var actor := player.interactor
 	check(actor.active != null, "No pen was picked")
 	var held := actor.target.get_parent() as LooseProp if actor.target else null
@@ -212,19 +185,19 @@ func check_pen() -> void:
 		check(paper.global_position.y >= 0.727, "%s slipped through the desk" % id)
 	aim(paper_spot)
 	var cup := corner.get_node("PenCup") as LooseProp
-	var rim := cup.global_position.y + cup._bounds().end.y
+	var rim := cup.global_position.y + ItemShape.seen(cup).end.y
 	var cleared := false
 	for i in 90:
 		await physics_frame
 		if held and not cleared:
-			var bounds := held.global_transform * held._bounds()
+			var bounds := held.global_transform * ItemShape.seen(held)
 			cleared = bounds.position.y > rim
 	check(cleared, "The pen did not clear the rim")
 	check(cup.global_basis.y.y > 0.99, "Taking a pen tipped the cup")
-	check(actor.fit != null and actor.fit.label == "Write", "The notepad takes no pen")
+	check(actor.hand.fit != null and actor.hand.fit.label == "Write", "The notepad takes no pen")
 	aim(spot)
 	await ticks(60)
-	await click(spot)
+	await click_at(spot)
 	await ticks(120)
 	if held:
 		var flat := Vector2(held.position.x - spot.x, held.position.z - spot.z).length()
@@ -239,7 +212,7 @@ func check_lamp(lamp: DeskLamp) -> void:
 	var gap := lamp.shade().distance_to(light.global_position)
 	var began := lamp.shade()
 	await picture("lamp_before")
-	await click(began)
+	await click_at(began)
 	check(player.interactor.target == lamp.item,
 			"The lamp was not picked: %s" % player.interactor.describe())
 	aim(began + Vector3(0.12, -0.15, 0.2))
@@ -253,7 +226,7 @@ func check_lamp(lamp: DeskLamp) -> void:
 	await ticks(120)
 	check(lamp.shade().y > 0.73 + DeskLamp.SHADE_RADIUS - 0.01,
 			"The shade went into the desk: %s" % lamp.shade())
-	await click(Vector3(now.x, 0.6, now.z))
+	await click_at(Vector3(now.x, 0.6, now.z))
 	check(player.interactor.active == null, "The lamp was not let go")
 	var kept := lamp.pose
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(lamp.item.snapshot()))
@@ -270,31 +243,7 @@ func place(at: Vector3, look: Vector3) -> void:
 	player.eyes.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
 
 
-func point() -> void:
-	for down: bool in [true, false]:
-		var event := InputEventKey.new()
-		event.physical_keycode = KEY_ALT
-		event.pressed = down
-		Input.parse_input_event(event)
-		Input.flush_buffered_events()
-		await ticks(2)
-
-
-func aim(at: Vector3) -> void:
-	var event := InputEventMouseMotion.new()
-	event.position = player.eyes.unproject_position(at)
-	root.push_input(event, true)
-
-
-func button(at: Vector3, down: bool) -> void:
-	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
-	event.pressed = down
-	event.position = player.eyes.unproject_position(at)
-	root.push_input(event, true)
-
-
-func click(at: Vector3) -> void:
+func click_at(at: Vector3) -> void:
 	aim(at)
 	await ticks(3)
 	button(at, true)
@@ -310,15 +259,3 @@ func arrive(prop: LooseProp, goal: Vector3) -> void:
 		var off := Vector2(prop.position.x - goal.x, prop.position.z - goal.z).length()
 		if off < 0.05 and prop.linear_velocity.length() < 0.01:
 			return
-
-
-func ticks(count: int) -> void:
-	for i in count:
-		await physics_frame
-
-
-func picture(title: String) -> void:
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 20:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/handling_%s.png" % title)

@@ -28,7 +28,7 @@ var _wait := 0.0
 
 func _ready() -> void:
 	name = "InventoryBar"
-	actor.action_bar = _row
+	actor.pointer.bar = _row
 	set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	grow_horizontal = Control.GROW_DIRECTION_BOTH
 	grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -67,13 +67,9 @@ func expect(item: Interactable) -> void:
 
 
 static func plate(fill: Color, edge: Color) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill
+	var box := PauseScreen.plate(fill)
 	box.border_color = edge
 	box.set_border_width_all(2)
-	box.set_corner_radius_all(4)
-	box.content_margin_left = 10
-	box.content_margin_right = 10
 	return box
 
 
@@ -83,11 +79,8 @@ func _slot(index: int) -> Button:
 	button.custom_minimum_size = Vector2.ONE * SIDE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.pressed.connect(func() -> void: inventory.pick(items[index]))
-	var view := TextureRect.new()
+	var view := PauseScreen.picture()
 	view.name = "Picture"
-	view.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	view.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 	button.add_child(view)
 	var number := Label.new()
@@ -101,16 +94,16 @@ func _slot(index: int) -> Button:
 
 func _process(delta: float) -> void:
 	visible = not actor.captured and actor.camera.current and not picker.visible
-	browse.disabled = not actor.pointing
+	browse.disabled = not actor.pointer.on
 	var held := actor.in_hand()
 	if held and not inventory.kinds.has(held):
 		held = null
-	if not actor.pointing and candidate:
+	if not actor.pointer.on and candidate:
 		candidate = null
 		_refresh()
-	elif actor.pointing and not candidate:
+	elif actor.pointer.on and not candidate:
 		_focus(actor.target)
-	var takes := actor.pointing and held != null
+	var takes := actor.pointer.on and held != null
 	_wait -= delta
 	if takes != _takes or held != _held:
 		_takes = takes
@@ -170,9 +163,9 @@ func _refresh() -> void:
 func _describe() -> void:
 	var item := _held
 	var said := "Holding "
-	if not item and actor.over_bar():
+	if not item and actor.pointer.over_bar():
 		for i in mini(SLOTS, items.size()):
-			if slots[i].get_global_rect().has_point(actor.pointer):
+			if slots[i].get_global_rect().has_point(actor.pointer.at):
 				item = items[i]
 				said = ""
 	words.visible = item != null

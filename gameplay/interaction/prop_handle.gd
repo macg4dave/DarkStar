@@ -10,6 +10,8 @@ signal dropped
 const FIXED := 1
 ## Physics layer of loose things.
 const LOOSE := 2
+## Physics layer of boxes that only the pointer meets, such as the place of a curtain.
+const AIM := 4
 const ARM := 2.0
 ## Height an item is lifted to clear low things on the way, and how near its place it comes down.
 const LIFT := 0.05
@@ -53,9 +55,7 @@ var _own: Array[RID] = []
 
 
 func _ready() -> void:
-	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-		var part := shape.transform * shape.shape.get_debug_mesh().get_aabb()
-		_box = _box.merge(part) if _box.has_volume() else part
+	_box = ItemShape.join(ItemShape.boxes(body))
 
 
 func take(at: Vector3) -> void:

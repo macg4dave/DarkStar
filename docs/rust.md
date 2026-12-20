@@ -12,11 +12,16 @@
 
 Coordinate established tools such as Godot, Blender, QEMU and Git rather than reimplementing them. Validate their output and report their failures.
 
-## One-off scripts
+## No throwaway scripts
 
-Write a single .rs file in the session scratchpad or .local, never in the repository. A job that will be needed again belongs in tools/dev as a mode.
+The user ruled on 2026-12-20 that nothing is written to be thrown away. The more a script is called throwaway, the more it gets used again, by then without a home, a name or a check.
 
-- **Run a script** — `cargo dev script FILE.rs ARGS`. Start the file with a `---` block holding `[package]` with `edition = "2024"`, and `[dependencies]` if it needs crates. This uses the nightly toolchain, because stable Cargo 1.100 does not run single files.
+- Look for a mode, console command or check that nearly does the job, and widen it.
+- Otherwise add a lasting one where it belongs: a mode in tools/dev, or GDScript in tests or tools when it needs the engine. Name it after its job, take what varies as arguments, end with a clear result and add it to the note of its subsystem.
+- Never put a script in the session scratchpad or .local. Plans, logs and pictures may go there.
+- A shell command that only looks something up is not a script.
+
+- **Run a single Rust file** — `cargo dev script FILE.rs ARGS` remains for files that already exist. Do not write new ones for it. Start the file with a `---` block holding `[package]` with `edition = "2024"`, and `[dependencies]` if it needs crates. This uses the nightly toolchain, because stable Cargo 1.100 does not run single files.
 - **Edit many places** — `cargo dev replace PLAN.json`. The plan is a list of `{"file", "old", "new", "count"}`, where count is how often the old text must occur and defaults to 1. Edits apply in order. If any count is wrong, nothing is written. Add `--dry-run` to check only. Line endings are kept.
 
 Two guards support this. .claude/settings.json denies Python, Node and Perl commands to Claude, and cargo dev docs fails on a script in another language unless it is one of the four Blender scripts listed in tools/dev/src/docs.rs.
@@ -32,6 +37,7 @@ Port the behaviour and tests, including failure paths. Update every caller, work
 - No silent fallbacks, ignored exit statuses, blind retries or fixed sleeps in place of a condition. Run external commands through process.rs, which checks status and keeps stderr.
 - Own temporary files so that they are removed on every path. Write to a temporary file and rename it, so a failed run never leaves something that looks finished.
 - Prefer no unsafe. Otherwise justify it in a SAFETY comment and test the behaviour it provides.
+- List the functions that exist first and [work with them](assets.md#work-with-what-exists).
 - Keep modules small with one responsibility. Add a mode to tools/dev rather than a crate. A new crate needs a different deployment target, as with the service. No speculative traits.
 - Prefer the standard library. Otherwise use the latest stable release of a maintained, licence-compatible crate, commit the lock file and add the reason below.
 

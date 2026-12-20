@@ -96,15 +96,10 @@ static func _lies(size: Vector3, space: Vector3) -> bool:
 	return size.x <= space.x and size.z <= space.z
 
 
-static func _bounds(item: Interactable) -> AABB:
-	var box := AABB()
-	for node: CollisionShape3D in item.get_parent().find_children(
-			"*", "CollisionShape3D", false, false):
-		var part := node.transform * node.shape.get_debug_mesh().get_aabb()
-		box = box.merge(part) if box.has_surface() else part
-	return box
-
-
 ## Ask for something from the inventory to be put in here.
 func ask() -> void:
 	wanted.emit()
+
+
+static func _bounds(item: Interactable) -> AABB:
+	return ItemShape.join(ItemShape.boxes(item.get_parent() as CollisionObject3D))

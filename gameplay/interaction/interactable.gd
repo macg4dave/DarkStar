@@ -26,6 +26,16 @@ var drag_action: InteractionAction
 var busy := false
 
 
+## An item made by code. Add it to its body, which gives it its place.
+static func make(entity: String, definition: String, words: String) -> Interactable:
+	var item := Interactable.new()
+	item.name = "Interactable"
+	item.entity_id = entity
+	item.definition_id = definition
+	item.title = words
+	return item
+
+
 func _ready() -> void:
 	state = state.duplicate(true)
 	set_meta("entity_id", entity_id)

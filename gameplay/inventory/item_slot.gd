@@ -84,7 +84,7 @@ func held_uses(held: Interactable) -> Array[HeldUse]:
 	var words := "Insert " + held.title
 	if content:
 		words = "Swap for " + content.title
-	var boxes := HeldUse.boxes_of(body)
+	var boxes := ItemShape.boxes(body)
 	if narrow:
 		var opening := body.get_node(String(part)) as TouchPart
 		boxes = [opening.transform * opening.box()]
@@ -97,11 +97,8 @@ func _used(action: InteractionAction, _decision: Dictionary) -> void:
 	if action == _take:
 		take_out()
 	elif action.id == &"slot_insert":
-		var fitting: Array[Interactable] = []
-		for item in inventory.matching():
-			if accepts.call(item):
-				fitting.append(item)
-		inventory.picker.choose(owner_item.title, fitting, "Insert", insert)
+		inventory.picker.choose(owner_item.title, inventory.matching().filter(accepts), "Insert",
+				insert)
 
 
 ## Follow the saved state of the items.

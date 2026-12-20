@@ -260,6 +260,21 @@ static func photo(id: String) -> Material:
 	return surface
 
 
+## A photographed cloth for curtain.gd, whose shader folds it.
+static func hanging(id: String) -> ShaderMaterial:
+	var row: Array = PHOTO[id]
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://rooms/office/curtain.gdshader")
+	cloth.set_shader_parameter("picture", load(ART % [row[0], "color"]))
+	cloth.set_shader_parameter("bumps", load(ART % [row[0], "normal"]))
+	cloth.set_shader_parameter("roughness", load(ART % [row[0], "rough"]))
+	cloth.set_shader_parameter("tint", row[1])
+	cloth.set_shader_parameter("repeats", row[2])
+	cloth.set_shader_parameter("bumpiness", row[3])
+	cloth.set_shader_parameter("glow_through", Color(0.12, 0.13, 0.12))
+	return cloth
+
+
 ## One soft tiling noise shared by every plain surface.
 static func grain() -> Texture2D:
 	if not made.has("noise"):
@@ -284,6 +299,22 @@ static func dress(root: Node) -> void:
 			var source := part.mesh.surface_get_material(index)
 			if source and source.resource_name:
 				part.set_surface_override_material(index, named(source.resource_name))
+
+
+## A plain block of one material, such as a sticker or a sheet of paper.
+static func block(size: Vector3, id: String) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	var made_block := MeshInstance3D.new()
+	made_block.mesh = box
+	made_block.material_override = named(id)
+	return made_block
+
+
+## Baked bounce would stay behind when a thing is moved. It still receives bounced light.
+static func unbaked(root: Node) -> void:
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 
 
 ## Let the bulb and the fabric shade of a lamp glow while its light is on.

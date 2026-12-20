@@ -1,28 +1,13 @@
-extends SceneTree
+extends "office_check.gd"
 ## Uses the settings menu in the office through real input events. Run by cargo dev test.
-## Pass --keep-pictures in a small window to save .local/menu.png.
+## Pass --keep-pictures in a small window to save .local/menu_open.png.
 
-const FILE := "user://menu_check.cfg"
-var failures := 0
 var menu: SettingsMenu
-var player: Player
-
-
-func check(passed: bool, context: String) -> void:
-	if not passed:
-		failures += 1
-		push_error(context)
 
 
 func _initialize() -> void:
-	DirAccess.remove_absolute(FILE)
-	var room := (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
+	await open(true)
 	menu = room.get_node("Menu")
-	# Never touch the real key map.
-	menu.path = FILE
-	root.add_child(room)
-	await process_frame
-	player = room.get_node("Player")
 	var was := root.size
 	root.size = Vector2i(3840, 2160)
 	check(is_equal_approx(root.scaling_3d_scale, 0.5), "A 4K window must draw 1080 lines in 3D")
@@ -31,10 +16,7 @@ func _initialize() -> void:
 	root.size = was
 	await press(KEY_ESCAPE)
 	check(menu.visible and paused, "Escape must open the menu and pause")
-	if "--keep-pictures" in OS.get_cmdline_user_args():
-		for i in 30:
-			await process_frame
-		root.get_texture().get_image().save_png("res://.local/menu.png")
+	await picture("open")
 	menu._keys[&"walk_forward"].pressed.emit()
 	await press(KEY_ESCAPE)
 	check(menu.visible and GameSettings.written(GameSettings.current(&"walk_forward")) == "W",
@@ -55,7 +37,7 @@ func _initialize() -> void:
 	send(KEY_I, false)
 	check(player.position.distance_to(start) > 0.1, "The new key does not walk")
 	var stored := ConfigFile.new()
-	check(stored.load(FILE) == OK and stored.get_value("keys", "walk_forward") == "I",
+	check(stored.load(settings()) == OK and stored.get_value("keys", "walk_forward") == "I",
 			"The key was not stored")
 	# An action in progress uses Escape itself.
 	var action := InteractionAction.new()
@@ -67,11 +49,7 @@ func _initialize() -> void:
 	check_look()
 	await check_pointer()
 	await check_lean()
-	DirAccess.remove_absolute(FILE)
-	room.queue_free()
-	await process_frame
-	print("MENU_READY" if failures == 0 else "MENU_FAILED")
-	quit(int(failures > 0))
+	await close()
 
 
 ## The view turns by window pixels, whatever the window is scaled to.
@@ -94,22 +72,22 @@ func check_pointer() -> void:
 	await point(true)
 	await physics_frame
 	await physics_frame
-	check(player.interactor.pointing, "The pointer key does not free the pointer")
+	check(player.interactor.pointer.on, "The pointer key does not free the pointer")
 	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CONFINED, "The pointer is not shown")
 	yaw = player.rotation.y
 	move_mouse()
 	check(player.rotation.y == yaw, "The view turned with the pointer free")
-	check(player.interactor.pointer == Vector2(300, 200), "The pointer did not move")
+	check(player.interactor.pointer.at == Vector2(300, 200), "The pointer did not move")
 	menu.open()
-	check(not player.interactor.pointing, "The menu must end pointing")
+	check(not player.interactor.pointer.on, "The menu must end pointing")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "The menu needs the mouse")
 	menu.close()
 	await physics_frame
 	await physics_frame
-	check(player.interactor.pointing, "The free pointer did not come back after the menu")
+	check(player.interactor.pointer.on, "The free pointer did not come back after the menu")
 	await point(false)
 	await physics_frame
-	check(not player.interactor.pointing, "A second press does not end the free pointer")
+	check(not player.interactor.pointer.on, "A second press does not end the free pointer")
 	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Looking did not return")
 
 
@@ -160,31 +138,15 @@ func check_lean() -> void:
 	for i in 90:
 		await physics_frame
 	check(not player._place, "The player did not lean back")
-	check(actor.pointing, "The free pointer did not come back after the computer")
+	check(actor.pointer.on, "The free pointer did not come back after the computer")
 	await point(false)
-	check(not actor.pointing, "The free pointer stayed on")
+	check(not actor.pointer.on, "The free pointer stayed on")
 
 
 func point(on: bool) -> void:
-	if player.interactor.pointer_on == on:
+	if player.interactor.pointer.wanted == on:
 		return
 	for down: bool in [true, false]:
 		send(KEY_ALT, down)
 		await physics_frame
 		await physics_frame
-
-
-func send(key: Key, down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = key
-	event.keycode = key
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
-
-
-func press(key: Key) -> void:
-	send(key, true)
-	await process_frame
-	send(key, false)
-	await process_frame

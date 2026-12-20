@@ -75,21 +75,13 @@ func make(id: String, at: Vector3, size: Vector3, ids: Array, initial: Dictionar
 	body.name = id.left(1).to_upper() + id.substr(1)
 	body.position = at
 	body.rotation.y = atan2(-at.x, -at.z)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
+	ItemShape.add_box(body, size)
 	body.collision_layer = TEST_LAYER
 	body.collision_mask = TEST_LAYER
 	if ids.is_empty():
 		add_child(body)
 		return null
-	var item := Interactable.new()
-	item.name = "Interactable"
-	item.entity_id = id
-	item.definition_id = model if model else id
-	item.title = id.capitalize()
+	var item := Interactable.make(id, model if model else id, id.capitalize())
 	item.state = initial
 	for key: String in ids:
 		item.actions.append(registry.get_definition(key) as InteractionAction)

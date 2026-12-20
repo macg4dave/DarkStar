@@ -59,23 +59,12 @@ func _return(body: RigidBody3D) -> void:
 		return
 	# Only while the surface hangs level, and nothing else lies there.
 	var pose := global_transform * _homes[item]
-	if global_basis.y.normalized().y < 0.99 or not _clear(body, pose):
+	if global_basis.y.normalized().y < 0.99 or not ItemShape.clear(
+			body, pose, PropHandle.LOOSE):
 		return
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO
 	body.global_transform = pose
-
-
-func _clear(body: RigidBody3D, pose: Transform3D) -> bool:
-	for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-		var query := PhysicsShapeQueryParameters3D.new()
-		query.shape = node.shape
-		query.transform = pose * node.transform
-		query.collision_mask = PropHandle.LOOSE
-		query.exclude = [body.get_rid()]
-		if not body.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
-			return false
-	return true
 
 
 func held_uses(item: Interactable) -> Array[HeldUse]:

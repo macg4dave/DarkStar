@@ -4,6 +4,7 @@ extends Node3D
 
 ## Sheets in the printer. Each stays in the room once taken.
 const MOST := 30
+const SHEET := Vector3(0.297, 0.001, 0.21)
 
 var lid: MeshInstance3D
 var cover: Interactable
@@ -18,44 +19,27 @@ var pages: Array[LooseProp] = []
 func setup(printer: LayoutBlock) -> void:
 	position = printer.position
 	lid = printer.find_child("Lid", true, false) as MeshInstance3D
-	var cover_body := _target("PrinterCover", Vector3(0.016, 0.2, 0),
+	var cover_body := OfficeControl.target(self, "PrinterCover", Vector3(0.016, 0.2, 0),
 			Vector3(0.22, 0.016, 0.31))
 	cover = OfficeControl.make(cover_body, "Printer lid", "Open", "Close", false)
 	cover.models = [lid]
-	cover.changed.connect(_cover_changed)
+	cover.changed.connect(_position_lid.unbind(2))
 	cover.restored.connect(_position_lid)
-	var control := _target("PaperFeed", Vector3(0.033, 0.789 - position.y, -0.175),
+	var control := OfficeControl.target(self, "PaperFeed", Vector3(0.033, 0.789 - position.y, -0.175),
 			Vector3(0.054, 0.013, 0.023))
 	feed = OfficeControl.press(control, "Printer", "Feed a sheet")
 	feed.changed.connect(_feed)
 	feed.state.output = false
 	feed.state.count = 0
 	feed.restored.connect(_restore)
-	page = MeshInstance3D.new()
-	var sheet := BoxMesh.new()
-	sheet.size = Vector3(0.297, 0.001, 0.21)
-	page.mesh = sheet
-	page.material_override = Finish.named("paper")
+	page = Finish.block(SHEET, "paper")
 	page.visible = false
 	add_child(page)
-	tray = _target("OutputSheet", Vector3(0.24, 0.087, 0), Vector3(0.14, 0.006, 0.21))
+	tray = OfficeControl.target(self, "OutputSheet", Vector3(0.24, 0.087, 0), Vector3(0.14, 0.006, 0.21))
 	tray.collision_layer = 0
 	var remove := OfficeControl.press(tray, "Output tray", "Take sheet")
 	remove.changed.connect(_remove)
 	_position_lid()
-
-
-func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = id
-	body.position = at
-	var hit := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	hit.shape = box
-	body.add_child(hit)
-	add_child(body)
-	return body
 
 
 func supply(live: bool) -> void:
@@ -71,10 +55,6 @@ func _refresh() -> void:
 			carriage.play()
 		else:
 			carriage.pause()
-
-
-func _cover_changed(_action: InteractionAction, _decision: Dictionary) -> void:
-	_position_lid()
 
 
 func _position_lid() -> void:
@@ -134,9 +114,6 @@ func _spawn() -> void:
 	loose.position = Vector3(0.38, 0.105, 0)
 	loose.transform = global_transform * loose.transform
 	loose.top_level = true
-	var copy := MeshInstance3D.new()
-	copy.mesh = page.mesh
-	copy.material_override = page.material_override
-	loose.add_child(copy)
+	loose.add_child(Finish.block(SHEET, "paper"))
 	add_child(loose)
 	pages.append(loose)

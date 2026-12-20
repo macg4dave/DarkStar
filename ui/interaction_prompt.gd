@@ -28,7 +28,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	var usable := player.pointing and (player.active or player.choices)
+	var usable := player.pointer.on and (player.active or player.choices)
 	var shape := Input.CURSOR_POINTING_HAND if usable else Input.CURSOR_ARROW
 	if shape != _shape:
 		_shape = shape
@@ -51,7 +51,7 @@ func _draw() -> void:
 		var words: String = item.state.get("text", item.get_meta("preview", item.title))
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
-	elif not player.pointing:
+	elif not player.pointer.on:
 		draw_circle(size / 2, DOT, Color.WHITE)
 		if not player.active and player.key:
 			var tint := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
@@ -61,7 +61,7 @@ func _draw() -> void:
 	var lines: Array[String] = []
 	if not (player.captured or player.active):
 		var key := "Press %s to " % binding("interaction_pointer")
-		if player.pointing:
+		if player.pointer.on:
 			lines.append(key + "look around")
 		elif is_instance_valid(item) and player.movable:
 			lines.append("%s   %spick up" % [item.title, key])
@@ -80,13 +80,13 @@ func _draw() -> void:
 
 ## What is aimed at and what happens to it, beside the crosshair, so that nobody has to guess.
 func _name_target(item: Interactable) -> void:
-	if player.captured or not is_instance_valid(item) or player.over_bar():
+	if player.captured or not is_instance_valid(item) or player.pointer.over_bar():
 		return
 	var orange := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
 	var blue := InteractionHighlight.TINTS[InteractionHighlight.Style.TOUCH]
-	var at := (player.pointer if player.pointing else size / 2) + Vector2(RING + 14, 6)
-	if player.fit:
-		_plate(at, player.fit.place, player.fit.label, orange)
+	var at := (player.pointer.at if player.pointer.on else size / 2) + Vector2(RING + 14, 6)
+	if player.hand.fit:
+		_plate(at, player.hand.fit.place, player.hand.fit.label, orange)
 	elif not player.active and player.choices:
 		var action := player.choices[player.selected]
 		_plate(at, item.title, action.label, blue if player.plain(action) else orange)
@@ -110,8 +110,8 @@ func _plate(at: Vector2, title: String, deed: String, tint: Color) -> void:
 func _name_places() -> void:
 	var nearest: Dictionary[String, HeldUse] = {}
 	var eyes := player.camera.global_position
-	for use in player.fits:
-		if not use.place or (player.fit and use.place == player.fit.place):
+	for use in player.hand.fits:
+		if not use.place or (player.hand.fit and use.place == player.hand.fit.place):
 			continue
 		var away := eyes.distance_to(use.middle())
 		if away > FAR or player.camera.is_position_behind(use.middle()):
@@ -126,8 +126,8 @@ func _name_places() -> void:
 
 
 func _describe_active(lines: Array[String]) -> void:
-	var use := "Click" if player.pointing else binding("interact") + " or click"
-	var leave := "Right click" if player.pointing else binding("interaction_cancel")
+	var use := "Click" if player.pointer.on else binding("interact") + " or click"
+	var leave := "Right click" if player.pointer.on else binding("interaction_cancel")
 	var mode := player.active.mode
 	lines.append("%s   %s cancel" % [player.active.label, leave])
 	if mode == InteractionAction.Mode.MODAL:
@@ -137,15 +137,15 @@ func _describe_active(lines: Array[String]) -> void:
 	if player.duration > 0:
 		lines.append("%d%%" % (100 * player.elapsed / player.duration))
 	if mode == InteractionAction.Mode.MOVE:
-		var turn := binding("interaction_rotate") + " rotate   " if player.turns() else ""
-		var result := "place" if player.turns() else "let go"
-		if player.fit:
-			result = player.fit.label.left(1).to_lower() + player.fit.label.substr(1)
-		if player.dragging():
+		var turn := binding("interaction_rotate") + " rotate   " if player.hand.turns() else ""
+		var result := "place" if player.hand.turns() else "let go"
+		if player.hand.fit:
+			result = player.hand.fit.label.left(1).to_lower() + player.hand.fit.label.substr(1)
+		if player.hand.dragging:
 			use = "Release to"
-		if player.fit and player.fit.draw.is_valid():
+		if player.hand.on_paper():
 			use = "Hold %s or click to" % binding("interact")
-			if player.dragging():
+			if player.hand.dragging:
 				use = "Release, then " + use.to_lower()
 		if player.can_store():
 			turn += binding("interaction_next") + " add to inventory   "
@@ -159,9 +159,9 @@ func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var long := player.long_choice()
 	if long and player.selected == 0:
 		lines.append(long.label)
-	if player.pointing and item.drag_action and player.selected == 0:
+	if player.pointer.on and item.drag_action and player.selected == 0:
 		lines.append("Drag to move   Wheel for more")
-	elif player.pointing and player.choices.size() > 1:
+	elif player.pointer.on and player.choices.size() > 1:
 		lines.append("Wheel for more")
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:

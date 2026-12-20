@@ -32,22 +32,20 @@ func _ready() -> void:
 
 
 func _radio() -> void:
-	radio = OfficeProp.new()
+	radio = OfficeProp.of(preload("res://assets/office/boombox.glb"), "", true)
 	radio.name = "Radio"
-	radio.finished = false
-	radio.model = preload("res://assets/office/boombox.glb")
 	radio.position = RADIO_AT
 	radio.rotation.y = -PI / 2
 	radio.content.scale = Vector3.ONE * RADIO_SCALE
 	add_child(radio)
-	_movable(radio)
+	Finish.unbaked(radio)
 	# The slide switch at the left, and the dial. The keys below belong to the cassette deck.
 	power = OfficeControl.make(_button("RadioPower", Vector3(-0.08, 0.135, 0.067),
 			Vector3(0.07, 0.03, 0.03)), "Radio", "Switch on", "Switch off", false)
 	tuning = OfficeControl.press(_button("RadioTuning", Vector3(0, 0.168, 0.067),
 			Vector3(0.235, 0.028, 0.03)), "Radio", "Change station")
 	tuning.state.station = 0
-	power.changed.connect(_switched)
+	power.changed.connect(_refresh.unbind(2))
 	tuning.changed.connect(_tune)
 	for item: Interactable in [power, tuning]:
 		item.restored.connect(_refresh)
@@ -58,11 +56,7 @@ func _radio() -> void:
 	_led.position = Vector3(0.027, 0, 0.008)
 	power.get_parent().add_child(_led)
 	# The download carries a maker's name. Labels in this room are generic.
-	var badge := MeshInstance3D.new()
-	var plate := BoxMesh.new()
-	plate.size = Vector3(0.02, 0.0095, 0.001)
-	badge.mesh = plate
-	badge.material_override = Finish.named("casing_dark")
+	var badge := Finish.block(Vector3(0.02, 0.0095, 0.001), "casing_dark")
 	badge.position = Vector3(-0.097, 0.1106, 0.0686)
 	radio.add_child(badge)
 	_tape_bay()
@@ -81,11 +75,7 @@ func _radio() -> void:
 ## The download has a cassette painted in its bay. Cover it with an empty one, two spindles on a
 ## dark plate. The tape that is put in lies in front.
 func _tape_bay() -> void:
-	var back := MeshInstance3D.new()
-	var plate := BoxMesh.new()
-	plate.size = Vector3(0.106, 0.073, 0.001)
-	back.mesh = plate
-	back.material_override = Finish.named("casing_dark")
+	var back := Finish.block(Vector3(0.106, 0.073, 0.001), "casing_dark")
 	back.position = BAY
 	radio.add_child(back)
 	for side: int in [-1, 1]:
@@ -108,13 +98,12 @@ func silence() -> void:
 
 
 func _lamp() -> void:
-	standing = OfficeProp.new()
+	standing = OfficeProp.of(preload("models/floor_lamp.glb"))
 	standing.name = "FloorLamp"
-	standing.model = preload("models/floor_lamp.glb")
 	standing.position = LAMP_AT
 	standing.rotation.y = -PI / 2
 	add_child(standing)
-	_movable(standing)
+	Finish.unbaked(standing)
 	for mesh: MeshInstance3D in standing.find_children("*", "MeshInstance3D", true, false):
 		if mesh.name == &"Inner":
 			# The bulb stands where the light comes from.
@@ -125,31 +114,14 @@ func _lamp() -> void:
 			standing.to_global(Vector3(0, 1.08, 0.027)), standing.rotation.y, false)
 
 
-## Baked bounce would stay behind when the thing is moved.
-func _movable(prop: OfficeProp) -> void:
-	for mesh: MeshInstance3D in prop.find_children("*", "MeshInstance3D", true, false):
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-
-
 func _button(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = id
-	body.transform = radio.transform * Transform3D(Basis.IDENTITY, at)
-	var hit := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	hit.shape = box
-	body.add_child(hit)
-	add_child(body)
+	var body := OfficeControl.target(self, id, radio.transform * at, size)
+	body.basis = radio.basis
 	return body
 
 
 func _tune(_action: InteractionAction, _decision: Dictionary) -> void:
 	tuning.state.station = (int(tuning.state.station) + 1) % STATIONS.size()
-	_refresh()
-
-
-func _switched(_action: InteractionAction, _decision: Dictionary) -> void:
 	_refresh()
 
 

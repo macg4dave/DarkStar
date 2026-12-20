@@ -64,11 +64,8 @@ func _ready() -> void:
 	lights[0].visibility_changed.connect(_light_bulb)
 	_light_bulb()
 	_add_shapes()
-	var slide := InteractionAction.new()
-	slide.id = &"slide_clamp"
-	slide.category = &"interaction"
+	var slide := InteractionAction.make(&"slide_clamp", "Slide clamp along desk")
 	slide.mode = InteractionAction.Mode.MOVE
-	slide.label = "Slide clamp along desk"
 	item.actions.append(slide)
 	item.restored.connect(func() -> void:
 		var saved: Variant = item.state.get("pose")
@@ -176,25 +173,12 @@ func _light_bulb() -> void:
 
 
 func _add_shapes() -> void:
-	_add_box(Vector3(0.03, 0.09, 0.05)).position = Vector3(0, 0.046, 0.018)
-	_low_shape = _add_box(Vector3(0.045, 0.045, LOW_PIN.distance_to(ELBOW_PIN)))
-	_top_shape = _add_box(Vector3(0.045, 0.045, ELBOW_PIN.distance_to(WRIST_PIN)))
+	ItemShape.add_box(self, Vector3(0.03, 0.09, 0.05)).position = Vector3(0, 0.046, 0.018)
+	_low_shape = ItemShape.add_box(self, Vector3(0.045, 0.045, LOW_PIN.distance_to(ELBOW_PIN)))
+	_top_shape = ItemShape.add_box(self, Vector3(0.045, 0.045, ELBOW_PIN.distance_to(WRIST_PIN)))
 	var ball := SphereShape3D.new()
 	ball.radius = SHADE_RADIUS
-	_head_shape = _add_shape(ball)
-
-
-func _add_box(size: Vector3) -> CollisionShape3D:
-	var box := BoxShape3D.new()
-	box.size = size
-	return _add_shape(box)
-
-
-func _add_shape(form: Shape3D) -> CollisionShape3D:
-	var node := CollisionShape3D.new()
-	node.shape = form
-	add_child(node)
-	return node
+	_head_shape = ItemShape.add(self, ball)
 
 
 static func _turn(at: Vector3) -> Basis:

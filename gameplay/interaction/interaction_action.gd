@@ -33,3 +33,14 @@ func validate() -> PackedStringArray:
 	if not is_finite(seconds) or seconds < 0 or (mode == Mode.TIMED and seconds == 0):
 		errors.append("Invalid duration")
 	return errors
+
+
+## An action made by code. Set the mode, tags or changes afterwards where it has any.
+static func make(name_id: StringName, words: String, needs := {}, part := &"") -> InteractionAction:
+	var action := InteractionAction.new()
+	action.id = name_id
+	action.category = &"interaction"
+	action.label = words
+	action.when = needs
+	action.point = part
+	return action

@@ -8,7 +8,7 @@ The session composition root owns one [scope](../core/sim_scope.gd), its [clock]
 
 | Owner | Commands | Pure queries | Outcomes or consumers |
 | --- | --- | --- | --- |
-| Scope | register, unregister, enter, leave, record, dispatch, bind, capture, load_state | idle, inspect, recent, metrics | Session diagnostics only |
+| Scope | register, enter, leave, record, dispatch, bind, capture, load_state | idle, inspect, recent, metrics | Session diagnostics only |
 | Clock | register, schedule, cancel, reschedule, advance | pending, snapshot, inspect, valid | Registered kind calls (target, cause) returning Error |
 | [Test terminal](../tests/dev/simulation.gd) | request | endpoint | Exact unlock packet to Device.operate |
 | Test power and device | on, off, operate | available | Validate target and power before Door.unlock |

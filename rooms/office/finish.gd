@@ -19,6 +19,10 @@ const PLAIN := {
 	"phone_dark": [Color("b8ad95"), 0.45, 0.0, 0.3, 0.1, 0.0],
 	"casing": [Color("cfcdc4"), 0.42, 0.0, 0.2, 0.2, 0.0, 130.0],
 	"casing_dark": [Color("5c5f63"), 0.5, 0.0, 0.2, 0.25, 0.0, 130.0],
+	"bin_plastic": [Color("3a3d42"), 0.46, 0.0, 0.35, 0.35, 0.0, 130.0],
+	"board_white": [Color("d9d4c6"), 0.82, 0.0, 0.35, 0.3, 0.3, 60.0],
+	"cardboard_print": [Color("c9a878"), 0.85, 0.0, 0.2, 0.0, 0.0],
+	"tape": [Color("9a7040"), 0.2, 0.0, 0.2, 0.25, 0.1, 40.0],
 	"smoke": [Color("17191c"), 0.1, 0.0, 0.15, 0.1, 0.0],
 	"cover_red": [Color("8c2a24"), 0.42, 0.0, 0.3, 0.2, 0.05],
 	"cover_navy": [Color("22365a"), 0.4, 0.0, 0.3, 0.2, 0.05],
@@ -47,7 +51,6 @@ const PLAIN := {
 	"glaze_band": [Color("2f4a6b"), 0.14, 0.0, 0.1, 0.0, 0.05],
 	"tea": [Color("5a3216"), 0.06, 0.0, 0.0, 0.0, 0.0],
 	"gloss": [Color("e2ded3"), 0.24, 0.0, 0.1, 0.15, 0.05, 26.0],
-	"ceiling": [Color("d9d5ca"), 0.92, 0.0, 0.08, 0.0, 0.6, 12.0],
 	"gloss_dark": [Color("9c978c"), 0.6, 0.0, 0.2, 0.0],
 	"concrete": [Color("7a776f"), 0.9, 0.0, 0.4, 0.0],
 	"bark": [Color("40362c"), 0.95, 0.0, 0.5, 0.0],
@@ -58,7 +61,7 @@ const PLAIN := {
 ## Moulded plastics and the depth of their pebbled finish. Worn keys are nearly smooth.
 const MOULDED := {
 	"beige": 1.3, "beige_dark": 1.2, "key": 0.8, "worn_key": 0.15, "key_dark": 0.8, "phone": 0.8,
-	"phone_dark": 0.8, "casing": 0.9, "casing_dark": 1.0,
+	"phone_dark": 0.8, "casing": 0.9, "casing_dark": 1.0, "bin_plastic": 1.0,
 }
 ## Framed pictures.
 const PRINTS: Array[String] = ["print_landscape", "print_flowers"]
@@ -75,12 +78,14 @@ const GLOWING := {
 ## to map from world space.
 const PHOTO := {
 	"wallpaper": ["wallpaper", Color("e6d9b4"), 1.1, 0.9, true],
+	"ceiling": ["ceiling", Color(1.0, 1.0, 0.97), 0.7, 0.32, true],
 	"carpet": ["carpet", Color(1.12, 1.14, 1.22), 1.6, 0.8, true],
 	# The picture covers 1.83 m, with the grain upright.
 	"desk_wood": ["oak_veneer", Color(1.0, 0.94, 0.86), 1.0 / 1.83, 0.7, false],
 	"brick": ["house_brick", Color(0.8, 0.66, 0.6), 0.55, 1.0, true],
 	"roof": ["roof_tile", Color(0.75, 0.62, 0.56), 0.5, 1.0, true],
 	"chair_cloth": ["chair_weave", Color(0.5, 0.62, 0.95), 4.0, 1.0, false],
+	"cardboard": ["cardboard", Color(0.85, 0.9, 1.12), 3.5, 0.7, false],
 	"cork": ["cork", Color(0.84, 0.87, 0.86), 2.4, 1.0, true],
 	"curtain": ["curtain_cloth", Color(1.9, 1.65, 1.3), 3.0, 0.4, false],
 }
@@ -93,7 +98,7 @@ const GROUND := {
 }
 ## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is desk_wood for plain
 ## boxes, which have no useful UVs.
-const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer"]
+const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer", "ceiling"]
 static var made := {}
 
 
@@ -222,9 +227,10 @@ static func photo(id: String) -> Material:
 	surface.uv1_triplanar = row[4]
 	surface.uv1_world_triplanar = row[4]
 	surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	if id == "chair_cloth":
-		# The chair moves, so its cloth is mapped from the model instead of the room.
+	if id in ["chair_cloth", "cardboard"]:
+		# These move, so they are mapped from the model instead of the room.
 		surface.uv1_triplanar = true
+	if id == "chair_cloth":
 		surface.rim_enabled = true
 		surface.rim = 0.25
 		surface.rim_tint = 0.8

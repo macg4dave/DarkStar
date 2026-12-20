@@ -67,7 +67,7 @@ func _initialize() -> void:
 func check_media() -> bool:
 	var counted := 0
 	for drive: String in ["cd", "floppy"]:
-		for number in [1, 2]:
+		for number: int in [1, 2]:
 			var expected := drive + str(number)
 			print("STAGE read ", expected)
 			var before := counted

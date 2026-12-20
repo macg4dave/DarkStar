@@ -167,6 +167,23 @@ func _books() -> void:
 	_check(seen.size() == 37, "Expected 37 different books, found %d" % seen.size())
 
 
+## Neighbouring boxes and crumpled sheets must not be copies of one model.
+func _storage() -> void:
+	var boxes := {}
+	for id: String in ["BoxLow", "BoxHigh", "Storage", "TopBox"]:
+		var body := room.get_node("Furnishings/" + id)
+		boxes[(body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh] = id
+	_check(boxes.size() == 4, "Expected 4 different boxes, found %d" % boxes.size())
+	var balls := {}
+	for body: Node in room.find_children("Scrap*", "LooseProp", true, false):
+		balls[(body.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).mesh] = true
+	_check(balls.size() == 3, "Expected 3 shapes of crumpled paper, found %d" % balls.size())
+	for i in 14:
+		var case := room.get_node("Furnishings/Case%d" % i) as LooseProp
+		_check(case.basis.z.x < -0.9 or case.basis.z.x > 0.9 or case.basis.y.z > 0.9,
+				"Case%d does not stand on edge" % i)
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -195,6 +212,7 @@ func _run() -> void:
 	_garden()
 	_leads()
 	_books()
+	_storage()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

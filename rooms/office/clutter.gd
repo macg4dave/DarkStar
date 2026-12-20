@@ -115,13 +115,15 @@ func _drawers() -> void:
 
 
 func _bin() -> void:
-	for layer in 2:
+	for layer in 3:
 		for i in 4:
 			var angle := (i + 0.5 * layer) * PI / 2
 			var at := bin.position + Vector3(cos(angle) * 0.055, 0.008 + layer * 0.066,
 					sin(angle) * 0.055)
-			_place("Scrap%d" % (i + layer * 4), _original(preload("models/scrap.glb")),
-					at, 47 * i, 0.009)
+			var ball := OfficeProp.new()
+			ball.part = "Ball%d" % ((i + layer) % 3)
+			ball.model = preload("models/scrap.glb")
+			_place("Scrap%d" % (i + layer * 4), ball, at, 47 * i + 80 * layer, 0.009)
 
 
 func _street() -> void:

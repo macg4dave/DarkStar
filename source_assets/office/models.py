@@ -11,7 +11,7 @@ import sys
 
 import bpy
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Euler, Matrix, Vector, noise
 
 OUT = Path("rooms/office/models").resolve()
 TAU = math.tau
@@ -150,13 +150,14 @@ def sheet(name, grid, mat, uvs, smooth=180):
     return finish(name, bm, mat, smooth=smooth)
 
 
-def text(name, words, size, at, turn, mat, align="CENTER", steps=2):
+def text(name, words, size, at, turn, mat, align="CENTER", steps=2, weight=0.0):
     curve = bpy.data.curves.new(name, "FONT")
     curve.body = words
     curve.size = size
     curve.align_x = align
     curve.align_y = "CENTER"
     curve.resolution_u = steps
+    curve.offset = weight
     source = bpy.data.objects.new(name, curve)
     bpy.context.collection.objects.link(source)
     bpy.context.view_layer.update()
@@ -527,11 +528,19 @@ def inkjet():
 
 
 def waste():
-    lathe("Bin", [(.09, 0), (.095, .012), (.12, .289), (.125, .293), (.125, .3),
-                  (.115, .3), (.089, .016)], "ink_grey", steps=64)
-    for i in range(40):
-        a = i*TAU/40
-        tube("Rib", [(r*math.cos(a), r*math.sin(a), z) for r,z in ((.095,.015),(.12,.288))], .0016, "rubber")
+    """A moulded plastic basket with raised ribs, a rolled rim and a recessed foot."""
+    steps, ribs = 240, 40
+    rings = []
+    for r, z, rib in ((.086, .004, 0), (.088, 0, 0), (.092, 0, 0), (.0945, .003, 0), (.0953, .018, 0), (.0957, .024, 1),
+                      (.104, .12, 1), (.1135, .23, 1), (.1168, .266, 1), (.1173, .272, 0), (.1185, .286, 0), (.1215, .289, 0),
+                      (.1242, .2915, 0), (.125, .295, 0), (.1242, .2985, 0), (.1215, .3, 0), (.1188, .299, 0), (.1172, .296, 0),
+                      (.1162, .285, 0), (.1, .1, 0), (.0935, .022, 0), (.0915, .0125, 0), (.087, .009, 0), (.06, .008, 0)):
+        rings.append([])
+        for i in range(steps):
+            a = TAU * i / steps
+            out = r + rib * .0017 * max(0, math.cos(a * ribs)) ** .5
+            rings[-1].append((out * math.cos(a), out * math.sin(a), z))
+    loft("Bin", rings, "bin_plastic", smooth=50)
 
 
 def pendant():
@@ -631,25 +640,244 @@ def photo_frame():
     hung(.15, .2, "print_flowers", .013, 0)
 
 
+DISCS = [
+    ("ENCYCLOPEDIA 2001", "cover_navy", "print_gold"), ("CLIP ART", "cover_yellow", "ink"), ("WORD PROCESSOR", "cover_white", "ink_red"),
+    ("STREET MAPS", "cover_green", "print_white"), ("TYPING TUTOR", "cover_orange", "print_white"), ("CHESS", "cover_black", "print_white"),
+    ("CARD GAMES", "cover_red", "print_white"), ("PINBALL", "cover_black", "cover_yellow"), ("RALLY DRIVING", "cover_teal", "print_white"),
+    ("FLIGHT SIMULATOR", "cover_navy", "print_white"), ("PHOTOS 2000", "paper", "ink"), ("PHOTOS 2001", "paper", "ink"),
+    ("PRINTER SETUP", "cover_white", "cover_navy"), ("MODEM SETUP", "cover_white", "cover_green"), ("BACKUP 1", "paper", "cover_red"),
+    ("BACKUP 2", "paper", "cover_red"), ("FONTS", "cover_cream", "ink"), ("DRIVERS", "paper", "cover_navy"),
+]
+
+
+def width_of(words):
+    bpy.context.view_layer.update()
+    return max(v.co.x for v in words.data.vertices) - min(v.co.x for v in words.data.vertices)
+
+
 def media():
-    for i in range(18):
-        z = .005+i*.0102
-        parts = [box("Case", (.14,.125,.01), (0,0,z), "ink_grey", .0008),
-                 box("Inlay", (.13,.126,.007), (0,0,z), ("glaze_band","paper","ink","beige")[i%4], .0003),
-                 box("Spine", (.014,.127,.007), (-.055,0,z), "rubber")]
-        for obj in parts:
+    """Disc cases lying flat in a pile, hinge and spine towards -Y. Clear shell, printed paper inside."""
+    for i, (title, cover, ink) in enumerate(DISCS):
+        z = .005 + i * .0102
+        parts = [box("Shell", (.125, .142, .0099), (0, 0, z), "glass", .0007),
+                 box("Inlay", (.1205, .1385, .0068), (0, 0, z - .0002), cover, 0),
+                 box("Hinge", (.12, .0105, .0078), (0, -.0635, z - .0002), "rubber", .0004),
+                 box("Spine", (.1205, .0004, .0068), (0, -.0692, z - .0002), cover, 0),
+                 box("Booklet", (.1195, .119, .0004), (0, .0085, z + .0036), cover, 0),
+                 box("Stripe", (.1195, .016, .0003), (0, .036, z + .0038), ink, 0)]
+        if cover != "paper":
+            parts.append(box("End", (.009, .0003, .0068), (.0555, -.0695, z - .0002), ink, 0))
+        words = text("Title", title, .0062, (-.051, -.0699, z - .0002), FRONT, ink, "LEFT", 4)
+        words.scale = (min(1, .096 / width_of(words)), 1, 1)
+        front = text("Front", title, .013, (0, -.012, z + .0041), (0, 0, 0), ink, steps=3)
+        front.scale = (min(1, .1 / width_of(front)),) * 3
+        back = text("Back", title, .008, (.051, -.04, z - .0039), (180, 0, 180), ink, "LEFT", 3)
+        back.scale = (min(1, .1 / width_of(back)),) * 3
+        parts.append(box("Line", (.102, .0008, .0003), (0, -.032, z - .0037), ink, 0))
+        parts += [box("Line", (.05 + .045 * ((i * 5 + k * 3) % 7) / 7, .0011, .0003), (.0255 - .0225 * ((i * 5 + k * 3) % 7) / 7, -.022 + k * .0075, z - .0037),
+                      "ink_grey", 0) for k in range(8)]
+        for obj in parts + [words, front, back]:
             obj["group"] = f"Case{i}"
 
 
+PACKS = [
+    ("HOME OFFICE", "LETTERS, ACCOUNTS AND LABELS", "cover_navy", "cover_yellow", "print_white"),
+    ("PHOTO STUDIO", "SCAN, REPAIR AND PRINT", "cover_white", "cover_red", "ink"),
+    ("LEARN FRENCH", "40 SPOKEN LESSONS", "cover_orange", "cover_navy", "print_white"),
+]
+
+
+def angles(*rows):
+    """Turn for flat text, given where its x, y and facing directions go."""
+    return [math.degrees(a) for a in Matrix(rows).transposed().to_euler()]
+
+
 def software():
-    for i in range(3):
-        x = (i-1)*.059
-        parts = [box("Box", (.057,.19,.244), (x,0,.122), ("glaze_band","door_paint","ink")[i]),
-                 box("Band", (.058,.191,.04), (x,0,.187), "beige"),
-                 box("Label", (.037,.001,.026), (x,-.096,.031), "paper")]
-        parts += [box("Print", (.024,.001,.001), (x,-.097,.024+.003*k), "ink_grey") for k in range(5)]
+    """Boxed programs. The spine is towards -Y, the front of the box towards -X and the back +X."""
+    w, d, h = .057, .19, .244
+    down = angles((0, 0, -1), (1, 0, 0), (0, -1, 0))
+    for i, (title, about, cover, accent, ink) in enumerate(PACKS):
+        x = (i - 1) * .059
+        parts = [box("Box", (w, d, h), (x, 0, h / 2), cover, .0011),
+                 box("Band", (w - .002, .0006, .034), (x, -d / 2, .213), accent, 0),
+                 box("Foot", (w - .002, .0006, .003), (x, -d / 2, .052), accent, 0),
+                 box("Flap", (w - .003, .0005, .0006), (x, -d / 2 + .004, h), "ink_grey", 0),
+                 box("FlapSide", (.0005, d - .009, .0006), (x - w / 2 + .003, 0, h), "ink_grey", 0)]
+        words = text("Spine", title, .025, (x, -d / 2 - .0005, .126), down, ink, steps=5)
+        words.scale = (min(1, .128 / width_of(words)), 1, 1)
+        parts += [words, text("Year", "2002", .0125, (x, -d / 2 - .0006, .213), FRONT, "ink" if accent == "cover_yellow" else "print_white", steps=4),
+                  lathe("Badge", [(.0165, 0), (.0165, .0003)], "cover_yellow" if cover == "cover_white" else "print_white", (x, -d / 2, .027), FRONT, 48),
+                  lathe("Hole", [(.0035, 0), (.0035, .0005)], cover, (x, -d / 2, .027), FRONT, 24),
+                  text("Kind", "CD-ROM", .0052, (x, -d / 2 - .0006, .0345), FRONT, "ink", steps=3)]
+        for side in (-1, 1):
+            turn = angles((0, side, 0), (0, 0, 1), (side, 0, 0))
+            face = x + side * w / 2
+
+            def put(name, wide, high, across, z, mat, lift=.0003):
+                return box(name, (.0004, wide, high), (face + side * lift, side * across, z), mat, 0)
+
+            def say(words, size, across, z, mat, align="CENTER", limit=.165):
+                made = text("Words", words, size, (face + side * .0009, side * across, z), turn, mat, align, 4)
+                made.scale = (min(1, limit / width_of(made)), 1, 1)
+                return made
+
+            parts += [put("Top", d - .003, .034, 0, .213, accent),
+                      say("2002 EDITION", .0115, -.085, .213, "ink" if accent == "cover_yellow" else "print_white", "LEFT", .09),
+                      say(title, .031 if side < 0 else .018, 0, .176, ink), say(about, .0085, 0, .154, ink)]
+            if side < 0:
+                parts.append(put("Frame", .15, .098, 0, .088, "print_white"))
+                parts.append(put("Scene", .144, .092, 0, .088, "glaze_band", .0004))
+                if i == 0:
+                    for k, high in enumerate((.026, .041, .034, .058, .07)):
+                        parts.append(put("Bar", .017, high, -.05 + k * .025, .046 + high / 2, "cover_yellow" if k == 4 else "print_white", .0006))
+                elif i == 1:
+                    parts += [put("Sky", .1, .066, 0, .088, "cover_teal", .0005), put("Land", .1, .022, 0, .066, "cover_green", .0006),
+                              put("House", .026, .02, .012, .084, "cover_red", .0007), put("Sun", .013, .013, -.033, .107, "cover_yellow", .0007)]
+                else:
+                    parts += [put("Blue", .03, .06, -.03, .088, "cover_navy", .0005), put("White", .03, .06, 0, .088, "print_white", .0005),
+                              put("Red", .03, .06, .03, .088, "cover_red", .0005)]
+                parts.append(say("FOR HOME COMPUTERS", .007, 0, .022, ink))
+            else:
+                parts.append(put("Panel", .15, .098, 0, .084, "print_white"))
+                for k, line in enumerate(("YOU WILL NEED", "32 MB OF MEMORY", "200 MB OF FREE DISK SPACE", "CD-ROM DRIVE", "SOUND CARD AND SPEAKERS")):
+                    parts.append(say(line, .0085 if k == 0 else .0068, -.067, .12 - k * .0165, "ink_red" if k == 0 else "ink", "LEFT", .13))
+                for k in range(24):
+                    parts.append(put("Bar", (.0006, .0012, .0009)[k * 7 % 3], .016, .04 + k * .0016, .022, "ink"))
         for obj in parts:
             obj["group"] = f"Pack{i}"
+
+
+def carton(w, d, h, bulge=.0016):
+    """Four corrugated sides. They belly out a little where the load presses on them."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation((0, 0, h / 2)) @ Matrix.Diagonal((w, d, h, 1)))
+    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=.0032, segments=2, profile=.5, affect="EDGES")
+    bmesh.ops.subdivide_edges(bm, edges=[e for e in bm.edges if e.calc_length() > .05], cuts=9, use_grid_fill=True)
+    for v in bm.verts:
+        up = math.sin(math.pi * min(1, max(0, v.co.z / h)))
+        across = v.co.y / d if abs(v.co.x) > w / 2 - .0001 else v.co.x / w
+        if abs(v.co.x) > w / 2 - .0001:
+            v.co.x += math.copysign(bulge * up * math.cos(math.pi * across), v.co.x)
+        elif abs(v.co.y) > d / 2 - .0001:
+            v.co.y += math.copysign(bulge * up * math.cos(math.pi * across), v.co.y)
+    project(bm)
+    return finish("Sides", bm, "cardboard", smooth=50)
+
+
+def flaps(w, d, h, gap, lift, seed):
+    """The two long flaps on top, not quite meeting, each with a slight warp."""
+    random.seed(seed)
+    made = []
+    for side in (-1, 1):
+        reach = w / 2 - gap / 2
+        rise = [random.uniform(0, lift) for _ in range(4)]
+
+        def height(i, j):
+            t, along = i / 8, j / 10
+            return h + .0005 + t ** 2 * (rise[0] * (1 - along) + rise[1] * along) + .0004 * math.sin(along * 9 + rise[2] * 900) * t
+
+        grid = [[(side * (w / 2 - .0005 - reach * i / 8), (j / 10 - .5) * (d - .002), height(i, j)) for i in range(9)] for j in range(11)]
+        if side > 0:
+            grid = [row[::-1] for row in grid]
+        obj = sheet("Flap", grid, "cardboard", lambda i, j: (i / 8, j / 10), 60)
+        thick = obj.modifiers.new("Board", "SOLIDIFY")
+        thick.thickness = .0035
+        thick.offset = 1
+        made.append(obj)
+    return made
+
+
+def scrawl(words, size, at, turn, mat="ink", seed=1):
+    """Marker pen capitals, each letter a little off the line."""
+    random.seed(seed)
+    frame_ = Matrix.Translation(at) @ Euler([math.radians(a) for a in turn]).to_matrix().to_4x4()
+    made, x = [], 0.0
+    for letter in words:
+        if letter == " ":
+            x += size * .42
+            continue
+        obj = text("Pen", letter, size * random.uniform(.93, 1.08), (0, 0, 0), (0, 0, 0), mat, "LEFT", 4, size * .016)
+        bpy.context.view_layer.update()
+        wide = max(v.co.x for v in obj.data.vertices)
+        made.append((obj, x, random.uniform(-.05, .05) * size, random.uniform(-.09, .09)))
+        x += wide + size * .13
+    result = []
+    for obj, start, rise, lean in made:
+        place = frame_ @ Matrix.Translation((start - x / 2, rise, 0)) @ Matrix.Rotation(lean, 4, "Z")
+        obj.matrix_world = place
+        result.append(obj)
+    return result
+
+
+def cartons():
+    """Three different boxes, each at the size of its place in layout.tscn. Written sides face the room."""
+    east = angles((0, 1, 0), (0, 0, 1), (1, 0, 0))
+    west = angles((0, -1, 0), (0, 0, 1), (-1, 0, 0))
+    north = angles((-1, 0, 0), (0, 0, 1), (0, 1, 0))
+    groups = {}
+
+    # The printer came in this one.
+    w, d, h = .42, .5, .296
+    parts = [carton(w, d, h), *flaps(w, d, h, .003, .0008, 3), box("Tape", (.05, d + .0012, .0003), (.002, 0, h + .0048), "tape", 0)]
+    for side in (-1, 1):
+        parts.append(box("TapeEnd", (.05, .0004, .062), (.002, side * (d / 2 + .0006), h - .028), "tape", 0))
+    for turn, face, wide in ((east, lambda a, z, out=.0021: (w / 2 + out, a, z), d), (north, lambda a, z, out=.0021: (-a, d / 2 + out, z), w)):
+        across = turn is east
+
+        def panel(a, z, u, v, mat, out=.0019):
+            size = (.0004, u, v) if across else (u, .0004, v)
+            return box("Ink", size, face(a, z, out), mat, 0)
+
+        left = -wide / 2 + .035
+        parts += [panel(0, .045, wide - .02, .05, "cover_navy"),
+                  text("Name", "COLOUR INKJET PRINTER", .026, face(0, .045, .0026), turn, "cardboard_print", steps=5),
+                  text("Big", "INKJET", .062, face(left, .215), turn, "cover_navy", "LEFT", 6),
+                  text("Small", "PRINTS PHOTOS AND LETTERS", .0135, face(left, .172), turn, "cover_navy", "LEFT", 4),
+                  text("Small", "CONTENTS: 1 PRINTER, 1 MAINS LEAD, 2 CARTRIDGES", .0082, face(left, .152), turn, "cover_navy", "LEFT", 3)]
+        for k in range(2):
+            a = wide / 2 - .085 + k * .042
+            parts.append(panel(a, .105, .008, .04, "cover_navy"))
+            head = loft("Arrow", [[face(a + u, .123 + v, out) for u, v in ((-.014, 0), (.014, 0), (0, .022))] for out in (.0017, .0021)], "cover_navy")
+            parts.append(head)
+        parts.append(text("Up", "THIS WAY UP", .0105, face(wide / 2 - .064, .155), turn, "cover_navy", steps=4))
+    groups["Printer"] = parts
+
+    # A plain one from the move, labelled by hand.
+    w, d, h = .38, .4, .246
+    parts = [carton(w, d, h, .003), *flaps(w, d, h, .006, .002, 8), box("Tape", (.05, d + .0012, .0003), (-.003, 0, h + .006), "tape", 0, (0, 0, .7))]
+    for side in (-1, 1):
+        parts.append(box("TapeEnd", (.05, .0004, .05 + side * .012), (-.003 + side * .002, side * (d / 2 + .0006), h - .02), "tape", 0))
+    parts += scrawl("OLD BOOKS", .052, (w / 2 + .0034, .01, .135), east, "ink", 4)
+    parts += scrawl("KEEP", .034, (w / 2 + .0032, -.07, .075), east, "ink", 5)
+    parts += scrawl("BOOKS", .056, (.01, d / 2 + .0034, .125), north, "ink", 6)
+    parts += [box("Label", (.0004, .075, .05), (w / 2 + .0025, .125, .055), "paper", 0, (4, 0, 0)), box("Torn", (.0004, .05, .012), (w / 2 + .0028, .118, .064), "cover_red", 0, (4, 0, 0))]
+    groups["Books"] = parts
+
+    # An archive box with a lift-off lid and hand holes.
+    w, d, h = .25, .36, .22
+    body = carton(w - .012, d - .012, h - .004, .001)
+    body.data.materials[0] = material("board_white")
+    parts = [body]
+    lid = carton(w, d, .05, .0006)
+    lid.data.materials[0] = material("board_white")
+    lid.location.z = h - .05
+    parts.append(lid)
+    for side in (-1, 1):
+        hole = [[(x_, side * (d / 2 - .006 + out), .118 + z_) for x_, z_ in ring(.085, .026, .013, 6)] for out in (0, .0012)]
+        parts.append(loft("Hold", hole, "void"))
+    out = -(w / 2 - .006) - .0014
+    parts += [box("Panel", (.0004, .2, .088), (out, 0, .088), "cover_navy", 0), box("Sheet", (.0004, .196, .084), (out - .0003, 0, .088), "board_white", 0),
+              text("Head", "STORAGE BOX", .0135, (out - .0007, .092, .119), west, "cover_navy", "LEFT", 4),
+              text("Field", "CONTENTS", .0062, (out - .0007, .092, .1), west, "cover_navy", "LEFT", 3),
+              text("Field", "YEAR", .0062, (out - .0007, .092, .071), west, "cover_navy", "LEFT", 3)]
+    for z in (.079, .054):
+        parts.append(box("Rule", (.0003, .184, .0006), (out - .0006, 0, z), "cover_navy", 0))
+    parts += scrawl("LETTERS", .021, (out - .0008, -.02, .091), west, "ink", 11)
+    parts += scrawl("1996 - 2001", .018, (out - .0008, -.02, .0645), west, "ink", 12)
+    groups["Archive"] = parts
+    for group, members in groups.items():
+        for obj in members:
+            obj["group"] = group
 
 
 def window():
@@ -879,14 +1107,23 @@ def calculator():
 
 
 def scrap():
-    random.seed(31)
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm,subdivisions=3,radius=.034)
-    for v in bm.verts:
-        v.co *= random.uniform(.67,1.12)
-        v.co.z = v.co.z*.83 + .029
-    project(bm)
-    finish("Paper",bm,"paper",smooth=8)
+    """Three sheets screwed up into balls. Creases follow the borders of random cells, at two sizes."""
+    for n in range(3):
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=5, radius=1)
+        for v in bm.verts:
+            way = v.co.normalized()
+            reach = 1.0
+            for size, depth in ((1.5, .34), (3.4, .16)):
+                near = noise.voronoi(way * size + Vector((n * 9.1, 4.2, 1.7)), distance_metric="DISTANCE", exponent=2.5)[0]
+                reach -= depth * min(1, (near[1] - near[0]) * 1.7)
+            reach += .1 * noise.noise(way * 1.3 + Vector((3.3, n * 5.7, 0)))
+            v.co = way * .0365 * reach
+        low = min(v.co.z for v in bm.verts)
+        for v in bm.verts:
+            v.co.z -= low
+        project(bm)
+        finish("Paper", bm, "paper", smooth=24)["group"] = f"Ball{n}"
 
 
 def strip():
@@ -1128,7 +1365,7 @@ def save(name):
     print("MODEL", name, triangles, "triangles", target.stat().st_size // 1024, "KiB")
 
 
-MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, window, trim, street,
+MODELS = {f.__name__: f for f in (monitor, tower, keyboard, mouse, mat, speaker, phone, mug, desk, drawer, filing, swivel, inkjet, waste, pendant, panel_door, lever, outlet, rocker, plug, frame, media, software, cartons, window, trim, street,
           calendar, floppy, disc, manual, directory, modem, calculator, scrap, strip, folded_note,
           band, address_book, paperwork, pinned, noticeboard, photo_frame, volumes, magazine, board, strike)}
 OUT.mkdir(parents=True, exist_ok=True)

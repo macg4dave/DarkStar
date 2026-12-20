@@ -4,6 +4,7 @@ extends Node3D
 const BOOKS := preload("res://assets/office/book_encyclopedia_set_01.glb")
 const BINDER := preload("res://assets/office/office_office_binder.glb")
 const VOLUMES := preload("models/volumes.glb")
+const CARTONS := preload("models/cartons.glb")
 const BOX := preload("res://assets/office/cardboard_box_01.glb")
 const PLANT := preload("res://assets/office/potted_plant_01.glb")
 const CLOCK := preload("res://assets/office/wall_clock.glb")
@@ -15,6 +16,9 @@ const BOARDS: Array[Color] = [Color("1b4a7d"), Color("1c1c1e"), Color("7d231f"),
 const BINDERS := [["HOUSE", 0], ["BANK", 0], ["TAX 2000", 1], ["TAX 2001", 1], ["INSURANCE", 2],
 		["CAR", 0], ["COMPUTER", 3], ["WARRANTIES", 4], ["RECEIPTS", 4], ["TELEPHONE", 0],
 		["RECIPES", 2]]
+## Which carton stands in each place.
+const STORED := {"Cabinet/BoxLow": "Printer", "Cabinet/BoxHigh": "Books",
+		"Contents/Storage": "Archive"}
 ## Depth and height of every encyclopedia volume.
 const SET_SIZE := Vector2(0.19, 0.258)
 ## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
@@ -341,7 +345,7 @@ func _rack() -> void:
 		var disc := get_node("Case%d" % i) as LooseProp
 		if i < 14:
 			disc.transform = Transform3D(upright,
-					Vector3(foot.x, foot.y + 0.07, -0.2815 - i * 0.0102))
+					Vector3(foot.x, foot.y + 0.0625, -0.2815 - i * 0.0102))
 		else:
 			disc.position = Vector3(foot.x, foot.y + (i - 14) * 0.0102, -0.525)
 			disc.rotate_y([0.05, -0.04, 0.11, -0.02][i - 14])
@@ -373,15 +377,20 @@ func _split(path: String, model: PackedScene, title: String, weight: float) -> v
 
 
 func _storage() -> void:
-	for path: String in ["Cabinet/BoxLow", "Cabinet/BoxHigh", "Contents/TopBox",
-		"Contents/Storage"]:
-		var block := _block(path)
-		var body := _loose(block, "Cardboard box", 2.0)
-		var carton := BOX.instantiate() as Node3D
-		carton.scale = block.size / Vector3(0.387, 0.3418, 0.5159)
-		carton.position = Vector3(-0.001, 0.0068, -0.03285) * carton.scale
-		body.add_child(carton)
-		add_child(body)
+	var cartons := CARTONS.instantiate()
+	for path: String in STORED:
+		var place := _block(path)
+		var stored := _loose(place, "Cardboard box", 2.0)
+		_variant(stored, cartons.find_child(STORED[path] as String, true, false), place.size)
+		Finish.dress(stored)
+	cartons.free()
+	var block := _block("Contents/TopBox")
+	var body := _loose(block, "Cardboard box", 2.0)
+	var carton := BOX.instantiate() as Node3D
+	carton.scale = block.size / Vector3(0.387, 0.3418, 0.5159)
+	carton.position = Vector3(-0.001, 0.0068, -0.03285) * carton.scale
+	body.add_child(carton)
+	add_child(body)
 	var bin := _loose(_block("Cabinet/Bin"), "Wastebasket", 0.65)
 	bin.hollow = 0.12
 	var basket := OfficeProp.new()

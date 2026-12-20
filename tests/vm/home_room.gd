@@ -51,6 +51,8 @@ func play() -> bool:
 	await keep("desktop")
 	if not await load_floppy():
 		return false
+	if not await load_cd():
+		return false
 	if not await use(computer.screen_item) or not player.interactor.captured:
 		return failed("cannot use the screen")
 	await create_timer(1).timeout
@@ -74,6 +76,15 @@ func play() -> bool:
 	root.push_input(move)
 	await create_timer(1).timeout
 	await keep("typed")
+	print("STAGE eject from the desktop")
+	for letter in "umount /media/CD-ROM":
+		var held := [KEY_SHIFT] if letter != letter.to_lower() else []
+		await chord(held, letter.to_upper().unicode_at(0) as Key)
+	await chord([], KEY_ENTER)
+	var drives := (room.get_node("RoomSave") as OfficeSave).drives
+	if not await until(func() -> bool:
+			return drives.eject.state.open and heard.get("removed") == "no_cd", 10):
+		return failed("the eject arrow did not open the tray")
 	print("STAGE leaving")
 	Input.action_press("interaction_cancel")
 	await physics_frame
@@ -129,6 +140,24 @@ func load_floppy() -> bool:
 		return false
 	if not await until(func() -> bool: return heard.get("removed") == "no_floppy", 5):
 		return failed("the office floppy did not eject")
+	return true
+
+
+func load_cd() -> bool:
+	print("STAGE office CD")
+	var drives := (room.get_node("RoomSave") as OfficeSave).drives
+	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
+	if not await use(disc) or disc.state.location != "inventory":
+		return failed("cannot pick up the CD with one click")
+	if not await use(drives.eject) or not await until(
+			func() -> bool: return drives.eject.state.open and not drives.moving(), 3):
+		return failed("the tray did not open")
+	if not await use(drives.slots["CD"]) or not drives.inventory.picker.visible:
+		return failed("cannot select the CD from inventory")
+	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
+	var expected := "cd%d" % drives.numbers[disc]
+	if not await until(func() -> bool: return heard.get("mounted") == expected, 10):
+		return failed("the office CD did not mount")
 	return true
 
 

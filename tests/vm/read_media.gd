@@ -70,7 +70,7 @@ func shot(label: String) -> void:
 	machine.texture = null
 	# Only a pointer in a new place makes the guest draw.
 	shots += 1
-	machine.point(Vector2i(850 + shots * 10, 720))
+	machine.point(Vector2i(850 + shots % 10 * 10, 720))
 	if await reach(func() -> bool: return machine.texture != null, 3, "frame"):
 		machine.texture.get_image().save_png("res://.local/media_" + label + ".png")
 
@@ -94,7 +94,8 @@ func reach_notice() -> bool:
 	while Time.get_ticks_msec() - began < 20000:
 		# Without a window, only a new texture can be read back.
 		machine.texture = null
-		machine.point(Vector2i(900, 590 + machine.frames % 2))
+		shots += 1
+		machine.point(Vector2i(900, 590 + shots % 2))
 		if not await reach(func() -> bool: return machine.texture != null, 3, "frame"):
 			return false
 		if machine.texture.get_image().get_pixelv(INSIDE).get_luminance() > 0.8:

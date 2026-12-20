@@ -49,12 +49,19 @@ darkvm seal and darkvm restore KEY branch both stations together and require bot
 
 The guest mounts the real ISO or FAT12 image at /media/CD-ROM or /media/Floppy. While mounted, the drive is an icon on the guest desktop and in the side pane of the file manager, through its own show_mounts setting. The files in it are the files on the image, not links. Both are read-only with no execution, device or set-user-ID permissions. Opening the CD tray disconnects its image. Closing it reconnects a disc left on the tray. The floppy attaches after insertion and disconnects on eject. Power cycles retain the physical selection.
 
+To keep it easy for anyone to use:
+
+- Inserting a disk opens its window, as autorun did. A disk left in at power-on does not.
+- The file manager and text editor open side by side, from the tiled group in .jwmrc and the window sizes in pcmanfm.conf and 90_desk.gschema.override. The two widths must fit 1024 pixels together.
+- The eject arrow runs our umount in usr/local/bin. For a CD it reports eject cd on COM1, and MediaDrives opens the tray only if it holds a disc. PC floppy drives eject by hand, so the floppy arrow says to press the button on the drive.
+- The disk ID is in .id, which the file manager hides.
+
 The home profile has a SCSI CD drive and a 1.44 MB floppy controller. The service accepts a media request with drive cd or floppy and a number from 1 to 255. Zero ejects. It checks the fixed filename against images.sha256 before attaching the raw image through QMP. A missing or changed image is never attached: the drive stays empty, the computer runs on and an unreadable reply becomes a warning in the log. The guest receives fixed drive changes over COM2 and reports the ID read from disk on COM1. The host checks both the display and serial loopback peers against the QEMU process. The guest has no host filesystem access.
 
 ### Authoring
 
 1. With an older core, first run `cargo dev image core` once for the drivers and drive icons.
-2. Edit the [source folders](../tools/vm/media) or add cd3, floppy3 and so on. The folder name selects the format. ID.TXT is generated if absent. If supplied, its first line must match the folder name. The remaining files can include subfolders. The office maps each entry in the Drives discs and floppies arrays to its one-based image number.
+2. Edit the [source folders](../tools/vm/media) or add cd3, floppy3 and so on. The folder name selects the format. The builder writes the ID to a hidden .id file. An ID.TXT in the folder is optional, becomes that file, and its first line must match the folder name. The remaining files can include subfolders. The office maps each entry in the Drives discs and floppies arrays to its one-based image number.
 3. Switch off the guest and run `cargo dev image continuity`. The builder stamps files with the guest clock and publishes the system and its disks together in .local/images/continuity. Each cdN.iso is an ISO 9660 image with Rock Ridge and Joliet. Each floppyN.img is a 1,474,560-byte FAT12 image. The boot check swaps all four example disks and checks on the next boot that both second disks are mounted file systems with plain files. Keep cd1, cd2, floppy1 and floppy2 available for the office checks.
 
 The builder reuses the system file walker, staging and checksums. WSL genisoimage and mtools handle the filesystems. QEMU provides the drives and the existing Godot interaction system owns their physical state.
@@ -103,7 +110,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 | cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
 | cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
 | cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
-| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice and use it in the office room. Needs .local/vm and .local/images/continuity |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 

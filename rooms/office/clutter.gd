@@ -215,6 +215,8 @@ func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float
 	body.name = id
 	body.title = OfficeControl.words(id)
 	body.mass = weight
+	if id in UNDER:
+		body.thinnest = 0.002
 	body.position = at
 	body.rotation_degrees.y = angle
 	body.add_child(visual)

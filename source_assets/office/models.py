@@ -1607,7 +1607,7 @@ def magazine():
 
     banner = [[((i / 24 - .5) * w, .0905 + .052 * j / 6, lift((i / 24 - .5) * w, .0905 + .052 * j / 6) + .0002) for i in range(25)] for j in range(7)]
     sheet("Head", banner, "ink_red", lambda i, j: (i / 24, j / 6))
-    put("computing", .046, -.099, .117, "print_white", "sans_heavy", 5)
+    put("computing", .0425, -.099, .117, "print_white", "sans_heavy", 5)
     put("The magazine for home users   November 2002   \u00a33.25", .0052, -.097, .0955)
     put("Faster!", .03, -.095, -.045, "cover_yellow", "sans_heavy", 4)
     put("12 ways to speed up an old PC", .0092, -.095, -.066, "print_white", "sans_bold")

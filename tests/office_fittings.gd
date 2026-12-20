@@ -181,6 +181,12 @@ func _storage() -> void:
 	for id: String in ["Bill", "Printout", "Receipt", "OpenedPost"]:
 		var height := (room.get_node("Clutter/" + id) as LooseProp).position.y
 		_check(absf(height - 0.73) < 0.0005, "%s has sunk or risen to %.4f" % [id, height])
+	var dropped := room.get_node("Clutter/Receipt") as LooseProp
+	dropped.position.y += 0.4
+	dropped.sleeping = false
+	for i in 90:
+		await physics_frame
+	_check(absf(dropped.position.y - 0.73) < 0.01, "Dropped paper ended at %s" % dropped.position)
 	for i in 14:
 		var case := room.get_node("Furnishings/Case%d" % i) as LooseProp
 		_check(case.basis.z.x < -0.9 or case.basis.z.x > 0.9 or case.basis.y.z > 0.9,
@@ -215,7 +221,7 @@ func _run() -> void:
 	_garden()
 	_leads()
 	_books()
-	_storage()
+	await _storage()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

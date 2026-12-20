@@ -6,13 +6,14 @@ extends RigidBody3D
 ## Wall thickness of a cup, inside its outer radius.
 const WALL := 0.006
 const STAVES := 12
-## Nothing is thinner than this, or it could fall through the desk.
-const THINNEST := 0.006
 
 @export var title: String
 ## Outer radius of a cup standing at the origin. Zero makes a plain box.
 @export var hollow := 0.0
 @export var upright := false
+## The shape is at least this thick, or it could fall through the desk. Sheets that other things lie
+## on need less, or they cover what is on top of them from the pointer.
+@export var thinnest := 0.006
 @export var slips := false
 
 
@@ -25,7 +26,7 @@ func _ready() -> void:
 	if hollow:
 		_cup(box)
 	else:
-		var size := box.size.max(Vector3.ONE * THINNEST)
+		var size := box.size.max(Vector3.ONE * thinnest)
 		# Thicken upwards only, or paper would float above the desk.
 		_add_box(box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0), size)
 	var item := Interactable.new()

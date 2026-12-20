@@ -3,6 +3,10 @@ extends SceneTree
 ## the terminal, type, lean back and shut down. Run by cargo dev vm. Pass --keep-pictures for
 ## screenshots.
 
+## Places on the desktop: the CD icon, and the eject arrow in the window of a disc.
+const ICON := Vector2(60, 30)
+const ARROW := Vector2(731, 486)
+
 var pictures := "--keep-pictures" in OS.get_cmdline_user_args()
 var room: Node3D
 var computer: DeskComputer
@@ -37,6 +41,8 @@ func play() -> bool:
 		await physics_frame
 	print("STAGE off")
 	await keep("off")
+	if not await load_cd():
+		return false
 	if not await use(computer.tower_item) or not computer.machine.is_on():
 		return failed("the power button did nothing")
 	print("STAGE starting")
@@ -50,9 +56,11 @@ func play() -> bool:
 	if not await settle():
 		return failed("the hard disk never rested")
 	await keep("desktop")
-	if not await load_floppy():
+	if heard.get("mounted") != "cd%d" % loaded_number():
+		return failed("the CD from before the start is not mounted")
+	if not await use_window():
 		return false
-	if not await load_cd():
+	if not await load_floppy():
 		return false
 	if not await use(computer.screen_item) or not player.interactor.captured:
 		return failed("cannot use the screen")
@@ -168,6 +176,65 @@ func load_floppy() -> bool:
 	return true
 
 
+func loaded_number() -> int:
+	var drives := (room.get_node("RoomSave") as OfficeSave).drives
+	return drives.numbers[drives.inventory.matching("CD", "drive")[0]]
+
+
+## The disc opens its own window, also when it was in the drive before the computer started. The
+## eject arrow in that window opens the real tray, and pushing the tray in opens the window again.
+## Then the icon on the desktop does the same.
+func use_window() -> bool:
+	var drives := (room.get_node("RoomSave") as OfficeSave).drives
+	var opened := func() -> bool: return drives.eject.state.open and not drives.moving()
+	var lip := drives.slots["CD"].get_node("../Lip") as Node3D
+	for way: String in ["left in at the start", "put in later", "opened by its icon"]:
+		print("STAGE CD window, ", way)
+		if not await use(computer.screen_item) or not await until(
+				func() -> bool: return player.interactor.captured and player._leaning == 1.0, 3):
+			return failed("cannot use the screen")
+		if way == "opened by its icon":
+			await chord([KEY_ALT], KEY_F4)
+			await create_timer(1).timeout
+			await click_screen(ICON)
+			await click_screen(ICON)
+			if not await settle():
+				return failed("the hard disk never rested")
+		heard.erase("removed")
+		await click_screen(ARROW)
+		if not await until(opened, 8):
+			return failed("a CD %s has no window with an eject arrow" % way)
+		Input.action_press("interaction_cancel")
+		await physics_frame
+		await physics_frame
+		Input.action_release("interaction_cancel")
+		if not await until(func() -> bool: return player._place == null, 3):
+			return failed("cannot leave the screen")
+		heard.erase("mounted")
+		if not await use(drives.slots["CD"], lip.global_position) or not await until(
+				func() -> bool: return heard.has("mounted"), 10):
+			return failed("the CD did not mount again")
+		if not await settle():
+			return failed("the hard disk never rested")
+	return true
+
+
+## Click a place on the picture with the real mouse.
+func click_screen(place: Vector2) -> void:
+	var at := on_glass(place / computer.screen_item.surface_size)
+	var move := InputEventMouseMotion.new()
+	move.position = at
+	root.push_input(move, true)
+	await create_timer(0.05).timeout
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = down
+		event.position = at
+		root.push_input(event, true)
+		await create_timer(0.05).timeout
+
+
 func load_cd() -> bool:
 	print("STAGE office CD")
 	var drives := (room.get_node("RoomSave") as OfficeSave).drives
@@ -181,9 +248,11 @@ func load_cd() -> bool:
 	if not await use(drives.slots["CD"]) or not drives.inventory.picker.visible:
 		return failed("cannot select the CD from inventory")
 	(drives.inventory.picker.main.values()[0] as Button).pressed.emit()
-	var expected := "cd%d" % drives.numbers[disc]
-	if not await until(func() -> bool: return heard.get("mounted") == expected, 10):
-		return failed("the office CD did not mount")
+	var shut_in := func() -> bool:
+		return (disc.state.location == "drive" and not drives.eject.state.open
+				and not drives.moving())
+	if not await until(shut_in, 3):
+		return failed("the CD did not go in")
 	return true
 
 

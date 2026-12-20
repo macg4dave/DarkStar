@@ -39,6 +39,7 @@ func _initialize() -> void:
 	await check_pad()
 	await check_save()
 	await check_wiper()
+	await check_return()
 	DirAccess.remove_absolute(FILE)
 	room.queue_free()
 	# The audio server lets go of playing sounds a little later, in real time.
@@ -206,6 +207,27 @@ func check_wiper() -> void:
 	await ticks(5)
 	check(inked(board) < before / 10, "The wiper left %d of %d dots" % [inked(board), before])
 	actor.cancel("Checked")
+
+
+## A tool let go at the board goes back to the tray, and does not fall behind the side table.
+func check_return() -> void:
+	for id: String in ["Marker0", "Marker1", "Marker2", "BoardWiper"]:
+		var tool := item("Clutter/" + id)
+		for across: float in [-0.3, 0.0, 0.3]:
+			inventory.move(tool, "inventory")
+			look(STAND, board.global_position + Vector3(0, 0, across))
+			inventory.hand(tool)
+			await ticks(30)
+			check(actor.fit != null, tool.title + " is not at the board")
+			actor.cancel("Checked")
+			await ticks(60)
+			var spot := board.to_local(tool.global_position)
+			check(absf(spot.x) < 0.28 and spot.y < -0.22 and spot.y > -0.27,
+					"%s is not in the tray but at %s" % [tool.title, spot])
+			look(STAND, tool.global_position)
+			await ticks(3)
+			check(actor.target == tool, "%s lies in the tray out of reach of a click, behind %s"
+					% [tool.title, actor.entity])
 
 
 func inked(surface: WritingSurface) -> int:

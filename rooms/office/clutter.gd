@@ -59,8 +59,9 @@ func _side() -> void:
 	board.position = BOARD
 	board.rotation.y = -PI / 2
 	add_child(board)
-	var pens := [Vector3(-0.1, 0.0007, 0.0252), Vector3(-0.094, 0.0007, 0.0428),
-			Vector3(0.09, 0.0007, 0.031)]
+	# End to end, so that none lies behind another.
+	var pens := [Vector3(-0.206, 0.0007, 0.029), Vector3(-0.072, 0.0007, 0.033),
+			Vector3(0.062, 0.0007, 0.03)]
 	for i in 3:
 		var pen := Node3D.new()
 		var capped := _marker("Marker%d" % i)
@@ -73,7 +74,7 @@ func _side() -> void:
 		bare.visible = false
 		pen.add_child(bare)
 		_place("Marker%d" % i, pen, board.transform * (pens[i] as Vector3), 90, 0.015, MARKERS[i])
-	_place("BoardWiper", _marker("Wiper"), Vector3(1.09, 0.5485, 0.85), 74, 0.04,
+	_place("BoardWiper", _marker("Wiper"), board.transform * Vector3(0.204, 0.0007, 0.027), 90, 0.04,
 			preload("res://resources/definitions/props/board_wiper.tres"))
 	var basket := LooseProp.new()
 	basket.name = "Basket"

@@ -4,11 +4,28 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
 };
-pub const BIN: &str = r"C:\Program Files\qemu";
+const INSTALLED: &str = r"C:\Program Files\qemu";
 const CORE: &str = "core.qcow2";
+/// Windows may lack its hypervisor feature, which needs an administrator to turn on. QEMU then takes
+/// the next one, which emulates the processor in software.
+pub const ACCELERATORS: [&str; 4] = ["-accel", "whpx", "-accel", "tcg"];
+
+/// A QEMU program. A packaged game brings its own beside this service.
+pub fn qemu(program: &str) -> Result<PathBuf> {
+    let service = std::env::current_exe()?;
+    Ok(tools(service.parent().unwrap_or(Path::new("."))).join(program))
+}
+fn tools(service: &Path) -> PathBuf {
+    let bundled = service.join("qemu");
+    if bundled.is_dir() {
+        bundled
+    } else {
+        INSTALLED.into()
+    }
+}
 
 /// What differs between sets of computers. Read from machine.json in the image folder,
 /// which only the host can write.
@@ -121,8 +138,12 @@ impl Profile {
         Ok(profile)
     }
     /// Claim one computer. Two processes must never write to the same disk.
-    pub fn lock(&self, id: &str) -> Result<File> {
+    /// A frozen disk is never written, so it needs no lock and its folder can be read-only.
+    pub fn lock(&self, id: &str) -> Result<Option<File>> {
         ensure!(self.stations.iter().any(|n| n == id), "unknown station");
+        if !self.keep_changes {
+            return Ok(None);
+        }
         let file = File::options()
             .read(true)
             .write(true)
@@ -130,7 +151,7 @@ impl Profile {
             .truncate(false)
             .open(format!("{id}.lock"))?;
         file.try_lock().map_err(|_| anyhow::anyhow!("{id} busy"))?;
-        Ok(file)
+        Ok(Some(file))
     }
 }
 pub fn verify(profile: &Profile) -> Result<String> {
@@ -180,7 +201,7 @@ fn name(id: &str, dep: &str, key: &str) -> String {
 }
 fn create(file: &str, parent: &str) -> Result<()> {
     ensure!(!Path::new(file).try_exists()?, "overlay already exists");
-    let status = Command::new(Path::new(BIN).join("qemu-img.exe"))
+    let status = Command::new(qemu("qemu-img.exe")?)
         .args([
             "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", parent, file,
         ])
@@ -261,11 +282,22 @@ mod tests {
         assert!(!valid(&"g".repeat(32)));
     }
     #[test]
+    fn a_bundled_qemu_is_used_before_the_installed_one() {
+        let folder = std::env::temp_dir().join(format!("darkvm_qemu_{}", std::process::id()));
+        assert_eq!(tools(&folder), Path::new(INSTALLED));
+        let bundled = folder.join("qemu");
+        fs::create_dir_all(&bundled).unwrap();
+        let found = tools(&folder);
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, bundled);
+    }
+    #[test]
     fn unknown_station_has_no_lock() {
         let profile = Profile::parse(
             r#"{"stations":["home"],"clock":null,"keyboard":null,"boot_text":true}"#,
         )
         .unwrap();
+        assert!(profile.lock("home").unwrap().is_none());
         assert!(profile.lock("../home").is_err());
         assert!(profile.lock("east").is_err());
     }

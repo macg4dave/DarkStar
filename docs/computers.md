@@ -61,7 +61,7 @@ The guest mounts the real ISO or FAT12 image at /media/CD-ROM or /media/Floppy. 
 
 To keep it easy for anyone to use:
 
-- Inserting a disk opens its window, as autorun did. A disk left in at power-on does not.
+- A disk opens its own window, as autorun did, when it goes in or once the desktop is ready if it was in the drive at power-on. The user reported the missing window on 2026-12-20.
 - The file manager and text editor open side by side, from the tiled group in .jwmrc and the window sizes in pcmanfm.conf and 90_desk.gschema.override. The two widths must fit 1024 pixels together.
 - The eject arrow runs our umount in usr/local/bin. For a CD it reports eject cd on COM1, and MediaDrives opens the tray only if it holds a disc. PC floppy drives eject by hand, so the floppy arrow says to press the button on the drive.
 - The disk ID is in .id, which the file manager hides.

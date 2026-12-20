@@ -5,6 +5,7 @@ mod discover;
 mod docs;
 mod guard;
 mod image;
+mod package;
 mod play;
 mod probe;
 mod process;
@@ -114,6 +115,8 @@ enum Mode {
         #[arg(long)]
         visual: bool,
     },
+    /// Build the game as a folder and a zip for any Windows PC
+    Package,
     /// Check that a release export refuses the developer console
     ReleaseGuard { template: PathBuf },
 }
@@ -191,6 +194,7 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Replace(args) => replace::main(&args),
         Mode::Trim(args) => trim::main(&args),
         Mode::Probe { visual } => probe::main(visual),
+        Mode::Package => package::main(),
         Mode::ReleaseGuard { template } => guard::main(&template),
     }
 }
@@ -362,6 +366,12 @@ fn test() -> Result<()> {
             "tests/ui/handling.gd",
         ]),
         "HANDLING_READY",
+    )?;
+    let reach = ["--headless", "--fixed-fps", "60", "--path", ".", "--script"];
+    check(
+        "reach",
+        godot(reach).arg("tests/ui/reach.gd"),
+        "REACH_READY",
     )?;
     for (label, script, marker) in [
         ("action", "tests/ui/action.gd", "ACTION_READY"),

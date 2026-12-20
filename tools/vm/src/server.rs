@@ -5,7 +5,6 @@ use anyhow::{Context, Result};
 use std::{
     io::{BufRead, BufReader},
     net::{TcpListener, TcpStream},
-    path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
@@ -31,9 +30,10 @@ impl Server {
         let line = TcpListener::bind("127.0.0.1:0")?;
         line.set_nonblocking(true)?;
         let port = line.local_addr()?.port();
-        let mut process = Command::new(Path::new(storage::BIN).join("qemu-system-x86_64.exe"))
+        let mut process = Command::new(storage::qemu("qemu-system-x86_64.exe")?)
             .args(["-nodefaults", "-no-user-config", "-machine", "q35"])
-            .args(["-accel", "whpx", "-m", "128", "-display", "none"])
+            .args(storage::ACCELERATORS)
+            .args(["-m", "128", "-display", "none"])
             .args(["-kernel", "server.kernel", "-initrd", "server.initrd"])
             .args(["-append", "console=ttyS0 quiet", "-serial", "stdio"])
             .args([

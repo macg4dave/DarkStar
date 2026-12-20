@@ -24,7 +24,12 @@ udevadm trigger
 udevadm settle
 # COM2 carries fixed drive changes. No paths or shell commands come from the line.
 # The file manager shows mounts below /media as drives, and reloads a folder that is mounted over.
-mkdir -p /media/CD-ROM /media/Floppy
+mkdir -p /media/CD-ROM /media/Floppy /run/shown
+# As in autorun, a disk opens its own window, once for each time it goes in.
+show_disk() {
+  mountpoint -q "/media/$1" && pidof pcmanfm >/dev/null && mkdir "/run/shown/$1" 2>/dev/null || return 0
+  su operator -c "DISPLAY=:0 pcmanfm /media/$1" >/dev/null 2>&1 &
+}
 stty -F /dev/ttyS1 -echo
 (
   say media_ready
@@ -54,6 +59,7 @@ stty -F /dev/ttyS1 -echo
     esac
     dir=/media/$drive
     umount -l "$dir" 2>/dev/null
+    rmdir "/run/shown/$drive" 2>/dev/null
     case "$change" in no_*) say removed "$change"; continue ;; esac
     # On a quick swap the floppy driver can reject the first open on disk change.
     # Only remount if a fresh read confirms that sector zero is accessible.
@@ -67,8 +73,7 @@ stty -F /dev/ttyS1 -echo
     fi
     if [ -r "$dir/.id" ]; then
       say mounted "$(head -c 16 "$dir/.id" | head -n 1)"
-      # As in autorun, a disk opens its own window. One left in a drive at power-on does not.
-      if pidof pcmanfm >/dev/null; then su operator -c "DISPLAY=:0 pcmanfm $dir" >/dev/null 2>&1 & fi
+      [ -e /run/desktop ] && show_disk "$drive"
     else
       umount -l "$dir"
       say mount_failed "$change"
@@ -94,6 +99,10 @@ while true; do
     ready=1
     if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ip -o link show up | wc -l)" = 1 ]; then say isolated; fi
     say desktop
+    # A disk left in a drive at power-on has waited for the desktop.
+    touch /run/desktop
+    show_disk CD-ROM
+    show_disk Floppy
   fi
   read -r -t 2 word <&3 || { sync; continue; }
   [ "$word" = eject_cd ] && say eject cd

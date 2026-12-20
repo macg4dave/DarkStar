@@ -16,6 +16,7 @@ use std::{
 
 const CORE: &str = "tools/vm/core";
 const SYSTEMS: &str = "tools/vm/systems";
+const MEDIA: &str = "tools/vm/media";
 const IMAGES: &str = ".local/images";
 const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
 const CORE_DATE: &str = "2002-01-15T12:00:00";
@@ -65,6 +66,69 @@ pub fn ready(name: &str) -> Result<PathBuf> {
         "{name} is not built. Run cargo dev image {name}"
     );
     Ok(std::path::absolute(folder)?)
+}
+
+/// Copy a built system for other people. Its discs are built again without the files that Git
+/// ignores, because saved copies of real sites belong to their owners.
+pub fn release(name: &str, target: &Path) -> Result<()> {
+    let built = ready(name)?;
+    let local = ignored(&[MEDIA, SYSTEMS, CORE])?;
+    if let Some(path) = local.iter().find(|path| !path.starts_with(MEDIA)) {
+        bail!("{path} is ignored by Git but may be in the image");
+    }
+    let text = fs::read_to_string(Path::new(SYSTEMS).join(name).join("system.json"))?;
+    let settings = Settings::parse(&text)?;
+    let manifest = fs::read_to_string(built.join("images.sha256"))?;
+    let stage = tempfile::Builder::new()
+        .prefix(".release-")
+        .tempdir_in(IMAGES)?;
+    let mut sums = String::new();
+    for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
+        fs::copy(built.join(file), stage.path().join(file))?;
+        let line = format!("{}  {file}", digest(&stage.path().join(file))?);
+        ensure!(
+            manifest.lines().any(|known| known == line),
+            "{file} changed"
+        );
+        writeln!(sums, "{line}")?;
+    }
+    fs::copy(
+        built.join("machine.json"),
+        stage.path().join("machine.json"),
+    )?;
+    media::build(stage.path(), &mut sums, seconds(&settings.clock)?, &local)?;
+    fs::write(stage.path().join("images.sha256"), sums)?;
+    fs::rename(stage.path(), target)?;
+    Ok(())
+}
+
+/// Names and versions of the Linux packages in the core of a built system.
+pub fn packages(name: &str) -> Result<String> {
+    let core = folder("core");
+    ensure!(
+        digest(&core.join("core.qcow2"))? == digest(&ready(name)?.join("core.qcow2"))?,
+        "{name} uses an older core. Run cargo dev image {name}"
+    );
+    Ok(fs::read_to_string(core.join("versions"))?)
+}
+
+fn ignored(folders: &[&str]) -> Result<HashSet<String>> {
+    let options = ["--others", "--ignored", "--exclude-standard"];
+    Ok(git_files(&options, folders)?.into_iter().collect())
+}
+
+/// Paths that git ls-files gives.
+pub fn git_files(options: &[&str], folders: &[&str]) -> Result<Vec<String>> {
+    let output = Command::new("git")
+        .args(["ls-files", "-z"])
+        .args(options)
+        .arg("--")
+        .args(folders)
+        .output()
+        .context("cannot start git")?;
+    ensure!(output.status.success(), "git ls-files failed");
+    let text = String::from_utf8(output.stdout)?;
+    Ok(text.split_terminator('\0').map(str::to_owned).collect())
 }
 
 /// Where a finished image lives.
@@ -167,7 +231,7 @@ fn system(name: &str) -> Result<()> {
         for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
             writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
         }
-        media::build(stage, &mut sums, seconds(&settings.clock)?)?;
+        media::build(stage, &mut sums, seconds(&settings.clock)?, &HashSet::new())?;
         fs::write(stage.join("images.sha256"), sums)?;
         let size = fs::metadata(layer)?.len() / 1024;
         println!("{} files, {size} KB over the core", used.len());

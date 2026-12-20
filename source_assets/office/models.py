@@ -1719,7 +1719,7 @@ def wipeboard():
             pad("Corner", .03, .03, .019, .008, "casing_dark", (x * .387, .0005, z), .003, FRONT)
     # The tray is bent from one strip. Its lip stops the pens rolling off.
     section = [(0, .0005), (-.052, .0005), (-.052, .009), (-.0535, .009), (-.0535, -.001), (0, -.001)]
-    loft("Tray", [[(x, y, z) for y, z in section] for x in (-.17, .17)], "metal", smooth=20)
+    loft("Tray", [[(x, y, z) for y, z in section] for x in (-.28, .28)], "metal", smooth=20)
 
 
 def marker():

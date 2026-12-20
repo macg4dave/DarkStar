@@ -80,6 +80,15 @@ func _exit_tree() -> void:
 	_finish()
 
 
+## Where a file outside the game pack is on this PC. cargo dev package puts them in the computer
+## folder beside the program, because Windows cannot run or open anything inside the pack.
+static func host_path(source: String, packaged: String,
+		exported := not OS.has_feature("editor")) -> String:
+	if exported:
+		return OS.get_executable_path().get_base_dir().path_join("computer").path_join(packaged)
+	return ProjectSettings.globalize_path(source)
+
+
 func is_on() -> bool:
 	return state != State.OFF and state != State.FAILED
 
@@ -115,8 +124,8 @@ func start() -> void:
 	_waiting = false
 	var folder := OS.get_environment("DARKVM_HOME")
 	if folder.is_empty():
-		folder = ProjectSettings.globalize_path(images)
-	var process := OS.execute_with_pipe(ProjectSettings.globalize_path(SERVICE),
+		folder = host_path(images, "images/" + images.get_file())
+	var process := OS.execute_with_pipe(host_path(SERVICE, SERVICE.get_file()),
 			["--images", folder, station])
 	if process.is_empty():
 		_fail("the darkvm service is missing. Build tools/vm")

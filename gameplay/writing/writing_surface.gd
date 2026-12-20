@@ -31,6 +31,8 @@ var _used_at := 0
 var _changed := false
 var _smooth := false
 var _held: Node
+## Where each tool lies when it is not in use, measured from this surface.
+var _homes: Dictionary[Interactable, Transform3D] = {}
 
 
 func _ready() -> void:
@@ -43,6 +45,37 @@ func _ready() -> void:
 func belong(item: Interactable) -> void:
 	keeper = item
 	item.restored.connect(_recall)
+
+
+## The place where a tool lies now is where it goes back to when it is let go at the surface.
+func home(tool: Interactable) -> void:
+	_homes[tool] = global_transform.affine_inverse() * tool.get_parent_node_3d().global_transform
+
+
+## Put a tool that was let go here back in its place, or it would fall down behind the furniture.
+func _return(body: RigidBody3D) -> void:
+	var item := body.get_node("Interactable") as Interactable
+	if not _homes.has(item) or item.busy or item.state.get("location", "world") != "world":
+		return
+	# Only while the surface hangs level, and nothing else lies there.
+	var pose := global_transform * _homes[item]
+	if global_basis.y.normalized().y < 0.99 or not _clear(body, pose):
+		return
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	body.global_transform = pose
+
+
+func _clear(body: RigidBody3D, pose: Transform3D) -> bool:
+	for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = node.shape
+		query.transform = pose * node.transform
+		query.collision_mask = PropHandle.LOOSE
+		query.exclude = [body.get_rid()]
+		if not body.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			return false
+	return true
 
 
 func held_uses(item: Interactable) -> Array[HeldUse]:
@@ -155,7 +188,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	set_physics_process(false)
 	_last = Vector2.INF
+	var body := _held as RigidBody3D
 	_uncap(null)
+	if body:
+		_return(body)
 	if _changed:
 		_changed = false
 		_soften()

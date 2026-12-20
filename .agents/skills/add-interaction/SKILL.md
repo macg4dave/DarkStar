@@ -28,6 +28,8 @@ The player must know, without trying, what a thing is, what a click will do and 
 
 ## Check
 
+Play it through, as the player would. Do not put an item in the hand or inventory by code and call it tested: that hid markers that could not be clicked. Test before use, after use, after letting go, and with things prepared in another order, such as a disc put in before the computer starts. tests/ui/reach.gd takes every loose object in the room with the real pointer, and tests/vm/home_room.gd clicks on the real screen.
+
 1. Add the case to tests/ui/inventory.gd through real input: hold the item, use it, take it out again. Its check_rules tests names and parts of every object.
 2. Aim from standing height and from the side, and with another object nearby. Aiming only from straight ahead has hidden bugs.
 3. Take a picture in a small window with --keep-pictures. Ask whether someone who has never played could say what is held, what is aimed at and where it goes. If not, fix that before reporting.

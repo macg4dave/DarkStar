@@ -1,6 +1,6 @@
 use crate::line::Line;
 use crate::server::{self, Modem};
-use crate::storage::{Profile, BIN};
+use crate::storage::{qemu, Profile, ACCELERATORS};
 use crate::Hardware;
 use anyhow::{bail, ensure, Result};
 use serde::Serialize;
@@ -8,7 +8,6 @@ use serde_json::{json, Value};
 use std::{
     io::{BufRead, BufReader, Write},
     net::{TcpListener, TcpStream},
-    path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
@@ -80,7 +79,7 @@ impl Machine {
             "-append",
             console,
         ];
-        let mut command = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"));
+        let mut command = Command::new(qemu("qemu-system-x86_64.exe")?);
         if let Some(clock) = &profile.clock {
             command.args(["-rtc", &format!("base={clock},clock=vm")]);
         }
@@ -115,13 +114,9 @@ impl Machine {
             line = Some(socket);
         }
         let mut process = command
+            .args(["-nodefaults", "-no-user-config", "-machine", "q35"])
+            .args(ACCELERATORS)
             .args([
-                "-nodefaults",
-                "-no-user-config",
-                "-machine",
-                "q35",
-                "-accel",
-                "whpx",
                 "-m",
                 &hw.ram.to_string(),
                 "-smp",

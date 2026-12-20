@@ -1,7 +1,7 @@
 //! One source directory per disc. The system and removable images publish together.
 use super::{digest, logged, walk};
 use anyhow::{ensure, Context, Result};
-use std::{fmt::Write, fs, path::Path, process::Command, time::Duration};
+use std::{collections::HashSet, fmt::Write, fs, path::Path, process::Command, time::Duration};
 
 fn extension(id: &str) -> Result<&'static str> {
     for (prefix, extension) in [("floppy", "img"), ("cd", "iso"), ("web", "iso")] {
@@ -14,9 +14,15 @@ fn extension(id: &str) -> Result<&'static str> {
     anyhow::bail!("expected cdN, floppyN or webN, got {id}")
 }
 
-pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
+/// local holds the files that Git ignores, which a release leaves out.
+pub(super) fn build(
+    stage: &Path,
+    sums: &mut String,
+    clock: i64,
+    local: &HashSet<String>,
+) -> Result<()> {
     let modified = std::time::UNIX_EPOCH + Duration::from_secs(clock.try_into()?);
-    for entry in fs::read_dir("tools/vm/media")? {
+    for entry in fs::read_dir(super::MEDIA)? {
         let entry = entry?;
         let id = entry
             .file_name()
@@ -26,6 +32,9 @@ pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
         ensure!(entry.file_type()?.is_dir(), "expected directory for {id}");
         let mut files = Vec::new();
         walk(&entry.path(), "", &mut files)?;
+        if !local.is_empty() {
+            leave_out(&mut files, &format!("{}/{id}", super::MEDIA), local);
+        }
         ensure!(files.iter().any(|(_, dir)| !dir), "empty disk {id}");
         if id.starts_with("web") {
             check_sites(&files)?;
@@ -106,6 +115,22 @@ pub(super) fn build(stage: &Path, sums: &mut String, clock: i64) -> Result<()> {
     Ok(())
 }
 
+/// Drop local files, and the folders that only held those.
+fn leave_out(files: &mut Vec<(String, bool)>, root: &str, local: &HashSet<String>) {
+    files.retain(|(path, folder)| *folder || !local.contains(&format!("{root}/{path}")));
+    let kept: Vec<String> = files
+        .iter()
+        .filter(|(_, folder)| !folder)
+        .map(|(path, _)| path.clone())
+        .collect();
+    files.retain(|(path, folder)| {
+        !folder
+            || kept
+                .iter()
+                .any(|file| file.starts_with(&format!("{path}/")))
+    });
+}
+
 /// A folder for each site, named after its address, with a first page.
 fn check_sites(files: &[(String, bool)]) -> Result<()> {
     let address = regex::Regex::new(r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")?;
@@ -150,6 +175,22 @@ fn tool(name: &str, args: &[&str]) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_release_leaves_out_local_sites() {
+        let mut files = vec![];
+        for (path, folder) in [
+            ("a.com", true),
+            ("a.com/index.html", false),
+            ("b.com", true),
+            ("b.com/index.html", false),
+        ] {
+            files.push((path.to_owned(), folder));
+        }
+        let expected = files[..2].to_vec();
+        let local = ["web1/b.com/index.html".to_owned()].into();
+        super::leave_out(&mut files, "web1", &local);
+        assert_eq!(files, expected);
+    }
     #[test]
     fn sites_are_folders_with_a_first_page() {
         let check = |paths: &[(&str, bool)]| {

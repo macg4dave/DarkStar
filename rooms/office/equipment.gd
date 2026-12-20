@@ -195,8 +195,8 @@ func _wipeboard() -> void:
 	body.mounted = true
 	body.setup("Wipeboard", board, 1.8)
 	body.box(Vector3(0.8, 0.52, 0.016), Vector3(0, 0.26, 0.008))
-	body.box(Vector3(0.34, 0.006, 0.054), Vector3(0, -0.0025, 0.027))
-	body.box(Vector3(0.34, 0.01, 0.003), Vector3(0, 0.004, 0.0535))
+	body.box(Vector3(0.56, 0.006, 0.054), Vector3(0, -0.0025, 0.027))
+	body.box(Vector3(0.56, 0.01, 0.003), Vector3(0, 0.004, 0.0535))
 	add_child(body)
 	body.bind_part(board)
 	var face := WritingSurface.new()
@@ -209,6 +209,8 @@ func _wipeboard() -> void:
 	face.position = Vector3(0, 0.26, 0.009)
 	board.add_child(face)
 	face.belong(body.item)
+	for id: String in ["Marker0", "Marker1", "Marker2", "BoardWiper"]:
+		face.home(room.get_node("Clutter/%s/Interactable" % id) as Interactable)
 
 
 ## Leads stop equipment from being carried away. Each starts where its lead last passes

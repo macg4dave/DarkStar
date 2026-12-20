@@ -101,3 +101,8 @@ static func _bounds(item: Interactable) -> AABB:
 		var part := node.transform * node.shape.get_debug_mesh().get_aabb()
 		box = box.merge(part) if box.has_surface() else part
 	return box
+
+
+## Ask for something from the inventory to be put in here.
+func ask() -> void:
+	wanted.emit()

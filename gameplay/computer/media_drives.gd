@@ -53,7 +53,7 @@ func _reported(words: PackedStringArray) -> void:
 		var number := machine.media_number(drive)
 		if number == 0 or words[1] != drive + str(number):
 			continue
-		for item in inventory.matching(kind, "drive"):
+		for item: Interactable in inventory.matching(kind, "drive"):
 			if numbers[item] == number:
 				item.state.mounted = true
 

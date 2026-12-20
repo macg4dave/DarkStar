@@ -113,7 +113,7 @@ func _run() -> void:
 	var disc := _item("Clutter/Disc")
 	var clip := _item("Clutter/BinderClip")
 	var book := _item("Clutter/AddressBook")
-	for item in [disc, clip, book]:
+	for item: Interactable in [disc, clip, book]:
 		_act(item, &"store")
 		_check(item.state.location == "inventory", item.title + " was not stored")
 		_check(not item.get_parent_node_3d().visible, item.title + " is still in the room")

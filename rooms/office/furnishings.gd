@@ -200,7 +200,7 @@ func _compartments(tray: OfficeDrawer) -> void:
 	tray.item.actions.append(put)
 	tray.item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == put:
-			spot.wanted.emit())
+			spot.ask())
 
 
 func _support(parent: StaticBody3D, at: Vector3, size: Vector3) -> void:

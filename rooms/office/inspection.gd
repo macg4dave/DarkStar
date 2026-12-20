@@ -53,8 +53,8 @@ func show_item(item: Interactable) -> void:
 	_label(item.title, 36, 34, Color("79e5cb"))
 	var details := "No recorded handling"
 	if item.state.has("origin"):
-		var offset := body.global_position.distance_to(_point(item.state.origin))
-		details = "Moved %.1f cm from first pickup" % (offset * 100)
+		var moved := body.global_position.distance_to(_point(item.state.origin))
+		details = "Moved %.1f cm from first pickup" % (moved * 100)
 	if item.state.has("contact"):
 		details += "\nLast grip highlighted"
 	if item.state.get("mounted", false):

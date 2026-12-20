@@ -45,8 +45,8 @@ func _side() -> void:
 	board.position = BOARD
 	board.rotation.y = -PI / 2
 	add_child(board)
-	var pens := [Vector3(-0.1, 0.0007, 0.014), Vector3(-0.094, 0.0007, 0.036),
-			Vector3(0.09, 0.0007, 0.025)]
+	var pens := [Vector3(-0.1, 0.0007, 0.0252), Vector3(-0.094, 0.0007, 0.0428),
+			Vector3(0.09, 0.0007, 0.031)]
 	for i in 3:
 		_place("Marker%d" % i, _marker("Marker%d" % i), board.transform * (pens[i] as Vector3),
 				90, 0.015)

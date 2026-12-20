@@ -35,12 +35,17 @@ stty -F /dev/ttyS1 -echo
         # Only the hidden server is on this line. There is no route to anywhere else.
         ip addr add 10.78.2.1/16 dev eth0 2>/dev/null
         ip link set eth0 mtu 576 up
+        # The server lists its sites. Accept only its own addresses, and only plain names.
+        sed -i '/^10\.78\./d' /etc/hosts
+        wget -q -T 10 -O - http://10.78.0.1/names </dev/null |
+          sed -n 's/^\([a-z0-9.-]*\) \(10\.78\.[0-9]*\.[0-9]*\)$/\2 \1/p' >>/etc/hosts
         echo >/run/online
         say modem connected
         continue ;;
       offline)
         rm -f /run/online
         ip link set eth0 down
+        sed -i '/^10\.78\./d' /etc/hosts
         say modem disconnected
         continue ;;
       cd|no_cd) drive=CD-ROM; dev=/dev/sr0; fs=iso9660 ;;

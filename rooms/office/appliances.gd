@@ -39,9 +39,9 @@ func _radio() -> void:
 	radio.content.scale = Vector3.ONE * RADIO_SCALE
 	add_child(radio)
 	_movable(radio)
-	power = OfficeControl.make(_button("RadioPower", Vector3(0.035, 0.03, 0.076),
+	power = OfficeControl.make(_button("RadioPower", Vector3(0.052, 0.026, 0.076),
 			Vector3(0.11, 0.024, 0.02)), "Radio", "Switch on", "Switch off", false)
-	tuning = OfficeControl.press(_button("RadioTuning", Vector3(0.085, 0.158, 0.06),
+	tuning = OfficeControl.press(_button("RadioTuning", Vector3(0.05, 0.145, 0.062),
 			Vector3(0.15, 0.03, 0.04)), "Radio", "Change station")
 	tuning.state.station = 0
 	power.changed.connect(_switched)
@@ -52,8 +52,16 @@ func _radio() -> void:
 	lens.radius = 0.002
 	lens.height = 0.004
 	_led.mesh = lens
-	_led.position = Vector3(-0.01, 0.0, 0.004)
+	_led.position = Vector3(-0.085, 0.0, 0.0175)
 	tuning.get_parent().add_child(_led)
+	# The download carries a maker's name. Labels in this room are generic.
+	var badge := MeshInstance3D.new()
+	var plate := BoxMesh.new()
+	plate.size = Vector3(0.02, 0.0095, 0.001)
+	badge.mesh = plate
+	badge.material_override = Finish.named("casing_dark")
+	badge.position = Vector3(-0.097, 0.1106, 0.0686)
+	radio.add_child(badge)
 	audio.name = "Programme"
 	audio.position = radio.to_global(Vector3(0, 0.09, 0.08))
 	audio.volume_db = -17

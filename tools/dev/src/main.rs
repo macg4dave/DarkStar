@@ -444,18 +444,18 @@ fn vm() -> Result<()> {
         "HOME_READY",
     )?;
     boot(
-        "vm_disks",
-        ".local/images/continuity",
-        &home,
-        &script("tests/vm/read_media.gd"),
-        "MEDIA_READY",
-    )?;
-    boot(
         "vm_web",
         ".local/images/continuity",
         &home,
         &script("tests/vm/web.gd"),
         "WEB_READY",
+    )?;
+    boot(
+        "vm_disks",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/read_media.gd"),
+        "MEDIA_READY",
     )?;
     boot(
         "vm_room",

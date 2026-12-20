@@ -49,7 +49,7 @@ const PLAIN := {
 	"cable_beige": [Color("b5aa90"), 0.5, 0.0, 0.3, 0.4],
 	"metal": [Color("c4c1ba"), 0.26, 1.0, 0.2, 0.05, 0.0, 90.0],
 	"lamp_metal": [Color("2f2a24"), 0.34, 0.6, 0.2, 0.3, 0.05],
-	"wipe_white": [Color("dfe1de"), 0.16, 0.0, 0.45, 0.1, 0.0],
+	"wipe_white": [Color("d6d8d5"), 0.2, 0.0, 0.08, 0.04, 0.0],
 	"ink": [Color("1c1b1a"), 0.6, 0.0, 0.0, 0.0],
 	"ink_grey": [Color("56524a"), 0.6, 0.0, 0.0, 0.0],
 	"sticker": [Color("1d3f78"), 0.3, 0.0, 0.2, 0.0],

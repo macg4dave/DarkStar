@@ -29,8 +29,7 @@ const SPECIAL := {
 	KEY_KP_ADD: 0x2b, KEY_KP_SUBTRACT: 0x2d, KEY_KP_MULTIPLY: 0x2a, KEY_KP_DIVIDE: 0x2f,
 	KEY_KP_PERIOD: 0x2e,
 	# Godot names physical keys after the US layout. These two sit elsewhere on a UK keyboard.
-	# A UK layout also has a backslash on a key that PCs lack, so name this one after its bar.
-	KEY_BACKSLASH: 0x23, KEY_SECTION: 0x7c,
+	KEY_BACKSLASH: 0x23, KEY_SECTION: 0x5c,
 }
 const BUTTONS := {
 	MOUSE_BUTTON_LEFT: 1, MOUSE_BUTTON_MIDDLE: 2, MOUSE_BUTTON_RIGHT: 4,

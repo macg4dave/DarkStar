@@ -15,6 +15,11 @@ const ARM := 2.0
 const LIFT := 0.05
 const REST := 0.003
 const NEAR := 0.04
+## An item just picked up may shift this much before it is lifted, or it would plough into what
+## lies beside it.
+const SLIDE := 0.005
+## Things lower than this lie under an item. Higher up they are inside it, like pens in a cup.
+const UNDER := 0.01
 const PULL := 14.0
 const MAX_SPEED := 1.5
 ## Gentle enough that things inside a cup stay there.
@@ -30,6 +35,10 @@ const TOSS := 2.0
 var _box: AABB
 var _wanted: Basis
 var _clear_height := -INF
+## Height of the middle when picked up, until it has been lifted once.
+var _rest_height := INF
+## This body and what it holds.
+var _own: Array[RID] = []
 @onready var body := get_parent() as RigidBody3D
 
 
@@ -47,6 +56,8 @@ func take(at: Vector3) -> void:
 	body.gravity_scale = 0
 	body.can_sleep = false
 	body.sleeping = false
+	_own = _contents()
+	_rest_height = (body.global_transform * _box.get_center()).y
 	_clear_height = -INF
 	if draw_up and absf(_wanted.x.y) > 0.5:
 		var middle := body.global_transform * _box.get_center()
@@ -69,8 +80,12 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 		var gap := _extent(normal)
 		if normal.y > 0.7:
 			goal = spot + normal * (gap + REST)
+			if not draw_up:
+				goal.y += _step(goal)
 			var aside := Vector2(goal.x - middle.x, goal.z - middle.z).length()
-			if aside > NEAR:
+			if middle.y > _rest_height + LIFT * 0.6:
+				_rest_height = INF
+			if aside > (NEAR if _rest_height == INF else SLIDE):
 				goal.y += LIFT
 				rising = middle.y < goal.y - 0.01
 		else:
@@ -113,6 +128,38 @@ func let_go() -> void:
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)
 	dropped.emit()
+
+
+func _contents() -> Array[RID]:
+	var found: Array[RID] = [body.get_rid()]
+	var query := _footprint(body.global_transform * _box.get_center() + Vector3.UP * UNDER)
+	for touch in body.get_world_3d().direct_space_state.intersect_shape(query):
+		found.append(touch.rid)
+	return found
+
+
+## How much higher the item must stand because of low things in its place, such as a disk or
+## paper. Pressing on down to the surface would force thin things through its walls.
+func _step(goal: Vector3) -> float:
+	var query := _footprint(goal + Vector3.UP * LIFT)
+	query.motion = Vector3.DOWN * LIFT
+	query.exclude = _own
+	var free := body.get_world_3d().direct_space_state.cast_motion(query)
+	# Something taller already stands there, so the item bumps into it as before.
+	if free.is_empty() or free[0] <= 0.0:
+		return 0.0
+	return LIFT * (1.0 - free[0])
+
+
+func _footprint(middle: Vector3) -> PhysicsShapeQueryParameters3D:
+	var form := BoxShape3D.new()
+	form.size = _box.size
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = form
+	query.transform = Transform3D(body.global_basis.orthonormalized(), middle)
+	query.collision_mask = LOOSE
+	query.exclude = [body.get_rid()]
+	return query
 
 
 ## Half the size of the item as it stands, measured along a direction.

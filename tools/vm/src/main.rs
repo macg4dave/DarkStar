@@ -142,6 +142,27 @@ fn settle(outcome: Result<End>, switched_off: impl FnOnce() -> bool) -> Result<E
     }
 }
 
+/// The key left of Z on a European keyboard.
+const EXTRA_KEY: u32 = 0x5c;
+
+/// QEMU finds most keys by their symbol. Backslash and bar are each on two keys of a UK layout, so
+/// it can choose the wrong one or leave the right one held. That key goes by its position.
+fn send_key(
+    vm: &mut machine::Machine,
+    display: &mut vnc::Client,
+    down: bool,
+    code: u32,
+) -> Result<()> {
+    if code == EXTRA_KEY {
+        let key = json!({"type":"qcode","data":"less"});
+        let event = json!({"type":"key","data":{"down":down,"key":key}});
+        vm.call("input-send-event", json!({"events":[event]}))?;
+    } else {
+        display.send_key_event(down, code)?;
+    }
+    Ok(())
+}
+
 fn serve(
     vm: &mut machine::Machine,
     display: &mut vnc::Client,
@@ -298,7 +319,7 @@ fn serve(
             }
             Request::Release {} => {
                 for k in held.drain() {
-                    display.send_key_event(false, k)?
+                    send_key(vm, display, false, k)?;
                 }
                 display.send_pointer_event(0, pointer.0, pointer.1)?
             }
@@ -308,7 +329,7 @@ fn serve(
                 } else {
                     held.remove(&code);
                 }
-                display.send_key_event(down, code)?
+                send_key(vm, display, down, code)?
             }
             Request::Pointer { x, y, buttons } => {
                 let (w, h) = display.size();

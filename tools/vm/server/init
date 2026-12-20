@@ -15,8 +15,9 @@ ip link set eth0 mtu 576 up
 tries=0
 until [ -b /dev/vda ] || [ $tries -gt 50 ]; do sleep 0.1; tries=$((tries + 1)); done
 mount -t iso9660 -o ro,nosuid,nodev,noexec /dev/vda /net
-# search.local belongs to the server itself. Pages on the sites cannot run anything.
-echo "search.local 10.78.0.1" >/run/names
+# The PC reads names when it connects, so there is no name server. search.local is this server.
+# Pages on the sites cannot run anything.
+echo "search.local 10.78.0.1" >/search/names
 httpd -u 65534:65534 -h /search -p 10.78.0.1:80
 n=0
 for site in /net/*/; do
@@ -25,12 +26,11 @@ for site in /net/*/; do
   address=10.78.1.$n
   ip addr add $address/16 dev eth0
   httpd -u 65534:65534 -h "/net/$name" -p $address:80
-  echo "$name $address" >>/run/names
+  echo "$name $address" >>/search/names
   # People leave out the www.
-  [ "${name#www.}" = "$name" ] || echo "${name#www.} $address" >>/run/names
+  [ "${name#www.}" = "$name" ] || echo "${name#www.} $address" >>/search/names
 done
 # The first page lists every site, so nothing has to be typed.
 /search/cgi-bin/find | sed 1,2d >/search/index.html
-dnsd -c /run/names -i 10.78.0.1 -d
 echo SERVER_READY >/dev/ttyS0
 while true; do sleep 3600; done

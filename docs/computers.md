@@ -107,7 +107,7 @@ The computer has a made-up Internet of our own HTML files. A hidden server, a se
 
 - **Sites** — each folder in tools/vm/media/web1 is one site, named after its address, with an index.html. cargo dev image NAME packs them as web1.iso. Folders web2 and up hold other sets. Use relative links inside a site and full addresses between sites. Old browsers show plain HTML best.
 - **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and sends the service a call request with the number of the set. The service starts the server, joins the line when it answers and tells the guest. The browser opens http://search.local/, which lists the sites and searches their pages. Hanging up or switching off ends the server.
-- **Server** — tools/vm/server has its init and the search page. It starts from memory on the kernel of the core, answers for every address and forgets everything after a call. Pages on the sites cannot run programs. Rebuild the core after a change.
+- **Server** — tools/vm/server has its init and the search page. It starts from memory on the kernel of the core, gives the PC a list of its addresses and forgets everything after a call. Pages on the sites cannot run programs. Rebuild the core after a change.
 - **Line** — tools/vm/src/line.rs passes whole packets between the two machines during a call only, and drops what does not fit, as a modem does. Set modem_kb in speed.
 - **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
 - **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.

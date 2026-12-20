@@ -121,9 +121,13 @@ func check_cup(goal: Vector3, slow := false) -> void:
 	var cup: LooseProp = corner.get_node("PenCup")
 	place(Vector3(-0.45, 0, -0.75), cup.global_position)
 	await ticks(3)
-	aim(cup.global_position + Vector3(0, 0.03, 0))
+	# Take it by the near wall. A pencil may lean across the middle.
+	var near := player.eyes.global_position - cup.global_position
+	near.y = 0
+	var grab := cup.global_position + near.normalized() * cup.hollow + Vector3(0, 0.03, 0)
+	aim(grab)
 	await ticks(3)
-	button(cup.global_position + Vector3(0, 0.03, 0), true)
+	button(grab, true)
 	await ticks(20)
 	check(player.interactor.target == cup.get_node("Interactable") and player.interactor.active,
 			"The cup was not picked: %s" % player.interactor.describe())
@@ -141,7 +145,9 @@ func check_cup(goal: Vector3, slow := false) -> void:
 		await ticks(60)
 		var speaker := corner.get_node("SpeakerNear") as Node3D
 		var local := speaker.to_local(cup.global_position)
-		check(local.z < -0.085 or absf(local.x) > 0.079, "Cup entered speaker: %s" % local)
+		# The cup is round, so measure from its axis to the nearest point of the casing.
+		var gap := Vector2(absf(local.x), absf(local.z)) - Vector2(0.0372, 0.0432)
+		check(gap.max(Vector2.ZERO).length() > cup.hollow - 0.001, "Cup entered speaker: %s" % local)
 		check(cup.position.x < speaker.position.x, "Cup crossed the speaker")
 		aim(Vector3(-1.27, 0.73, -0.69))
 		await ticks(35)

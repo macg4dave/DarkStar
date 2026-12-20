@@ -12,6 +12,8 @@ const STAVES := 12
 @export var title: String
 ## Outer radius of a cup standing at the origin. Zero makes a plain box.
 @export var hollow := 0.0
+## Wall thickness of an open box such as a basket, so things can lie inside. Zero makes it solid.
+@export var tray := 0.0
 ## Fraction of the height above the base. Zero uses the collider mass distribution.
 @export_range(0, 1) var balance_height := 0.0
 @export var upright := false
@@ -34,6 +36,8 @@ func _ready() -> void:
 	var box := _bounds()
 	if hollow:
 		_cup(box)
+	elif tray:
+		_tray(box)
 	else:
 		var size := box.size.max(Vector3.ONE * thinnest)
 		if sheet:
@@ -124,6 +128,19 @@ func _cup(box: AABB) -> void:
 	var spare := box.end.x - hollow
 	if spare > 0.01:
 		_add_box(Vector3(hollow + spare / 2, height / 2, 0), Vector3(spare, height * 0.6, 0.014))
+
+
+func _tray(box: AABB) -> void:
+	contact_monitor = true
+	max_contacts_reported = 8
+	var middle := box.get_center()
+	_add_box(Vector3(middle.x, box.position.y + tray / 2, middle.z),
+			Vector3(box.size.x, tray, box.size.z))
+	for side: float in [-0.5, 0.5]:
+		_add_box(middle + Vector3(side * (box.size.x - tray), 0, 0),
+				Vector3(tray, box.size.y, box.size.z))
+		_add_box(middle + Vector3(0, 0, side * (box.size.z - tray)),
+				Vector3(box.size.x, box.size.y, tray))
 
 
 func _add_box(at: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:

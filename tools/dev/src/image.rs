@@ -19,6 +19,8 @@ const SYSTEMS: &str = "tools/vm/systems";
 const IMAGES: &str = ".local/images";
 const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
 const CORE_DATE: &str = "2002-01-15T12:00:00";
+/// Where the only partition starts on the disk, as tools/vm/core/build.sh makes it.
+const PARTITION: &str = "disk.raw?offset=1048576";
 
 #[derive(clap::Args)]
 pub struct Args {
@@ -133,8 +135,8 @@ fn system(name: &str) -> Result<()> {
     let settings = Settings::parse(&text).with_context(|| path.display().to_string())?;
     let core = folder("core");
     staged(name, |stage| {
-        // Links share the space, and keep this system working when the core is rebuilt.
-        for file in ["kernel", "initrd", "core.qcow2"] {
+        // A link shares the space, and keeps this system working when the core is rebuilt.
+        for file in ["core.qcow2", "server.kernel", "server.initrd"] {
             fs::hard_link(core.join(file), stage.join(file))?;
         }
         let raw = stage.join("disk.raw");
@@ -143,6 +145,10 @@ fn system(name: &str) -> Result<()> {
         let mut tree = tree(&fs::read_to_string(core.join("tree"))?)?;
         let dates = |path: &str| settings.date(path);
         let used = apply(stage, &source.join("files"), &mut tree, &dates)?;
+        let boot = tempfile::tempdir()?;
+        fs::create_dir_all(boot.path().join("boot/grub"))?;
+        fs::write(boot.path().join("boot/grub/grub.cfg"), settings.loader())?;
+        apply(stage, boot.path(), &mut tree, &dates)?;
         for path in settings.dates.keys() {
             ensure!(used.contains(path), "date for missing file {path}");
         }
@@ -158,7 +164,7 @@ fn system(name: &str) -> Result<()> {
             settings.machine().to_string().as_bytes(),
         )?;
         let mut sums = String::new();
-        for file in ["kernel", "initrd", "core.qcow2", "base.qcow2"] {
+        for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
             writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
         }
         media::build(stage, &mut sums, seconds(&settings.clock)?)?;
@@ -187,6 +193,11 @@ struct Settings {
     clock: String,
     keyboard: String,
     boot_text: bool,
+    /// Length of the start-up screen that counts the memory and finds the drives.
+    #[serde(default)]
+    bios_seconds: usize,
+    /// Most kilobytes and seeks each second for each drive, and modem_kb for the Internet. darkvm checks them.
+    speed: Option<Value>,
     /// Date of every file without one of its own.
     date: String,
     /// Dates by path, for files that should look older or newer.
@@ -206,14 +217,58 @@ impl Settings {
     fn date(&self, path: &str) -> Result<i64> {
         seconds(self.dates.get(path).unwrap_or(&self.date))
     }
+    /// What the boot loader on the disk runs.
+    fn loader(&self) -> String {
+        let console = if self.boot_text {
+            "console=tty0"
+        } else {
+            "console=ttyS0 quiet"
+        };
+        let mut steps: Vec<String> = (1..=8)
+            .map(|part| format!("echo -n -e \"\\rMemory Test : {}K\"", part * 98304))
+            .collect();
+        steps[7] += "\necho \" OK\"\necho";
+        steps.extend(
+            [
+                "Detecting IDE drives ...",
+                "  Primary Master   : Hard Disk",
+                "  Secondary Master : CD-ROM Drive",
+                "  Floppy Drive A   : 1.44 MB, 3.5 in.",
+                "Keyboard and mouse : Detected",
+                "",
+                "Starting from hard disk ...",
+            ]
+            .map(|line| format!("echo \"{line}\"")),
+        );
+        let mut script = String::from("clear\necho \"PC BIOS  Release 2.04\"\necho\n");
+        let count = steps.len();
+        for (i, step) in steps.iter().enumerate() {
+            script += step;
+            script += "\n";
+            // GRUB only sleeps whole seconds, so spread them over the lines.
+            for _ in i * self.bios_seconds / count..(i + 1) * self.bios_seconds / count {
+                script += "sleep 1\n";
+            }
+        }
+        if self.bios_seconds == 0 {
+            script.clear();
+        }
+        script
+            + &format!("linux /boot/kernel {console} video=1024x768\ninitrd /boot/initrd\nboot\n")
+    }
     /// What the computer service reads. Changes are not kept, so every start is the same.
     fn machine(&self) -> Value {
-        json!({
+        let mut machine = json!({
             "stations": ["home"],
             "clock": self.clock,
             "keyboard": self.keyboard,
-            "boot_text": self.boot_text,
-        })
+            "disk_boot": true,
+            "server": true,
+        });
+        if let Some(speed) = &self.speed {
+            machine["speed"] = speed.clone();
+        }
+        machine
     }
 }
 
@@ -332,10 +387,10 @@ fn apply(
         .current_dir(stage)
         .args(["--exec", "bash", "-c"])
         // debugfs always exits with success, so anything on stderr but its version is a failure.
-        .arg(concat!(
-            "PATH=$PATH:/usr/sbin:/sbin; debugfs -w -f script disk.raw 2>errors >/dev/null; ",
-            "if grep -v '^debugfs [0-9]' errors; then exit 1; fi; ",
-            "e2fsck -fn disk.raw && echo DISK_READY"
+        .arg(format!(
+            "PATH=$PATH:/usr/sbin:/sbin; debugfs -w -f script '{PARTITION}' 2>errors >/dev/null; \
+             if grep -v '^debugfs [0-9]' errors; then exit 1; fi; \
+             e2fsck -fn '{PARTITION}' && echo DISK_READY"
         ));
     let log = Path::new(crate::process::LOCAL).join("image_files.log");
     let (status, text) = logged(&mut write, &log, Duration::from_secs(120))?;

@@ -1,4 +1,7 @@
-use crate::{machine::Machine, storage};
+use crate::{
+    machine::Machine,
+    storage::{self, Speed},
+};
 use anyhow::{Context, Result};
 use serde::Deserialize;
 use serde_json::json;
@@ -28,22 +31,33 @@ impl Drive {
 
     fn notify(self, vm: &mut Machine, loaded: bool) -> Result<()> {
         let prefix = if loaded { "" } else { "no_" };
-        let data = format!("{prefix}{}\n", self.id());
-        vm.media
-            .as_mut()
-            .context("no media channel")?
-            .write_all(data.as_bytes())?;
-        Ok(())
+        notify(vm, &format!("{prefix}{}", self.id()))
     }
 }
 
-#[derive(Default)]
+/// Tell the guest with one of the fixed words it knows.
+pub fn notify(vm: &mut Machine, word: &str) -> Result<()> {
+    vm.media
+        .as_mut()
+        .context("no media channel")?
+        .write_all(format!("{word}\n").as_bytes())?;
+    Ok(())
+}
+
 pub struct Drives {
     loaded: [u8; 2],
     listening: bool,
+    speed: Option<Speed>,
 }
 
 impl Drives {
+    pub fn new(speed: Option<Speed>) -> Self {
+        Self {
+            loaded: [0; 2],
+            listening: false,
+            speed,
+        }
+    }
     pub fn ready(&mut self, vm: &mut Machine) -> Result<()> {
         self.listening = true;
         for drive in [Drive::Cd, Drive::Floppy] {
@@ -83,6 +97,20 @@ impl Drives {
                 json!({
                     "id":id, "filename":file, "format":"raw", "read-only-mode":"read-only",
                     "force":true
+                }),
+            )?;
+        }
+        if let (Some(speed), true) = (self.speed, number != 0) {
+            let pace = match drive {
+                Drive::Cd => speed.cd,
+                Drive::Floppy => speed.floppy,
+            };
+            // QEMU sets these for the disk in the drive, so a new disk needs them again.
+            vm.call(
+                "block_set_io_throttle",
+                json!({
+                    "id":id, "bps":u64::from(pace.kb) * 1024, "bps_rd":0, "bps_wr":0,
+                    "iops":pace.seeks, "iops_rd":0, "iops_wr":0
                 }),
             )?;
         }

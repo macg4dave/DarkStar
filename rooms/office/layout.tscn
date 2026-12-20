@@ -806,6 +806,14 @@ color = Color(0.92, 0.92, 0.9, 1)
 solid = false
 finish = "gloss"
 
+[node name="Side" type="Node3D" parent="."]
+
+[node name="Table" type="StaticBody3D" parent="Side"]
+position = Vector3(1.235, 0, 1.02)
+script = ExtResource("1")
+size = Vector3(0.45, 0.55, 0.55)
+color = Color(0.72, 0.5, 0.3, 1)
+
 [node name="Pendant" type="Node3D" parent="."]
 
 [node name="Cord" type="StaticBody3D" parent="Pendant"]

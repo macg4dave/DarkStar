@@ -399,8 +399,6 @@ fn vm() -> Result<()> {
     }
     let atrium = ["kernel", "initrd", "base.qcow2", "images.sha256"];
     let home = [
-        "kernel",
-        "initrd",
         "core.qcow2",
         "base.qcow2",
         "images.sha256",
@@ -409,6 +407,9 @@ fn vm() -> Result<()> {
         "cd2.iso",
         "floppy1.img",
         "floppy2.img",
+        "web1.iso",
+        "server.kernel",
+        "server.initrd",
     ];
     for (folder, files) in [
         (".local/vm", &atrium[..]),
@@ -443,6 +444,13 @@ fn vm() -> Result<()> {
         "HOME_READY",
     )?;
     boot(
+        "vm_web",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/web.gd"),
+        "WEB_READY",
+    )?;
+    boot(
         "vm_disks",
         ".local/images/continuity",
         &home,
@@ -469,7 +477,13 @@ fn boot(name: &str, images: &str, files: &[&str], args: &[&str], marker: &str) -
         fs::hard_link(Path::new(images).join(file), home.join(file))?;
     }
     let mut command = godot(["--headless", "--path", "."]);
-    check(name, command.args(args).env("DARKVM_HOME", &home), marker)?;
+    // The computers are as slow as real ones from 2002, and some checks start one twice.
+    check_within(
+        Duration::from_secs(420),
+        name,
+        command.args(args).env("DARKVM_HOME", &home),
+        marker,
+    )?;
     fs::remove_dir_all(&home)?;
     Ok(())
 }

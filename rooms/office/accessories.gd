@@ -2,20 +2,25 @@ class_name OfficeAccessories
 extends Node3D
 ## Local indicators only. No host network, phone or device access.
 
+signal switched
+
 const AT := Vector3(-1.19, 0, 0.8)
-const NAMES := ["Modem", "Speakers", "OutletThree", "OutletFour"]
+const NAMES: Array[String] = ["Modem", "Speakers", "OutletThree", "OutletFour"]
 var switches: Array[Interactable] = []
 var plugs: Array[Interactable] = []
 var lamps: Array[MeshInstance3D] = []
 var speakers: Array[MeshInstance3D] = []
-var powered := false
+var board: OfficeSockets
 var previous := false
 var startup: Tween
 var wires: Array[MeshInstance3D] = []
-var sockets: Array[Transform3D] = []
+## Where each outlet is on the strip.
+var outlets: Array[Transform3D] = []
 
 
-func setup(corner: Node3D) -> void:
+## Fed says whether the strip itself has power.
+func setup(corner: Node3D, sockets: OfficeSockets, fed: Callable) -> void:
+	board = sockets
 	var strip := OfficeProp.new()
 	strip.name = "StripModel"
 	strip.model = preload("models/strip.glb")
@@ -35,6 +40,9 @@ func setup(corner: Node3D) -> void:
 				"Switch on", "Switch off", i < 2)
 		switches.append(control)
 		_listen(control)
+		var frame := Transform3D(Basis(Vector3.RIGHT, -PI / 2), position_on_strip)
+		outlets.append(frame.translated(-AT))
+		board.add(id, frame, func() -> bool: return control.state.on and fed.call())
 		if i < 2:
 			_plug(i, position_on_strip)
 	var modem := OfficeProp.new()
@@ -50,7 +58,7 @@ func setup(corner: Node3D) -> void:
 		var part := corner.get_node(id).find_child("Body", true, false) as MeshInstance3D
 		speakers.append(part)
 	update_leads()
-	_refresh()
+	refresh()
 
 
 func _body(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
@@ -83,9 +91,9 @@ func _plug(i: int, at: Vector3) -> void:
 	add_child(plug)
 	var item := OfficeControl.make(plug, NAMES[i] + " plug", "Plug in", "Unplug", true)
 	plugs.append(item)
+	plug.attach(Vector3(-1.43, 0.01, 0.656 + i * 0.04), OfficePlug.SPARE)
+	plug.join(board, NAMES[i])
 	_listen(item)
-	plug.attach(Vector3(-1.43, 0.01, 0.656 + i * 0.04))
-	sockets.append(plug.socket)
 	var wire := MeshInstance3D.new()
 	wires.append(wire)
 	wire.material_override = Finish.named("cable")
@@ -95,11 +103,8 @@ func _plug(i: int, at: Vector3) -> void:
 
 func move_sockets() -> void:
 	var strip := get_node("StripModel") as Node3D
-	for i in plugs.size():
-		var plug := plugs[i].get_parent() as OfficePlug
-		plug.socket = strip.global_transform * sockets[i].translated(-AT)
-		if plug.freeze:
-			plug.global_transform = plug.socket
+	for i in outlets.size():
+		board.shift(NAMES[i], strip.global_transform * outlets[i])
 
 
 func update_leads() -> void:
@@ -107,12 +112,16 @@ func update_leads() -> void:
 		_wire(plugs[i].get_parent() as OfficePlug, wires[i], i)
 
 
+## Where the leads of the modem and the speakers go in.
+func device_ends() -> Array[Vector3]:
+	return [(get_node("ModemModel") as Node3D).to_global(Vector3(-0.035, 0.003, -0.105)),
+			speakers[0].to_global(Vector3(0, 0.03, -0.054))]
+
+
 func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
-	var points := OfficeLead.flex(start, plug.guide, plug.length)
-	var end := (get_node("ModemModel") as Node3D).to_global(Vector3(-0.035, 0.003, -0.105))
-	if i == 1:
-		end = speakers[0].to_global(Vector3(0, 0.03, -0.054))
+	var points := OfficeLead.flex(start, plug.guide, plug.shown_length())
+	var end := device_ends()[i]
 	points.append(Vector3(-1.474, 0.006, 0.55))
 	points.append_array(OfficeLead.behind_desk(end, 0.14 if i else 0.03))
 	wire.mesh = OfficeLead.tube(points, 0.0023)
@@ -120,31 +129,27 @@ func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 
 func _listen(item: Interactable) -> void:
 	item.changed.connect(_changed)
-	item.restored.connect(_refresh)
+	item.restored.connect(switched.emit)
 
 
 func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
-	_refresh()
+	switched.emit()
 
 
-func supply(live: bool) -> void:
-	powered = live
-	_refresh()
-
-
-func _refresh() -> void:
+## Show which of these have power. The owner calls it after every change in the circuits.
+func refresh() -> void:
 	for control in switches:
 		var rocker := control.get_parent().get_child(1) as OfficeProp
 		rocker.rotation.x = -PI / 2 + (0.28 if control.state.on else -0.28)
 	for plug in plugs:
 		(plug.get_parent() as OfficePlug).connect_power(plug.state.on)
-	var live: bool = powered and plugs[1].state.on and switches[1].state.on
+	var live := board.is_live(plugs[1].get_parent() as OfficePlug)
 	for speaker in speakers:
 		for i in speaker.mesh.get_surface_count():
 			if speaker.mesh.surface_get_material(i).resource_name == "led_green":
 				speaker.set_surface_override_material(i,
 						Finish.named("led_green" if live else "led_off"))
-	var modem_on: bool = powered and plugs[0].state.on and switches[0].state.on
+	var modem_on := board.is_live(plugs[0].get_parent() as OfficePlug)
 	if previous == modem_on:
 		return
 	previous = modem_on

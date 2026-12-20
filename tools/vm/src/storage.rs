@@ -20,12 +20,39 @@ pub struct Profile {
     /// Date and time shown by the clock at every start.
     pub clock: Option<String>,
     pub keyboard: Option<String>,
-    /// Show kernel messages on the display while starting.
+    /// The BIOS starts the boot loader on the disk. Otherwise kernel and initrd come from the folder.
+    #[serde(default)]
+    pub disk_boot: bool,
+    /// Show kernel messages on the display while starting. A disk that boots itself decides this.
+    #[serde(default)]
     pub boot_text: bool,
     /// Keep what the guest writes, in an overlay that saves can seal. Otherwise every start is
     /// the frozen image again.
     #[serde(default)]
     pub keep_changes: bool,
+    /// The image has a hidden server, which the modem can call.
+    #[serde(default)]
+    pub server: bool,
+    /// Without this the drives are as fast as the host.
+    pub speed: Option<Speed>,
+}
+/// The most a drive does each second. Real drives of the period were this slow.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Pace {
+    /// Kilobytes.
+    pub kb: u32,
+    /// Separate requests, which stand for moving the heads.
+    pub seeks: u32,
+}
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Speed {
+    pub disk: Pace,
+    pub cd: Pace,
+    pub floppy: Pace,
+    /// Kilobytes over the telephone line.
+    pub modem_kb: u32,
 }
 impl Profile {
     pub fn load() -> Result<Self> {
@@ -35,8 +62,11 @@ impl Profile {
                 stations: vec!["east".into(), "west".into()],
                 clock: None,
                 keyboard: None,
+                disk_boot: false,
                 boot_text: false,
                 keep_changes: true,
+                server: false,
+                speed: None,
             });
         }
         Self::parse(&fs::read_to_string(path)?)
@@ -51,6 +81,18 @@ impl Profile {
                 })
                 && (1..names.len()).all(|i| !names[..i].contains(&names[i])),
             "bad station names"
+        );
+        ensure!(
+            profile.speed.is_none_or(|s| [s.disk, s.cd, s.floppy]
+                .iter()
+                .all(|p| (1..=1_000_000).contains(&p.kb) && (1..=100_000).contains(&p.seeks))),
+            "bad drive speed"
+        );
+        ensure!(
+            profile
+                .speed
+                .is_none_or(|s| (1..=1000).contains(&s.modem_kb)),
+            "bad modem speed"
         );
         // Both values become QEMU arguments, so accept only exact shapes.
         ensure!(
@@ -91,9 +133,12 @@ impl Profile {
         Ok(file)
     }
 }
-pub fn verify() -> Result<String> {
+pub fn verify(profile: &Profile) -> Result<String> {
     let manifest = fs::read_to_string("images.sha256")?;
-    let mut names = vec!["kernel", "initrd", "base.qcow2"];
+    let mut names = vec!["base.qcow2"];
+    if !profile.disk_boot {
+        names.extend(["kernel", "initrd"]);
+    }
     // Layered images rest on a shared core, which must be just as frozen.
     if Path::new(CORE).try_exists()? {
         names.push(CORE);
@@ -240,6 +285,19 @@ mod tests {
         assert!(!accepts(r#"["home"]"#, "2002-10-17T17:42,x=1", "en-gb"));
         assert!(!accepts(r#"["home"]"#, time, "../en-gb"));
         assert!(Profile::parse(r#"{"stations":["home"],"boot_text":true,"x":1}"#).is_err());
+    }
+    #[test]
+    fn drive_speeds_are_limited() {
+        let accepts = |disk: &str| {
+            let pace = r#"{"kb":30,"seeks":60}"#;
+            Profile::parse(&format!(
+                r#"{{"stations":["home"],"speed":{{"disk":{disk},"cd":{pace},"floppy":{pace},"modem_kb":5}}}}"#
+            ))
+            .is_ok()
+        };
+        assert!(accepts(r#"{"kb":12000,"seeks":200}"#));
+        assert!(!accepts(r#"{"kb":0,"seeks":200}"#));
+        assert!(!accepts(r#"{"kb":12000}"#));
     }
     #[test]
     fn frozen_computers_use_the_image_and_cannot_be_saved() {

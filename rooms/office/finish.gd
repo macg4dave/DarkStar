@@ -48,6 +48,8 @@ const PLAIN := {
 	"cable": [Color("1d1c1b"), 0.6, 0.0, 0.1, 0.4],
 	"cable_beige": [Color("b5aa90"), 0.5, 0.0, 0.3, 0.4],
 	"metal": [Color("c4c1ba"), 0.26, 1.0, 0.2, 0.05, 0.0, 90.0],
+	"lamp_metal": [Color("2f2a24"), 0.34, 0.6, 0.2, 0.3, 0.05],
+	"wipe_white": [Color("d6d8d5"), 0.2, 0.0, 0.08, 0.04, 0.0],
 	"ink": [Color("1c1b1a"), 0.6, 0.0, 0.0, 0.0],
 	"ink_grey": [Color("56524a"), 0.6, 0.0, 0.0, 0.0],
 	"sticker": [Color("1d3f78"), 0.3, 0.0, 0.2, 0.0],
@@ -282,6 +284,27 @@ static func dress(root: Node) -> void:
 			var source := part.mesh.surface_get_material(index)
 			if source and source.resource_name:
 				part.set_surface_override_material(index, named(source.resource_name))
+
+
+## Let the bulb and the fabric shade of a lamp glow while its light is on.
+static func lit_by(mesh: MeshInstance3D, light: Light3D) -> void:
+	for i in mesh.mesh.get_surface_count():
+		var finish := mesh.mesh.surface_get_material(i).resource_name
+		if finish not in ["glaze", "curtain"]:
+			continue
+		var local := StandardMaterial3D.new()
+		if finish == "curtain":
+			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
+			local.emission_texture = local.albedo_texture
+			# The turned shade has no UVs.
+			local.uv1_triplanar = true
+			local.uv1_scale = Vector3.ONE * 5.0
+		local.emission = Color(1, 0.8, 0.55)
+		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
+		local.emission_enabled = light.visible
+		mesh.set_surface_override_material(i, local)
+		light.visibility_changed.connect(func() -> void:
+			local.emission_enabled = light.visible)
 
 
 ## Flat words in one of the fonts in assets/office. height is that of the letters in metres. Words

@@ -8,6 +8,7 @@
 [ext_resource type="Script" path="res://rooms/office/curtains.gd" id="curtains"]
 [ext_resource type="Script" path="res://rooms/office/telephone.gd" id="telephone"]
 [ext_resource type="Script" path="res://rooms/office/electrics.gd" id="electrics"]
+[ext_resource type="Script" path="res://rooms/office/appliances.gd" id="appliances"]
 [ext_resource type="Script" path="res://rooms/office/furnishings.gd" id="furniture"]
 [ext_resource type="Script" path="res://rooms/office/reflections.gd" id="reflections"]
 
@@ -146,7 +147,7 @@ data = ExtResource("5")
 
 [node name="Reflections" type="ReflectionProbe" parent="Lighting" node_paths=PackedStringArray("lamps", "curtains")]
 script = ExtResource("reflections")
-lamps = [NodePath("../Lamp"), NodePath("../Ceiling")]
+lamps = [NodePath("../Lamp"), NodePath("../Ceiling"), NodePath("../Standing")]
 curtains = NodePath("../../Curtains")
 position = Vector3(0, 1.2, -0.05)
 size = Vector3(3.3, 2.6, 4.5)
@@ -177,6 +178,16 @@ light_specular = 0.18
 light_cull_mask = 4294967287
 shadow_caster_mask = 4294967287
 omni_range = 5.0
+shadow_enabled = true
+
+[node name="Standing" type="OmniLight3D" parent="Lighting"]
+visible = false
+position = Vector3(1.27, 1.43, 1.6)
+light_color = Color(1, 0.8, 0.56, 1)
+light_energy = 0.9
+light_size = 0.04
+light_specular = 0.18
+omni_range = 4.0
 shadow_enabled = true
 
 [node name="Lamp" type="SpotLight3D" parent="Lighting"]
@@ -241,7 +252,7 @@ shadow_caster_mask = 4
 [node name="Views" type="Node3D" parent="."]
 
 [node name="Doorway" type="Camera3D" parent="Views"]
-transform = Transform3D(0.8, -0.12, 0.588, 0, 0.98, 0.2, -0.6, -0.16, 0.784, 1.2, 1.62, 1.8)
+transform = Transform3D(0.8, -0.12, 0.588, 0, 0.98, 0.2, -0.6, -0.16, 0.784, 0.98, 1.62, 1.72)
 fov = 75.0
 
 [node name="Seat" type="Camera3D" parent="Views"]
@@ -258,6 +269,11 @@ fov = 65.0
 position = Vector3(0.1, 1.55, -0.5)
 rotation_degrees = Vector3(-6, 0, 0)
 fov = 65.0
+
+[node name="Side" type="Camera3D" parent="Views"]
+position = Vector3(-0.75, 1.5, 0.1)
+rotation_degrees = Vector3(-14, -115, 0)
+fov = 70.0
 
 [node name="Desk" type="Camera3D" parent="Views"]
 position = Vector3(-0.45, 1.35, -0.55)
@@ -284,6 +300,11 @@ ceiling = NodePath("../Lighting/Ceiling")
 lamp = NodePath("../DeskLamp")
 printer = NodePath("../Layout/Cabinet/Printer")
 corner = NodePath("../Corner")
+
+[node name="Appliances" type="Node3D" parent="." node_paths=PackedStringArray("electrics", "light")]
+script = ExtResource("appliances")
+electrics = NodePath("../Electrics")
+light = NodePath("../Lighting/Standing")
 
 [node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup")]
 script = ExtResource("telephone")

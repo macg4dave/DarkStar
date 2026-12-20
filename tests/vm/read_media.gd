@@ -23,12 +23,12 @@ func _initialize() -> void:
 	if not await reach_notice():
 		return
 	await type_key(KEY_ENTER)
-	await settle()
+	await rest()
 	for id: String in FILES:
 		if not await open_files(id):
 			return
 	await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
-	await settle()
+	await rest()
 	# The session log names every file opened. The disks must still be in their drives.
 	await type_text("cd /var/log; [ $(grep -c 'mousepad.*media' session.log) = %d ] && "
 			% FILES.values().reduce(func(sum: int, count: int) -> int: return sum + count)
@@ -46,7 +46,7 @@ func open_files(id: String) -> bool:
 	machine.set_media(id.rstrip("0123456789"), int(id))
 	if not await reach(func() -> bool: return heard.get("mounted") == id, 10, id):
 		return false
-	await settle()
+	await rest()
 	for number: int in FILES[id]:
 		# The file manager selects a little after the key, so leave the pauses a person would.
 		await type_key(KEY_HOME)
@@ -55,12 +55,12 @@ func open_files(id: String) -> bool:
 			await type_key(KEY_RIGHT)
 			await create_timer(0.3).timeout
 		await type_key(KEY_ENTER)
-		await settle()
+		await rest()
 		await shot("%s_%d" % [id, number + 1])
 		await type_key(KEY_F4, [KEY_ALT])
-		await settle()
+		await rest()
 	await type_key(KEY_F4, [KEY_ALT])
-	await settle()
+	await rest()
 	return true
 
 
@@ -75,15 +75,16 @@ func shot(label: String) -> void:
 		machine.texture.get_image().save_png("res://.local/media_" + label + ".png")
 
 
-## Wait until the guest has drawn nothing new for a second.
-func settle() -> void:
+## Wait until the guest has drawn and read nothing new for two seconds.
+func rest() -> void:
 	var began := Time.get_ticks_msec()
 	var changed := began
-	var frames := machine.frames
-	while Time.get_ticks_msec() - changed < 1000 and Time.get_ticks_msec() - began < 9000:
+	var seen := [0, 0, 0]
+	while Time.get_ticks_msec() - changed < 2000 and Time.get_ticks_msec() - began < 25000:
 		await process_frame
-		if machine.frames != frames:
-			frames = machine.frames
+		var now := [machine.frames, machine.disk, machine.cd_reads]
+		if now != seen or machine.floppy_motor:
+			seen = now
 			changed = Time.get_ticks_msec()
 
 

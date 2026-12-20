@@ -47,7 +47,8 @@ func play() -> bool:
 	await keep("starting")
 	if not await until(func() -> bool: return heard.has("desktop"), 90):
 		return failed("no desktop")
-	await create_timer(5).timeout
+	if not await settle():
+		return failed("the hard disk never rested")
 	await keep("desktop")
 	if not await load_floppy():
 		return false
@@ -68,7 +69,8 @@ func play() -> bool:
 			return failed("pointing at %s gave %s" % [place, got])
 	print("STAGE typing")
 	await chord([KEY_CTRL, KEY_ALT], KEY_T)
-	await create_timer(3).timeout
+	if not await settle():
+		return failed("the hard disk never rested")
 	for key: Key in [KEY_L, KEY_S, KEY_SPACE, KEY_MINUS, KEY_L, KEY_ENTER]:
 		await chord([], key)
 	var move := InputEventMouseMotion.new()
@@ -171,6 +173,18 @@ func load_cd() -> bool:
 func failed(reason: String) -> bool:
 	print("REASON ", reason)
 	return false
+
+
+## Windows that are still loading take the keyboard when they open, so wait for a quiet hard disk.
+func settle() -> bool:
+	var seen := {"disk": -1, "since": 0}
+	return await until(
+			func() -> bool:
+				if computer.machine.disk != seen.disk:
+					seen.disk = computer.machine.disk
+					seen.since = Time.get_ticks_msec()
+				return Time.get_ticks_msec() - seen.since > 2500,
+			30)
 
 
 func until(done: Callable, seconds: float) -> bool:

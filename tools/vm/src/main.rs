@@ -1,8 +1,10 @@
 mod host;
+mod line;
 mod machine;
 mod media;
+mod server;
 mod storage;
-use anyhow::{bail, ensure, Result};
+use anyhow::{bail, ensure, Context, Result};
 use serde::Deserialize;
 use serde_json::json;
 use std::io::Write;
@@ -48,8 +50,15 @@ impl Hardware {
 #[derive(Deserialize, Debug)]
 #[serde(tag = "op", rename_all = "snake_case", deny_unknown_fields)]
 enum Request {
-    Key { code: u32, down: bool },
-    Pointer { x: u16, y: u16, buttons: u8 },
+    Key {
+        code: u32,
+        down: bool,
+    },
+    Pointer {
+        x: u16,
+        y: u16,
+        buttons: u8,
+    },
     Release {},
     Pause {},
     Resume {},
@@ -58,7 +67,14 @@ enum Request {
     Off {},
     Status {},
     Frame {},
-    Media { drive: media::Drive, number: u8 },
+    Media {
+        drive: media::Drive,
+        number: u8,
+    },
+    /// Call a numbered set of sites. Zero hangs up.
+    Call {
+        number: u8,
+    },
 }
 fn main() {
     if let Err(e) = run() {
@@ -79,7 +95,7 @@ fn run() -> Result<()> {
     hw.validate()?;
     std::env::set_current_dir(images.unwrap_or_else(|| ".local/vm".into()))?;
     let profile = storage::Profile::load()?;
-    let dep = storage::verify()?;
+    let dep = storage::verify(&profile)?;
     if matches!(id.as_str(), "seal" | "restore") {
         let key = args.next();
         ensure!(
@@ -126,6 +142,27 @@ fn settle(outcome: Result<End>, switched_off: impl FnOnce() -> bool) -> Result<E
     }
 }
 
+/// The key left of Z on a European keyboard.
+const EXTRA_KEY: u32 = 0x5c;
+
+/// QEMU finds most keys by their symbol. Backslash and bar are each on two keys of a UK layout, so
+/// it can choose the wrong one or leave the right one held. That key goes by its position.
+fn send_key(
+    vm: &mut machine::Machine,
+    display: &mut vnc::Client,
+    down: bool,
+    code: u32,
+) -> Result<()> {
+    if code == EXTRA_KEY {
+        let key = json!({"type":"qcode","data":"less"});
+        let event = json!({"type":"key","data":{"down":down,"key":key}});
+        vm.call("input-send-event", json!({"events":[event]}))?;
+    } else {
+        display.send_key_event(down, code)?;
+    }
+    Ok(())
+}
+
 fn serve(
     vm: &mut machine::Machine,
     display: &mut vnc::Client,
@@ -141,7 +178,7 @@ fn serve(
             }
         }
     });
-    let mut drives = media::Drives::default();
+    let mut drives = media::Drives::new(profile.speed);
     let mut held = HashSet::new();
     let mut pointer = (0, 0);
     let mut pixels = Vec::new();
@@ -177,6 +214,16 @@ fn serve(
             }
             if serial.len() > 1024 {
                 serial.clear()
+            }
+            if let Some(modem) = vm.modem.as_mut() {
+                match modem.answered() {
+                    Ok(true) => media::notify(vm, "online")?,
+                    Ok(false) => {}
+                    Err(reason) => {
+                        modem.dial(0)?;
+                        println!("{}", json!({"no_answer":format!("{reason:#}")}));
+                    }
+                }
             }
             let now = vm.operations()?;
             if now != used {
@@ -261,9 +308,18 @@ fn serve(
                     println!("{}", json!({"unreadable":reason}));
                 }
             }
+            Request::Call { number } => {
+                let modem = vm.modem.as_mut().context("no modem")?;
+                if let Err(reason) = modem.dial(number) {
+                    println!("{}", json!({"no_answer":format!("{reason:#}")}));
+                }
+                if number == 0 {
+                    media::notify(vm, "offline")?;
+                }
+            }
             Request::Release {} => {
                 for k in held.drain() {
-                    display.send_key_event(false, k)?
+                    send_key(vm, display, false, k)?;
                 }
                 display.send_pointer_event(0, pointer.0, pointer.1)?
             }
@@ -273,7 +329,7 @@ fn serve(
                 } else {
                     held.remove(&code);
                 }
-                display.send_key_event(down, code)?
+                send_key(vm, display, down, code)?
             }
             Request::Pointer { x, y, buttons } => {
                 let (w, h) = display.size();

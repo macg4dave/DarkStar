@@ -1,3 +1,5 @@
+use crate::line::Line;
+use crate::server::{self, Modem};
 use crate::storage::{Profile, BIN};
 use crate::Hardware;
 use anyhow::{bail, ensure, Result};
@@ -17,6 +19,7 @@ pub struct Machine {
     pub process: Child,
     replies: Receiver<Value>,
     pub media: Option<TcpStream>,
+    pub modem: Option<Modem>,
 }
 /// What the drives have done. The CD is told apart by its device name. QEMU does not count
 /// floppy requests, so that drive reports whether its motor runs.
@@ -58,7 +61,25 @@ impl Machine {
         };
         // With snapshot, QEMU opens the file read-only and drops all writes when it ends.
         let snapshot = if profile.keep_changes { "off" } else { "on" };
-        let drive = format!("file={file},format=qcow2,if=virtio,snapshot={snapshot}");
+        let drive = format!("file={file},format=qcow2,if=none,id=disk,snapshot={snapshot}");
+        let drive = match profile.speed {
+            Some(speed) => format!(
+                "{drive},throttling.bps-total={},throttling.iops-total={}",
+                u64::from(speed.disk.kb) * 1024,
+                speed.disk.seeks
+            ),
+            None => drive,
+        };
+        let outside = [
+            "-device",
+            "virtio-blk-pci,drive=disk",
+            "-kernel",
+            "kernel",
+            "-initrd",
+            "initrd",
+            "-append",
+            console,
+        ];
         let mut command = Command::new(Path::new(BIN).join("qemu-system-x86_64.exe"));
         if let Some(clock) = &profile.clock {
             command.args(["-rtc", &format!("base={clock},clock=vm")]);
@@ -84,6 +105,15 @@ impl Machine {
                 &format!("socket,id=media,host=127.0.0.1,port={}", address.port()),
             ]);
         }
+        let mut line = None;
+        if profile.server {
+            let socket = TcpListener::bind("127.0.0.1:0")?;
+            let cable = server::cable(socket.local_addr()?.port());
+            command
+                .args(["-netdev", &cable])
+                .args(["-device", "virtio-net-pci,netdev=line,romfile="]);
+            line = Some(socket);
+        }
         let mut process = command
             .args([
                 "-nodefaults",
@@ -102,12 +132,6 @@ impl Machine {
                 &format!("VGA,xres={},yres={}", hw.width, hw.height),
                 "-device",
                 "virtio-tablet-pci",
-                "-kernel",
-                "kernel",
-                "-initrd",
-                "initrd",
-                "-append",
-                console,
                 "-drive",
                 &drive,
                 "-qmp",
@@ -121,6 +145,17 @@ impl Machine {
                 "-vnc",
                 &format!("127.0.0.1:{},reverse=on,lock-key-sync=off", port),
             ])
+            .args(if profile.disk_boot {
+                // Only the hard disk is bootable, so a disk left in a drive does not stop the start.
+                &[
+                    "-device",
+                    "virtio-blk-pci,drive=disk,bootindex=0",
+                    "-boot",
+                    "strict=on",
+                ][..]
+            } else {
+                &outside[..]
+            })
             .args(if profile.stations == ["home"] {
                 &["-serial", "chardev:media"][..]
             } else {
@@ -144,6 +179,7 @@ impl Machine {
             process,
             replies,
             media: None,
+            modem: None,
         };
         ensure!(vm.read()?["QMP"].is_object(), "missing QMP greeting");
         vm.call("qmp_capabilities", json!({}))?;
@@ -151,6 +187,10 @@ impl Machine {
             let channel = vm.accept(socket)?;
             channel.set_write_timeout(Some(Duration::from_secs(1)))?;
             vm.media = Some(channel);
+        }
+        if let Some(socket) = line {
+            let kb = profile.speed.map_or(1000, |speed| speed.modem_kb);
+            vm.modem = Some(Modem::new(Line::new(vm.accept(socket)?, kb)?));
         }
         let stream = vm.accept(listener)?;
         let mut client = Client::from_tcp_stream(stream, false, |_| Some(AuthChoice::None))?;

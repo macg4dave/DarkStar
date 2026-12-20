@@ -27,7 +27,8 @@ void fragment() {
 	vec2 edge = abs(UV - 0.5) * 2.0;
 	float inside = (1.0 - smoothstep(0.994, 1.004, abs(at.x - 0.5) * 2.0)) * (1.0 - smoothstep(0.994, 1.004, abs(at.y - 0.5) * 2.0));
 	float falloff = 1.0 - 0.16 * dot(edge, edge) * 0.5;
-	float smear = smoothstep(0.5, 0.85, texture(noise, UV * vec2(0.9, 0.7) + 0.2).r);
+	// Broad, faint cleaning marks. Tight blotches looked like camouflage on a dark tube.
+	float smear = 0.45 * smoothstep(0.3, 1.0, texture(noise, UV * vec2(0.22, 0.45) + 0.2).r);
 	// A thumbprint near the bezel. Fade the fine ridges before they alias.
 	vec2 mark = (UV - vec2(0.915, 0.78)) * vec2(37.0, 21.0);
 	float radius = length(mark + vec2(0.22 * mark.y, 0.0));

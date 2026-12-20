@@ -2,6 +2,13 @@
   "clock": "2002-11-08T08:52:00",
   "keyboard": "en-gb",
   "boot_text": true,
+  "bios_seconds": 10,
+  "speed": {
+    "disk": { "kb": 12000, "seeks": 200 },
+    "cd": { "kb": 3000, "seeks": 12 },
+    "floppy": { "kb": 30, "seeks": 60 },
+    "modem_kb": 5
+  },
   "date": "2002-10-28T09:15:00",
   "dates": {
     "etc/notice": "2001-04-02T09:00:00",

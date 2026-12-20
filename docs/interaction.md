@@ -36,11 +36,11 @@ Hold interaction_pointer (Alt) to stop the view turning and show the mouse point
 
 ## Moving things
 
-In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Drag a disconnected plug to move it within its lead or click to reconnect. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Drag a disconnected plug to any free outlet its lead reaches, or click to reconnect. Let go of a wall item near its hook to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
-- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.
+- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises before it moves sideways, crosses and sets down on top of low loose things such as disks and paper. Pressing on to the surface below forced thin things through a cup. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.
 - Fixed things are on physics layer 1, loose things on layer 2. Project Settings names these and the render layers. The player walks through loose things and can target both.
 - rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
 - The prompt stands in the bottom right corner.

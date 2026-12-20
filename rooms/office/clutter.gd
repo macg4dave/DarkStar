@@ -3,7 +3,10 @@ extends Node3D
 
 const CAR := preload("res://assets/office/office_1990s_family_sedan.glb")
 const STAPLER := preload("res://assets/office/vintage_stapler.glb")
+const WALKMAN := preload("res://assets/office/portable_cassette_player.glb")
 const DESK := 0.73
+## The wipe board, hung over the side table.
+const BOARD := Vector3(1.499, 1.17, 1.02)
 
 @export var bin: Node3D
 @onready var calculator := DeskCalculator.new()
@@ -14,6 +17,7 @@ func _ready() -> void:
 	_stationery()
 	calculator.fit(get_node("Calculator") as LooseProp)
 	_bin()
+	_side()
 	_street()
 
 
@@ -32,6 +36,65 @@ func _walls() -> void:
 	planner.position = Vector3(-1.494, 1.32, -0.51)
 	planner.rotation_degrees = Vector3(0, 90, -2)
 	add_child(planner)
+
+
+## The wipe board with its pens, and what has collected on the side table.
+func _side() -> void:
+	var board := _original(preload("models/wipeboard.glb"))
+	board.name = "Wipeboard"
+	board.position = BOARD
+	board.rotation.y = -PI / 2
+	add_child(board)
+	var pens := [Vector3(-0.1, 0.0007, 0.0252), Vector3(-0.094, 0.0007, 0.0428),
+			Vector3(0.09, 0.0007, 0.031)]
+	for i in 3:
+		_place("Marker%d" % i, _marker("Marker%d" % i), board.transform * (pens[i] as Vector3),
+				90, 0.015)
+	_place("BoardWiper", _marker("Wiper"), Vector3(1.09, 0.5485, 0.85), 74, 0.04)
+	var basket := LooseProp.new()
+	basket.name = "Basket"
+	basket.title = "Basket"
+	basket.mass = 0.5
+	basket.tray = 0.012
+	basket.position = Vector3(1.23, 0.0512, 1.03)
+	basket.rotation_degrees.y = 87
+	var wicker := OfficeProp.new()
+	wicker.finished = false
+	wicker.model = preload("res://assets/office/wicker_basket_01.glb")
+	basket.add_child(wicker)
+	add_child(basket)
+	var player := _lying(["portable_cassette_player", "portable_cassette_player_lid"])
+	_place("CassettePlayer", player, Vector3(1.17, 0.3505, 0.93), -72, 0.28)
+	_place("Cassette", _lying(["portable_cassette_player_casette"]), Vector3(1.15, 0.3505, 1.12),
+			-104, 0.04)
+
+
+func _marker(part: String) -> OfficeProp:
+	var prop := OfficeProp.new()
+	prop.part = part
+	prop.model = preload("models/marker.glb")
+	return prop
+
+
+## Parts of the cassette player together on their back, resting on this node.
+func _lying(parts: Array[String]) -> Node3D:
+	var source := WALKMAN.instantiate()
+	var holder := Node3D.new()
+	var bounds := AABB()
+	var down := Basis(Vector3.RIGHT, -PI / 2)
+	for id in parts:
+		var part := MeshInstance3D.new()
+		part.mesh = (source.find_child(id, true, false) as MeshInstance3D).mesh
+		part.basis = down
+		holder.add_child(part)
+		var box := part.transform * part.get_aabb()
+		bounds = bounds.merge(box) if bounds.has_surface() else box
+	source.free()
+	var base := bounds.get_center()
+	base.y = bounds.position.y
+	for part: Node3D in holder.get_children():
+		part.position -= base
+	return holder
 
 
 func _stationery() -> void:

@@ -1,5 +1,10 @@
+class_name OfficeElectrics
 extends Node3D
-## Each outlet switch and plug has its own target. Only a closed circuit supplies power.
+## Each outlet switch and plug has its own target. Only a closed circuit supplies power, and it
+## follows the outlet a plug is really in.
+
+## Power may have changed somewhere.
+signal refreshed
 
 const TERMINALS: Dictionary[String, Vector3] = {
 	"Lamp": Vector3(-1.207, 0.743, -0.372),
@@ -7,7 +12,12 @@ const TERMINALS: Dictionary[String, Vector3] = {
 	"Tower": Vector3(-1.412, 0.98, -1.6),
 	"Monitor": Vector3(-1.43, 0.734, -1.44),
 	"Extension": Vector3(-1.34, 0.018, 0.8),
+	"Radio": Vector3(1.398, 0.585, 0.95),
+	"FloorLamp": Vector3(1.408, 0.009, 1.55),
 }
+
+## Middle of a lead lying on the side table.
+const TABLE := 0.5535
 
 @export var walls: Node3D
 @export var computer: DeskComputer
@@ -15,6 +25,7 @@ const TERMINALS: Dictionary[String, Vector3] = {
 @export var lamp: DeskLamp
 @export var printer: LayoutBlock
 @export var corner: Node3D
+var sockets := OfficeSockets.new()
 var accessories: OfficeAccessories
 var inkjet: OfficePrinter
 var controls: Dictionary[String, Interactable] = {}
@@ -25,9 +36,9 @@ var printer_led: MeshInstance3D
 
 func _ready() -> void:
 	var plate := walls.get_node("Switch") as LayoutBlock
-	_switch("CeilingSwitch", "Ceiling light", plate.position + Vector3(0, 0.043, -0.009),
+	add_switch("CeilingSwitch", "Ceiling light", plate.position + Vector3(0, 0.043, -0.009),
 			PI, false)
-	_switch("LampSwitch", "Desk lamp", Vector3(-1.16, 0.743, -0.372), PI / 2, true)
+	add_switch("LampSwitch", "Desk lamp", Vector3(-1.16, 0.743, -0.372), PI / 2, true)
 	lamp.clamp_switch = controls["LampSwitch"].get_parent() as StaticBody3D
 	var housing := MeshInstance3D.new()
 	var base := BoxMesh.new()
@@ -43,12 +54,17 @@ func _ready() -> void:
 	spare.shown = false
 	_pair(Vector3(-1.488, 0.343, 0.42), 1, "Tower", "Monitor")
 	_pair(Vector3(-1.488, 1.04, 0.211), 1, "Lamp", "Printer")
-	_pair(Vector3(1.488, 0.343, 0.3), -1, "SpareLeft", "SpareRight")
+	_pair(Vector3(1.488, 0.343, 0.3), -1, "SpareLeft", "SpareRight",
+			["FloorLamp", "Radio"])
 	_pair(Vector3(-1.488, 0.343, 0.766), 1, "Extension", "Spare")
 	accessories = OfficeAccessories.new()
 	accessories.name = "Accessories"
 	add_child(accessories)
-	accessories.setup(corner)
+	accessories.setup(corner, sockets, live.bind("Extension"))
+	accessories.switched.connect(_refresh)
+	sockets.pulled.connect(_refresh)
+	var extension := controls["ExtensionPlug"].get_parent() as OfficePlug
+	extension.refused.assign(OfficeAccessories.NAMES)
 	_printer()
 	_refresh()
 
@@ -85,32 +101,40 @@ func _printer() -> void:
 	button.add_child(printer_led)
 
 
-func _pair(at: Vector3, side: int, first: String, second: String) -> void:
+## Two outlets on one plate, and the devices plugged into them if their names differ.
+func _pair(at: Vector3, side: int, first: String, second: String,
+		devices: Array[String] = [first, second]) -> void:
 	var face := OfficeProp.new()
 	face.model = preload("models/outlet.glb")
 	face.position = at
 	face.rotation.y = side * PI / 2
 	add_child(face)
-	for device: String in [first, second]:
-		var offset := at + Vector3.BACK * (0.035 if device == first else -0.035)
-		_switch(device + "Outlet", OfficeControl.words(device + "Outlet"),
+	for i in 2:
+		var device := devices[i]
+		var outlet: String = [first, second][i]
+		var offset := at + Vector3.BACK * (0.035 if i == 0 else -0.035)
+		var frame := Transform3D(face.basis, offset + Vector3(0, -0.013, 0))
+		sockets.add(outlet, frame, is_on.bind(outlet + "Outlet"))
+		add_switch(outlet + "Outlet", OfficeControl.words(outlet + "Outlet"),
 				offset + Vector3(0.005 * side, 0.021, 0), face.rotation.y, true)
 		if not TERMINALS.has(device):
 			continue
 		var plug := OfficePlug.new()
-		_body(plug, device + "Plug", offset + Vector3(0, -0.013, 0),
+		_body(plug, device + "Plug", frame.origin,
 				face.rotation.y, preload("models/plug.glb"), Vector3(0.046, 0.045, 0.03))
 		(plug.get_child(0) as CollisionShape3D).position.z = 0.015
-		var item := OfficeControl.make(plug, device + " plug", "Plug in", "Unplug", true)
-		_connect(item)
+		var item := OfficeControl.make(plug, OfficeControl.words(device) + " plug", "Plug in",
+				"Unplug", true)
 		var lead := MeshInstance3D.new()
 		lead.material_override = Finish.named("cable")
 		leads[device] = lead
 		add_child(lead)
-		var guide := Vector3(-1.474, 0.012, offset.z - 0.08)
+		var guide := Vector3(-1.474 * side, 0.012, offset.z - 0.08 * side)
 		if at.y > 0.5:
 			guide = Vector3(-1.455, OfficeLead.CABINET, offset.z - 0.03)
-		plug.attach(guide)
+		plug.attach(guide, OfficePlug.SPARE)
+		plug.join(sockets, outlet)
+		_connect(item)
 		plug.moved.connect(_wire.bind(device))
 		_wire(device)
 
@@ -131,7 +155,7 @@ func _body(body: PhysicsBody3D, id: String, at: Vector3, angle: float,
 	add_child(body)
 
 
-func _switch(id: String, title: String, at: Vector3, angle: float, initial: bool) -> void:
+func add_switch(id: String, title: String, at: Vector3, angle: float, initial: bool) -> void:
 	var body := StaticBody3D.new()
 	_body(body, id, at, angle, preload("models/rocker.glb"), Vector3(0.022, 0.029, 0.014))
 	_connect(OfficeControl.make(body, title, "Switch on", "Switch off", initial))
@@ -147,29 +171,31 @@ func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	_refresh()
 
 
-func _on(id: String) -> bool:
+func is_on(id: String) -> bool:
 	return controls[id].state.on
 
 
-func _live(device: String) -> bool:
-	return _on(device + "Outlet") and _on(device + "Plug")
+## Whether a device gets power from wherever it is plugged in.
+func live(device: String) -> bool:
+	return sockets.is_live(controls[device + "Plug"].get_parent() as OfficePlug)
 
 
 func _refresh() -> void:
 	for id in controls:
 		var body := controls[id].get_parent_node_3d()
 		if body is OfficePlug:
-			body.connect_power(_on(id))
+			body.connect_power(is_on(id))
 		elif id != "PrinterPower":
-			(body.get_child(1) as OfficeProp).rotation.x = -0.27 if _on(id) else 0.27
-	var live := _on("PrinterPower") and _live("Printer")
-	inkjet.supply(live)
-	accessories.supply(_live("Extension"))
-	printer_led.material_override = Finish.named("led_green" if live else "led_off")
-	ceiling.visible = _on("CeilingSwitch")
+			(body.get_child(1) as OfficeProp).rotation.x = -0.27 if is_on(id) else 0.27
+	accessories.refresh()
+	var printing := is_on("PrinterPower") and live("Printer")
+	inkjet.supply(printing)
+	printer_led.material_override = Finish.named("led_green" if printing else "led_off")
+	ceiling.visible = is_on("CeilingSwitch")
 	for light in lamp.lights:
-		light.visible = _on("LampSwitch") and _live("Lamp")
-	computer.supply(_live("Tower"), _live("Monitor"))
+		light.visible = is_on("LampSwitch") and live("Lamp")
+	computer.supply(live("Tower"), live("Monitor"))
+	refreshed.emit()
 
 
 func rewire(device: String, body: RigidBody3D) -> void:
@@ -185,8 +211,26 @@ func _wire(device: String) -> void:
 	var guide := plug.guide
 	var high := guide.y > 0.5
 	var rest := OfficeLead.CABINET if high and start.y > guide.y else OfficeLead.FLOOR
-	var points := OfficeLead.flex(start, guide, plug.length, rest)
+	var points := PackedVector3Array()
+	if high and start.y < guide.y:
+		# Over the side of the cabinet, not through it.
+		var lip := Vector3(guide.x, OfficeLead.CABINET, 0.32)
+		points = OfficeLead.hang(start, lip, OfficePlug.SLACK)
+		points.append(guide)
+	else:
+		points = OfficeLead.flex(start, guide, plug.shown_length(), rest)
 	match device:
+		"FloorLamp":
+			var bend := Vector3(1.455, OfficeLead.FLOOR, 1.36)
+			points.append_array(OfficeLead.laid(PackedVector3Array([guide,
+					Vector3(1.466, OfficeLead.FLOOR, 0.6), Vector3(1.467, OfficeLead.FLOOR, 1.0),
+					bend])))
+			points.append_array(OfficeLead.hang(bend, end, 0.03))
+		"Radio":
+			points.append_array(OfficeLead.laid(PackedVector3Array([guide,
+					Vector3(1.473, OfficeLead.FLOOR, 0.6), Vector3(1.476, OfficeLead.FLOOR, 0.85)])))
+			points.append_array([Vector3(1.477, 0.13, 0.87), Vector3(1.482, 0.3, 0.885)])
+			points.append_array(OfficeLead.hang(Vector3(1.478, 0.556, 0.9), end, 0.03, TABLE))
 		"Extension":
 			points.append_array([Vector3(-1.44, 0.01, 0.801), end])
 		"Printer":

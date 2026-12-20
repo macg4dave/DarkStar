@@ -1,20 +1,63 @@
 class_name OfficeLead
 extends RefCounted
+## Routes and draws flex. Slack hangs in gaps, rests on furniture and lies loosely on the floor.
 
 const SIDES := 10
 ## How far from a corner the flex starts to turn.
 const BEND := 0.03
+## Height of the middle of a thin lead lying on each surface.
+const FLOOR := 0.004
+const CABINET := 0.604
+const DESK := 0.734
+## Where leads pass between the desk and the wall, clear of the skirting.
+const WALL := -1.476
+## Just behind the leg of the desk nearest the cabinet, where leads come out onto the floor.
+const UNDER := -0.42
 
 
-static func flex(start: Vector3, end: Vector3, length: float) -> PackedVector3Array:
+## A length of flex between two points. Slack sags, but not below the surface it rests on.
+static func flex(start: Vector3, end: Vector3, length: float, rest := FLOOR) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	var sag := sqrt(maxf(0.0, length * length - start.distance_squared_to(end))) * 0.45
 	for i in 13:
 		var t := i / 12.0
 		var point := start.lerp(end, t)
-		point.y = maxf(0.004, point.y - sag * 4.0 * t * (1.0 - t))
+		point.y = maxf(minf(rest, point.y), point.y - sag * 4.0 * t * (1.0 - t))
 		points.append(point)
 	return points
+
+
+## Flex a little longer than the gap it crosses.
+static func hang(start: Vector3, end: Vector3, slack: float, rest := FLOOR) -> PackedVector3Array:
+	return flex(start, end, start.distance_to(end) + slack, rest)
+
+
+## Flex dropped on a surface: one smooth curve through every point.
+static func laid(points: PackedVector3Array) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	for i in points.size() - 1:
+		var before := points[maxi(i - 1, 0)]
+		var after := points[mini(i + 2, points.size() - 1)]
+		for k in 6:
+			path.append(points[i].cubic_interpolate(points[i + 1], before, after, k / 6.0))
+	path.append(points[-1])
+	return path
+
+
+## From the floor beside the cabinet, loosely under the desk, up the wall and onto the desk.
+## Leads that wander by different amounts do not lie on top of each other.
+static func behind_desk(end: Vector3, wander: float) -> PackedVector3Array:
+	var out := Vector3(WALL, FLOOR, UNDER)
+	var up := Vector3(WALL, FLOOR, end.z)
+	var path := PackedVector3Array([Vector3(WALL, FLOOR, 0.28)])
+	path.append_array(laid(PackedVector3Array([
+		out,
+		out.lerp(up, 0.3) + Vector3(wander, 0, 0),
+		out.lerp(up, 0.65) + Vector3(wander * 0.45, 0, 0),
+		up])))
+	path.append(Vector3(WALL, 0.13, end.z))
+	path.append_array(hang(Vector3(-1.494, 0.745, end.z), end, 0.04, DESK))
+	return path
 
 
 ## One closed skin along the whole path, so bends neither split nor flatten.

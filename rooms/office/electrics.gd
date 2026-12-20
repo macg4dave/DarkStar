@@ -107,11 +107,9 @@ func _pair(at: Vector3, side: int, first: String, second: String) -> void:
 		lead.material_override = Finish.named("cable")
 		leads[device] = lead
 		add_child(lead)
-		var end := TERMINALS[device]
-		var low := at.y < 0.5
-		var guide := (
-				Vector3(-1.474, 0.07, offset.z - 0.08) if low else Vector3(-1.47, end.y, offset.z)
-		)
+		var guide := Vector3(-1.474, 0.012, offset.z - 0.08)
+		if at.y > 0.5:
+			guide = Vector3(-1.455, OfficeLead.CABINET, offset.z - 0.03)
 		plug.attach(guide)
 		plug.moved.connect(_wire.bind(device))
 		_wire(device)
@@ -184,13 +182,23 @@ func _wire(device: String) -> void:
 	var end := terminals[device]
 	var plug := controls[device + "Plug"].get_parent() as OfficePlug
 	var start := plug.transform * Vector3(0, -0.035, 0.012)
-	var points := OfficeLead.flex(start, plug.guide, plug.length)
-	if device == "Extension":
-		points.append(Vector3(-1.44, 0.01, 0.801))
-	elif plug.guide.y < 0.5:
-		points.append(Vector3(-1.478, 0.07, end.z))
-		points.append(Vector3(-1.494, 0.75, end.z))
-	else:
-		points.append(Vector3(-1.47, end.y, end.z))
-	points.append(end)
+	var guide := plug.guide
+	var high := guide.y > 0.5
+	var rest := OfficeLead.CABINET if high and start.y > guide.y else OfficeLead.FLOOR
+	var points := OfficeLead.flex(start, guide, plug.length, rest)
+	match device:
+		"Extension":
+			points.append_array([Vector3(-1.44, 0.01, 0.801), end])
+		"Printer":
+			points.append_array(OfficeLead.hang(guide, end, 0.04, OfficeLead.CABINET))
+		"Lamp":
+			# Behind the printer, then a loop in the gap between the cabinet and the desk.
+			var edge := Vector3(-1.45, OfficeLead.CABINET, -0.215)
+			var over := end + Vector3(-0.03, -0.004, 0.05)
+			points.append_array(OfficeLead.laid(PackedVector3Array([guide,
+					Vector3(-1.44, guide.y, 0.1), Vector3(-1.462, guide.y, -0.06), edge])))
+			points.append_array(OfficeLead.hang(edge, over, 0.2))
+			points.append(end)
+		_:
+			points.append_array(OfficeLead.behind_desk(end, 0.1 if device == "Tower" else 0.06))
 	leads[device].mesh = OfficeLead.tube(points)

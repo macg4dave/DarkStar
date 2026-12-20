@@ -159,6 +159,33 @@ func _leads() -> void:
 				break
 
 
+## Flex must rest on something or sag. A level stretch in mid-air looks like a rod.
+func _level_leads() -> void:
+	var electrics := room.get_node("Electrics")
+	var drawn: Array[MeshInstance3D] = []
+	drawn.assign(electrics.leads.values())
+	drawn.append_array(electrics.accessories.wires)
+	for lead in drawn:
+		var skin: PackedVector3Array = lead.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var from := Vector3.INF
+		for ring in range(0, skin.size(), OfficeLead.SIDES):
+			var middle := Vector3.ZERO
+			for side in OfficeLead.SIDES:
+				middle += skin[ring + side] / OfficeLead.SIDES
+			var tops := [OfficeLead.FLOOR]
+			if middle.z < -0.34:
+				tops.append(OfficeLead.DESK)
+			elif middle.z > -0.23:
+				tops.append(OfficeLead.CABINET)
+			var resting := tops.any(
+					func(top: float) -> bool: return absf(middle.y - top) < 0.012)
+			if resting or from == Vector3.INF or absf(middle.y - from.y) > 0.004:
+				from = middle
+			elif middle.distance_to(from) > 0.1:
+				_check(false, "A lead hangs level in the air at %s" % middle)
+				break
+
+
 ## Every book on the shelf is its own, and every binder says what it holds.
 func _books() -> void:
 	var seen := {}
@@ -338,6 +365,7 @@ func _run() -> void:
 	_plastics()
 	_garden()
 	_leads()
+	_level_leads()
 	_books()
 	await _storage()
 	var light := room.get_node("Lighting/Ceiling") as Light3D

@@ -113,11 +113,8 @@ func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 	var end := (get_node("ModemModel") as Node3D).to_global(Vector3(-0.035, 0.003, -0.105))
 	if i == 1:
 		end = speakers[0].to_global(Vector3(0, 0.03, -0.054))
-	points.append(Vector3(-1.478, 0.006, 0.55))
-	points.append(Vector3(-1.478, 0.006, end.z))
-	points.append(Vector3(-1.478, 0.13, end.z))
-	points.append(Vector3(-1.494, end.y, end.z))
-	points.append(end)
+	points.append(Vector3(-1.474, 0.006, 0.55))
+	points.append_array(OfficeLead.behind_desk(end, 0.14 if i else 0.03))
 	wire.mesh = OfficeLead.tube(points, 0.0023)
 
 

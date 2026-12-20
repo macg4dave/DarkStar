@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_rgpih"]
+
+[resource]
+script = ExtResource("1_rgpih")
+title = "Headphones"
+mass = 0.21
+id = &"prop_headphones"
+category = &"prop"

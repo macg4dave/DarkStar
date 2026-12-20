@@ -97,6 +97,11 @@ func over_bar() -> bool:
 			action_bar.get_global_rect().has_point(pointer))
 
 
+## Show the player why something did not happen.
+func tell(reason: String) -> void:
+	_report(&"", "failed", reason)
+
+
 ## Recheck the selected item against the world on the next physics tick.
 func use_from_bar(item: Interactable) -> void:
 	if pointing and not active:
@@ -257,7 +262,10 @@ func _tick(delta: float) -> void:
 			_report(&"", "failed", probe.reason if not target else "Unavailable")
 		return
 	if requested:
-		_request(choices[0])
+		for choice in choices:
+			if choice.id == &"store":
+				_request(choice)
+				break
 		return
 	selected = posmod(selected + cycle, choices.size())
 	if pointing and use and target.drag_action and selected == 0:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_00f0x"]
+
+[resource]
+script = ExtResource("1_00f0x")
+title = "Address book"
+mass = 0.105
+kind = &"small"
+id = &"prop_address_book"
+category = &"prop"

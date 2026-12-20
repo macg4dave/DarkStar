@@ -1,7 +1,6 @@
 extends HBoxContainer
 ## With the free pointer up, remember the last collectible while moving to its button.
 
-const Inventory := preload("res://gameplay/inventory/inventory.gd")
 const Picker := preload("res://gameplay/inventory/picker.gd")
 
 var inventory: Inventory
@@ -40,14 +39,14 @@ func _process(_delta: float) -> void:
 
 
 func _focus(item: Interactable) -> void:
-	if item and inventory.kinds.has(item) and item.state.location == "world":
+	if item and inventory.kinds.has(item) and item.state.location in ["world", "storage"]:
 		candidate = item
 		_refresh()
 
 
 func _refresh() -> void:
 	browse.text = "Inventory  (%d)" % inventory.matching().size()
-	if candidate and candidate.state.location != "world":
+	if candidate and candidate.state.location not in ["world", "storage"]:
 		candidate = null
 	store.visible = is_instance_valid(candidate)
 	if store.visible:
@@ -56,9 +55,9 @@ func _refresh() -> void:
 
 
 func _open() -> void:
-	picker.choose("", inventory.matching())
+	picker.choose("", inventory.matching(), "Take out", inventory.take_out)
 
 
 func _store() -> void:
-	if candidate and candidate.state.location == "world":
+	if candidate and candidate.state.location in ["world", "storage"]:
 		actor.use_from_bar(candidate)

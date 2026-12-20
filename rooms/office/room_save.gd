@@ -74,7 +74,7 @@ static func _valid_state(value: Variant) -> bool:
 	for key: String in value:
 		match key:
 			"location":
-				if value[key] not in ["world", "inventory", "drive"]:
+				if value[key] not in ["world", "inventory", "drive", "storage"]:
 					return false
 			"open", "on", "disabled", "fresh", "output", "mounted", "released":
 				if not value[key] is bool:
@@ -85,10 +85,13 @@ static func _valid_state(value: Variant) -> bool:
 			"pose":
 				if not World.valid_pose([value.pose, [0, 0, 0]]):
 					return false
+			"spot":
+				if not World.valid(value.spot):
+					return false
 			"op", "display":
 				if not value[key] is String or value[key].length() > 12:
 					return false
-			"height", "swivel", "lhs", "count":
+			"height", "swivel", "lhs", "count", "place":
 				if not (value[key] is float or value[key] is int) or not is_finite(value[key]):
 					return false
 			_:
@@ -154,6 +157,8 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 		var state: Dictionary = records[item.entity_id].parts.interaction.data
 		if state.location == "drive":
 			var kind := drives.inventory.kinds[item]
+			if kind not in drives.slots:
+				return mismatch
 			if kind in occupied:
 				return mismatch
 			occupied.append(kind)

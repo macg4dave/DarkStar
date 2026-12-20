@@ -3,7 +3,8 @@
 [ext_resource type="Script" path="res://gameplay/computer/media_drives.gd" id="drives"]
 [ext_resource type="Script" path="res://rooms/office/room_save.gd" id="room_save"]
 [ext_resource type="Script" path="res://rooms/office/sound.gd" id="sound"]
-[ext_resource type="Script" path="res://rooms/office/clutter.gd" id="clutter"]
+[ext_resource type="PackedScene" path="res://rooms/office/clutter.tscn" id="clutter"]
+[ext_resource type="Script" path="res://gameplay/inventory/inventory.gd" id="inventory"]
 [ext_resource type="Script" path="res://rooms/office/curtains.gd" id="curtains"]
 [ext_resource type="Script" path="res://rooms/office/telephone.gd" id="telephone"]
 [ext_resource type="Script" path="res://rooms/office/electrics.gd" id="electrics"]
@@ -297,12 +298,16 @@ script = ExtResource("curtains")
 window_model = NodePath("../Corner/Window")
 dusk = NodePath("../Lighting/Dusk")
 
-[node name="Clutter" type="Node3D" parent="." node_paths=PackedStringArray("bin")]
-script = ExtResource("clutter")
+[node name="Clutter" parent="." node_paths=PackedStringArray("bin") instance=ExtResource("clutter")]
 bin = NodePath("../Layout/Cabinet/Bin")
 
-[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "tower", "machine")]
+[node name="Inventory" type="Node" parent="." node_paths=PackedStringArray("player")]
+script = ExtResource("inventory")
+player = NodePath("../Player")
+
+[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "inventory", "tower", "machine")]
 script = ExtResource("drives")
+inventory = NodePath("../Inventory")
 machine = NodePath("../Computer/Machine")
 player = NodePath("../Player")
 tower = NodePath("../Corner/Tower")

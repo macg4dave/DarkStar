@@ -370,6 +370,11 @@ fn test() -> Result<()> {
             "OFFICE FITTINGS OK",
         ),
         ("office_lived", "tests/office_lived.gd", "LIVED OFFICE OK"),
+        (
+            "office_storage",
+            "tests/office_storage.gd",
+            "OFFICE STORAGE OK",
+        ),
     ] {
         let args = ["--headless", "--path", ".", "--script", script];
         check(label, &mut godot(args), marker)?;

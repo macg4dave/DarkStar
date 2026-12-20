@@ -1,10 +1,9 @@
 extends CanvasLayer
-## One inventory window for browsing and drive-specific selection.
-
-signal selected(item: Interactable)
+## One inventory window for taking things out and for choosing what goes into a drive or drawer.
 
 var list: VBoxContainer
 var previous_mouse: Input.MouseMode
+var _then: Callable
 
 
 func _input(event: InputEvent) -> void:
@@ -37,7 +36,9 @@ func _ready() -> void:
 	inset.add_child(list)
 
 
-func choose(heading: String, items: Array[Interactable]) -> void:
+## Offer the items under a verb. The chosen one goes to the callable once play resumes.
+func choose(heading: String, items: Array[Interactable], verb: String, then: Callable) -> void:
+	_then = then
 	for child in list.get_children():
 		list.remove_child(child)
 		child.queue_free()
@@ -49,17 +50,12 @@ func choose(heading: String, items: Array[Interactable]) -> void:
 	list.add_child(title)
 	if items.is_empty():
 		var empty := Label.new()
-		empty.text = "No items collected" if browse else "No matching disks in inventory"
+		empty.text = "No items collected" if browse else "Nothing suitable in the inventory"
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(empty)
 	for item in items:
-		if browse:
-			var row := Label.new()
-			row.text = item.title
-			list.add_child(row)
-			continue
 		var button := Button.new()
-		button.text = "Insert " + item.title
+		button.text = "%s %s" % [verb, item.title]
 		button.pressed.connect(_select.bind(item))
 		list.add_child(button)
 	var cancel := Button.new()
@@ -77,7 +73,7 @@ func choose(heading: String, items: Array[Interactable]) -> void:
 
 func _select(item: Interactable) -> void:
 	_close()
-	selected.emit(item)
+	_then.call(item)
 
 
 func _close() -> void:

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_cbq0u"]
+
+[resource]
+script = ExtResource("1_cbq0u")
+title = "Binder clip"
+mass = 0.012
+kind = &"small"
+id = &"prop_binder_clip"
+category = &"prop"

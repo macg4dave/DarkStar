@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_xqi7p"]
+[ext_resource type="Resource" path="res://resources/definitions/props/printout.tres" id="2_gligf"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_sfa1q"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/letters.glb" id="4_tayfh"]
+
+[node name="Printout" type="RigidBody3D" unique_id=439088217]
+script = ExtResource("1_xqi7p")
+definition = ExtResource("2_gligf")
+sheet = true
+
+[node name="Model" type="Node3D" parent="." unique_id=2104509215]
+script = ExtResource("3_sfa1q")
+part = "Printout"
+model = ExtResource("4_tayfh")

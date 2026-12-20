@@ -198,8 +198,8 @@ part = "stationery_supplies_pen_red"
 model = ExtResource("stationery")
 
 [node name="Eraser" type="RigidBody3D" parent="."]
-position = Vector3(-0.9, 0.731, -0.4)
-rotation_degrees = Vector3(0, 35, 0)
+position = Vector3(-0.8688, 0.7311, -0.3976)
+rotation_degrees = Vector3(0, 27, 0)
 mass = 0.03
 script = ExtResource("loose")
 title = "Eraser"
@@ -211,8 +211,8 @@ part = "stationery_supplies_eraser"
 model = ExtResource("stationery")
 
 [node name="Pad" type="RigidBody3D" parent="."]
-position = Vector3(-0.8, 0.733, -0.7)
-rotation_degrees = Vector3(0, 106, 0)
+position = Vector3(-0.783, 0.7311, -0.6849)
+rotation_degrees = Vector3(0, 104, 0)
 mass = 0.25
 script = ExtResource("loose")
 title = "Notepad"
@@ -231,7 +231,7 @@ mesh = SubResource("jotting")
 surface_material_override/0 = SubResource("biro")
 
 [node name="Biro" type="RigidBody3D" parent="."]
-position = Vector3(-1.078, 0.532, -0.492)
+position = Vector3(-1.078, 0.5241, -0.492)
 rotation_degrees = Vector3(0, 0, 0)
 mass = 0.03
 script = ExtResource("loose")
@@ -245,8 +245,8 @@ part = "stationery_supplies_pen_fancy"
 model = ExtResource("stationery")
 
 [node name="Sticky" type="RigidBody3D" parent="."]
-position = Vector3(-1.0, 0.731, -0.4)
-rotation_degrees = Vector3(0, 80, 0)
+position = Vector3(-0.9678, 0.7311, -0.4116)
+rotation_degrees = Vector3(0, 72, 0)
 mass = 0.06
 script = ExtResource("loose")
 title = "Sticky notes"

@@ -159,6 +159,8 @@ func _drawers() -> void:
 		tray.name = "DeskDrawer%d" % i
 		tray.variation = i * 0.37
 		tray.fit(Vector3(-0.759, 0.6 - i * 0.2, -0.58), Vector3.ONE)
+		if i == 0:
+			_compartments(tray)
 		add_child(tray)
 		var file := OfficeDrawer.new()
 		file.name = "FileDrawer%d" % i
@@ -167,15 +169,38 @@ func _drawers() -> void:
 		add_child(file)
 	var notes := LooseProp.new()
 	notes.name = "DrawerNotes"
-	notes.title = "Sticky notes"
-	notes.mass = 0.06
-	notes.position = Vector3(-0.9, 0.525, -0.58)
+	notes.definition = preload("res://resources/definitions/props/sticky_notes.tres")
+	notes.position = Vector3(-0.9, 0.5241, -0.58)
 	var stack := OfficeProp.new()
 	stack.finished = false
 	stack.part = "office_notepads_sticky_stack"
 	stack.model = preload("res://assets/office/notepads.glb")
 	notes.add_child(stack)
 	add_child(notes)
+
+
+## Free places between what lies in the top drawer: one for a CD and two for floppies or less.
+func _compartments(tray: OfficeDrawer) -> void:
+	var spot := StorageSpot.new()
+	spot.name = "Compartments"
+	spot.id = "desk_drawer_top"
+	spot.title = "Top desk drawer"
+	spot.places = [Vector3(-0.086, -0.0758, 0.103), Vector3(-0.196, -0.0758, 0.103),
+			Vector3(-0.063, -0.0758, -0.11)]
+	spot.sizes = [Vector3(0.125, 0.05, 0.125), Vector3(0.095, 0.05, 0.1),
+			Vector3(0.095, 0.05, 0.1)]
+	spot.carrier = tray
+	tray.add_child(spot)
+	var put := InteractionAction.new()
+	put.id = &"put_away"
+	put.category = &"interaction"
+	put.label = "Put something in"
+	put.tags = PackedStringArray(["storage"])
+	put.when = {"on": true}
+	tray.item.actions.append(put)
+	tray.item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
+		if action == put:
+			spot.wanted.emit())
 
 
 func _support(parent: StaticBody3D, at: Vector3, size: Vector3) -> void:

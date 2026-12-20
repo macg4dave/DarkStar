@@ -105,7 +105,7 @@ func _run() -> void:
 	var drives := save.drives
 	var disc := room.get_node("Clutter/Disc/Interactable") as Interactable
 	var floppy := room.get_node("Clutter/FloppyDisk/Interactable") as Interactable
-	for item: Interactable in drives.inventory.kinds:
+	for item: Interactable in drives.numbers:
 		var at := item.get_parent_node_3d().global_position
 		_check(at.y > 0.72 and at.y < 0.76, "%s off desk %s" % [item.title, at])
 	_check(not drives.insert(disc, "CD"), "Loaded a closed tray")
@@ -133,8 +133,8 @@ func _run() -> void:
 			root.push_input(hover, true)
 			await physics_frame
 			await process_frame
-			_check(drives.bar.store.visible, "No action to store a CD")
-			await _click_button(drives.bar.store)
+			_check(drives.inventory.bar.store.visible, "No action to store a CD")
+			await _click_button(drives.inventory.bar.store)
 			_check(spare.state.location == "inventory", "Action bar missed CD")
 			continue
 		click.pressed = true
@@ -148,21 +148,21 @@ func _run() -> void:
 	if failed:
 		quit(1)
 		return
-	await _click_button(drives.bar.browse)
-	_check(drives.picker.visible and paused, "Inventory button did not open")
-	if not drives.picker.visible:
+	await _click_button(drives.inventory.bar.browse)
+	_check(drives.inventory.picker.visible and paused, "Inventory button did not open")
+	if not drives.inventory.picker.visible:
 		quit(1)
 		return
-	var listing := drives.picker.list
+	var listing := drives.inventory.picker.list
 	_check(listing.get_child_count() == 4, "Expected two collected items")
-	_check((listing.get_child(1) as Label).text == spare.title, "Missing CD")
-	_check((listing.get_child(2) as Label).text == floppy.title, "Missing floppy")
+	_check((listing.get_child(1) as Button).text == "Take out " + spare.title, "Missing CD")
+	_check((listing.get_child(2) as Button).text == "Take out " + floppy.title, "Missing floppy")
 	await _click_button(listing.get_child(-1) as Button)
 	_check(not paused, "Closing inventory did not resume")
 	_use("Drives/Floppy")
-	_check(drives.picker.visible and drives.picker.list.get_child_count() == 3, "Unfiltered inventory")
-	_check((drives.picker.list.get_child(1) as Button).text == "Insert Floppy 1", "Wrong disk")
-	(drives.picker.list.get_child(1) as Button).pressed.emit()
+	_check(drives.inventory.picker.visible and drives.inventory.picker.list.get_child_count() == 3, "Unfiltered inventory")
+	_check((drives.inventory.picker.list.get_child(1) as Button).text == "Insert Floppy 1", "Wrong disk")
+	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
 	_check(floppy.state.location == "drive" and not paused, "Floppy did not load")
 	for i in 22:
 		await physics_frame
@@ -172,7 +172,7 @@ func _run() -> void:
 	root.push_input(click, true)
 	await physics_frame
 	var drag_to_bar := InputEventMouseMotion.new()
-	drag_to_bar.position = drives.bar.browse.get_global_rect().get_center()
+	drag_to_bar.position = drives.inventory.bar.browse.get_global_rect().get_center()
 	root.push_input(drag_to_bar, true)
 	await physics_frame
 	click.position = drag_to_bar.position
@@ -180,7 +180,7 @@ func _run() -> void:
 	root.push_input(click, true)
 	await physics_frame
 	_check(second.state.location == "inventory", "Dropping onto the bar missed the floppy")
-	_check(not paused and not drives.picker.visible, "Drop also opened inventory")
+	_check(not paused and not drives.inventory.picker.visible, "Drop also opened inventory")
 	camera.look_at(drives.eject.global_position)
 	click.position = camera.unproject_position(drives.eject.global_position)
 	for down: bool in [true, false]:
@@ -242,7 +242,7 @@ func _run() -> void:
 	escape.action = &"menu"
 	escape.pressed = true
 	root.push_input(escape)
-	_check(not paused and not drives.picker.visible, "Inventory did not cancel")
+	_check(not paused and not drives.inventory.picker.visible, "Inventory did not cancel")
 	_use("Electrics/MonitorPlug")
 	_use("Electrics/CeilingSwitch")
 	_use("Furnishings/DeskDrawer0")

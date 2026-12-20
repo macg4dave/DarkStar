@@ -4,13 +4,19 @@ extends Node3D
 ## A model in the room. Original models get their named finishes. From a set such as
 ## stationery, part picks one item and moves it onto this node, resting on its base.
 
-@export var model: PackedScene:
-	set(value):
-		model = value
-		rebuild()
 @export var part := "":
 	set(value):
 		part = value
+		rebuild()
+## Size in metres to stretch the first mesh of a download to. Zero keeps the model as it is.
+@export var fitted := Vector3.ZERO:
+	set(value):
+		fitted = value
+		rebuild()
+## Turn in degrees that lays a fitted download down.
+@export var laid := Vector3.ZERO:
+	set(value):
+		laid = value
 		rebuild()
 ## Off for downloaded models, which bring their own materials.
 @export var finished := true:
@@ -31,6 +37,11 @@ extends Node3D
 @export var sways := false:
 	set(value):
 		sways = value
+		rebuild()
+## Last, so that a scene sets everything else before the model is built.
+@export var model: PackedScene:
+	set(value):
+		model = value
 		rebuild()
 var content: Node3D
 
@@ -56,6 +67,9 @@ func rebuild() -> void:
 		var box := picked.mesh.get_aabb()
 		content.position = -Vector3(box.get_center().x, box.position.y, box.get_center().z)
 		source.free()
+	elif fitted:
+		content = _fit(source)
+		source.free()
 	add_child(content)
 	for mesh: VisualInstance3D in content.find_children("*", "VisualInstance3D", true,
 			false) + ([content] if content is VisualInstance3D else []):
@@ -66,3 +80,14 @@ func rebuild() -> void:
 		Finish.dress(self)
 	elif sways:
 		Finish.sway(self)
+
+
+func _fit(source: Node) -> MeshInstance3D:
+	var found := source.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var whole := MeshInstance3D.new()
+	whole.mesh = found.mesh
+	whole.rotation_degrees = laid
+	whole.scale = fitted / whole.get_aabb().size
+	var bounds := whole.transform * whole.get_aabb()
+	whole.position = -Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+	return whole

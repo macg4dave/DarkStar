@@ -120,9 +120,9 @@ func load_floppy() -> bool:
 	if not await use(item) or item.state.location != "inventory":
 		return failed("cannot pick up floppy with one click")
 	var slot := drives.slots["Floppy"]
-	if not await use(slot) or not drives.picker.visible:
+	if not await use(slot) or not drives.inventory.picker.visible:
 		return failed("cannot select floppy from inventory")
-	(drives.picker.list.get_child(1) as Button).pressed.emit()
+	(drives.inventory.picker.list.get_child(1) as Button).pressed.emit()
 	if not await until(func() -> bool: return heard.get("mounted") == "floppy1", 10):
 		return failed("the office floppy did not mount")
 	if not await use(slot):

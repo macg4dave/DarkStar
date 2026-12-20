@@ -7,6 +7,8 @@ extends RigidBody3D
 const WALL := 0.006
 const STAVES := 12
 
+## What this is. Gives the title, weight and storage kind.
+@export var definition: PropDefinition
 @export var title: String
 ## Outer radius of a cup standing at the origin. Zero makes a plain box.
 @export var hollow := 0.0
@@ -22,6 +24,9 @@ const STAVES := 12
 
 
 func _ready() -> void:
+	if definition:
+		title = definition.title
+		mass = definition.mass
 	collision_layer = PropHandle.LOOSE
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 	continuous_cd = true
@@ -45,6 +50,9 @@ func _ready() -> void:
 		preload("res://gameplay/interaction/pick_up.tres"),
 		preload("res://gameplay/interaction/inspect.tres"),
 	]
+	if definition and definition.kind:
+		item.add_to_group(&"storable")
+		item.set_meta(&"kind", String(definition.kind))
 	item.changed.connect(_used.bind(item))
 	add_child(item)
 	var handle := PropHandle.new()
@@ -53,6 +61,11 @@ func _ready() -> void:
 	handle.draw_up = draw_up
 	handle.taken.connect(_touch.bind(item))
 	add_child(handle)
+	# Placing a body wakes it, so it can only be put to rest once it is in place.
+	get_tree().physics_frame.connect(_rest, CONNECT_ONE_SHOT)
+
+
+func _rest() -> void:
 	sleeping = true
 
 

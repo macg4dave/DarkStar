@@ -1,0 +1,14 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_vfkdi"]
+[ext_resource type="Resource" path="res://resources/definitions/props/guide.tres" id="2_blss3"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_iokcd"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/manual.glb" id="4_yos63"]
+
+[node name="Guide" type="RigidBody3D" unique_id=194458861]
+script = ExtResource("1_vfkdi")
+definition = ExtResource("2_blss3")
+
+[node name="Model" type="Node3D" parent="." unique_id=673634268]
+script = ExtResource("3_iokcd")
+model = ExtResource("4_yos63")

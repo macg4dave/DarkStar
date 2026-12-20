@@ -1,0 +1,15 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_kjxxk"]
+[ext_resource type="Resource" path="res://resources/definitions/props/post.tres" id="2_jhj5f"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_l72oa"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/letters.glb" id="4_vgxa0"]
+
+[node name="Post" type="RigidBody3D" unique_id=660577537]
+script = ExtResource("1_kjxxk")
+definition = ExtResource("2_jhj5f")
+
+[node name="Model" type="Node3D" parent="." unique_id=443327860]
+script = ExtResource("3_l72oa")
+part = "Post0"
+model = ExtResource("4_vgxa0")

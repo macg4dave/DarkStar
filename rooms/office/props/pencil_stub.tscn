@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_imkhc"]
+[ext_resource type="Resource" path="res://resources/definitions/props/pencil_stub.tres" id="2_q5xnf"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_55djt"]
+[ext_resource type="PackedScene" path="res://assets/office/stationery.glb" id="4_xnwt0"]
+
+[node name="PencilStub" type="RigidBody3D" unique_id=89543993]
+script = ExtResource("1_imkhc")
+definition = ExtResource("2_q5xnf")
+
+[node name="Model" type="Node3D" parent="." unique_id=1898267146]
+script = ExtResource("3_55djt")
+part = "stationery_supplies_pencil_old"
+finished = false
+model = ExtResource("4_xnwt0")

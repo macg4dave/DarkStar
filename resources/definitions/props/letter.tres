@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_rpf58"]
+
+[resource]
+script = ExtResource("1_rpf58")
+title = "Letter"
+mass = 0.005
+kind = &"small"
+id = &"prop_letter"
+category = &"prop"

@@ -7,9 +7,6 @@ signal tray_moved(opening: bool)
 ## A floppy started to enter or leave its slot.
 signal floppy_moved(inserting: bool)
 
-const Inventory := preload("res://gameplay/inventory/inventory.gd")
-const Picker := preload("res://gameplay/inventory/picker.gd")
-const Bar := preload("res://gameplay/inventory/bar.gd")
 const CD := "CD"
 const FLOPPY := "Floppy"
 const TRAVEL := 0.139
@@ -18,6 +15,7 @@ const TRAY_TIME := 0.45
 
 @export var machine: VirtualMachine
 @export var player: Player
+@export var inventory: Inventory
 @export var tower: Node3D
 @export var discs: Array[NodePath]
 @export var floppies: Array[NodePath]
@@ -28,15 +26,10 @@ var eject: Interactable
 var tray: MeshInstance3D
 var tray_shape: CollisionShape3D
 var motion: Tween
-# Made on entering the tree. A room that is freed before that would leak them.
-@onready var inventory := Inventory.new()
-@onready var picker := Picker.new()
-@onready var bar := Bar.new()
 
 
 func _ready() -> void:
 	global_transform = tower.global_transform
-	add_child(inventory)
 	_register(discs, CD)
 	_register(floppies, FLOPPY)
 	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
@@ -47,12 +40,6 @@ func _ready() -> void:
 	for kind: String in slots:
 		slots[kind].changed.connect(_use.bind(kind))
 	_make_tray()
-	add_child(picker)
-	picker.selected.connect(_selected)
-	bar.inventory = inventory
-	bar.picker = picker
-	bar.actor = player.interactor
-	player.get_node("Hud").add_child(bar)
 	machine.reported.connect(_reported)
 	refresh()
 
@@ -123,7 +110,6 @@ func _register(paths: Array[NodePath], kind: String) -> void:
 		var item := get_node(paths[i]).get_node("Interactable") as Interactable
 		item.title = "%s %d" % [kind, i + 1]
 		numbers[item] = i + 1
-		inventory.register(item, kind)
 		item.changed.connect(_drop.bind(item))
 
 
@@ -221,16 +207,13 @@ func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void
 		inventory.move(loaded[0], "inventory")
 		refresh()
 	else:
-		picker.choose(slots[kind].title, inventory.matching(kind))
+		inventory.picker.choose(slots[kind].title, inventory.matching(kind), "Insert", _selected)
 
 
 func _drop(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.mode != InteractionAction.Mode.MOVE:
+	if action.mode != InteractionAction.Mode.MOVE or item.state.location != "world":
 		return
 	var user := player.interactor
-	if user.over_bar():
-		inventory.move(item, "inventory")
-		return
 	var camera := user.camera
 	var direction := -camera.global_basis.z
 	if user.pointing:

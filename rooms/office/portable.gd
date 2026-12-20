@@ -12,7 +12,6 @@ var mounted := false
 func setup(id: String, source: Node3D, weight: float) -> void:
 	name = id
 	mass = weight
-	sleeping = true
 	continuous_cd = true
 	angular_damp = 3
 	collision_layer = PropHandle.FIXED
@@ -48,6 +47,12 @@ func _ready() -> void:
 	add_child(grip)
 	sleeping_state_changed.connect(_sleep_changed)
 	set_physics_process(false)
+	# Placing a body wakes it, so it can only be put to rest once it is in place.
+	get_tree().physics_frame.connect(_rest, CONNECT_ONE_SHOT)
+
+
+func _rest() -> void:
+	sleeping = true
 
 
 func bind_part(part: Node3D) -> void:

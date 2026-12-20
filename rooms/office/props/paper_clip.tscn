@@ -1,0 +1,17 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_vhlil"]
+[ext_resource type="Resource" path="res://resources/definitions/props/paper_clip.tres" id="2_8lp6y"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_5tcy0"]
+[ext_resource type="PackedScene" path="res://assets/office/office_steel_paper_clip.glb" id="4_4hjjl"]
+
+[node name="PaperClip" type="RigidBody3D" unique_id=162533905]
+script = ExtResource("1_vhlil")
+definition = ExtResource("2_8lp6y")
+
+[node name="Model" type="Node3D" parent="." unique_id=570316319]
+script = ExtResource("3_5tcy0")
+fitted = Vector3(0.011, 0.034, 0.003)
+laid = Vector3(-90, 0, 0)
+finished = false
+model = ExtResource("4_4hjjl")

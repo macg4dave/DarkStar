@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="PropDefinition" format=3]
+
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_lgvqw"]
+
+[resource]
+script = ExtResource("1_lgvqw")
+title = "Bill"
+mass = 0.005
+kind = &"small"
+id = &"prop_bill"
+category = &"prop"

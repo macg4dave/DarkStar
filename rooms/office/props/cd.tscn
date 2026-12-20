@@ -1,0 +1,19 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_mihod"]
+[ext_resource type="Resource" path="res://resources/definitions/props/cd.tres" id="2_0t1iq"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_51xmw"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/disc.glb" id="4_tqneq"]
+[ext_resource type="Script" path="res://rooms/office/label.gd" id="5_uqj6h"]
+
+[node name="Cd" type="RigidBody3D" unique_id=383865083]
+script = ExtResource("1_mihod")
+definition = ExtResource("2_0t1iq")
+
+[node name="Model" type="Node3D" parent="." unique_id=111659755]
+script = ExtResource("3_51xmw")
+model = ExtResource("4_tqneq")
+
+[node name="Label" type="Node3D" parent="." unique_id=909388611]
+transform = Transform3D(0.9992001, -0.039989334, 0, -1.7479893e-09, -4.3676422e-08, 1, -0.039989334, -0.9992001, -4.371139e-08, 0, 0.0021, -0.0265)
+script = ExtResource("5_uqj6h")

@@ -19,7 +19,8 @@ func _use(path: String) -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
 	var actions := item.available(&"")
 	var loose: bool = item.get_parent() is OfficePlug and not item.state.on
-	_check(actions.size() == (2 if loose else 1), "Unexpected actions for " + path)
+	var holds := actions.any(func(action: InteractionAction) -> bool: return action.id == &"put_away")
+	_check(actions.size() == (2 if loose or holds else 1), "Unexpected actions for " + path)
 	if loose and actions.size() == 2:
 		_check(item.drag_action == actions[1] and actions[1].mode == InteractionAction.Mode.MOVE,
 				"Disconnected plug cannot be dragged")

@@ -1,26 +1,57 @@
+class_name Inventory
 extends Node
-## Opt-in loose items retain their identity and pose in the room snapshot.
+## Small things the player has put away. Each keeps its identity and is in one location at a time:
+## the world, the inventory, a drive or a storage spot. The room snapshot saves that location.
 
 signal changed
 
+const Picker := preload("picker.gd")
+const Bar := preload("bar.gd")
+## Kinds that one click collects. Other things are picked up by a click, as before.
+const QUICK: Array[String] = ["CD", "Floppy"]
+## Distances from the eyes tried when taking something out, in metres.
+const REACHES: Array[float] = [0.6, 0.45, 0.3]
+
+@export var player: Player
 var kinds: Dictionary[Interactable, String] = {}
+var spots: Dictionary[String, StorageSpot] = {}
+# Made on entering the tree. A room that is freed before that would leak them.
+@onready var picker := Picker.new()
+@onready var bar := Bar.new()
 
 
-func register(item: Interactable, kind: String) -> void:
+func _ready() -> void:
+	add_child(picker)
+	bar.inventory = self
+	bar.picker = picker
+	bar.actor = player.interactor
+	player.get_node("Hud").add_child(bar)
+	for spot: StorageSpot in get_tree().get_nodes_in_group(&"storage_spot"):
+		if get_parent().is_ancestor_of(spot):
+			spots[spot.id] = spot
+			spot.wanted.connect(_offer.bind(spot))
+	for item: Interactable in get_tree().get_nodes_in_group(&"storable"):
+		if get_parent().is_ancestor_of(item):
+			_register(item, item.get_meta(&"kind"))
+
+
+func _register(item: Interactable, kind: String) -> void:
 	kinds[item] = kind
 	item.state.location = "world"
 	var store := InteractionAction.new()
 	store.id = &"store"
 	store.category = &"interaction"
 	store.label = "Add to inventory"
-	store.feedback = item.title + " added to inventory"
+	store.feedback = "Added to inventory"
 	store.tags = PackedStringArray(["inventory"])
-	item.drag_action = item.actions[0]
-	item.actions.push_front(store)
-	item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
-		if action == store and item.state.location == "world":
-			move(item, "inventory"))
+	if kind in QUICK:
+		item.drag_action = item.actions[0]
+		item.actions.push_front(store)
+	else:
+		item.actions.append(store)
+	item.changed.connect(_used.bind(item))
 	item.restored.connect(_sync.bind(item))
+	(item.get_node("../Handle") as PropHandle).taken.connect(_taken.bind(item))
 
 
 func matching(kind := "", location := "inventory") -> Array[Interactable]:
@@ -28,6 +59,8 @@ func matching(kind := "", location := "inventory") -> Array[Interactable]:
 	for item: Interactable in kinds:
 		if (kind.is_empty() or kinds[item] == kind) and item.state.location == location:
 			result.append(item)
+	result.sort_custom(func(a: Interactable, b: Interactable) -> bool:
+		return a.title.naturalnocasecmp_to(b.title) < 0)
 	return result
 
 
@@ -36,12 +69,85 @@ func move(item: Interactable, location: String) -> void:
 	_sync(item)
 
 
-func _sync(item: Interactable) -> void:
+## Put an item in a place of a storage spot. Returns false when it does not fit or is taken.
+func put(item: Interactable, spot: StorageSpot, place: int) -> bool:
+	if spot.held.has(place) or not spot.fits(item, place):
+		return false
+	item.state.merge({"spot": spot.id, "place": place}, true)
+	move(item, "storage")
+	return true
+
+
+## Hold an item out in front of the player and let it drop. Returns false when nothing is free.
+func take_out(item: Interactable) -> bool:
+	var camera := player.interactor.camera
 	var body := item.get_parent() as RigidBody3D
+	var space := body.get_world_3d().direct_space_state
+	for reach in REACHES:
+		var pose := Transform3D(Basis(Vector3.UP, camera.global_rotation.y),
+				camera.global_position - camera.global_basis.z * reach)
+		var clear := true
+		for node: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
+			var query := PhysicsShapeQueryParameters3D.new()
+			query.shape = node.shape
+			query.transform = pose * node.transform
+			query.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
+			clear = clear and space.intersect_shape(query, 1).is_empty()
+		if clear:
+			body.global_transform = pose
+			move(item, "world")
+			return true
+	player.interactor.tell("No room to take it out here")
+	return false
+
+
+func _offer(spot: StorageSpot) -> void:
+	var items: Array[Interactable] = []
+	for item in matching():
+		if spot.vacancy(item) >= 0:
+			items.append(item)
+	picker.choose(spot.title, items, "Put away", func(item: Interactable) -> void:
+		put(item, spot, spot.vacancy(item)))
+
+
+func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
+	if action.id == &"store":
+		if item.state.location in ["world", "storage"]:
+			move(item, "inventory")
+	elif action.mode == InteractionAction.Mode.MOVE:
+		if player.interactor.over_bar():
+			move(item, "inventory")
+			return
+		for spot: StorageSpot in spots.values():
+			var place := spot.beneath(item)
+			if place >= 0:
+				put(item, spot, place)
+				return
+
+
+func _taken(_at: Vector3, item: Interactable) -> void:
+	if item.state.location == "storage":
+		move(item, "world")
+
+
+func _sync(item: Interactable) -> void:
+	for spot: StorageSpot in spots.values():
+		spot.release(item)
+	var body := item.get_parent() as RigidBody3D
+	if item.state.location == "storage":
+		var spot: StorageSpot = spots.get(item.state.get("spot", ""))
+		if not spot or not spot.hold(item, int(item.state.get("place", -1))):
+			item.state.location = "world"
+	var stored: bool = item.state.location == "storage"
+	if not stored:
+		item.state.erase("spot")
+		item.state.erase("place")
 	var loose: bool = item.state.location == "world"
-	body.visible = loose
+	body.visible = loose or stored
+	body.freeze_mode = (
+			RigidBody3D.FREEZE_MODE_KINEMATIC if stored else RigidBody3D.FREEZE_MODE_STATIC)
 	body.freeze = not loose
-	body.collision_layer = PropHandle.LOOSE if loose else 0
+	body.collision_layer = PropHandle.LOOSE if loose or stored else 0
 	body.collision_mask = (PropHandle.FIXED | PropHandle.LOOSE) if loose else 0
 	body.linear_velocity = Vector3.ZERO
 	body.angular_velocity = Vector3.ZERO

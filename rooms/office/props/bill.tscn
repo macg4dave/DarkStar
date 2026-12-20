@@ -1,0 +1,16 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://rooms/office/loose.gd" id="1_4w5ae"]
+[ext_resource type="Resource" path="res://resources/definitions/props/bill.tres" id="2_biboq"]
+[ext_resource type="Script" path="res://rooms/office/prop.gd" id="3_makx4"]
+[ext_resource type="PackedScene" path="res://rooms/office/models/letters.glb" id="4_m7b1d"]
+
+[node name="Bill" type="RigidBody3D" unique_id=40696041]
+script = ExtResource("1_4w5ae")
+definition = ExtResource("2_biboq")
+sheet = true
+
+[node name="Model" type="Node3D" parent="." unique_id=1279585092]
+script = ExtResource("3_makx4")
+part = "Bill"
+model = ExtResource("4_m7b1d")

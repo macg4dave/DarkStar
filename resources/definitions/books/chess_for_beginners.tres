@@ -1,0 +1,72 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Chess for Beginners"
+subtitle = ""
+sections = Array[Dictionary]([{
+"title": "The board and the pieces",
+"text": "Chess is played by two people on a board of sixty-four squares. Set the board down so that each player has a light square in the near right-hand corner.
+
+The rows across the board are ranks, numbered 1 to 8 from White's side. The columns are files, lettered a to h from White's left. Every square therefore has a name. White's king begins on e1 and Black's on e8.
+
+Along the first rank place, from the corner inwards, a rook, a knight and a bishop on each side. The queen goes on the square of her own colour, so the white queen stands on a light square and the black queen on a dark one. The king takes the last place. The eight pawns stand in front.
+
+White moves first. After that the players move in turn, one piece at a time."
+}, {
+"title": "How the pieces move",
+"text": "The rook moves any distance along a rank or a file. The bishop moves any distance along a diagonal, so it stays on one colour for the whole game. The queen does the work of both.
+
+The king moves one square in any direction. He may never move to a square where he could be taken.
+
+The knight goes two squares along a rank or file and then one to the side. It is the only piece that can jump over others.
+
+A pawn moves straight ahead one square, or two on its first move if it likes. It takes differently, one square diagonally forward. A pawn that reaches the far side is exchanged at once for a queen, rook, bishop or knight.
+
+A piece takes by moving to the square of an enemy piece, which is then removed from the board."
+}, {
+"title": "Two special moves",
+"text": "Castling moves the king and a rook together. The king goes two squares towards the rook, and the rook is placed on the square he passed over. Neither piece may have moved before, the squares between them must be empty, and the king may not castle out of check, through it or into it.
+
+Taking in passing, or en passant, concerns pawns only. When a pawn uses its double step to land beside an enemy pawn, that pawn may take it as though it had moved only one square. This must be done on the very next move or not at all."
+}, {
+"title": "Check and checkmate",
+"text": "A king under attack is in check. The player must deal with it at once, by moving the king, by taking the attacker or by putting something in the way.
+
+When none of these is possible it is checkmate, and the game is over.
+
+A player who is not in check but has no legal move is in stalemate, and the game is drawn. Watch for this when you are far ahead.
+
+The game is also drawn if neither side has enough left to give mate, if both players agree, or if the same position comes up three times and a player claims it."
+}, {
+"title": "What the pieces are worth",
+"text": "Counting helps you to judge an exchange. These figures are a guide and no part of the rules.
+
+Pawn, 1
+Knight, 3
+Bishop, 3
+Rook, 5
+Queen, 9
+
+The king has no figure because he can never be exchanged.
+
+A knight is at its best near the middle of the board, where it reaches eight squares. In the corner it reaches only two. Rooks like open files, and bishops like long clear diagonals."
+}, {
+"title": "Opening well",
+"text": "There is no need to learn long openings by heart. Four habits will carry you a long way.
+
+Put a pawn or two in the centre. Bring out the knights and bishops before the queen. Try not to move the same piece twice while others are still at home. Castle early, so that the king is safe and the rooks can meet.
+
+A common beginning is a pawn to e4 for White and to e5 for Black. White then brings a knight to f3, attacking the pawn, and Black defends it with a knight on c6."
+}, {
+"title": "A first mate to practise",
+"text": "Set up a white king and two white rooks against a black king alone.
+
+Use one rook to cut the king off along a rank. With the other, give check on the next rank. The king must step back. Now the first rook leaps ahead of the second and gives check in its turn. Step by step the king is driven to the edge, where he has nowhere left to go.
+
+If the king comes close enough to attack a rook, slide that rook to the far end of its rank and carry on."
+}])
+id = &"book_chess_for_beginners"
+category = &"book"

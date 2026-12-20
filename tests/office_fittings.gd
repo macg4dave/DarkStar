@@ -186,13 +186,46 @@ func _level_leads() -> void:
 				break
 
 
+## Whether a player can aim at it from anywhere near, standing or crouching.
+func _reachable(item: Interactable) -> bool:
+	var actor := (room.get_node("Player") as Player).interactor
+	var eyes := (room.get_node("Player") as Player).eyes
+	var rest := eyes.transform
+	var found := false
+	for height: float in [1.62, 1.1]:
+		for x in 7:
+			for z in 8:
+				eyes.global_position = Vector3(-0.9 + x * 0.2, height, -0.6 + z * 0.25)
+				eyes.look_at(item.global_position)
+				found = found or actor.probe.scan(eyes, -eyes.global_basis.z, null,
+						actor.distance, actor.mask) == item
+	eyes.transform = rest
+	return found
+
+
+## A pulled plug must never fall into the gap behind the printer, where nobody can reach it.
+func _drops() -> void:
+	var plug := room.get_node("Electrics/PrinterPlug") as OfficePlug
+	var item := plug.get_node("Interactable") as Interactable
+	for i in 8:
+		item.state.on = false
+		plug.connect_power(false)
+		plug.angular_velocity *= 0.9 + i * 0.03
+		for tick in 60:
+			await physics_frame
+		_check(_reachable(item), "Nobody can reach drop %d at %s" % [i, plug.global_position])
+		item.state.on = true
+		plug.connect_power(true)
+		await physics_frame
+
+
 ## Every book on the shelf is its own, and every binder says what it holds.
 func _books() -> void:
 	var seen := {}
 	var labels := {}
 	for body: LooseProp in room.find_children("Book*", "LooseProp", true, false):
 		var mesh := (body.get_child(0) as MeshInstance3D).mesh
-		if body.title == "Ring binder":
+		if body.title.begins_with("Ring binder"):
 			labels[((body.get_node("Label") as MeshInstance3D).mesh as TextMesh).text] = true
 			continue
 		_check(not seen.has(mesh), "%s repeats another book" % body.name)
@@ -460,6 +493,7 @@ func _run() -> void:
 	_level_leads()
 	_books()
 	await _storage()
+	await _drops()
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	_check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")

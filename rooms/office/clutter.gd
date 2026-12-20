@@ -9,6 +9,15 @@ const MARKERS: Array[PropDefinition] = [
 	preload("res://resources/definitions/props/marker_red.tres"),
 	preload("res://resources/definitions/props/marker_blue.tres"),
 ]
+## The cassettes on the side table: name, what it is, handwriting on the label, place and angle.
+const TAPES: Array[Array] = [
+	["Cassette", preload("res://resources/definitions/props/tape_piano.tres"), "Bach, piano",
+			Vector3(1.15, 0.5485, 1.125), -104.0],
+	["CassetteLove", preload("res://resources/definitions/props/tape_love_song.tres"),
+			"Love Song", Vector3(1.155, 0.5485, 1.215), -86.0],
+	["CassetteWave", preload("res://resources/definitions/props/tape_mystery_wave.tres"),
+			"Mystery Wave", Vector3(1.157, 0.5604, 1.217), -95.0],
+]
 const DESK := 0.73
 ## The wipe board, hung over the side table.
 const BOARD := Vector3(1.499, 1.17, 1.02)
@@ -79,9 +88,32 @@ func _side() -> void:
 	basket.add_child(wicker)
 	add_child(basket)
 	var player := _lying(["portable_cassette_player", "portable_cassette_player_lid"])
-	_place("CassettePlayer", player, Vector3(1.17, 0.3505, 0.93), -72, 0.28)
-	_place("Cassette", _lying(["portable_cassette_player_casette"]), Vector3(1.15, 0.3505, 1.12),
-			-104, 0.04)
+	_place("CassettePlayer", player, Vector3(1.165, 0.5485, 1.0), -72, 0.28)
+	# The window in the lid is painted solid in the download.
+	var lid := player.get_child(1) as MeshInstance3D
+	var glass := lid.mesh.surface_get_material(1).duplicate() as BaseMaterial3D
+	glass.albedo_color.a = 0.35
+	lid.set_surface_override_material(1, glass)
+	var works := TapePlayer.new()
+	works.name = "Works"
+	# Behind the window, measured in the model from the middle of its lid.
+	works.position = player.get_meta(&"base") + Vector3(-0.001, 0.0078, -0.0187)
+	get_node("CassettePlayer").add_child(works)
+	for row in TAPES:
+		var tape := _lying(["portable_cassette_player_casette"])
+		var words := Finish.lettering(row[2], "hand", 0.009, "ink", 0.058)
+		# Reads towards the edge that says which side is up.
+		words.basis = Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP) * words.basis
+		words.position = Vector3(0.0168, 0.01195, 0)
+		var sticker := MeshInstance3D.new()
+		var paper := BoxMesh.new()
+		paper.size = Vector3(0.0135, 0.0002, 0.066)
+		sticker.mesh = paper
+		sticker.material_override = Finish.named("pages")
+		sticker.position = Vector3(0.0168, 0.01178, 0)
+		tape.add_child(sticker)
+		tape.add_child(words)
+		_place(row[0], tape, row[3], row[4], 0.04, row[1])
 
 
 func _marker(part: String) -> OfficeProp:
@@ -109,6 +141,7 @@ func _lying(parts: Array[String]) -> Node3D:
 	base.y = bounds.position.y
 	for part: Node3D in holder.get_children():
 		part.position -= base
+	holder.set_meta(&"base", -base)
 	return holder
 
 

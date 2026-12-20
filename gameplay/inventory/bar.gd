@@ -77,7 +77,7 @@ func _refresh() -> void:
 
 
 func _open() -> void:
-	picker.choose("", inventory.matching(), "Take out", inventory.hand)
+	inventory.browse()
 
 
 func _store() -> void:

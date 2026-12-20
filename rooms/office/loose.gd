@@ -23,6 +23,8 @@ const STAVES := 12
 ## Flat paper supports things on its face, below the curled corners of its mesh.
 @export var sheet := false
 @export var draw_up := false
+## What it says, for a book that can be opened and read.
+@export var text: BookText
 
 
 func _ready() -> void:
@@ -58,6 +60,16 @@ func _ready() -> void:
 	item.set_meta(&"kind", String(definition.kind) if definition else "")
 	if definition and definition.tool:
 		item.set_meta(&"tool", definition.tool)
+	if definition and definition.recording:
+		item.set_meta(&"recording", definition.recording)
+	if text:
+		item.set_meta(&"text", text)
+		var read := InteractionAction.new()
+		read.id = &"read"
+		read.category = &"interaction"
+		read.label = "Read"
+		read.tags = PackedStringArray([Inventory.CARRIED])
+		item.actions.insert(1, read)
 	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
 		page.belong(item)
 	item.changed.connect(_used.bind(item))

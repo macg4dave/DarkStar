@@ -111,7 +111,8 @@ func _power() -> void:
 
 
 func _changed(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.id == &"inspect":
+	# The reader and the cassette player make their own sounds.
+	if action.id in [&"inspect", &"read"] or "tape" in action.tags:
 		return
 	var body := item.get_parent_node_3d()
 	var at := item.global_position

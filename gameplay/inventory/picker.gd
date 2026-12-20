@@ -1,6 +1,9 @@
 extends CanvasLayer
 ## One inventory window for taking things out and for choosing what goes into a drive or drawer.
 
+## Something is to be done with an item while it stays in the inventory.
+signal performed(item: Interactable, action: InteractionAction)
+
 ## Part of the window height that a long list may fill before it scrolls.
 const TALLEST := 0.75
 
@@ -61,10 +64,7 @@ func choose(heading: String, items: Array[Interactable], verb: String, then: Cal
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		list.add_child(empty)
 	for item in items:
-		var button := Button.new()
-		button.text = "%s %s" % [verb, item.title]
-		button.pressed.connect(_select.bind(item))
-		list.add_child(button)
+		list.add_child(_row(item, verb, browse))
 	var cancel := Button.new()
 	cancel.text = "Close" if browse else "Cancel"
 	cancel.pressed.connect(_close)
@@ -77,8 +77,34 @@ func choose(heading: String, items: Array[Interactable], verb: String, then: Cal
 	var room := get_viewport().get_visible_rect().size.y * TALLEST
 	_scroll.custom_minimum_size.y = minf(list.get_combined_minimum_size().y, room)
 	_scroll.scroll_vertical = 0
-	var first := list.get_child(1) as Button
-	(first if first else cancel).grab_focus()
+	(list.find_children("*", "Button", true, false)[0] as Button).grab_focus()
+
+
+## A button for the item, with more beside it for what can be done while it is carried.
+func _row(item: Interactable, verb: String, browse: bool) -> Control:
+	var button := Button.new()
+	button.text = "%s %s" % [verb, item.title]
+	button.pressed.connect(_select.bind(item))
+	var more: Array[InteractionAction] = []
+	if browse:
+		more = item.available(&"").filter(func(action: InteractionAction) -> bool:
+			return Inventory.CARRIED in action.tags)
+	if more.is_empty():
+		return button
+	var row := HBoxContainer.new()
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(button)
+	for action in more:
+		var extra := Button.new()
+		extra.text = action.label
+		extra.pressed.connect(_perform.bind(item, action))
+		row.add_child(extra)
+	return row
+
+
+func _perform(item: Interactable, action: InteractionAction) -> void:
+	_close()
+	performed.emit(item, action)
 
 
 func _select(item: Interactable) -> void:

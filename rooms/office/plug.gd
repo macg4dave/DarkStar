@@ -10,6 +10,8 @@ const SLACK := 0.12
 const SPARE := 0.45
 ## How near an outlet a dragged plug must be let go to go in.
 const SNAP := 0.08
+## Speed of a plug pulled from its outlet, in metres a second. Slower ones fell behind the printer.
+const PULL := 0.5
 ## Where to aim at an outlet, measured from the seated plug.
 const FACE := AABB(Vector3(-0.035, -0.035, -0.02), Vector3(0.07, 0.07, 0.04))
 var socket: Transform3D
@@ -134,7 +136,7 @@ func connect_power(connected: bool) -> void:
 		global_position = socket.origin + socket.basis.z * 0.035
 		freeze = false
 		sleeping = false
-		linear_velocity = socket.basis.z * 0.2
+		linear_velocity = socket.basis.z * PULL
 		angular_velocity = socket.basis.x * 1.5
 
 

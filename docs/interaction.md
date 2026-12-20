@@ -88,6 +88,24 @@ A [WritingSurface](../gameplay/writing/writing_surface.gd) is a flat area that t
 
 Choice, 2026-12-20: the native Image and ImageTexture, drawn on by our own small script. [GDDraw](https://store.godotengine.org/asset/ardonyx-apps/gddraw/) works in the editor and [GPU Texture Painter](https://www.godotengine.org/asset-library/asset/4486) paints whole meshes through the renderer, which would be harder to save and test. Judged from listings only.
 
+## Cassettes
+
+A [TapePlayer](../gameplay/tape/tape_player.gd) below a LooseProp makes it play tapes. The portable player on the side table has one. Space or a click plays and stops, and the wheel or next key offers Rewind, Take out and Choose a tape. A held tape fits the player, which turns orange.
+
+- **A new tape** — add a PropDefinition with kind Cassette and a [TapeRecording](../gameplay/tape/tape_recording.gd), which lists the sounds it plays in order, then a row in TAPES in rooms/office/clutter.gd. Register music through [Assets](assets.md).
+- Each tape keeps its place in state.wound. It stops at the end, and Play then winds back first.
+- The player keeps playing in the inventory, from the player's pocket. Like every sound it waits while play is paused.
+- A loaded tape is in the location deck. Saves keep it, its place and whether it was playing.
+- Check: tests/ui/media.gd.
+
+## Reading
+
+A [BookText](../gameplay/reading/book_text.gd) in resources/definitions/books has a title, a subtitle and sections of plain text. Put it in the text field of a LooseProp, and the thing offers Read, both where it lies and in the inventory window. The [reader](../gameplay/reading/book_reader.gd) divides the text into pages, makes the contents page and remembers the page in state.page. Closing a book opened from the inventory goes back there. For a book on the office shelf, add a line to TEXTS in rooms/office/furnishings.gd.
+
+Tag an action with Inventory.CARRIED to offer it in the inventory window beside Take out. Read and the cassette buttons do this.
+
+Choice, 2026-12-20: native Labels on two pages, with our own page division, because RichTextLabel does not divide text into pages. The Godot asset library had one candidate, [Markdown Book](https://godotengine.org/asset-library/asset/3009), whose MPL licence is not on our list. Judged from its listing only.
+
 ## Settings and keys
 
 gameplay/settings/game_settings.gd stores the key map and view settings in a readable .cfg file, and ui/settings_menu.tscn is the Escape menu that edits it. The office keeps its file in rooms/office/controls.cfg. To reuse the same keys elsewhere, add the menu to a room, set its player and point path at that file.

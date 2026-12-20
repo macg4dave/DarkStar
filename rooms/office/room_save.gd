@@ -74,9 +74,9 @@ static func _valid_state(value: Variant) -> bool:
 	for key: String in value:
 		match key:
 			"location":
-				if value[key] not in ["world", "inventory", "drive", "storage"]:
+				if value[key] not in ["world", "inventory", "drive", "storage", TapePlayer.DECK]:
 					return false
-			"open", "on", "disabled", "fresh", "output", "mounted", "released":
+			"open", "on", "disabled", "fresh", "output", "mounted", "released", "loaded":
 				if not value[key] is bool:
 					return false
 			"origin", "contact":
@@ -97,7 +97,7 @@ static func _valid_state(value: Variant) -> bool:
 			"socket":
 				if not World.valid(value.socket):
 					return false
-			"height", "swivel", "lhs", "count", "place", "station":
+			"height", "swivel", "lhs", "count", "place", "station", "page", "wound":
 				if not (value[key] is float or value[key] is int) or not is_finite(value[key]):
 					return false
 			_:
@@ -164,6 +164,10 @@ func load_room(store: Store = null, generation := "") -> Dictionary:
 		if not records.has(item.entity_id):
 			continue
 		var state: Dictionary = records[item.entity_id].parts.interaction.data
+		if state.location == TapePlayer.DECK:
+			if not TapePlayer.recording(item) or TapePlayer.DECK in occupied:
+				return mismatch
+			occupied.append(TapePlayer.DECK)
 		if state.location == "drive":
 			var kind := drives.inventory.kinds[item]
 			if kind not in drives.slots:

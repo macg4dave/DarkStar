@@ -20,6 +20,25 @@ const BINDERS := [["House", 0, "sans_bold"], ["Bank", 0, "sans_bold"], ["tax 200
 		["phone + gas", 1, "marker"], ["Recipes", 2, "cursive"]]
 ## Books from volumes.glb lying in a pile on the floor, from the bottom, with their thickness.
 const PILE := {21: 0.021, 22: 0.024, 23: 0.033, 24: 0.019}
+## Names of the books in volumes.glb, as on the spines made by VOLUMES in
+## source_assets/office/models.py.
+const TITLES: Array[String] = ["The Bedside Crossword Book", "First Aid at Home",
+		"Atlas of the World", "Wiring a House", "English Dictionary", "The Small Garden",
+		"Birds of Field and Hedgerow", "Everyday Cooking", "Photography", "Chess for Beginners",
+		"Spreadsheets Explained", "Working with Databases", "Road Atlas 2001",
+		"Touch Typing in Ten Hours", "Home Networking", "Practical Electronics",
+		"Learning to Program", "Thesaurus", "Painting and Decorating", "The Night Sky",
+		"Household Repairs", "Upholstery", "Looking after Your Car", "Inland Waterways",
+		"Short Walks"]
+## Those that can be read.
+const TEXTS: Dictionary[int, BookText] = {
+	5: preload("res://resources/definitions/books/small_garden.tres"),
+	7: preload("res://resources/definitions/books/everyday_cooking.tres"),
+	9: preload("res://resources/definitions/books/chess_for_beginners.tres"),
+	13: preload("res://resources/definitions/books/touch_typing.tres"),
+	14: preload("res://resources/definitions/books/home_networking.tres"),
+	19: preload("res://resources/definitions/books/night_sky.tres"),
+}
 ## Which carton stands in each place.
 const STORED := {"Cabinet/BoxLow": "Printer", "Cabinet/BoxHigh": "Books",
 		"Contents/Storage": "Archive"}
@@ -249,6 +268,8 @@ func _shelf() -> void:
 				_encyclopedia(book, block.size, encyclopedia, index, leather)
 			var row:
 				var number := index if row == "4" else 10 + index
+				book.title = TITLES[number]
+				book.text = TEXTS.get(number)
 				_variant(book, titled.find_child("Volume%02d" % number, true, false), block.size)
 				Finish.dress(book)
 	_pile(titled)
@@ -263,7 +284,8 @@ func _pile(source: Node) -> void:
 		var thick: float = PILE[index]
 		var book := LooseProp.new()
 		book.name = "Pile%d" % index
-		book.title = "Book"
+		book.title = TITLES[index]
+		book.text = TEXTS.get(index)
 		book.mass = 0.48
 		var part := MeshInstance3D.new()
 		part.mesh = (source.find_child("Volume%02d" % index, true, false) as MeshInstance3D).mesh
@@ -288,6 +310,7 @@ func _encyclopedia(book: LooseProp, size: Vector3, source: Node, index: int,
 	for i in mesh.mesh.get_surface_count():
 		if mesh.mesh.surface_get_material(i).resource_name.ends_with("cover"):
 			mesh.set_surface_override_material(i, leather)
+	book.title = "Encyclopedia, volume %d" % (index + 1)
 	book.position.x += (SET_SIZE.x - size.x) / 2
 	var bounds := mesh.get_aabb()
 	mesh.rotation.y = -QUARTER
@@ -316,7 +339,7 @@ func _binder(book: LooseProp, size: Vector3, index: int, boards: Array[ShaderMat
 	var source := BINDER.instantiate()
 	_variant(book, source.find_children("*", "MeshInstance3D", true, false)[0], size)
 	source.free()
-	book.title = "Ring binder"
+	book.title = "Ring binder: " + BINDERS[index][0]
 	(book.get_child(0) as MeshInstance3D).material_override = boards[BINDERS[index][1]]
 	var printed: bool = BINDERS[index][2] == "sans_bold"
 	var label := Finish.lettering(BINDERS[index][0] as String, BINDERS[index][2] as String,

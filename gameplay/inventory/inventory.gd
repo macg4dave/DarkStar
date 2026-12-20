@@ -14,6 +14,8 @@ const REACHES: Array[float] = [0.6, 0.45, 0.3, 0.9]
 ## And how far below the line of sight, for things too tall to hold at eye level.
 const DROPS: Array[float] = [0.0, 0.35, 0.7, 1.0]
 const OWNER := &"inventory"
+## Tag of an action that also works from the inventory window while the item is carried.
+const CARRIED := "carried"
 
 @export var player: Player
 var kinds: Dictionary[Interactable, String] = {}
@@ -21,11 +23,17 @@ var spots: Dictionary[String, StorageSpot] = {}
 # Made on entering the tree. A room that is freed before that would leak them.
 @onready var picker := Picker.new()
 @onready var bar := Bar.new()
+@onready var reader := BookReader.new()
+## The book was opened from the inventory window, so closing it goes back there.
+var _from_window := false
 
 
 func _ready() -> void:
 	add_to_group(HeldUse.GROUP)
 	add_child(picker)
+	picker.performed.connect(_perform)
+	add_child(reader)
+	reader.closed.connect(_put_book_down)
 	bar.inventory = self
 	bar.picker = picker
 	bar.actor = player.interactor
@@ -74,6 +82,22 @@ func _register(item: Interactable, kind: String) -> void:
 	item.changed.connect(_used.bind(item))
 	item.restored.connect(_sync.bind(item))
 	(item.get_node("../Handle") as PropHandle).taken.connect(_taken.bind(item))
+
+
+## Open the inventory window.
+func browse() -> void:
+	picker.choose("", matching(), "Take out", hand)
+
+
+func _perform(item: Interactable, action: InteractionAction) -> void:
+	_from_window = action.id == &"read"
+	item.commit(action, {})
+
+
+func _put_book_down() -> void:
+	if _from_window:
+		_from_window = false
+		browse()
 
 
 func matching(kind := "", location := "inventory") -> Array[Interactable]:
@@ -176,7 +200,9 @@ func _offer(spot: StorageSpot) -> void:
 
 
 func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.id == &"store":
+	if action.id == &"read":
+		reader.open(item, item.get_meta(&"text"))
+	elif action.id == &"store":
 		if item.state.location in ["world", "storage"]:
 			move(item, "inventory")
 	elif action.mode == InteractionAction.Mode.MOVE:

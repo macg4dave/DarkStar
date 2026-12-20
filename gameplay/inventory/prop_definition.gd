@@ -9,6 +9,8 @@ extends ContentDefinition
 @export var kind: StringName
 ## What it writes with or wipes, if anything.
 @export var tool: WritingTool
+## What a cassette plays.
+@export var recording: TapeRecording
 
 
 func validate() -> PackedStringArray:

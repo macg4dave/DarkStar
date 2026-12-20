@@ -1,0 +1,55 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Small Garden"
+subtitle = "Planning and planting"
+sections = Array[Dictionary]([{
+"title": "Look before you dig",
+"text": "Live with a new garden for some months before you change it. Note where the sun falls in the morning and in the evening, and where the ground stays wet.
+
+Draw a plan on squared paper. Mark the doors, drains, trees and anything you want to hide. Then mark the places where you would like to sit. Paths should go where people already walk.
+
+Most small gardens are spoilt by having too many things in them. Choose fewer kinds of plant and more of each."
+}, {
+"title": "Know your soil",
+"text": "Take a handful of damp soil and squeeze it. Clay rolls into a smooth ball and stays there. Sand falls apart. Loam, which every gardener wants, holds together and crumbles when you prod it.
+
+Clay is heavy work but rich. Dig it in autumn and let the frost break it. Sand warms early and dries quickly. Both are improved by the same thing, plenty of garden compost.
+
+A cheap kit from a garden centre will tell you whether the soil is acid or limy. Rhododendrons, camellias and most heathers need acid soil. Pinks are happy with lime."
+}, {
+"title": "Plants for shade",
+"text": "A north wall or the ground beneath a tree need not be bare.
+
+Ferns, hostas and foxgloves do well where it is moist. For dry shade try ivy, cyclamen and the hardy geraniums. Climbing hydrangea will cover a north wall, though it is slow for the first few years.
+
+Pale flowers show up best in the dark corners."
+}, {
+"title": "Plants for sun",
+"text": "Lavender, rosemary, sage and thyme come from dry hillsides and dislike rich soil. Plant them by a path, where you will brush against them.
+
+For height use hollyhocks, or sweet peas on a wigwam of canes. Roses want sun for at least half the day and a good bucket of compost when they are planted.
+
+Water new plants well once a week rather than a little every day, so that the roots go down."
+}, {
+"title": "Pots and tubs",
+"text": "Anything will do for a pot if it has a hole in the bottom. Big ones are less work than small ones because they dry out more slowly.
+
+Cover the hole with a piece of broken crock and use fresh compost every spring. In hot weather water every evening.
+
+Good companions for a summer tub are pelargoniums, trailing lobelia and a silver-leaved helichrysum. For winter use pansies over a layer of tulip bulbs."
+}, {
+"title": "The gardening year",
+"text": "Winter. Prune apple trees and roses while they are asleep. Clean the tools.
+
+Spring. Sow hardy annuals in March and April. Cut the grass, not too short, as soon as it grows. Keep tender plants indoors until the end of May.
+
+Summer. Take off dead flowers to bring on more. Trim hedges once the birds have left their nests.
+
+Autumn. Plant bulbs, trees and shrubs while the ground is warm. Daffodils go in by the end of September and tulips in November. Rake up the leaves and let them rot in a wire cage for two years."
+}])
+id = &"book_small_garden"
+category = &"book"

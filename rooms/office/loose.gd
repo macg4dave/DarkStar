@@ -10,11 +10,15 @@ const STAVES := 12
 @export var title: String
 ## Outer radius of a cup standing at the origin. Zero makes a plain box.
 @export var hollow := 0.0
+## Fraction of the height above the base. Zero uses the collider mass distribution.
+@export_range(0, 1) var balance_height := 0.0
 @export var upright := false
 ## The shape is at least this thick, or it could fall through the desk. Sheets that other things lie
 ## on need less, or they cover what is on top of them from the pointer.
 @export var thinnest := 0.006
-@export var slips := false
+## Flat paper supports things on its face, below the curled corners of its mesh.
+@export var sheet := false
+@export var draw_up := false
 
 
 func _ready() -> void:
@@ -27,6 +31,8 @@ func _ready() -> void:
 		_cup(box)
 	else:
 		var size := box.size.max(Vector3.ONE * thinnest)
+		if sheet:
+			size.y = 0.001
 		# Thicken upwards only, or paper would float above the desk.
 		_add_box(box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0), size)
 	var item := Interactable.new()
@@ -35,14 +41,39 @@ func _ready() -> void:
 	item.definition_id = "office_loose"
 	item.title = title
 	item.reach = 2.0
-	item.actions = [preload("res://gameplay/interaction/pick_up.tres")]
+	item.actions = [
+		preload("res://gameplay/interaction/pick_up.tres"),
+		preload("res://gameplay/interaction/inspect.tres"),
+	]
+	item.changed.connect(_used.bind(item))
 	add_child(item)
 	var handle := PropHandle.new()
 	handle.name = "Handle"
 	handle.upright = upright
-	handle.slips = slips
+	handle.draw_up = draw_up
+	handle.taken.connect(_touch.bind(item))
 	add_child(handle)
 	sleeping = true
+
+
+func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
+	if action.id == &"inspect" and not get_tree().paused:
+		var preview := preload("inspection.gd").new()
+		add_child(preview)
+		preview.show_item(item)
+	elif action.id == &"store":
+		_remember(item)
+
+
+func _remember(item: Interactable) -> void:
+	if not item.state.has("origin"):
+		item.state.origin = [global_position.x, global_position.y, global_position.z]
+
+
+func _touch(at: Vector3, item: Interactable) -> void:
+	_remember(item)
+	var local := to_local(at)
+	item.state.contact = [local.x, local.y, local.z]
 
 
 func _bounds() -> AABB:
@@ -63,6 +94,11 @@ func _cup(box: AABB) -> void:
 	contact_monitor = true
 	max_contacts_reported = 8
 	var height := box.size.y
+	# The pen holder has a weighted base. Its thin collision staves otherwise
+	# put most of the simulated mass up the walls beside the pens.
+	if balance_height > 0:
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = Vector3.UP * height * balance_height
 	var base := CylinderShape3D.new()
 	base.radius = hollow
 	base.height = WALL

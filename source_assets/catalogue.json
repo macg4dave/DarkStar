@@ -2109,6 +2109,7 @@
     "author": "Mint",
     "bones": 0,
     "capabilities": [
+      "interaction_inspect",
       "interaction_move"
     ],
     "category": "prop",

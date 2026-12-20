@@ -24,6 +24,7 @@ const SOFT := preload("res://assets/office/office_impact_soft_medium_002.ogg")
 @export var clock: Node3D
 @export var drives: MediaDrives
 var fan: AudioStreamPlayer3D
+var rain: AudioStreamPlayer3D
 var previous: Vector3
 var walked := 0.0
 var step := 0
@@ -53,7 +54,32 @@ func _ready() -> void:
 	pc.machine.changed.connect(_power)
 	_power()
 	_source(_hum(50, 0.08), Vector3(0, 2, 0), -41).play()
-	_source(_hum(33, 0.015), Vector3(0, 1.6, -2.2), -28).play()
+	rain = _source(_rain(), Vector3(0, 1.6, -2.2), -27)
+	rain.name = "Rain"
+	var curtains := get_parent().get_node("Curtains")
+	curtains.opening_changed.connect(_muffle)
+	_muffle(curtains.opening)
+	rain.play()
+
+
+func _muffle(fraction: float) -> void:
+	rain.volume_db = lerpf(-35, -27, fraction)
+
+
+## Filtered air and short, irregular impacts on the outside of the window.
+func _rain() -> AudioStreamWAV:
+	var stream := _hum(33, 0.0)
+	var data := stream.data
+	var impulse := 0.0
+	for i in stream.loop_end:
+		if random.randf() < 0.003:
+			impulse = random.randf_range(0.08, 0.38)
+		impulse *= 0.965
+		var tap := impulse * random.randf_range(-1, 1)
+		var sample := data.decode_s16(i * 2) + roundi(tap * 16000)
+		data.encode_s16(i * 2, clampi(sample, -32768, 32767))
+	stream.data = data
+	return stream
 
 
 func _listen(node: Node) -> void:
@@ -85,6 +111,8 @@ func _power() -> void:
 
 
 func _changed(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
+	if action.id == &"inspect":
+		return
 	var body := item.get_parent_node_3d()
 	var at := item.global_position
 	var id := String(body.name)

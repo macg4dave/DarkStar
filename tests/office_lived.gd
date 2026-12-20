@@ -213,6 +213,13 @@ func _run() -> void:
 	_check(pc.machine.media_number("cd") == 1, "Closed tray did not attach CD")
 	_check(pc.machine.media_number("floppy") == 1, "Floppy did not attach")
 	print("STAGE snapshot")
+	_check(disc.state.has("contact"), "Dragging left no handling mark")
+	pc.machine.state = VirtualMachine.State.RUNNING
+	pc.machine.reported.emit(PackedStringArray(["mounted", "cd2"]))
+	_check(not disc.state.has("mounted"), "A mismatched mount marked the disc")
+	pc.machine.reported.emit(PackedStringArray(["mounted", "cd1"]))
+	_check(disc.state.get("mounted", false), "The loaded disc lost its mount report")
+	pc.machine.state = VirtualMachine.State.OFF
 	var notes := room.get_node("Furnishings/DrawerNotes") as LooseProp
 	var note_at := notes.position
 	var jack := room.get_node("Electrics/MonitorPlug") as OfficePlug
@@ -239,6 +246,7 @@ func _run() -> void:
 	for i in 80:
 		await physics_frame
 	var loaded := save.load_room()
+	_check(disc.state.get("mounted", false) and disc.state.has("contact"), "Lost media history")
 	_check(floppy.state.location == "drive", "Lost loaded floppy")
 	_check(pc.machine.media_number("floppy") == 1, "Restore did not reattach floppy")
 	_check(loaded.has("generation"), "Load failed %s" % loaded)

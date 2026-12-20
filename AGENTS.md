@@ -29,7 +29,7 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 
 ## Before you start on
 
-- The office room, our main demo: follow [rooms/office/AGENTS.md](rooms/office/AGENTS.md).
+- Office gameplay, visuals and clipping: follow [rooms/office/AGENTS.md](rooms/office/AGENTS.md).
 - A file from "Promts to be made": use the [implement-brief skill](.agents/skills/implement-brief/SKILL.md). Briefs are user-owned. Do not edit them unless asked.
 - Rooms, props or assets: run cargo dev layout find TERM, then follow [source_assets/AGENTS.md](source_assets/AGENTS.md).
 - Interactive objects or gameplay: follow [gameplay/AGENTS.md](gameplay/AGENTS.md).

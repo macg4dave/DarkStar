@@ -26,7 +26,6 @@ func _ready() -> void:
 	_drawers()
 	_bin()
 	_street()
-	_spread()
 
 
 func _walls() -> void:
@@ -84,7 +83,7 @@ func _stationery() -> void:
 	press.category = &"interaction"
 	press.label = "Press stapler"
 	var item := get_node("Stapler/Interactable") as Interactable
-	item.actions.append(press)
+	item.actions.insert(1, press)
 	var top := tool.find_child("vintage_stapler_top", true, false) as Node3D
 	item.changed.connect(func(action: InteractionAction, _decision: Dictionary) -> void:
 		if action == press:
@@ -168,16 +167,6 @@ func _original(model: PackedScene) -> OfficeProp:
 	return prop
 
 
-## Collision boxes are thicker than paper, so a sheet under something would be pushed through the
-## desk. Loose things and the sheets below them ignore each other.
-func _spread() -> void:
-	for id in UNDER:
-		var sheet := get_node(id) as LooseProp
-		for other: LooseProp in owner.find_children("*", "LooseProp", true, false):
-			if other != sheet:
-				sheet.add_collision_exception_with(other)
-
-
 func _page(id: String) -> OfficeProp:
 	var prop := OfficeProp.new()
 	prop.part = id
@@ -216,7 +205,7 @@ func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float
 	body.title = OfficeControl.words(id)
 	body.mass = weight
 	if id in UNDER:
-		body.thinnest = 0.002
+		body.sheet = true
 	body.position = at
 	body.rotation_degrees.y = angle
 	body.add_child(visual)

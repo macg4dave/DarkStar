@@ -37,7 +37,14 @@ func _use(action: InteractionAction, _decision: Dictionary) -> void:
 		chair.linear_velocity = Vector3.ZERO
 		player.sit(seat)
 	elif action.id == &"adjust_height":
-		height = 0.065 if height == 0.0 else 0.0
+		var next := 0.065 if height == 0.0 else 0.0
+		var travel := Vector3.UP * (next - height)
+		if not _clear(back, back.transform, travel):
+			return
+		var cushion := chair.get_node("Cushion") as CollisionShape3D
+		if not _clear(cushion, cushion.transform, travel):
+			return
+		height = next
 		_apply()
 
 
@@ -53,14 +60,29 @@ func follow(from: Vector3, ahead: Vector3, reach: float, _delta: float) -> bool:
 
 
 func turn(angle: float) -> void:
-	var next := wrapf(swivel + angle, -PI, PI)
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = back.shape
-	query.transform = chair.global_transform * _back_pose(next)
-	query.exclude = [chair.get_rid()]
-	if chair.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+	# Check the intervening arc as well as the final orientation.
+	var steps := maxi(1, ceili(absf(angle) / 0.04))
+	for i in steps:
+		var next := wrapf(swivel + angle / steps, -PI, PI)
+		if not _clear(back, _back_pose(next)):
+			break
 		swivel = next
-		_apply()
+	_apply()
+
+
+func _clear(part: CollisionShape3D, at: Transform3D, travel := Vector3.ZERO) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = part.shape
+	query.transform = chair.global_transform * at
+	query.exclude = [chair.get_rid()]
+	var space := chair.get_world_3d().direct_space_state
+	if not travel.is_zero_approx():
+		query.motion = travel
+		if space.cast_motion(query)[0] < 1.0:
+			return false
+		query.motion = Vector3.ZERO
+		query.transform.origin += travel
+	return space.intersect_shape(query, 1).is_empty()
 
 
 func _back_pose(angle: float) -> Transform3D:

@@ -259,11 +259,8 @@ func _tick(delta: float) -> void:
 	if requested:
 		_request(choices[0])
 		return
-	if pointing and target.drag_action:
-		selected = 0
-	else:
-		selected = posmod(selected + cycle, choices.size())
-	if pointing and use and target.drag_action:
+	selected = posmod(selected + cycle, choices.size())
+	if pointing and use and target.drag_action and selected == 0:
 		_pending = target
 	if is_instance_valid(_pending):
 		if pointer.distance_to(_click_at) >= DRAG_PIXELS:

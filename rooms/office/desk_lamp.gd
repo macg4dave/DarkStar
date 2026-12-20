@@ -118,12 +118,38 @@ func bend(to: Vector3) -> void:
 	_parts[Part.TOP_SPRING].transform = turn * _stretch(
 		TOP_SPRING, TOP_SPRING[0] + elbow_shift,
 		_about(ELBOW_PIN, top, elbow_shift) * TOP_SPRING[1])
-	_low_shape.transform = _along(turn * LOW_PIN, turn * (ELBOW_PIN + elbow_shift))
-	_top_shape.transform = _along(
-		turn * (ELBOW_PIN + elbow_shift), turn * (WRIST_PIN + _wrist_shift(to)))
+	_low_shape.transform = _lower(to)
+	_top_shape.transform = _upper(to)
 	_head_shape.transform = head.translated_local(SHADE)
 	for i in lights.size():
 		lights[i].global_transform = global_transform * head * _rest[i]
+
+
+func _lower(at: Vector3) -> Transform3D:
+	var turn := _turn(at)
+	return _along(turn * LOW_PIN, turn * (ELBOW_PIN + _elbow_shift(at)))
+
+
+func _upper(at: Vector3) -> Transform3D:
+	var turn := _turn(at)
+	return _along(turn * (ELBOW_PIN + _elbow_shift(at)), turn * (WRIST_PIN + _wrist_shift(at)))
+
+
+func fits(at: Vector3) -> bool:
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.exclude = [get_rid()]
+	query.shape = _head_shape.shape
+	query.transform.origin = shade(at)
+	if space.intersect_shape(query, 1):
+		return false
+	query.shape = _low_shape.shape
+	query.transform = global_transform * _lower(at)
+	if space.intersect_shape(query, 1):
+		return false
+	query.shape = _top_shape.shape
+	query.transform = global_transform * _upper(at)
+	return space.intersect_shape(query, 1).is_empty()
 
 
 ## Remember the pose for saving.

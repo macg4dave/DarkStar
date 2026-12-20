@@ -1,6 +1,8 @@
 extends Node3D
 ## Gather both panels towards the ends of the rail, keeping their outside edges fixed.
 
+signal opening_changed(fraction: float)
+
 @export var window_model: OfficeProp
 @export var dusk: Light3D
 var panels: Array[MeshInstance3D] = []
@@ -12,6 +14,12 @@ var motion: Tween
 
 func _ready() -> void:
 	daylight = dusk.light_energy
+	var rain := ShaderMaterial.new()
+	rain.shader = preload("rain.gdshader")
+	for pane: MeshInstance3D in window_model.find_children("*", "MeshInstance3D", true, false):
+		for i in pane.mesh.get_surface_count():
+			if pane.mesh.surface_get_material(i).resource_name == "glass":
+				pane.set_surface_override_material(i, rain)
 	for side: int in [-1, 1]:
 		var mesh := window_model.find_child("Curtain%d" % side, true, false) as MeshInstance3D
 		mesh.gi_mode = GeometryInstance3D.GI_MODE_DYNAMIC
@@ -58,6 +66,7 @@ func _move(_action: InteractionAction, _decision: Dictionary, item: Interactable
 
 func _set_opening(value: float) -> void:
 	opening = value
+	opening_changed.emit(value)
 	dusk.light_energy = daylight * lerpf(0.16, 1.0, value)
 	var stretch := lerpf(2.6, 1.0, value)
 	var width := stretch * 0.36

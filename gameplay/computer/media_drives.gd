@@ -53,7 +53,22 @@ func _ready() -> void:
 	bar.picker = picker
 	bar.actor = player.interactor
 	player.get_node("Hud").add_child(bar)
+	machine.reported.connect(_reported)
 	refresh()
+
+
+## Record only a mount report matching a medium physically attached to this guest.
+func _reported(words: PackedStringArray) -> void:
+	if words.size() != 2 or words[0] != "mounted" or not machine.is_on():
+		return
+	for kind: String in slots:
+		var drive := kind.to_lower()
+		var number := machine.media_number(drive)
+		if number == 0 or words[1] != drive + str(number):
+			continue
+		for item in inventory.matching(kind, "drive"):
+			if numbers[item] == number:
+				item.state.mounted = true
 
 
 func _exit_tree() -> void:

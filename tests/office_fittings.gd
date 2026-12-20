@@ -193,6 +193,68 @@ func _storage() -> void:
 				"Case%d does not stand on edge" % i)
 
 
+func _desktop_blockers() -> void:
+	var space := (room as Node3D).get_world_3d().direct_space_state
+	var tip := SphereShape3D.new()
+	tip.radius = 0.003
+	var sweep := PhysicsShapeQueryParameters3D.new()
+	sweep.shape = tip
+	sweep.collision_mask = PropHandle.FIXED
+	for id: String in ["SpeakerNear", "SpeakerFar"]:
+		var speaker := room.get_node("Corner/" + id) as Node3D
+		var shell := speaker.find_child("Body", true, false) as MeshInstance3D
+		var box := shell.get_aabb()
+		# Sweep a pen-sized shape across both edges of the actual grille.
+		for side: int in [-1, 1]:
+			var start := box.get_center()
+			start.x += side * (box.size.x * 0.5 - 0.006)
+			start.z = box.end.z + 0.04
+			sweep.transform.origin = shell.to_global(start)
+			sweep.motion = -shell.global_basis.z * 0.08
+			var travel := space.cast_motion(sweep)[0]
+			_check(travel > 0.2 and travel < 0.7,
+					"%s edge %d blocked at %.3f of the sweep" % [id, side, travel])
+	var mat := room.get_node("Corner/Mat") as Node3D
+	var at := mat.to_global(Vector3(0.08, 0, 0))
+	var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.02, at, PropHandle.FIXED)
+	var hit := space.intersect_ray(ray)
+	_check(not hit.is_empty() and hit.position.y > at.y + 0.003, "Mouse mat has no surface")
+
+
+func _clearance() -> void:
+	var chair := room.get_node("Furnishings/RollingChair") as RigidBody3D
+	var grip := chair.get_node("Handle") as ChairHandle
+	var block := LayoutBlock.new()
+	block.size = Vector3(0.035, 0.02, 0.035)
+	block.position = chair.to_global(Vector3(0, 0.54, 0))
+	block.collision_layer = PropHandle.LOOSE
+	room.add_child(block)
+	await physics_frame
+	var adjust := grip.item.actions[2]
+	grip.item.commit(adjust, {})
+	_check(grip.height == 0, "Seat rose through an obstruction")
+	if grip.height > 0:
+		grip.item.commit(adjust, {})
+	# Only the outer corner of the back sweeps this point, clear of both end poses.
+	block.global_position = chair.to_global(Vector3(0.07, 0.9, -0.31))
+	await physics_frame
+	grip.turn(PI / 2)
+	_check(grip.swivel > 0 and grip.swivel < PI / 4, "Chair stopped at %f rad" % grip.swivel)
+	grip.turn(-grip.swivel)
+	var lamp := room.get_node("DeskLamp") as DeskLamp
+	var handle := lamp.get_node("Handle") as LampHandle
+	var next := lamp.pose + Vector3(0.45, 0, 0)
+	block.global_position = lamp.shade(next)
+	await physics_frame
+	_check(not handle._clear(next), "Shade ignored a loose object")
+	block.global_position = lamp.elbow(next)
+	await physics_frame
+	_check(not handle._clear(next), "Lamp arm ignored a loose object")
+	block.queue_free()
+	await physics_frame
+	_check(handle._clear(next), "Lamp stayed blocked after removal")
+
+
 func _run() -> void:
 	print("STAGE load office")
 	room = preload("res://rooms/office/office.tscn").instantiate()
@@ -200,6 +262,8 @@ func _run() -> void:
 	for i in 5:
 		await physics_frame
 	print("STAGE names")
+	_desktop_blockers()
+	await _clearance()
 	var joined := RegEx.create_from_string("[a-z][A-Z0-9]")
 	for item: Interactable in room.find_children("*", "Interactable", true, false):
 		_check(not joined.search(item.title), "The player reads " + item.title)
@@ -349,5 +413,10 @@ func _run() -> void:
 	var blocked := room.get_node("Furnishings/DeskDrawer0") as OfficeDrawer
 	_check(blocked.position.x > -0.7 and blocked.position.x < -0.6,
 			"Obstruction failed at %s" % blocked.position)
+	room.queue_free()
+	# Allow the audio server to release the room's active sources.
+	var freed := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - freed < 300:
+		await process_frame
 	print("FAILED" if failed else "OFFICE FITTINGS OK")
 	quit(int(failed))

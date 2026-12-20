@@ -38,7 +38,7 @@ Hold interaction_pointer (Alt) to stop the view turning and show the mouse point
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
-- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up, slips lets pens leave a cup.
+- PropHandle carries a RigidBody3D by its velocity, so it still collides. Over a level surface the item rises, crosses and sets down. Elsewhere it hangs at the grabbed distance. upright stands it up. draw_up lifts steep pens vertically before moving sideways, keeping collisions enabled.
 - Fixed things are on physics layer 1, loose things on layer 2. Project Settings names these and the render layers. The player walks through loose things and can target both.
 - rooms/office/loose.gd shows a prop built this way, and rooms/office/lamp_handle.gd an arm with joints.
 - The prompt stands in the bottom right corner.
@@ -47,6 +47,8 @@ A MOVE action works on any body with a node named Handle beside its Interactable
 - Choice, 2026-12-19: Jolt, which is built into Godot 4.8, replaces the older default engine. No add-on is needed. [First person prop pickup](https://github.com/cptfurball/basic-first-person-prop-pickup) (CC0) is for Godot 3. Its source was read and only the idea of steering by velocity is used. [Cogito](https://cogito.readthedocs.io/) (MIT) is a whole template and was judged from its documents only.
 
 ## Inventory
+
+Wheel to Inspect on loose office props, including removable media. The preview pauses play. Grip position is local to the prop and the first pickup position is in world coordinates. Inspecting alone leaves no mark.
 
 Register eligible loose Interactables with [inventory.gd](../gameplay/inventory/inventory.gd) and their kind. Click once to store a disk. Moving six pixels with the left button held starts its drag_action instead, so short drags can still insert it. The press position identifies the disk and release position selects the destination. The HUD [action bar](../gameplay/inventory/bar.gd) remembers the last eligible item under the pointer until Alt is released. Its Add button checks the item is still in reach and unobstructed. Dropping media on the bar also collects it. Inventory opens the full list and shows the collected count. The same entity keeps its location (world, inventory or drive) in interaction state. The room restores visibility and physics from that state. The [picker](../gameplay/inventory/picker.gd) pauses play and shows matching items. Escape cancels.
 

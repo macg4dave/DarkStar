@@ -3,6 +3,8 @@ extends MoveHandle
 ## Carries a RigidBody3D by steering its velocity, so it still bumps into things. Over a level
 ## surface in reach the item hovers where it would stand. Elsewhere it hangs in the air.
 
+signal taken(at: Vector3)
+
 ## Physics layer of fixed things, which items are stood on.
 const FIXED := 1
 ## Physics layer of loose things.
@@ -19,37 +21,35 @@ const MAX_PUSH := 12.0
 const MAX_SPIN := 8.0
 ## Fastest an item leaves the hand.
 const TOSS := 2.0
-## Ticks to wait for a clear place before becoming solid anyway.
-const PATIENCE := 30
 
 ## Stand the item up while it is held.
 @export var upright := false
-## Pass through other loose things while held, such as a pen drawn out of a cup.
-@export var slips := false
+## Lift steeply tilted writing tools clear of their holder before moving sideways.
+@export var draw_up := false
 var _box: AABB
 var _wanted: Basis
-var _waited := 0
+var _clear_height := -INF
 @onready var body := get_parent() as RigidBody3D
 
 
 func _ready() -> void:
-	set_physics_process(false)
 	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
 		var part := shape.transform * shape.shape.get_debug_mesh().get_aabb()
 		_box = _box.merge(part) if _box.has_volume() else part
 
 
-func take(_at: Vector3) -> void:
+func take(at: Vector3) -> void:
+	taken.emit(at)
 	_wanted = body.global_basis.orthonormalized()
 	if upright:
 		_wanted = Basis(Vector3.UP, _wanted.get_euler().y)
 	body.gravity_scale = 0
 	body.can_sleep = false
 	body.sleeping = false
-	if slips:
-		set_physics_process(false)
-		body.collision_mask = FIXED
-		body.collision_layer = 0
+	_clear_height = -INF
+	if draw_up and absf(_wanted.x.y) > 0.5:
+		var middle := body.global_transform * _box.get_center()
+		_clear_height = middle.y + _box.get_longest_axis_size()
 
 
 func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
@@ -57,7 +57,7 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	if middle.distance_to(from) > ARM + 1.0:
 		return false
 	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * ARM,
-			FIXED | LOOSE if slips else FIXED)
+			FIXED | LOOSE if draw_up else FIXED)
 	ray.exclude = [body.get_rid()]
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 	var goal := from + ahead * reach
@@ -74,14 +74,23 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 				rising = middle.y < goal.y - 0.01
 		else:
 			goal = from + ahead * minf(reach, maxf(0.2, from.distance_to(spot) - gap))
+	if middle.y < _clear_height - REST:
+		goal = Vector3(middle.x, _clear_height, middle.z)
+	else:
+		_clear_height = -INF
 	var way := goal - middle
 	if rising:
 		# Up first, or it catches on what stands beside it.
 		way = Vector3(0, way.y, 0)
 	# Never faster than it can stop from in the distance left.
-	var pace := minf(minf(way.length() * PULL, sqrt(MAX_PUSH * way.length())), MAX_SPEED)
+	# Limit hand force on heavier objects without making small stationery twitchy.
+	var acceleration := MAX_PUSH / maxf(1.0, body.mass / 0.35)
+	if upright:
+		# Keep the contents seated during descent and braking.
+		acceleration = minf(acceleration, 7.0)
+	var pace := minf(minf(way.length() * PULL, sqrt(acceleration * way.length())), MAX_SPEED)
 	body.linear_velocity = body.linear_velocity.move_toward(
-		way.normalized() * pace, MAX_PUSH * delta)
+		way.normalized() * pace, acceleration * delta)
 	var turned := (
 			_wanted * body.global_basis.orthonormalized().inverse()).get_rotation_quaternion()
 	if turned.w < 0:
@@ -102,28 +111,6 @@ func let_go() -> void:
 	body.gravity_scale = 1
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)
-	if slips:
-		_waited = 0
-		set_physics_process(true)
-
-
-## Become solid to loose things again once clear of them.
-func _physics_process(_delta: float) -> void:
-	_waited += 1
-	var query := PhysicsShapeQueryParameters3D.new()
-	query.collision_mask = LOOSE
-	query.exclude = [body.get_rid()]
-	for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", false, false):
-		query.shape = shape.shape
-		query.transform = shape.global_transform
-		var near := body.get_world_3d().direct_space_state.intersect_shape(query, 1)
-		if near and _waited < PATIENCE:
-			# Still reachable by hand, though others ignore it.
-			body.collision_layer = LOOSE
-			return
-	body.collision_layer = LOOSE
-	body.collision_mask = FIXED | LOOSE
-	set_physics_process(false)
 
 
 ## Half the size of the item as it stands, measured along a direction.

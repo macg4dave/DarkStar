@@ -18,3 +18,5 @@ Create folders here as needed, in snake_case.
 - Tests: the tests folder.
 
 Never use assets/demo art in this room, except as layout blocks in stage 1.
+
+Keep props solid through release. Follow [collision checks](progress.md#collision-checks).

@@ -4,6 +4,9 @@ Last updated 2026-12-20.
 
 ## Now
 
+- The pen cup carries its weight low. Held cups accelerate and brake below gravity. tests/ui/handling.gd checks immediate release and a slow return around the near speaker with all four pens inside.
+- Alt and wheel to Inspect a loose object. Drag to turn it, right drag to pan, wheel to zoom, Escape to return. The office saves first pickup position, last grip and guest-reported mounts. The highlighted print is simulated.
+- Rain runs down the window. Closing the curtains softens its sound. Screen-space indirect light runs at half resolution.
 - Play and cargo dev debug start open this office. The dialogue check answers its phone. The office_save scenario uses disposable saves.
 - The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
 - The user said on 2026-12-20 that the room still looked AI-made, and chose fixing that over saving time for 3840 x 2160. The light balance, lettering, books, notes and desk papers were redone for it.
@@ -20,7 +23,8 @@ Last updated 2026-12-20.
 - Leads are one smooth skin from lead.gd, which rounds every corner. Keep their guide points at least 22 mm off the wall below 12 cm, because the skirting stands 16 mm out.
 - The shelf holds 21 titled books from volumes() in models.py, 16 encyclopedia volumes in order and 11 labelled ring binders. Four more books lie on the floor beside it. Titles and labels are general household subjects and real geometry, so they stay sharp close up. Change binder labels in furnishings.gd.
 - Lettering uses the nine files in assets/office whose names start with font. In models.py, text() takes a face and write() makes handwriting, where every letter differs. Two people write in this room: hand and cursive. In Godot use Finish.lettering.
-- letters() in models.py makes the bill, letter, printout, receipt and envelopes. clutter.gd lists the sheets that other things lie on in UNDER, because their collision boxes would push them through the desk.
+- letters() in models.py makes the bill, letter, printout, receipt and envelopes. Sheets in UNDER use a 1 mm flat support face below the curled corners. The eraser and sticky notes start on top. Held pens lift clear of the cup with collisions enabled.
+- The lamp checks both rods and the shade along the joint motion. A wall can stop the lower rod while the wrist moves. The chair checks its seat and back before a height change and checks the back along the swivel arc.
 - The 18 disc cases have readable spines and the three software boxes are printed on every side, from media() and software() in models.py. Titles name plain subjects, with no real brands.
 - The lower floor carton is the printer's, the upper one holds old books and the shelf has an archive box, from cartons() in models.py. Only the box on top of the bookshelf is the adopted one. The wastebasket holds twelve sheets crumpled in three shapes.
 - wear.gdshader draws the marks on walls and ceiling at fixed room positions: paper joints, the paler place of a picture that once hung by the door, filled screw holes and furniture rubs on the shelf wall, and cracks, board joints and an old leak overhead. Move them there if furniture moves.
@@ -41,7 +45,22 @@ Last updated 2026-12-20.
 - After moving walls or large furniture, rebuild the bounced light with bake.gd. Run it with a window: godot --path . --windowed --resolution 960x540 --script rooms/office/bake.gd -- --small.
 - Lighting: the desk lamp is the main light, with dim blue daylight falling down from the window. The lamp bulb glows only when powered. reflections.gd retakes the reflection probe when a lamp switches or the curtains stop. Lamp colours are paler than a real bulb, as a camera balanced for the lamp would show them, so that white paper looks white. Bloom is faint and saturation is 0.85. Stronger orange, bloom or colour looked like a filter.
 
+## Collision checks
+
+Use the real office. Check held pens over the rim, quick and slow cup placement, paper under load, both lamp rods and shade, chair height and swivel, loaded drawers, obstructions and standing clearance. Avoid blanket collision exceptions or global solver changes for local fit problems.
+
+| What changed | Focused check | Required marker |
+|---|---|---|
+| Mug, loaded pen cup, pen extraction, inspection or lamp movement | godot_console --headless --fixed-fps 60 --script tests/ui/handling.gd | HANDLING_READY |
+| Chair clearance, lamp obstruction, paper height, drawers, switches or phone | godot_console --headless --script tests/office_fittings.gd | OFFICE FITTINGS OK |
+| Loaded furniture, media, restored evidence, inventory or drive sounds | godot_console --headless --script tests/office_lived.gd | LIVED OFFICE OK |
+| Walking and crouching | cargo dev play run home_office | ok true |
+
+Check exit status and errors as well as the marker. For frame-dependent failures use the same handling script with --windowed --resolution 960x540 in place of --headless --fixed-fps 60 and append -- --small. Preserve the failing input sequence and check physical outcomes, including the contents of containers.
+
 ## Measured
+
+Five fixed views on RTX 5060, 3840 × 2160 offscreen with 1080p internal render and guest off, 60 frames each. GPU time fell from 11.00–11.89 ms to 9.99–11.04 ms with rain and reduced SSIL resolution.
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.
 
@@ -58,6 +77,8 @@ Book colours, worn wood, separate shelf items and the fuller street added at mos
 On 2026-12-19 the monitor in use turned out to be 3840 x 2160, which full screen now fills. The user chose 1080 lines for the 3D view. settings_menu.gd sets that for any window and FSR 2 fills the screen, while menus and pop-up text stay at full resolution.
 
 ## Choices
+
+- The native SubViewport shows copies of the actual meshes with no physics. The [glass shader](https://godotshaders.com/shader/raindrops-on-glass/) and [raindrop-fx](https://github.com/SardineFish/raindrop-fx) target background refraction or a web renderer. Use the existing glass surfaces, procedural highlights and the office sound generator.
 
 - Bounced light is VoxelGI. SDFGI was 1 ms faster but lost the warm light from the lamp. LightmapGI was ruled out without a trial, because baked light cannot follow lamps being switched.
 - Bounced light ignores render layers and walls. The street light reached into the room and tinted it orange, so keep its range short of the bounce volume. The bounce data needs interior on, or sky light soaks through the walls. With it on, ambient_light_energy has no effect inside.

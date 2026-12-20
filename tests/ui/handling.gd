@@ -33,7 +33,9 @@ func _initialize() -> void:
 	hold(true)
 	await ticks(3)
 	await check_mug()
-	await check_cup()
+	await check_inspection()
+	await check_cup(Vector3(-1.03, 0.73, -0.86))
+	await check_cup(Vector3(-1.36, 0.73, -0.72), true)
 	await check_pen()
 	await check_lamp(room.get_node("DeskLamp") as DeskLamp)
 	hold(false)
@@ -87,23 +89,59 @@ func check_mug() -> void:
 			"The mug does not stand: %s" % mug.position)
 
 
+func check_inspection() -> void:
+	var mug := corner.get_node("Mug") as LooseProp
+	var at := mug.global_position + Vector3.UP * 0.05
+	var before := mug.global_transform
+	aim(at)
+	await ticks(3)
+	var wheel := InputEventMouseButton.new()
+	wheel.position = player.eyes.unproject_position(at)
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	root.push_input(wheel, true)
+	await ticks(2)
+	await click(at)
+	check(paused and mug.has_node("Inspection"), "Inspection did not open")
+	if paused:
+		await picture("inspect")
+		var escape := InputEventAction.new()
+		escape.action = &"menu"
+		escape.pressed = true
+		root.push_input(escape)
+		await ticks(3)
+	check(not paused and not mug.has_node("Inspection"), "Inspection did not close")
+	check(mug.global_transform.is_equal_approx(before), "Inspection moved the mug")
+	check((mug.get_node("Interactable") as Interactable).state.has("contact"), "No grip mark")
+
+
 ## Pens travel with their cup, and a button held down drags.
-func check_cup() -> void:
+func check_cup(goal: Vector3, slow := false) -> void:
 	var cup: LooseProp = corner.get_node("PenCup")
 	place(Vector3(-0.45, 0, -0.75), cup.global_position)
 	await ticks(3)
-	var goal := Vector3(-1.03, 0.73, -0.86)
 	aim(cup.global_position + Vector3(0, 0.03, 0))
 	await ticks(3)
 	button(cup.global_position + Vector3(0, 0.03, 0), true)
 	await ticks(20)
 	check(player.interactor.target == cup.get_node("Interactable") and player.interactor.active,
 			"The cup was not picked: %s" % player.interactor.describe())
-	aim(goal)
+	if slow:
+		var start := cup.global_position
+		# Pass in front of the near speaker instead of pulling through it.
+		for waypoint: Vector3 in [Vector3(start.x, goal.y, -0.69), goal]:
+			for i in 60:
+				aim(start.lerp(waypoint, (i + 1) / 60.0))
+				await physics_frame
+			start = waypoint
+	else:
+		aim(goal)
 	await arrive(cup, goal)
-	await picture("cup")
+	check(cup.position.distance_to(goal) < 0.05, "Cup never reached its destination")
 	button(goal, false)
 	await ticks(120)
+	if not slow:
+		await picture("cup")
 	check(player.interactor.active == null, "Letting go of the button must put the cup down")
 	check(cup.global_basis.y.y > 0.99, "The cup fell over")
 	check(cup.position.distance_to(goal) < 0.12, "The cup is at %s" % cup.position)
@@ -122,9 +160,26 @@ func check_pen() -> void:
 	var actor := player.interactor
 	check(actor.active != null, "No pen was picked")
 	var held := actor.target.get_parent() as LooseProp if actor.target else null
-	check(held != null and held.slips, "Expected a pen, not %s" % actor.entity)
+	check(held != null and held.draw_up, "Expected a pen, not %s" % actor.entity)
+	if held:
+		check(held.collision_layer == 2 and held.collision_mask == 3,
+				"The held pen passes through loose props")
+	var sheet := corner.get_node("../Clutter/Bill") as LooseProp
+	check(sheet.get_collision_exceptions().is_empty(), "Paper ignores loose props")
+	for id: String in ["Bill", "Printout", "Receipt", "OpenedPost"]:
+		var paper := corner.get_node("../Clutter/" + id) as LooseProp
+		check(paper.global_position.y >= 0.727, "%s slipped through the desk" % id)
 	aim(spot)
-	await ticks(90)
+	var cup := corner.get_node("PenCup") as LooseProp
+	var rim := cup.global_position.y + cup._bounds().end.y
+	var cleared := false
+	for i in 90:
+		await physics_frame
+		if held and not cleared:
+			var bounds := held.global_transform * held._bounds()
+			cleared = bounds.position.y > rim
+	check(cleared, "The pen did not clear the rim")
+	check(cup.global_basis.y.y > 0.99, "Taking a pen tipped the cup")
 	await click(spot)
 	await ticks(120)
 	if held:

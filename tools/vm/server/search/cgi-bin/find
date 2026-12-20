@@ -20,7 +20,7 @@ else
 fi
 [ -n "$pages" ] || echo "<p>No pages found.</p>"
 echo "<ul>"
-echo "$pages" | head -n 20 | while read -r page; do
+echo "$pages" | head -n 100 | while read -r page; do
   [ -n "$page" ] || continue
   title=$(tr '\r\n' '  ' <"$page" | sed -n 's/.*<[Tt][Ii][Tt][Ll][Ee]>\([^<]*\)<.*/\1/p' | cut -c 1-80)
   echo "<li><a href=\"http://${page%index.html}\">${title:-$page}</a><br><small>${page%index.html}</small></li>"

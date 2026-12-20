@@ -21,6 +21,8 @@ const HIGH: Array[float] = [1209, 1336, 1477, 1209, 1336, 1477, 1209, 1336, 1477
 
 ## Whether the guest is online.
 var connected := false
+## Seconds until the server is asked, while the modem dials.
+var _left := 0.0
 var _random := RandomNumberGenerator.new()
 
 
@@ -30,29 +32,33 @@ func _ready() -> void:
 	volume_db = -20
 	max_db = -12
 	unit_size = 1.5
-	finished.connect(_answered)
 	machine.reported.connect(_reported)
 	machine.changed.connect(_power)
 
 
+## A clock ends the call, because not every sound driver plays at the right speed.
+func _process(delta: float) -> void:
+	if _left > 0.0:
+		_left -= delta
+		if _left <= 0.0:
+			machine.dial(web)
+
+
 func hang_up() -> void:
 	stop()
+	_left = 0.0
 	connected = false
 	machine.dial(0)
 
 
 func _reported(words: PackedStringArray) -> void:
-	if words == PackedStringArray(["modem", "dial"]) and not connected and not playing:
+	if words == PackedStringArray(["modem", "dial"]) and not connected and _left <= 0.0:
+		_left = stream.get_length()
 		play()
 	elif words == PackedStringArray(["modem", "hang_up"]):
 		hang_up()
 	elif words == PackedStringArray(["modem", "connected"]):
 		connected = true
-
-
-## stop() does not emit finished, so a cancelled call is never answered.
-func _answered() -> void:
-	machine.dial(web)
 
 
 func _power() -> void:

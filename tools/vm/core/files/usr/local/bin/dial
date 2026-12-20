@@ -10,7 +10,7 @@ if [ -e /run/online ]; then
   exit
 fi
 echo dial >/run/power
-ask -buttons Cancel:1 "Dialling. Please wait ..." &
+(exec xmessage -center -title Internet -buttons Cancel:1 "Dialling. Please wait ...") &
 window=$!
 tries=0
 while [ ! -e /run/online ]; do

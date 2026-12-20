@@ -29,7 +29,11 @@ func _initialize() -> void:
 	await type_text("wget -q -T 3 -O /dev/null %s || dial &" % SITE)
 	if not await reach(func() -> bool: return heard.get("modem") == "dial", 20, "dialling"):
 		return
+	var dialled := Time.get_ticks_msec()
 	if not await reach(func() -> bool: return heard.get("modem") == "connected", 60, "online"):
+		return
+	if Time.get_ticks_msec() - dialled < 10000:
+		stop("the modem did not take its time")
 		return
 	if not modem.connected:
 		stop("the modem did not connect")

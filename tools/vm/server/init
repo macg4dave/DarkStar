@@ -29,6 +29,8 @@ for site in /net/*/; do
   # People leave out the www.
   [ "${name#www.}" = "$name" ] || echo "${name#www.} $address" >>/run/names
 done
+# The first page lists every site, so nothing has to be typed.
+/search/cgi-bin/find | sed 1,2d >/search/index.html
 dnsd -c /run/names -i 10.78.0.1 -d
 echo SERVER_READY >/dev/ttyS0
 while true; do sleep 3600; done

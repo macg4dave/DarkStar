@@ -25,6 +25,8 @@ var policy: Callable
 var target: Interactable
 var active: InteractionAction
 var choices: Array[InteractionAction]
+## The target can be picked up or collected, which needs the free pointer.
+var movable := false
 var selected := 0
 var elapsed := 0.0
 var duration := 0.0
@@ -41,8 +43,10 @@ var down := {}
 var history: Array[Dictionary] = []
 var suspended := false
 var debug_draw := false
-## The pointer key is held: the view stays still and the mouse picks things in it.
+## The view stays still and the mouse picks things in it.
 var pointing := false
+## The pointer key was pressed to ask for that. It gives way to a screen or menu and comes back.
+var pointer_on := false
 ## Window position of the free pointer.
 var pointer := Vector2.ZERO
 ## The room action bar receives ordinary GUI clicks before world targeting.
@@ -153,6 +157,7 @@ func _set_pointing(on: bool) -> void:
 		return
 	var gripping := _pressed
 	pointing = on
+	selected = 0
 	_bar_item = null
 	_pending = null
 	_turning = false
@@ -222,6 +227,7 @@ func _tick(delta: float) -> void:
 	var key := _edge("interact")
 	var use := clicked or key
 	var next := _edge("interaction_next")
+	var switch := _edge("interaction_pointer")
 	var cycle := _scrolled + int(next)
 	var leave := _edge("interaction_cancel") or _dismissed
 	_clicked = false
@@ -235,9 +241,11 @@ func _tick(delta: float) -> void:
 		_set_pointing(false)
 		cancel("Input lost")
 		return
-	# A fast click and the Alt release may arrive before the same physics tick.
+	if switch and not captured:
+		pointer_on = not pointer_on
+	# A fast click and the key that ends pointing may arrive before the same physics tick.
 	var finishing := pointing and not _pressed and (clicked or _pending != null or _dragging)
-	_set_pointing(not captured and (Input.is_action_pressed("interaction_pointer") or finishing))
+	_set_pointing(not captured and (pointer_on or finishing))
 	if key and not active and over_bar():
 		bar_used.emit(pointer)
 		return
@@ -265,9 +273,7 @@ func _tick(delta: float) -> void:
 		entity = found.entity_id if found else ""
 		selected = 0
 		acquired.emit(found)
-	choices.clear()
-	if target:
-		choices = target.available(point)
+	_list_choices()
 	selected = clampi(selected, 0, maxi(0, choices.size() - 1))
 	if active:
 		if leave:
@@ -285,7 +291,7 @@ func _tick(delta: float) -> void:
 		return
 	if choices.is_empty():
 		_pending = null
-		if use:
+		if use and not movable:
 			_report(&"", "failed", probe.reason if not target else "Unavailable")
 		return
 	if requested:
@@ -309,6 +315,24 @@ func _tick(delta: float) -> void:
 		_request(choices[selected])
 
 
+## Picking up and collecting are left to the free pointer. Otherwise the use key only operates
+## things, so that it never takes what the player happens to look at.
+func _list_choices() -> void:
+	movable = false
+	choices = []
+	if not is_instance_valid(target):
+		return
+	for choice in target.available(point):
+		if pointing or active or not _takes(choice):
+			choices.append(choice)
+		else:
+			movable = true
+
+
+func _takes(choice: InteractionAction) -> bool:
+	return choice.mode == InteractionAction.Mode.MOVE or choice.id == &"store"
+
+
 func _store() -> void:
 	for choice in choices:
 		if choice.id == &"store":
@@ -320,6 +344,7 @@ func _store() -> void:
 func _store_held() -> void:
 	if can_store():
 		_finish(true, active.feedback, {})
+		choices = target.available(point)
 		_store()
 
 
@@ -477,7 +502,7 @@ func _finish(success: bool, feedback: String, decision: Dictionary) -> void:
 	if is_instance_valid(target):
 		target.end(action, success, decision, elapsed)
 	if is_instance_valid(target):
-		choices = target.available(point)
+		_list_choices()
 		selected = 0
 	_report(action.id, "completed" if success else "cancelled", feedback)
 
@@ -492,9 +517,6 @@ func _report(id: StringName, stage: String, reason: String) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not captured and not suspended and camera.current:
-		if event.is_action_pressed("interaction_pointer"):
-			_set_pointing(true)
 	if pointing and event is InputEventMouse:
 		pointer = event.position
 		if over_bar() and not (active or _pressed or _pending):

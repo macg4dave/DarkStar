@@ -35,7 +35,7 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 			false, interaction)
 	bus.register("aim", "Face entity in room", [["entity", "text"]], "entity", "interaction", true,
 			aim)
-	bus.register("pointer", "Use the free pointer on an entity. Hold interaction_pointer first",
+	bus.register("pointer", "Use the free pointer on an entity. Press interaction_pointer first",
 			[["entity", "text"], ["mode", "move|press|release|cancel|next"]], "position",
 			"interaction", true, pointer)
 	bus.register("item", "Inspect interaction entity", [["entity", "text"]], "state", "interaction",
@@ -218,7 +218,7 @@ func pointer(id: String, mode: String) -> Variant:
 	var actor := tree.get_first_node_in_group("interactor") as Interactor
 	var component := lookup(id)
 	if not actor or not actor.pointing or not component:
-		return DevCommands.fail("Expected a held pointer and an entity")
+		return DevCommands.fail("Expected the free pointer and an entity")
 	if actor.camera.is_position_behind(component.global_position):
 		return DevCommands.fail("Entity is behind the view")
 	var event: InputEventMouse = InputEventMouseMotion.new()

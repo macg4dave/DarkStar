@@ -91,7 +91,7 @@ func check_pointer() -> void:
 	var yaw := player.rotation.y
 	move_mouse()
 	check(not captured or player.rotation.y != yaw, "The mouse does not turn the view")
-	send(KEY_ALT, true)
+	await point(true)
 	await physics_frame
 	await physics_frame
 	check(player.interactor.pointing, "The pointer key does not free the pointer")
@@ -103,11 +103,13 @@ func check_pointer() -> void:
 	menu.open()
 	check(not player.interactor.pointing, "The menu must end pointing")
 	check(Input.mouse_mode == Input.MOUSE_MODE_VISIBLE, "The menu needs the mouse")
-	send(KEY_ALT, false)
 	menu.close()
 	await physics_frame
 	await physics_frame
-	check(not player.interactor.pointing, "Pointing outlasted its key")
+	check(player.interactor.pointing, "The free pointer did not come back after the menu")
+	await point(false)
+	await physics_frame
+	check(not player.interactor.pointing, "A second press does not end the free pointer")
 	check(not captured or Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "Looking did not return")
 
 
@@ -131,7 +133,7 @@ func check_lean() -> void:
 	player.rotation.y += 0.35
 	player.eyes.rotation.x = 0
 	item.state.lit = true
-	send(KEY_ALT, true)
+	await point(true)
 	await physics_frame
 	await physics_frame
 	var click := InputEventMouseButton.new()
@@ -147,6 +149,9 @@ func check_lean() -> void:
 	await process_frame
 	var turned := before.angle_to(-player.eyes.global_basis.z)
 	check(turned < 0.15, "The view jumped by %.2f" % turned)
+	# The same key typed at the computer belongs to the computer.
+	send(KEY_ALT, true)
+	await physics_frame
 	send(KEY_ALT, false)
 	for i in 90:
 		await physics_frame
@@ -154,7 +159,19 @@ func check_lean() -> void:
 	actor.cancel("Checked")
 	for i in 90:
 		await physics_frame
-	check(not player._place and not actor.pointing, "The player did not lean back")
+	check(not player._place, "The player did not lean back")
+	check(actor.pointing, "The free pointer did not come back after the computer")
+	await point(false)
+	check(not actor.pointing, "The free pointer stayed on")
+
+
+func point(on: bool) -> void:
+	if player.interactor.pointer_on == on:
+		return
+	for down: bool in [true, false]:
+		send(KEY_ALT, down)
+		await physics_frame
+		await physics_frame
 
 
 func send(key: Key, down: bool) -> void:

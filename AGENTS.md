@@ -20,7 +20,8 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 
 ## Verification
 
-- Use the cheapest decisive check: source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem. Add regression coverage that fails for the defect.
+- Use the cheapest decisive check: source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem.
+- Write a [failing test](tests/AGENTS.md) for every bug.
 - Test once. Finish related edits, then run only the check that covers them. Never repeat a passed check unless later edits could break it. Measure performance only when affected.
 - Reserve cargo dev test for broad changes and integration.
 - Never wait blindly on a command. Run long work in the background with a log and stage markers, watch for progress, and diagnose a stall from evidence. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).

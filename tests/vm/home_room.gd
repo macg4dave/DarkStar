@@ -196,13 +196,23 @@ func until(done: Callable, seconds: float) -> bool:
 	return true
 
 
-## Aim, hold the free pointer, turn the wheel to a later choice and click the object.
+func switch_pointer() -> void:
+	for down: bool in [true, false]:
+		if down:
+			Input.action_press("interaction_pointer")
+		else:
+			Input.action_release("interaction_pointer")
+		await physics_frame
+		await physics_frame
+
+
+## Aim, switch on the free pointer, turn the wheel to a later choice and click the object.
 func use(item: Interactable, turns := 0) -> bool:
 	var eyes := player.eyes.global_position
 	var way := item.global_position - eyes
 	player.rotation = Vector3(0, atan2(-way.x, -way.z), 0)
 	player.eyes.rotation = Vector3(atan2(way.y, Vector2(way.x, way.z).length()), 0, 0)
-	Input.action_press("interaction_pointer")
+	await switch_pointer()
 	if not await until(func() -> bool: return player.interactor.target == item, 2):
 		return failed("%s is not the target but %s, %s"
 				% [item.entity_id, player.interactor.entity, player.interactor.probe.reason])
@@ -222,7 +232,7 @@ func use(item: Interactable, turns := 0) -> bool:
 		root.push_input(click, true)
 	await physics_frame
 	await physics_frame
-	Input.action_release("interaction_pointer")
+	await switch_pointer()
 	await physics_frame
 	return true
 

@@ -30,8 +30,7 @@ func _initialize() -> void:
 	await check_rest()
 	place(Vector3(-0.3, 0, -1.2), Vector3(-1.1, 0.8, -1.2))
 	await picture("before")
-	hold(true)
-	await ticks(3)
+	await point()
 	await check_mug()
 	await check_inspection()
 	await check_cup(Vector3(-1.03, 0.73, -0.86))
@@ -39,8 +38,7 @@ func _initialize() -> void:
 	await check_pen()
 	await check_lamp(room.get_node("DeskLamp") as DeskLamp)
 	await check_speaker()
-	hold(false)
-	await ticks(3)
+	await point()
 	DirAccess.remove_absolute(FILE)
 	room.queue_free()
 	# The audio server lets go of playing sounds a little later, in real time. Fixed frames run faster.
@@ -267,12 +265,14 @@ func place(at: Vector3, look: Vector3) -> void:
 	player.eyes.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
 
 
-func hold(down: bool) -> void:
-	var event := InputEventKey.new()
-	event.physical_keycode = KEY_ALT
-	event.pressed = down
-	Input.parse_input_event(event)
-	Input.flush_buffered_events()
+func point() -> void:
+	for down: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.physical_keycode = KEY_ALT
+		event.pressed = down
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await ticks(2)
 
 
 func aim(at: Vector3) -> void:

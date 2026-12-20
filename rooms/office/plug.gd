@@ -21,6 +21,8 @@ var refused: Array[String] = []
 var _home: String
 var _move: InteractionAction
 var _item: Interactable
+## Where it was when its lead was last drawn.
+var _drawn: Transform3D
 
 
 func _init() -> void:
@@ -138,7 +140,18 @@ func connect_power(connected: bool) -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSFORM_CHANGED and is_inside_tree():
-		moved.emit()
+		_report_move()
+
+
+## The engine sends no notice when the physics moves a body, as it does for a plug in hand.
+func _process(_delta: float) -> void:
+	if global_transform != _drawn:
+		_report_move()
+
+
+func _report_move() -> void:
+	_drawn = global_transform
+	moved.emit()
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:

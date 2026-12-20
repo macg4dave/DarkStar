@@ -3,6 +3,9 @@ extends Control
 
 const MARGIN := Vector2(28, 24)
 const LINE := 24.0
+## Radius of the crosshair in pixels, and of its ring over something usable.
+const DOT := 2.0
+const RING := 9.0
 
 var player: Interactor
 var until := 0
@@ -47,10 +50,19 @@ func _draw() -> void:
 		draw_string(ThemeDB.fallback_font, Vector2(0, size.y / 2), words,
 				HORIZONTAL_ALIGNMENT_CENTER, size.x)
 	elif not player.pointing:
-		draw_circle(size / 2, 2, Color.WHITE)
+		draw_circle(size / 2, DOT, Color.WHITE)
+		if not player.active and (player.choices or player.movable):
+			var tint := InteractionHighlight.TINTS[InteractionHighlight.Style.AIMED]
+			draw_arc(size / 2, RING, 0, TAU, 32, tint, 2, true)
 	var lines: Array[String] = []
-	if not (player.pointing or player.captured or player.active or player.choices):
-		lines.append("Hold %s to see what you can touch" % binding("interaction_pointer"))
+	if not (player.captured or player.active):
+		var key := "Press %s to " % binding("interaction_pointer")
+		if player.pointing:
+			lines.append(key + "look around")
+		elif is_instance_valid(item) and player.movable:
+			lines.append("%s   %spick up" % [item.title, key])
+		elif not player.choices:
+			lines.append(key + "see what you can touch")
 	if player.debug_draw:
 		_draw_debug(lines, item)
 	if player.active:

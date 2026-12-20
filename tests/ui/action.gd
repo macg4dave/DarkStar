@@ -38,6 +38,7 @@ func _initialize() -> void:
 	await check_media()
 	await check_drawer()
 	await check_plug()
+	await check_dropped()
 	await check_hook()
 	DirAccess.remove_absolute(FILE)
 	room.queue_free()
@@ -63,7 +64,7 @@ func check_look() -> void:
 func check_pointer() -> void:
 	var mug := item("Corner/Mug")
 	look(Vector3(-0.35, 1.5, -1.0), mug.global_position)
-	send(KEY_ALT, true)
+	await point(true)
 	await ticks(4)
 	await process_frame
 	var eyes := player.eyes.global_position
@@ -84,7 +85,7 @@ func check_pointer() -> void:
 		check(not glow.shown.has(item(path)), path + " is marked but cannot be touched from here")
 	check(eyes == player.eyes.global_position, "The view moved")
 	await picture("touch")
-	send(KEY_ALT, false)
+	await point(false)
 	await ticks(4)
 	await frames(3)
 	check(glow.shown.size() == 1, "The marks outlast the pointer")
@@ -92,13 +93,32 @@ func check_pointer() -> void:
 
 func check_carry() -> void:
 	var mug := item("Corner/Mug")
+	var keyboard := item("Equipment/Keyboard")
+	look(keyboard.global_position + Vector3(0.3, 0.7, 0.2), keyboard.global_position)
+	await ticks(4)
+	await frames(3)
+	check(glow.shown == {keyboard: Style.AIMED}, "The crosshair does not mark what can be moved")
+	await picture("crosshair")
 	await tap(KEY_SPACE)
+	check(actor.active == null, "Space picked something up without the free pointer")
+	look(Vector3(-0.35, 1.5, -1.0), mug.global_position)
+	await ticks(4)
+	check(actor.target == mug and actor.movable and actor.choices.all(
+			func(choice: InteractionAction) -> bool:
+				return choice.mode != InteractionAction.Mode.MOVE),
+			"The mug is offered to the use key: %s" % actor.describe())
+	await point(true)
+	await ticks(4)
+	await tap(KEY_SPACE)
+	await point(false)
+	await ticks(3)
+	await frames(3)
 	check(actor.active != null and actor.target == mug, "Space did not pick up the mug")
 	check(actor.fits.is_empty(), "A mug fits nowhere special")
 	check(glow.shown.is_empty(), "With the mug in hand other things are still marked")
-	send(KEY_ALT, true)
+	await point(true)
 	await ticks(10)
-	send(KEY_ALT, false)
+	await point(false)
 	await ticks(10)
 	check(actor.active != null, "Letting go of the pointer dropped the mug: " + actor.message)
 	await tap(KEY_SPACE)
@@ -110,16 +130,17 @@ func check_media() -> void:
 	look(Vector3(-0.3, 1.45, -0.6), disc.global_position)
 	await ticks(4)
 	check(actor.target == disc, "The CD was not found: %s" % actor.describe())
+	check(not actor.can_store(), "The CD can be collected without the free pointer")
+	await point(true)
+	await ticks(4)
 	await tap(KEY_SPACE)
 	check(disc.state.location == "inventory", "Space did not collect the CD")
-	send(KEY_ALT, true)
-	await ticks(3)
 	move_to(inventory.bar.browse.get_global_rect().get_center())
 	await ticks(3)
 	await tap(KEY_SPACE)
 	check(inventory.picker.visible and paused, "Space did not press the inventory button")
 	check(glow.shown.is_empty(), "Marks stay on behind the inventory")
-	send(KEY_ALT, false)
+	await point(false)
 	await press(KEY_SPACE)
 	check(not paused, "Space did not choose the CD")
 	await ticks(4)
@@ -188,8 +209,39 @@ func check_plug() -> void:
 	await ticks(40)
 	await picture("plug")
 	check(actor.fit != null, "The outlet was not aimed at: %s" % actor.describe())
+	var electrics := room.get_node("Electrics") as OfficeElectrics
+	check_lead(body, electrics.leads["Radio"])
+	check_lead(item("Electrics/FloorLampPlug").get_parent(), electrics.leads["FloorLamp"])
 	await tap(KEY_SPACE)
 	check(body.seated() and body.outlet() == other, "Space did not plug it in: %s" % plug.state)
+
+
+## The modem and telephone draw their own leads.
+func check_dropped() -> void:
+	var extras := (room.get_node("Electrics") as OfficeElectrics).accessories
+	var phone := room.get_node("Telephone")
+	var leads := {"Electrics/Accessories/ModemPlug": extras.wires[0],
+		"Electrics/Accessories/SpeakersPlug": extras.wires[1], "Telephone/PhonePlug": phone.lead}
+	var lifted := {}
+	for path: String in leads:
+		var plug := item(path)
+		plug.commit(plug.available(&"")[0], {})
+		# Some outlets are almost on the floor.
+		plug.get_parent_node_3d().global_position += Vector3(0.05, 0.15, 0)
+		lifted[path] = plug.global_position
+	await ticks(60)
+	await frames(3)
+	for path: String in leads:
+		check(item(path).global_position.distance_to(lifted[path]) > 0.05, path + " did not fall")
+		check_lead(item(path).get_parent(), leads[path])
+
+
+## The end of a lead stays at its plug.
+func check_lead(plug: OfficePlug, lead: MeshInstance3D) -> void:
+	var nearest := INF
+	for point: Vector3 in lead.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		nearest = minf(nearest, (lead.global_transform * point).distance_to(plug.global_position))
+	check(nearest < 0.045, "The lead of %s is %.2f m away from it" % [plug.name, nearest])
 
 
 func check_hook() -> void:
@@ -266,3 +318,8 @@ func picture(title: String) -> void:
 		for i in 30:
 			await process_frame
 		root.get_texture().get_image().save_png("res://.local/action_%s.png" % title)
+
+
+func point(on: bool) -> void:
+	if actor.pointer_on != on:
+		await tap(KEY_ALT)

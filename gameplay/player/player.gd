@@ -19,6 +19,8 @@ const LEAN := 0.45
 @onready var capsule: CapsuleShape3D = collider.shape
 @onready var interactor: Interactor = $Eyes/Interactor
 var height := STAND
+## One press of the crouch key goes down and the next one stands up again.
+var crouched := false
 var _place: Camera3D
 var _rest: Transform3D
 var _rest_fov := 0.0
@@ -118,13 +120,17 @@ func _physics_process(delta: float) -> void:
 	if _place:
 		velocity = Vector3.ZERO
 		return
+	# The press that leaves the chair does not also crouch.
+	var rising := _seated
 	if _seated:
 		var walk := Input.get_vector("walk_left", "walk_right", "walk_forward", "walk_back")
 		if walk.is_zero_approx() and not Input.is_action_just_pressed("crouch"):
 			return
 		stand()
 	var typing := get_viewport().gui_get_focus_owner() != null
-	stoop(Input.is_action_pressed("crouch") and not typing, delta)
+	if not (typing or rising) and Input.is_action_just_pressed("crouch"):
+		crouched = not crouched
+	stoop(crouched, delta)
 	var wish := (
 			Vector2.ZERO if typing else Input.get_vector("walk_left", "walk_right", "walk_forward",
 					"walk_back")

@@ -9,6 +9,16 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
+func _switch_pointer() -> void:
+	for down: bool in [true, false]:
+		if down:
+			Input.action_press("interaction_pointer")
+		else:
+			Input.action_release("interaction_pointer")
+		await physics_frame
+		await physics_frame
+
+
 func _check(ok: bool, message: String) -> void:
 	if not ok:
 		push_error(message)
@@ -124,8 +134,7 @@ func _run() -> void:
 	_use("Drives/Eject")
 	for i in 40:
 		await physics_frame
-	Input.action_press("interaction_pointer")
-	await physics_frame
+	await _switch_pointer()
 	var click := InputEventMouseButton.new()
 	click.button_index = MOUSE_BUTTON_LEFT
 	var spare := room.get_node("Clutter/SpareDisc/Interactable") as Interactable
@@ -208,7 +217,7 @@ func _run() -> void:
 	click.position = camera.unproject_position(drives.tray.global_position)
 	root.push_input(click, true)
 	await physics_frame
-	Input.action_release("interaction_pointer")
+	await _switch_pointer()
 	camera.global_transform = original
 	save.player.set_physics_process(true)
 	_check(disc.state.location == "drive", "Direct CD drop missed tray")

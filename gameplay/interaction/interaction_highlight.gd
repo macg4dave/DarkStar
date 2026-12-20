@@ -14,7 +14,7 @@ enum Style { TOUCH, AIMED, FITS, FIT }
 
 const TINTS: Dictionary[Style, Color] = {
 	Style.TOUCH: Color(0.2, 0.75, 1.0, 0.85),
-	Style.AIMED: Color(1.0, 0.86, 0.5, 1.0),
+	Style.AIMED: Color(1.0, 0.45, 0.0, 1.0),
 	Style.FITS: Color(0.45, 1.0, 0.6, 0.75),
 	Style.FIT: Color(0.75, 1.0, 0.8, 1.0),
 }
@@ -49,9 +49,9 @@ func _ready() -> void:
 	for style: Style in TINTS:
 		var strong := style in [Style.AIMED, Style.FIT]
 		var glow := _material(preload("glow.gdshader"), style)
-		glow.set_shader_parameter("fill", 0.14 if strong else 0.05)
+		glow.set_shader_parameter("fill", 0.2 if strong else 0.05)
 		glow.next_pass = _material(preload("outline.gdshader"), style)
-		glow.next_pass.set_shader_parameter("pixels", 3.5 if strong else 2.0)
+		glow.next_pass.set_shader_parameter("pixels", 4.0 if strong else 2.0)
 		_overlays[style] = glow
 		_edges[style] = _material(preload("frame.gdshader"), style)
 		_edges[style].set_shader_parameter("fill", 0.2 if strong else 0.06)
@@ -106,7 +106,7 @@ func _choose() -> void:
 		for item: Interactable in get_tree().get_nodes_in_group("interactable"):
 			if _touchable(item):
 				shown[item] = Style.TOUCH
-	if is_instance_valid(actor.target) and actor.choices:
+	if is_instance_valid(actor.target) and (actor.choices or actor.movable):
 		shown[actor.target] = Style.AIMED
 
 

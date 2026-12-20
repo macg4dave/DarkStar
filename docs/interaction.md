@@ -23,23 +23,23 @@ Focus and modal own viewport events and restore mouse mode and FOV. Set in_place
 
 ## The use key and free pointer
 
-Space is the action button. Look at a thing and press it to use, pick up, collect or put down. Q changes the choice and R turns what is in hand. Hold Alt to stop the view turning and show the mouse pointer. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
+Space is the action button. Look at a thing and press it to use it. Picking up and collecting need the free pointer, as the user asked on 2026-12-20, so Space never takes what the player happens to look at. Space does put down or use an item already in hand. Q changes the choice and R turns what is in hand. Press Alt to stop the view turning and show the mouse pointer, and again to look around. A screen, the menu or the inventory takes the mouse while it is open, and the free pointer comes back after it. Space and the left button then act on what is under the pointer, also on the inventory bar. Every key can be changed in the menu, and the user's own file may differ from these defaults. A captured computer keeps focus until Escape.
 
 Targeting follows the pointer while it is up, so every Interactable works without changes. Walking still works.
 
 - Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
-- Releasing Alt keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
+- Ending the free pointer keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
 - With a storable item in hand, Q puts it straight into the inventory.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
-- Opening a screen, the menu or another window ends pointing and returns the mouse mode.
+- Opening a screen, the menu or another window pauses pointing and returns the mouse mode. pointer_on remembers what the player asked for.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
-- Choice, 2026-12-19: a web search found no addon that frees the pointer on a held key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
+- Choice, 2026-12-19: a web search found no addon that frees the pointer on a key. [Cogito](https://github.com/samaritan-sw/Cogito) is a full template. Judged from listings only. We extend our own targeting with the native project_ray_normal and confined mouse mode.
 
 ## Highlights
 
 gameplay/interaction/interaction_highlight.gd marks what can be touched. The player makes it, so every room has it.
 
-- Pointer up: blue on everything with an available action in reach, yellow on the thing under the pointer. Looking around: yellow on the thing looked at only.
+- Pointer up: blue on everything with an available action in reach, orange on the thing under the pointer. Looking around: orange on the thing looked at only, also when it can only be moved, with a ring round the crosshair.
 - Item in hand: green frames on the places it can be used, brighter on the one aimed at. The item turns green too while there are any. The inventory bar turns green when it can be dropped there.
 - An item is outlined by its own meshes. Set Interactable.models when the visible model stands outside the body. Without meshes its collision boxes are framed.
 - It uses material_overlay, so do not set that on a room object. The marks are depth tested and hidden things stay hidden.
@@ -50,7 +50,7 @@ Choice, 2026-12-20: native material_overlay with three small shaders of our own.
 
 ## Moving things
 
-In the office hold Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
+In the office press Alt and drag an equipment casing. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The office fittings test checks both speaker edges and the equipment assemblies. The handling test pulls a loaded cup against the speaker before taking it around and moves the speaker itself.
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
@@ -69,7 +69,7 @@ Wheel to Inspect on loose office props, including removable media. The preview p
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive or storage. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
 - **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight and kind: CD, Floppy, small, or empty for things too big to pocket. Set it on a LooseProp. Any kind makes the item storable.
-- **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until Alt is released, and checks again that it is in reach. Anything storable can be dropped on the bar.
+- **Collecting** — one click or Space stores a CD or floppy. Moving six pixels with the button held starts its drag_action instead. A click picks up other small things, and the wheel offers Add to inventory. The HUD [bar](../gameplay/inventory/bar.gd) remembers the last item under the pointer until the free pointer ends, and checks again that it is in reach. Anything storable can be dropped on the bar.
 - **Taking out** — the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. The chosen item comes into the hand up to 60 cm ahead, or stays put when nothing there is free. Escape cancels.
 - **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. Set opened on a spot that can be shut. To add one, copy _compartments in rooms/office/furnishings.gd.
 - Check: tests/office_storage.gd.
@@ -91,9 +91,9 @@ gameplay/settings/game_settings.gd stores the key map and view settings in a rea
 
 ## Verification
 
-Prefix runtime commands with cargo dev debug. Use aim office_ceiling_switch, input interaction_pointer press, interaction, item office_ceiling_switch and input interaction_pointer release. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
+Prefix runtime commands with cargo dev debug. Use aim office_ceiling_switch, input interaction_pointer press, interaction, input interaction_pointer release and item office_ceiling_switch. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
 
-Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console hold input interaction_pointer press, then use pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
+Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console use input interaction_pointer press and release, then pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
 
 **Status and open work** — targeting, staged actions, carrying and state motion are tested in the office. The production player in gameplay/player carries the Interactor and uses the computer in the office. The office inventory handles removable media and small things. Skill and access policies remain open.
 

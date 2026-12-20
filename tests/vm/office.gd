@@ -1,4 +1,4 @@
-extends "res://tests/interaction/room.gd"
+extends "res://tests/interaction/targets.gd"
 
 const Station := preload("station.gd")
 var stations := {}
@@ -25,12 +25,7 @@ func furnish() -> void:
 	authorized.connect(apply_request)
 	for id: String in ["east", "west"]:
 		var x := 1.55 if id == "east" else -1.55
-		var desk := preload(
-				"res://prefabs/demo/assemblies/workstation.tscn").instantiate() as Node3D
-		desk.position = Vector3(x, 0, -1.7)
-		desk.get_node("Screen").hide()
-		add_child(desk)
-		var screen := make(id, desk.position + Vector3(-0.09, 0.974, -0.19),
+		var screen := make(id, Vector3(x - 0.09, 0.974, -1.89),
 				Vector3(0.59, 0.44, 0.16), ["operate", "off", "power"], {"on": true}, "monitor")
 		screen.get_parent_node_3d().rotation = Vector3.ZERO
 		var station := Station.new()
@@ -125,7 +120,6 @@ func _exit_tree() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	super(event)
 	if event is InputEventKey and event.pressed and not event.echo and not player.captured:
 		if event.keycode == KEY_F5:
 			checkpoint("save")
@@ -170,8 +164,15 @@ func smoke() -> void:
 			if outcome.has("error") or not archive.state.open or player.captured:
 				break
 			print("VM_READY")
-			get_tree().quit()
+			_finish_smoke(0)
 			return
 		if not station.pid:
 			break
-	get_tree().quit(1)
+	_finish_smoke(1)
+
+
+func _finish_smoke(code: int) -> void:
+	# Release office sounds before the audio server shuts down.
+	var tree := get_tree()
+	tree.create_timer(0.3).timeout.connect(tree.quit.bind(code))
+	tree.unload_current_scene()

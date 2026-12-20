@@ -19,7 +19,9 @@ func cell(x: float, z: float) -> Vector2i:
 
 
 func run(check: Callable) -> void:
-	var root := (load("res://rooms/office/office.tscn") as PackedScene).instantiate()
+	var entry: String = ProjectSettings.get_setting("application/run/main_scene")
+	check.call(entry == "res://rooms/office/office.tscn", "Play must open the office")
+	var root := (load(entry) as PackedScene).instantiate()
 	var grid := AStarGrid2D.new()
 	grid.region = Rect2i(-34, -44, 69, 89)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER

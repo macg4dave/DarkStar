@@ -445,7 +445,8 @@ fn start(graphical: bool) -> Result<Value> {
     ensure!(running.is_err(), "session already running");
     let (child, session) = launch(graphical, &Path::new(LOCAL).join("debug.log"))?;
     let _ = fs::remove_file(session_path());
-    if let Err(error) = session.save() {
+    let open = session.call(&["scene", "office"]);
+    if let Err(error) = open.and_then(|_| session.save()) {
         let _ = session.call(&["stop"]);
         return Err(error);
     }

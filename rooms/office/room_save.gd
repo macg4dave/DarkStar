@@ -50,11 +50,11 @@ func _items() -> Array[Interactable]:
 	return items
 
 
-func _store(items: Array[Interactable]) -> Store:
-	var store := Store.new(campaign, development)
+func create_store(name_id: String, disposable: bool) -> Store:
+	var store := Store.new(name_id, disposable)
 	store.world.component("pose", 1, World.valid_pose)
 	store.world.component("interaction", 1, _valid_state)
-	for item in items:
+	for item in _items():
 		store.world.definitions[item.definition_id] = 1
 	return store
 
@@ -97,29 +97,33 @@ func _busy(items: Array[Interactable]) -> String:
 	return ""
 
 
-func save_room() -> Dictionary:
+func save_room(store: Store = null, slot := SLOT) -> Dictionary:
 	var items := _items()
 	var reason := _busy(items)
 	if reason:
 		return {"error": reason}
 	lamp.keep()
-	var store := _store(items)
+	if not store:
+		store = create_store(campaign, development)
 	for item in items:
 		if store.world.records.has(item.entity_id) or not store.world.capture(item, SLOT):
 			return {"error": "Cannot save " + item.entity_id}
-	return store.save(SLOT)
+	return store.save(slot)
 
 
-func load_room() -> Dictionary:
+func load_room(store: Store = null, generation := "") -> Dictionary:
 	var items := _items()
 	var reason := _busy(items)
 	if reason:
 		return {"error": reason}
-	var store := _store(items)
-	var saves := store.list_saves(SLOT)
-	if saves.is_empty():
-		return {"error": "No saved room yet."}
-	var result := store.restore(saves[0].generation)
+	if not store:
+		store = create_store(campaign, development)
+	if generation.is_empty():
+		var saves := store.list_saves(SLOT)
+		if saves.is_empty():
+			return {"error": "No saved room yet."}
+		generation = saves[0].generation
+	var result := store.restore(generation)
 	if result.has("error"):
 		return result
 	var records := store.world.records

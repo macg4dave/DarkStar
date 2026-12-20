@@ -42,6 +42,6 @@ Run cargo dev unit persistence interaction. Filter SAVE_PROFILE in .local/unit.l
 
 Run cargo dev unit persistence. It covers prefab reconstruction, transfers, interrupted staging, migrations, corruption and a fake checkpoint provider. Pairing with real guest disks is covered by the local [computer check](computers.md#build-and-check).
 
-In the [console](console.md) use scene room then saves create alpha, saved list, saved info alpha, saved validate alpha, saved entity alpha door, saves create beta, saved diff alpha door beta, saves load alpha, saves migrate alpha door copy, saved storage and saves retire beta. The placeholder door in migrate is ignored. A full generation may replace a source slot. List returns the latest 20. Commands use only user://dev_saves/interaction and live load requires a matching room composition.
+In the [console](console.md) use scene office then saves create alpha, saved list, saved info alpha, saved validate alpha, saved entity alpha office_ceiling_switch, saves create beta, saved diff alpha office_ceiling_switch beta, saves load alpha, saved storage and saves retire beta. Commands use the office save rules with disposable storage under user://dev_saves/office. Run cargo dev play run office_save to check restoration of the light.
 
 See [simulation time and saves](simulation.md#time-and-saves) for durable deadlines and the dispatch fence.

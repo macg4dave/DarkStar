@@ -1,6 +1,6 @@
 # First-person interaction
 
-**Owner** — gameplay/interaction/interactor.gd runs on a Camera3D. The production entry remains empty. Open tests/interaction/room.tscn or use cargo dev debug start --window followed by cargo dev debug scene room. In that test room, right-drag to look, WASD to walk, Q to cycle, E to use or place, R to rotate and Escape to cancel. Hold Alt for the [free pointer](#free-pointer). Release E to finish a hold. E finishes reading. Escape leaves a screen. Standard keys live in Project Settings and a room can change them through [settings](#settings-and-keys).
+**Owner** — gameplay/interaction/interactor.gd runs on the office player's Camera3D. Play, cargo dev office --small and cargo dev debug start --window open the office. Use WASD to walk, mouse to look, Alt for the [free pointer](#free-pointer) and Escape to leave a screen. Change keys through [settings](#settings-and-keys).
 
 ## Authoring contract
 
@@ -19,7 +19,7 @@ Assign Interactor.policy a pure callable taking the item and action. Return a Di
 
 Listen to acquired and lifecycle for targeting and request results. Interactable.activity supplies start, updates and end for presentation. changed receives committed action and decision for effects, audio and downstream events. Only completion merges changes. Physical motion persists on release or cancellation. Use snapshot and restore on the owning body before entering the tree. Resolve IDs and validate the template with the spawning owner. Use [Persistence](persistence.md) for region capture and restoration.
 
-Focus and modal own viewport events and restore mouse mode and FOV. Set in_place on an item that is used where it stands, such as the office computer. Its owner then moves the camera and the window pointer is hidden. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The room uses an event readout and a camera zoom. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
+Focus and modal own viewport events and restore mouse mode and FOV. Set in_place on an item that is used where it stands, such as the office computer. Its owner then moves the camera and the window pointer is hidden. Gate gameplay polling on captured because Godot Input retains global key state. Connect routed to the selected screen adapter. Mouse positions scale from the full viewport to surface_size. The screen input test records routed events. [Computers](computers.md) routes the same signals to a real guest display. F10 remains reserved for development.
 
 ## Free pointer
 
@@ -28,7 +28,7 @@ The office Player enables pointer_only. Mouse-look is the default. Hold Alt to t
 Hold interaction_pointer (Alt) to stop the view turning and show the mouse pointer. Targeting then follows the pointer, so every Interactable works without changes. Walking still works.
 
 - Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel changes the choice, or the distance of an item in hand. Hold the middle button to rotate movable props.
-- A carried item follows the pointer. In test rooms with pointer_only off, releasing Alt keeps the item in hand and the keyboard actions remain available.
+- A carried item follows the pointer. With pointer_only off, releasing Alt keeps the item in hand and the keyboard actions remain available.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
 - Opening a screen, the menu or another window ends pointing and returns the mouse mode.
 - Interactor owns this: pointing and pointer give the state. The prompt follows the pointer and the cursor becomes a hand over usable items.
@@ -67,10 +67,10 @@ gameplay/settings/game_settings.gd stores the key map and view settings in a rea
 
 ## Verification
 
-Prefix runtime commands with cargo dev debug. Use find interactable, aim drawer, item drawer, interaction, input interact press, input interact release, input interaction_cancel press and release, rays true and metrics. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
+Prefix runtime commands with cargo dev debug. Use aim office_ceiling_switch, input interaction_pointer press, interaction, item office_ceiling_switch and input interaction_pointer release. Aim only turns the room camera. The query shows the target, action decisions, last six stages, owner, ray count and microseconds. Inspect item for state and point coordinates.
 
 Run cargo dev unit interaction, then cargo dev play run with interaction, interaction_pointer and interaction_limits. In the console hold input interaction_pointer press, then use pointer ENTITY with move, press, release, cancel or next. The last scenario exercises occlusion, range, focus loss, mapped pointer and keyboard events and 100 then 1,000 extra bodies. interaction/us is a per-tick observation, not a benchmark threshold.
 
-**Status and open work** — targeting, staged actions, carrying and state motion work in test scenes. The production player in gameplay/player carries the Interactor and uses the computer in the office. The office inventory handles removable media. Skill and access policies remain open.
+**Status and open work** — targeting, staged actions, carrying and state motion are tested in the office. The production player in gameplay/player carries the Interactor and uses the computer in the office. The office inventory handles removable media. Skill and access policies remain open.
 
-**Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without moving attachment parents. The test room uses simple collider proxies and development controls.
+**Decisions and limits** — The player is a small native CharacterBody3D. The open-source controllers found, such as [Brackeys](https://github.com/Brackeys/brackeys-proto-controller) (CC0) and [Quality First Person Controller](https://github.com/ColormaticStudios/quality-godot-first-person-2) (MIT), were judged from their listings only, and a quiet indoor walk needs little code. [snddude](https://github.com/snddude/godot-interaction_system) uses a ray and signals. [MASSHUU12](https://github.com/MASSHUU12/godot-interaction-system) is archived. Both are MIT. The native Godot 4.8 implementation keeps that simple component pattern and integrates typed content, input ownership and physics tests without maintaining an addon. No third-party code imported. StateMotion sets discrete poses and needs authored sweep clearance. CarryBody supports static sockets and gravity drops, without moving attachment parents. The three interaction scenarios add collision-only targets to the office with fixture setup. They use its player and camera on a separate collision layer. Reload the office to remove them.

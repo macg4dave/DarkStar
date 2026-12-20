@@ -1,9 +1,9 @@
 extends RefCounted
 
-const Room = preload("res://tests/interaction/room.gd")
+const Targets = preload("res://tests/interaction/targets.gd")
 const Office = preload("res://tests/vm/office.gd")
 const SCENES := {"home": "res://rooms/office/office.tscn",
-	"office": "res://tests/vm/office.tscn", "room": "res://tests/interaction/room.tscn",
+	"vm": "res://tests/vm/office.tscn", "office": "res://rooms/office/office.tscn",
 	"lab": "res://tests/dev/lab.tscn", "main": "res://core/main.tscn",
 	"suite": "res://prefabs/demo/environments/suite.tscn"}
 ## Real seconds for sounds to be let go.
@@ -27,8 +27,9 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 			[["station", "east|west"], ["operation",
 				"status|start|pause|resume|restart|release|shutdown|off|save|load"]], "snapshot",
 			"vm", true, vm)
-	bus.register("fixture", "Interaction room checks",
-			[["case", "screen|unplug|remove|small|far|hundred|thousand"]], "ready", "interaction",
+	bus.register("fixture", "Office interaction checks",
+			[["case", "setup|block|clear|screen|unplug|remove|small|far|hundred|thousand"]],
+			"ready", "interaction",
 			true, fixture)
 	bus.register("interaction", "Target, actions and ownership", [], "snapshot", "interaction",
 			false, interaction)
@@ -43,7 +44,7 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 			"interaction", true, rays)
 	tree = world.tree
 	bus.register("scene", "Load registered scene",
-			[["name", "main|suite|lab|room|office|home|reload"]], "requested", "runtime", true,
+			[["name", "main|suite|lab|vm|office|home|reload"]], "requested", "runtime", true,
 			change)
 	bus.register("status", "Active scene and simulation", [], "state", "runtime", false, status)
 	bus.register("pause", "Set pause state", [["paused", "bool", "true"]], "paused", "runtime",
@@ -65,9 +66,9 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 
 
 func vm(id: String, operation: String) -> Variant:
-	var office := tree.current_scene as Office
-	if scene != "office" or not office:
-		return DevCommands.fail("Load office first")
+	var office := tree.current_scene.get_node_or_null("Stations") as Office
+	if scene != "vm" or not office:
+		return DevCommands.fail("Load vm first")
 	return office.manage(id, operation)
 
 
@@ -207,7 +208,7 @@ func item(id: String) -> Dictionary:
 
 func aim(id: String) -> Variant:
 	var component := lookup(id)
-	if scene not in ["room", "office", "home"] or not component:
+	if scene not in ["vm", "office", "home"] or not component:
 		return DevCommands.fail("Expected room entity")
 	tree.root.get_camera_3d().look_at(component.global_position)
 	return id
@@ -236,10 +237,17 @@ func pointer(id: String, mode: String) -> Variant:
 
 
 func fixture(key: String) -> Variant:
-	var room := tree.current_scene as Room
-	if scene != "room" or not room:
-		return DevCommands.fail("Load room first")
-	return room.fixture(key)
+	if scene != "office" or not tree.current_scene:
+		return DevCommands.fail("Load office first")
+	var targets := tree.current_scene.get_node_or_null("Targets") as Targets
+	if key == "setup" and not targets:
+		targets = Targets.new()
+		targets.name = "Targets"
+		tree.current_scene.add_child(targets)
+		return true
+	if not targets or key == "setup":
+		return DevCommands.fail("Expected one fixture setup per scene")
+	return targets.fixture(key)
 
 
 func view(id: String) -> Variant:

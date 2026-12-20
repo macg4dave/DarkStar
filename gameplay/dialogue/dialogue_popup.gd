@@ -7,8 +7,11 @@ signal replied(dialogue: StringName, reply: StringName)
 ## completed is false when the player left early.
 signal finished(dialogue: StringName, completed: bool)
 
-const MARGIN := 18
-const GAP := 32.0
+const MARGIN := 30
+const GAP := 54.0
+const ACCENT := Color("79e5cb")
+const MUTED := Color("adbec6")
+const LAST_SHORTCUT := 9
 
 ## A conversation waits while this player is in the middle of an action, such as typing.
 @export var interactor: Interactor
@@ -28,6 +31,13 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
 	var panel := PanelContainer.new()
+	var surface := StyleBoxFlat.new()
+	surface.bg_color = Color("101b24fa")
+	surface.border_width_top = 3
+	surface.border_color = ACCENT
+	surface.shadow_size = 16
+	surface.shadow_color = Color("00000055")
+	panel.add_theme_stylebox_override("panel", surface)
 	panel.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	panel.anchor_left = 0.2
 	panel.anchor_right = 0.8
@@ -40,12 +50,25 @@ func _init() -> void:
 		inset.add_theme_constant_override("margin_" + edge, MARGIN)
 	panel.add_child(inset)
 	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 10)
+	rows.add_theme_constant_override("separation", 18)
 	inset.add_child(rows)
-	speaker.add_theme_font_size_override("font_size", 20)
-	rows.add_child(speaker)
+	var heading := HBoxContainer.new()
+	rows.add_child(heading)
+	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speaker.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	speaker.uppercase = true
+	speaker.add_theme_color_override("font_color", ACCENT)
+	speaker.add_theme_font_size_override("font_size", 22)
+	heading.add_child(speaker)
+	var leave := Label.new()
+	leave.text = "Esc   /   Leave"
+	leave.add_theme_color_override("font_color", MUTED)
+	leave.add_theme_font_size_override("font_size", 19)
+	heading.add_child(leave)
+	words.add_theme_font_size_override("font_size", 28)
 	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(words)
+	_choices.add_theme_constant_override("separation", 8)
 	rows.add_child(_choices)
 
 
@@ -67,9 +90,17 @@ func _process(_delta: float) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if visible and event.is_action_pressed("menu"):
+	if not visible:
+		return
+	if event.is_action_pressed("menu"):
 		get_viewport().set_input_as_handled()
 		_close(false)
+	elif event is InputEventKey and event.pressed and not event.echo:
+		var choice: int = event.get_keycode_with_modifiers() - KEY_1
+		var replies: Array = current.lines[index].get("replies", [])
+		if choice >= 0 and choice < mini(replies.size(), LAST_SHORTCUT):
+			get_viewport().set_input_as_handled()
+			_reply(replies[choice])
 
 
 ## Show a conversation now, or as soon as the player is free. Returns false when it is invalid,
@@ -114,7 +145,9 @@ func _show_line() -> void:
 		button.queue_free()
 	buttons.clear()
 	for reply: Dictionary in line.get("replies", []):
-		_add_button(str(reply.text), _reply.bind(reply))
+		var number := buttons.size() + 1
+		var prefix := "%d     " % number if number <= LAST_SHORTCUT else ""
+		_add_button(prefix + str(reply.text), _reply.bind(reply))
 	if buttons.is_empty():
 		var next := str(line.get("next", ""))
 		var last := current.after(index, next) < 0
@@ -124,6 +157,26 @@ func _show_line() -> void:
 
 func _add_button(title: String, pressed: Callable) -> void:
 	var button := Button.new()
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.add_theme_font_size_override("font_size", 23)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = Color("20303c")
+	normal.content_margin_left = 22
+	normal.content_margin_right = 22
+	normal.content_margin_top = 12
+	normal.content_margin_bottom = 12
+	button.add_theme_stylebox_override("normal", normal)
+	var highlight := normal.duplicate() as StyleBoxFlat
+	highlight.bg_color = Color("29504f")
+	highlight.border_width_left = 5
+	highlight.border_color = ACCENT
+	button.add_theme_stylebox_override("hover", highlight)
+	button.add_theme_stylebox_override("pressed", highlight)
+	var focus := StyleBoxFlat.new()
+	focus.draw_center = false
+	focus.set_border_width_all(2)
+	focus.border_color = ACCENT
+	button.add_theme_stylebox_override("focus", focus)
 	button.text = title
 	button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	button.pressed.connect(pressed)

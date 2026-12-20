@@ -20,12 +20,16 @@ cargo dev content check reports blank text, unknown fields and jumps to missing 
 
 Give a room one DialoguePopup and set its interactor to the player's.
 
+Press 1–9 on the number row to pick a numbered reply immediately. Use arrows and
+Enter or click for any reply. Number keys leave Continue and Close alone.
+The existing Godot buttons use StyleBoxFlat for separate hover and keyboard focus cues.
+
 - **From an object** — add a DialogueTrigger beside its Interactable. Set popup, dialogue and the id of the action that starts it. To allow it only once, use the when and changes fields of the action.
 - **From the game** — call popup.play(dialogue) from the owner of the event, such as a function connected to its signal.
 
 The pop-up pauses the game. Enter, Space or a click continues, arrow keys choose and Escape leaves. A conversation waits while the game is paused or the player is in the middle of an action, so it never takes keys meant for a computer. Waiting ones open in order, and the same one waits only once. Connect replied(dialogue, reply) and finished(dialogue, completed) to react. completed is false after Escape.
 
-**Status and open work** — works in the interaction test room on the object called Intercom, and the office phone rings with one. Open: the phone call in resources/definitions is placeholder text, no conditions on lines and waiting conversations are not saved.
+**Status and open work** — the office phone uses resources/definitions/office_phone_call.tres. Its text is temporary. Lines have no conditions and waiting conversations are not saved.
 
 **Checks** — cargo dev unit dialogue for definitions, then tests/ui/dialogue.gd for the window, which cargo dev test runs. Add --keep-pictures in a small window to see it.
 

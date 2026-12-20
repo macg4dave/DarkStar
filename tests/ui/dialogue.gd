@@ -1,5 +1,5 @@
 extends SceneTree
-## Talks through a pop-up in the test room with real input events. Run by cargo dev test.
+## Answers the office phone and chooses replies with real input events.
 ## Pass --keep-pictures in a small window to save .local/dialogue.png.
 
 ## Frames to wait for something before calling it failed.
@@ -20,17 +20,20 @@ func check(passed: bool, context: String) -> void:
 
 
 func _initialize() -> void:
-	room = (load("res://tests/interaction/room.tscn") as PackedScene).instantiate()
+	var entry: String = ProjectSettings.get_setting("application/run/main_scene")
+	room = (load(entry) as PackedScene).instantiate()
+	(room.get_node("Menu") as SettingsMenu).path = "user://dialogue_check.cfg"
 	root.add_child(room)
 	await process_frame
-	popup = room.get("popup")
-	actor = room.get("player")
-	demo = load("res://tests/content/dialogue_demo.tres")
+	popup = room.get_node("Dialogue")
+	actor = popup.interactor
+	demo = room.get_node("Telephone").first_call
 	popup.replied.connect(
 			func(_dialogue: StringName, reply: StringName) -> void: replies.append(reply))
 	popup.finished.connect(
 			func(_dialogue: StringName, completed: bool) -> void: endings.append(completed))
 	await check_object()
+	await check_numbers()
 	await check_leaving()
 	await check_waiting()
 	room.queue_free()
@@ -40,15 +43,18 @@ func _initialize() -> void:
 
 
 func check_object() -> void:
-	await use("Intercom")
+	var phone := room.get_node("Telephone")
+	check(phone.ring(demo), "The phone could not ring")
+	var hook: Interactable = phone.hook
+	hook.commit(hook.available(&"")[0], {})
 	check(await reach(func() -> bool: return popup.visible), "Using the object opened nothing")
 	if not popup.visible:
 		return
-	check(paused and popup.speaker.text == "Test speaker", "Expected a pause and the speaker")
+	check(paused and popup.speaker.text == demo.speaker, "Expected a pause and the speaker")
 	check(popup.buttons.size() == 1 and popup.buttons[0].text == "Continue", "Expected Continue")
 	check(not popup.play(demo), "The same conversation was accepted twice")
 	await press(KEY_ENTER)
-	check(popup.index == 1 and popup.buttons.size() == 3, "Expected three replies")
+	check(popup.index == 1 and popup.buttons.size() == 2, "Expected two replies")
 	if "--keep-pictures" in OS.get_cmdline_user_args():
 		for i in 20:
 			await process_frame
@@ -56,11 +62,27 @@ func check_object() -> void:
 	await press(KEY_DOWN)
 	await press(KEY_ENTER)
 	check(replies == [&"second"], "Wrong reply: %s" % [replies])
-	check(popup.speaker.text == "Other speaker" and popup.buttons[0].text == "Close",
+	check(popup.index == 3 and popup.buttons[0].text == "Continue",
 			"Expected the second answer")
 	await press(KEY_ENTER)
+	check(popup.buttons[0].text == "Close", "Expected the goodbye")
+	await press(KEY_ENTER)
+	check(not hook.state.on, "The receiver stayed up")
 	check(not popup.visible and not paused and endings == [true], "Expected a normal end")
 	check(root.gui_get_focus_owner() == null, "The pop-up kept the keyboard")
+
+
+func check_numbers() -> void:
+	replies.clear()
+	check(popup.play(demo), "Could not start shortcut test")
+	await press(KEY_1)
+	check(popup.index == 0, "Numbers must only select replies")
+	await press(KEY_ENTER)
+	await press(KEY_9)
+	check(popup.index == 1 and replies.is_empty(), "An absent choice changed the line")
+	await press(KEY_2)
+	check(replies == [&"second"] and popup.index == 3, "2 must select the second reply once")
+	await press(KEY_ESCAPE)
 
 
 func check_leaving() -> void:
@@ -80,7 +102,12 @@ func check_waiting() -> void:
 	paused = false
 	check(await reach(func() -> bool: return popup.visible), "Never opened after the window")
 	await press(KEY_ESCAPE)
-	await use("Screen0")
+	var targets := preload("res://tests/interaction/targets.gd").new()
+	room.add_child(targets)
+	var screen := targets.get_node("Screen0/Interactable") as Interactable
+	actor.camera.look_at(screen.global_position)
+	check(await reach(func() -> bool: return actor.target == screen), "Screen out of reach")
+	await press(KEY_E)
 	check(await reach(func() -> bool: return actor.captured), "The screen was not used")
 	popup.play(demo)
 	await press(KEY_ENTER)
@@ -89,13 +116,6 @@ func check_waiting() -> void:
 	check(await reach(func() -> bool: return popup.visible), "Never opened after the computer")
 	await press(KEY_ESCAPE)
 	check(not popup.visible and not paused, "Did not close")
-
-
-func use(title: String) -> void:
-	var item := room.get_node(title + "/Interactable") as Interactable
-	(room.get_node("Camera") as Camera3D).look_at(item.global_position)
-	check(await reach(func() -> bool: return actor.target == item), title + " is not in reach")
-	await press(KEY_E)
 
 
 func reach(done: Callable) -> bool:

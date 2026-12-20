@@ -105,7 +105,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 
-In the [console](console.md), load scene office, then use vm east status. Other operations are start, pause, resume, restart, release, shutdown, off, save and load. In the office scene F5 saves and F9 loads.
+In the [console](console.md), load scene vm for the office with two test stations, then use vm east status. Other operations are start, pause, resume, restart, release, shutdown, off, save and load. In this test F5 saves and F9 loads.
 
 ## Open work
 

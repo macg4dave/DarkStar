@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="DarkStar"
-run/main_scene="res://core/main.tscn"
+run/main_scene="res://rooms/office/office.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
 
 [debug]

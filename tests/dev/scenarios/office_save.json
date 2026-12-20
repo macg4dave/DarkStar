@@ -1,0 +1,17 @@
+{
+  "scene":"office", "seed":42, "timeout":30,
+  "steps":[
+    {"run":["saves","create","switchtest"]},
+    {"run":["saved","validate","switchtest"],"field":"valid","expect":true},
+    {"run":["aim","office_ceiling_switch"]},
+    {"run":["input","interaction_pointer","press"]},
+    {"run":["interaction"],"field":"target","expect":"office_ceiling_switch","timeout":2},
+    {"run":["pointer","office_ceiling_switch","press"]},
+    {"run":["pointer","office_ceiling_switch","release"]},
+    {"run":["input","interaction_pointer","release"]},
+    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"expect":true,"field":"visible","timeout":2},
+    {"run":["saves","load","switchtest"]},
+    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"expect":false,"field":"visible","timeout":2},
+    {"run":["saves","retire","switchtest"]}
+  ]
+}

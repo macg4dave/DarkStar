@@ -1,6 +1,7 @@
 {
-  "scene":"room", "seed":23, "timeout":30,
+  "scene":"office", "seed":23, "timeout":30,
   "steps":[
+    {"run":["fixture","setup"]},
     {"run":["interaction"],"field":"target","expect":"door","timeout":2},
     {"run":["aim","drawer"]},
     {"run":["interaction"],"field":"target","expect":"drawer","timeout":2},

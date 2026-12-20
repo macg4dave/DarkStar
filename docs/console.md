@@ -6,7 +6,7 @@
 | --- | --- |
 | start | Launch dedicated debug process at Main |
 | help space / help overlap | Search descriptions or get one schema. ? aliases help |
-| scene lab / status | Switch to the fixture or query active scene. Other choices are main, suite, home, [room](interaction.md) and reload |
+| scene office / status | Start opens the [office](interaction.md). Other choices are home (same office), vm (office with test stations), lab, suite, main (empty reset) and reload |
 | find Mesh 0 | Search path, ID, class, script and groups, 16 rows from offset. ls aliases find |
 | spawn box probe | Create a temporary entity. See help spawn for allowed prefabs |
 | transform probe position 0,2,0 | Change local position. Rotation uses degrees |

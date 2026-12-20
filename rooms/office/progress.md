@@ -4,6 +4,7 @@ Last updated 2026-12-20.
 
 ## Now
 
+- Play and cargo dev debug start open this office. The dialogue check answers its phone. The office_save scenario uses disposable saves.
 - The user brought the full room and working fittings forward alongside the computer, then asked for the lived-in pass on 2026-12-19. Stages 3–6 are in progress.
 - The user said on 2026-12-20 that the room still looked AI-made, and chose fixing that over saving time for 3840 x 2160. The light balance, lettering, books, notes and desk papers were redone for it.
 - Next review: whether the room still looks AI-made, then the interaction gaps below.

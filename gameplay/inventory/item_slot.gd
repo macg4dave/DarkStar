@@ -35,6 +35,7 @@ var _take: InteractionAction
 
 func _ready() -> void:
 	add_to_group(HeldUse.GROUP)
+	add_to_group(ItemPair.GROUP)
 	owner_item = get_node("../Interactable")
 	owner_item.state.merge({"loaded": false})
 	Inventory.add_carried(owner_item, &"slot_insert", "Choose a " + noun, {"loaded": false}, part)
@@ -90,6 +91,19 @@ func held_uses(held: Interactable) -> Array[HeldUse]:
 		boxes = [opening.transform * opening.box()]
 	found.append(HeldUse.make(words, body.global_transform, boxes, swap.bind(held)).named(
 			owner_item.title, swap.bind(held)))
+	return found
+
+
+## Carried-to-carried slot insertion/swapping for the inventory and Examine Mode.
+func item_pairs(item: Interactable) -> Array[ItemPair]:
+	var found: Array[ItemPair] = []
+	if (not is_instance_valid(owner_item) or item == owner_item
+			or owner_item.state.get("location", "world") != "inventory"
+			or not accepts.call(item)):
+		return found
+	var verb := "Swap into " if content else "Put in "
+	found.append(ItemPair.make(verb + owner_item.title, owner_item, swap.bind(item), true,
+			owner_item))
 	return found
 
 

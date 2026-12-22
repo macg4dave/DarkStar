@@ -182,61 +182,31 @@ func _put_book_down() -> void:
 		browse()
 
 
-## All places an item can be used, including carried items with compatible slots.
-func compatible_places(item: Interactable) -> PackedStringArray:
-	var names := HeldUse.places(HeldUse.gather(get_tree(), item))
-	for slot: ItemSlot in slots.values():
-		if (slot.owner_item != item
-				and slot.owner_item.state.get("location", "world") == "inventory"
-				and slot.accepts.call(item)
-				and slot.owner_item.title not in names):
-			names.append(slot.owner_item.title)
-	return names
+## Re-render an item's inventory thumbnail (e.g. after writing on a carried notepad).
+func refresh_picture(item: Interactable) -> void:
+	if _pictures.has(item):
+		_pictures[item].take()
 
 
-## Whether two carried items can be combined (in either order) via an ItemSlot.
-func can_combine(first: Interactable, second: Interactable) -> bool:
-	return _combine_slot(first, second) != null or _combine_slot(second, first) != null
+## Open Examine Mode to write directly on a real 3D WritingSurface with a carried tool.
+func open_writing(surface: WritingSurface, tool_item: Interactable) -> void:
+	inspector.open_writing(surface, tool_item, true)
 
 
-## Combine two carried items in either order. Returns the host item that received the other, or null.
+## Run the ItemPair connecting two carried items. Returns the item to focus if inventory stays open.
 func combine(first: Interactable, second: Interactable) -> Interactable:
-	var into := _combine_slot(first, second)
-	if into:
-		into.swap(first)
-		return into.owner_item
-	var reverse := _combine_slot(second, first)
-	if reverse:
-		reverse.swap(second)
-		return reverse.owner_item
-	return null
+	var pair := ItemPair.between(get_tree(), first, second)
+	if not pair:
+		return null
+	if not pair.keeps_open:
+		picker.resume()
+	pair.act.call()
+	return pair.focus if pair.keeps_open else null
 
 
-func _combine_slot(guest: Interactable, host: Interactable) -> ItemSlot:
-	for slot: ItemSlot in slots.values():
-		if (slot.owner_item == host and host != guest
-				and host.state.get("location", "world") == "inventory"
-				and slot.accepts.call(guest)):
-			return slot
-	return null
-
-
-## Direct uses available right now for an item: carried item-to-item combinations first, then
-## nearby world places within reach.
-func direct_uses(item: Interactable) -> Array[Dictionary]:
+## Nearby world places within reach that accept this item directly from the inventory.
+func world_uses(item: Interactable) -> Array[Dictionary]:
 	var found: Array[Dictionary] = []
-	for slot: ItemSlot in slots.values():
-		if (slot.owner_item == item
-				or slot.owner_item.state.get("location", "world") != "inventory"
-				or not slot.accepts.call(item)):
-			continue
-		var verb := "Swap into " if slot.content else "Put in "
-		found.append({
-			"label": verb + slot.owner_item.title,
-			"act": slot.swap.bind(item),
-			"in_inventory": true,
-			"host": slot.owner_item,
-		})
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return found
@@ -246,7 +216,6 @@ func direct_uses(item: Interactable) -> Array[Dictionary]:
 			found.append({
 				"label": "Put in " + use.place,
 				"act": use.direct,
-				"in_inventory": false,
 			})
 	return found
 

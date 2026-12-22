@@ -20,6 +20,7 @@ func _initialize() -> void:
 	await check_save()
 	await check_wiper()
 	await check_return()
+	await check_inventory_writing()
 	await close()
 
 
@@ -204,6 +205,37 @@ func check_return() -> void:
 			await ticks(3)
 			check(actor.target == tool, "%s lies in the tray out of reach of a click, behind %s"
 					% [tool.title, actor.entity])
+
+
+## A carried pen dragged onto a carried notepad writes directly on the real 3D notepad via ItemPair.
+func check_inventory_writing() -> void:
+	var pen := item("Corner/Pen1")
+	var pad_item := item("Corner/Pad")
+	inventory.move(pad_item, "inventory")
+	inventory.move(pen, "inventory")
+	check(ItemPair.between(self, pen, pad_item) != null
+			and ItemPair.between(self, pad_item, pen) != null,
+			"Carried pen and notepad do not pair in both directions")
+	var before := inked(pad)
+	await press(KEY_I)
+	check(inventory.picker.visible and inventory.picker.selected_item == pen,
+			"Inventory did not pre-select the pen")
+	check(choice("Write on " + pad_item.title) == null,
+			"Inventory should not spoil pen-on-notepad combination")
+	(inventory.picker.main[pad_item] as ItemCard).combined.emit(pen, pad_item)
+	await frames(2)
+	check(inventory.inspector.visible and inventory.inspector.writing_surface == pad
+			and inventory.inspector.item == pad_item and paused and not inventory.picker.visible,
+			"Dragging pen onto notepad did not open the real 3D notepad for writing")
+	pad.stroke_uv(Vector2(0.2, 0.25), Vector2(0.8, 0.75), pen.get_meta(&"tool") as WritingTool)
+	check(inked(pad) > before + 20, "Writing on the 3D notepad left no ink")
+	await press(KEY_ESCAPE)
+	await frames(2)
+	check(not inventory.inspector.visible and inventory.picker.visible and paused
+			and inventory.picker.selected_item == pad_item,
+			"Closing 3D notepad writing did not return to inventory focused on the notepad")
+	await press(KEY_ESCAPE)
+	check(not paused and not inventory.picker.visible, "Escape did not close inventory")
 
 
 func inked(surface: WritingSurface) -> int:

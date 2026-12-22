@@ -58,7 +58,7 @@ func check_bar() -> void:
 	check(actor.in_hand() == tape, "2 did not take the second item: %s" % actor.describe())
 	await frames(3)
 	check(bar.items[1] == tape, "The item in hand lost its number")
-	check(tape.title in bar.words.text and "Cassette deck" in bar.words.text and bar.words.visible,
+	check(tape.title in bar.words.text and bar.words.visible,
 			"The bar does not say what is in hand: " + bar.words.text)
 	await picture("hand")
 	await tap(KEY_1)
@@ -96,24 +96,28 @@ func check_window() -> void:
 	inventory.move(floppy, "inventory")
 
 
-## Two carried items can be used together directly inside the inventory.
+## Two carried items are combined by dragging them together, with no spoiler buttons or hints.
 func check_combine() -> void:
 	var tape_player := item("Clutter/CassettePlayer")
 	var tape := item("Clutter/Cassette")
+	var mug := item("Corner/Mug")
 	var works := room.get_node("Clutter/CassettePlayer/Works") as TapePlayer
 	inventory.move(tape_player, "inventory")
 	inventory.move(tape, "inventory")
 	await press(KEY_I)
 	check(inventory.picker.selected_item == tape, "Most recently added item was not pre-selected")
+	check(choice("Put in Cassette player") == null, "Inventory should not spoil carried combinations")
 	await picture("combine")
-	var put_in := choice("Put in Cassette player")
-	check(put_in != null, "Cannot put a carried tape into a carried cassette player")
-	if put_in:
-		put_in.pressed.emit()
+	# Dragging incompatible items does nothing and stays in the inventory.
+	(inventory.picker.main[mug] as ItemCard).combined.emit(tape, mug)
+	check(works.slot.content == null and inventory.picker.visible,
+			"Incompatible drag should leave inventory open")
+	# Dragging the tape onto the cassette player loads it and focuses the player.
+	(inventory.picker.main[tape_player] as ItemCard).combined.emit(tape, tape_player)
 	await frames(2)
 	check(works.slot.content == tape and inventory.picker.visible and paused
 			and inventory.picker.selected_item == tape_player,
-			"Combining in inventory did not load the tape and focus the cassette player")
+			"Dragging tape onto cassette player did not load and focus the player")
 	var play := choice("Play tape")
 	check(play != null, "Play tape did not appear after loading in inventory")
 	if play:
@@ -135,12 +139,6 @@ func check_combine() -> void:
 	await ticks(3)
 	check(works.slot.content == null and tape.state.location == "inventory",
 			"Taking tape out of carried player did not return it to inventory")
-	# Also verify direct combine via inventory.combine (used by drag-and-drop on cards).
-	var host := inventory.combine(tape, tape_player)
-	check(host == tape_player and works.slot.content == tape,
-			"Direct drag-and-drop combine failed")
-	works.slot.take_out()
-	await ticks(3)
 	inventory.move(tape_player, "world")
 
 

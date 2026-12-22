@@ -13,6 +13,9 @@ const PRINT_SHADER := preload("res://rooms/office/print.gdshader")
 var inventory: Inventory
 var item: Interactable
 var from_inventory := false
+var writing_surface: WritingSurface
+var writing_tool_item: Interactable
+var writing_tool: WritingTool
 var pivot := Node3D.new()
 var camera := Camera3D.new()
 var zoom := 1.0
@@ -37,6 +40,8 @@ var _hovered_action: InteractionAction
 var _press_pos := Vector2.ZERO
 var _dragged := false
 var _dragging := false
+var _writing := false
+var _last_uv := Vector2.INF
 var _buttons: Dictionary[String, Button] = {}
 
 
@@ -130,6 +135,11 @@ func _make_label(pixels: int, tint: Color) -> Label:
 func open(target: Interactable, return_to_inventory := false) -> void:
 	if not is_instance_valid(target):
 		return
+	writing_surface = null
+	writing_tool_item = null
+	writing_tool = null
+	_writing = false
+	_last_uv = Vector2.INF
 	item = target
 	from_inventory = return_to_inventory
 	zoom = 1.0
@@ -148,9 +158,34 @@ func open(target: Interactable, return_to_inventory := false) -> void:
 	pause()
 
 
+## Open Examine Mode directly on a real 3D WritingSurface with a carried WritingTool active.
+func open_writing(surface: WritingSurface, tool_item: Interactable,
+		return_to_inventory := true) -> void:
+	if not is_instance_valid(surface) or not is_instance_valid(surface.keeper):
+		return
+	surface.ensure_texture()
+	open(surface.keeper, return_to_inventory)
+	writing_surface = surface
+	writing_tool_item = tool_item
+	writing_tool = tool_item.get_meta(&"tool") as WritingTool
+	_orient = surface.transform.basis.inverse().orthonormalized()
+	_frame()
+	_refresh_ui()
+
+
 func close() -> void:
 	if not visible:
 		return
+	if writing_surface:
+		writing_surface.finish_stroke()
+		if inventory and writing_surface.keeper:
+			inventory.refresh_picture(writing_surface.keeper)
+	var focus_after := writing_surface.keeper if writing_surface else item
+	writing_surface = null
+	writing_tool_item = null
+	writing_tool = null
+	_writing = false
+	_last_uv = Vector2.INF
 	_sheet.hide()
 	_clear_hover()
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
@@ -159,7 +194,7 @@ func close() -> void:
 	resume()
 	closed.emit()
 	if go_back and inventory:
-		inventory.browse()
+		inventory.browse(focus_after)
 
 
 ## Look up a context button by its label, for tests.
@@ -202,15 +237,25 @@ func _refresh_ui() -> void:
 		return
 	_title_label.text = item.title
 	_details_label.text = _details_text()
-	_hint_label.text = (
-			"Drag to rotate   ·   Click parts to operate   ·   Right-drag to pan   ·   "
-			+ "Wheel to zoom   ·   %s or Esc to close" % GameSettings.label(&"examine")
-	)
+	if writing_surface and writing_tool_item:
+		_hint_label.text = (
+				("Drag on page to %s with %s   ·   Right-drag to rotate   ·   "
+				+ "Wheel to zoom   ·   %s or Esc to finish")
+				% ["wipe" if writing_tool.wipes else "write", writing_tool_item.title,
+						GameSettings.label(&"examine")]
+		)
+	else:
+		_hint_label.text = (
+				"Drag to rotate   ·   Click parts to operate   ·   Right-drag to pan   ·   "
+				+ "Wheel to zoom   ·   %s or Esc to close" % GameSettings.label(&"examine")
+		)
 	_rebuild_actions()
 
 
 func _details_text() -> String:
 	var lines: Array[String] = []
+	if writing_surface and writing_tool_item:
+		lines.append("Using: " + writing_tool_item.title)
 	var slot := _slot_of(item)
 	if slot:
 		if slot.content:
@@ -225,10 +270,6 @@ func _details_text() -> String:
 	if item.has_meta(&"text"):
 		var page := int(item.state.get("page", 0))
 		lines.append("Readable book" + (" (page %d)" % (page - 1) if page >= 2 else ""))
-	if inventory and inventory.kinds.has(item):
-		var places := inventory.compatible_places(item)
-		if places:
-			lines.append("Use with: " + ", ".join(places))
 	if item.state.has("origin"):
 		var body := item.get_parent_node_3d()
 		var moved := body.global_position.distance_to(_point(item.state.origin))
@@ -255,9 +296,7 @@ func _rebuild_actions() -> void:
 			continue
 		seen_ids.append(action.id)
 		_add_button(action.label, _run_action.bind(action))
-	if inventory and inventory.kinds.has(item):
-		for entry: Dictionary in inventory.direct_uses(item):
-			_add_button(entry.label, _run_use.bind(entry.act))
+	if inventory and inventory.kinds.has(item) and not writing_surface:
 		var loc: String = item.state.get("location", "world")
 		if loc in ["world", "storage"]:
 			_add_button("Add to inventory", _take_to_inventory)
@@ -265,7 +304,7 @@ func _rebuild_actions() -> void:
 		elif loc == "inventory":
 			_add_button("Hold", _hold_item)
 			_add_button("Drop", _drop_item)
-	_add_button("Close", close)
+	_add_button("Done" if writing_surface else "Close", close)
 
 
 func _add_button(label: String, act: Callable) -> void:
@@ -301,18 +340,6 @@ func _run_action(action: InteractionAction) -> void:
 				open(item, return_inv))
 			return
 	item.commit(action, {})
-	_rebuild_model()
-	_refresh_ui()
-
-
-func _run_use(act: Callable) -> void:
-	act.call()
-	if not is_instance_valid(item):
-		close()
-		return
-	if item.state.get("location", "world") in ["drive", ItemSlot.LOCATION, "storage"]:
-		close()
-		return
 	_rebuild_model()
 	_refresh_ui()
 
@@ -409,27 +436,69 @@ func _handle_mouse_button(mb: InputEventMouseButton) -> void:
 		if mb.pressed:
 			_press_pos = mb.position
 			_dragged = false
+			if writing_surface and mb.button_index == MOUSE_BUTTON_LEFT:
+				var uv := _surface_uv(mb.position)
+				if uv != Vector2.INF:
+					_writing = true
+					_dragging = true
+					writing_surface.stroke_uv(uv, uv, writing_tool)
+					_last_uv = uv
+					return
+			_writing = false
 			_dragging = true
 		else:
-			var was_click := mb.button_index == MOUSE_BUTTON_LEFT and not _dragged
+			var was_click := mb.button_index == MOUSE_BUTTON_LEFT and not _dragged and not _writing
 			_dragging = false
+			_writing = false
+			_last_uv = Vector2.INF
 			if was_click and _hovered_action:
 				_run_action(_hovered_action)
 				_update_hover(mb.position)
 
 
 func _handle_drag(mm: InputEventMouseMotion) -> void:
+	if _writing and writing_surface and (mm.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		var uv := _surface_uv(mm.position)
+		if uv != Vector2.INF:
+			var from := uv if _last_uv == Vector2.INF else _last_uv
+			writing_surface.stroke_uv(from, uv, writing_tool)
+			_last_uv = uv
+		else:
+			_last_uv = Vector2.INF
+		return
 	if mm.position.distance_to(_press_pos) > CLICK_DRAG:
 		_dragged = true
 		_clear_hover()
-	if mm.button_mask & MOUSE_BUTTON_MASK_LEFT:
+	var turn_mask := MOUSE_BUTTON_MASK_RIGHT if writing_surface else MOUSE_BUTTON_MASK_LEFT
+	if mm.button_mask & turn_mask:
 		_orient = (Basis(Vector3.UP, mm.relative.x * TURN)
 				* Basis(Vector3.RIGHT, mm.relative.y * TURN) * _orient).orthonormalized()
-	elif mm.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+	elif not writing_surface and (mm.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 		var height := get_viewport().get_visible_rect().size.y
 		pan += Vector2(-mm.relative.x, mm.relative.y) * camera.size / height
 		pan = pan.limit_length(span * 0.55)
 	_frame()
+
+
+## Raycast a screen point onto the real 3D WritingSurface plane on the inspected model.
+func _surface_uv(screen_pos: Vector2) -> Vector2:
+	if not writing_surface or not _model:
+		return Vector2.INF
+	var rect := _stage.get_global_rect()
+	if rect.size.x <= 0 or rect.size.y <= 0:
+		return Vector2.INF
+	var vp_pos := (screen_pos - rect.position) / rect.size * Vector2(_view.size)
+	var ray_from := camera.project_ray_origin(vp_pos)
+	var ray_dir := camera.project_ray_normal(vp_pos)
+	var surface_xform := _model.global_transform * writing_surface.transform
+	var back := surface_xform.affine_inverse()
+	var hit: Variant = Plane(Vector3.BACK).intersects_ray(back * ray_from, back.basis * ray_dir)
+	if hit == null:
+		return Vector2.INF
+	var half := writing_surface.size / 2
+	if absf(hit.x) > half.x or absf(hit.y) > half.y:
+		return Vector2.INF
+	return Vector2(hit.x / writing_surface.size.x + 0.5, 0.5 - hit.y / writing_surface.size.y)
 
 
 func _update_hover(screen_pos: Vector2) -> void:

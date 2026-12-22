@@ -37,6 +37,7 @@ var _homes: Dictionary[Interactable, Transform3D] = {}
 
 func _ready() -> void:
 	add_to_group(HeldUse.GROUP)
+	add_to_group(ItemPair.GROUP)
 	add_to_group(GROUP)
 	set_physics_process(false)
 
@@ -82,6 +83,49 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 	use.draw = _draw.bind(item, tool)
 	found.append(use)
 	return found
+
+
+## Carried-to-carried writing pairs for realistic drag-and-drop onto the real 3D item.
+func item_pairs(item: Interactable) -> Array[ItemPair]:
+	var found: Array[ItemPair] = []
+	if not is_instance_valid(keeper) or keeper.state.get("location", "world") != "inventory":
+		return found
+	var inv := get_tree().get_first_node_in_group(Inventory.OWNER) as Inventory
+	if not inv or item == keeper or not item.has_meta(&"tool"):
+		return found
+	var tool := item.get_meta(&"tool") as WritingTool
+	if tool.kind in tools:
+		var verb := "Wipe " if tool.wipes else "Write on "
+		found.append(ItemPair.make(verb + keeper.title, keeper,
+				inv.open_writing.bind(self, item), false))
+	return found
+
+
+## Prepare and return the ink texture for 2D writing in the inventory.
+func ensure_texture() -> ImageTexture:
+	_prepare()
+	return _texture
+
+
+## Draw or wipe a stroke in normalised UV coordinates (0..1, top-left origin).
+func stroke_uv(from_uv: Vector2, to_uv: Vector2, tool: WritingTool) -> void:
+	_prepare()
+	var dims := Vector2(image.get_size())
+	var start := from_uv * dims
+	var spot := to_uv * dims
+	var gap := (minf(tool.wipes.x, tool.wipes.y) if tool.wipes else tool.width) * sharpness * STEP
+	var steps := maxi(1, ceili(start.distance_to(spot) / maxf(1.0, gap)))
+	for i in range(0, steps + 1):
+		_dab(start.lerp(spot, float(i) / steps), tool)
+	_changed = true
+	_texture.update(image)
+
+
+## Finalise mipmaps after a 2D stroke session ends.
+func finish_stroke() -> void:
+	if _changed:
+		_changed = false
+		_soften()
 
 
 ## Hold the tool where the player points and mark the surface while it is pressed down.

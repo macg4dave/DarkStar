@@ -25,6 +25,7 @@ var _grid: GridContainer
 var _scroll: ScrollContainer
 var _detail_panel: PanelContainer
 var _detail_body: VBoxContainer
+var _feedback_lbl: Label
 var _close_btn: Button
 
 
@@ -126,7 +127,7 @@ func _build_header(heading: String, count: int) -> Control:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(spacer)
 	var hint := Label.new()
-	hint.text = ("%s Examine  ·  Drag to combine  ·  %s / Esc Close"
+	hint.text = ("%s Examine  ·  Drag items together to use  ·  %s / Esc Close"
 			% [GameSettings.label(&"examine"), GameSettings.label(&"inventory")]
 			if _browse else "Click an item to %s  ·  Esc Cancel" % _verb.to_lower())
 	hint.add_theme_font_size_override("font_size", 13)
@@ -166,11 +167,10 @@ func _build_body(items: Array[Interactable], focus: Interactable) -> Control:
 	grid_pad.add_child(_grid)
 	_scroll.add_child(grid_pad)
 	split.add_child(_scroll)
-	var combiner := inventory.can_combine if _browse else Callable()
 	for item in items:
 		var card := ItemCard.new()
 		var slot_num := _bar_number(item) if _browse else 0
-		card.setup(item, inventory.picture(item), slot_num, _short_badge(item), combiner)
+		card.setup(item, inventory.picture(item), slot_num, _short_badge(item), _browse)
 		if _browse:
 			card.pressed.connect(select.bind(item))
 			card.activated.connect(_select)
@@ -204,10 +204,7 @@ func _build_detail_panel() -> void:
 func _refresh_cards() -> void:
 	for item in _items:
 		var card := main[item] as ItemCard
-		var is_sel := item == selected_item
-		var is_fit := (not is_sel and is_instance_valid(selected_item)
-				and inventory.can_combine(selected_item, item))
-		card.set_visual(is_sel, is_fit, _short_badge(item))
+		card.set_visual(item == selected_item, _short_badge(item))
 
 
 func _rebuild_detail() -> void:
@@ -231,14 +228,11 @@ func _rebuild_detail() -> void:
 		note.add_theme_font_size_override("font_size", 14)
 		note.add_theme_color_override("font_color", Color("79e5cb"))
 		_detail_body.add_child(note)
-	var places := inventory.compatible_places(item)
-	if places:
-		var hint := Label.new()
-		hint.text = "Works with: " + ", ".join(places)
-		hint.add_theme_font_size_override("font_size", 13)
-		hint.add_theme_color_override("font_color", Color("f0a44b"))
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD
-		_detail_body.add_child(hint)
+	_feedback_lbl = Label.new()
+	_feedback_lbl.add_theme_font_size_override("font_size", 13)
+	_feedback_lbl.add_theme_color_override("font_color", Color("d89b78"))
+	_feedback_lbl.hide()
+	_detail_body.add_child(_feedback_lbl)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_detail_body.add_child(spacer)
@@ -270,13 +264,9 @@ func _add_detail_actions(item: Interactable) -> void:
 	stack.add_theme_constant_override("separation", 8)
 	_detail_body.add_child(stack)
 	var has_primary := false
-	for entry: Dictionary in inventory.direct_uses(item):
+	for entry: Dictionary in inventory.world_uses(item):
 		has_primary = true
-		if entry.in_inventory:
-			stack.add_child(_styled_button(entry.label, "amber",
-					_combine.bind(entry.act, entry.host)))
-		else:
-			stack.add_child(_styled_button(entry.label, "amber", _do.bind(entry.act)))
+		stack.add_child(_styled_button(entry.label, "amber", _do.bind(entry.act)))
 	for action in item.actions:
 		if Inventory.CARRIED in action.tags and action.matches(item.state):
 			var tone := "primary" if not has_primary else "secondary"
@@ -344,6 +334,12 @@ func _bar_number(item: Interactable) -> int:
 
 
 func _drag_combine(source: Interactable, target: Interactable) -> void:
+	var pair := ItemPair.between(get_tree(), source, target)
+	if not pair:
+		if is_instance_valid(_feedback_lbl):
+			_feedback_lbl.text = "Those don't work together"
+			_feedback_lbl.show()
+		return
 	var host := inventory.combine(source, target)
 	if host:
 		inventory.browse(host)
@@ -352,11 +348,6 @@ func _drag_combine(source: Interactable, target: Interactable) -> void:
 func _examine(item: Interactable) -> void:
 	resume()
 	inventory.inspector.open(item, true)
-
-
-func _combine(act: Callable, host: Interactable) -> void:
-	act.call()
-	inventory.browse(host)
 
 
 func _drop(item: Interactable) -> void:

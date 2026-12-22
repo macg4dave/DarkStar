@@ -12,14 +12,12 @@ const ICON_SIZE := 84.0
 const BG_NORMAL := Color(0.10, 0.135, 0.175, 0.96)
 const BG_HOVER := Color(0.14, 0.19, 0.24, 1.0)
 const BG_SELECTED := Color(0.12, 0.21, 0.24, 1.0)
-const BG_FIT := Color(0.19, 0.15, 0.10, 1.0)
 const BORDER_NORMAL := Color(0.22, 0.30, 0.37, 0.8)
 const BORDER_HOVER := Color(0.42, 0.56, 0.66, 0.95)
 const BORDER_SELECTED := Color("6ee2c8")
-const BORDER_FIT := Color("f0a44b")
 
 var item: Interactable
-var can_combine: Callable
+var allow_drag := false
 var _badge := Label.new()
 var _badge_box := PanelContainer.new()
 var _number := Label.new()
@@ -28,9 +26,9 @@ var _icon: TextureRect
 
 
 func setup(target: Interactable, texture: Texture2D, slot_num: int, status_tag: String,
-		combiner: Callable) -> void:
+		draggable: bool) -> void:
 	item = target
-	can_combine = combiner
+	allow_drag = draggable
 	custom_minimum_size = CARD_SIZE
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -66,7 +64,7 @@ func setup(target: Interactable, texture: Texture2D, slot_num: int, status_tag: 
 		_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(_number)
 	_build_badge(status_tag)
-	set_visual(false, false)
+	set_visual(false, status_tag)
 
 
 func _build_badge(status_tag: String) -> void:
@@ -91,19 +89,17 @@ func _set_badge(words: String, ink: Color, fill: Color) -> void:
 	_badge_box.add_theme_stylebox_override("panel", PauseScreen.plate(fill, 4, Vector2i(6, 2)))
 
 
-func set_visual(is_selected: bool, is_fit: bool, status_tag := "") -> void:
-	var fill := BG_SELECTED if is_selected else (BG_FIT if is_fit else BG_NORMAL)
-	var border := BORDER_SELECTED if is_selected else (BORDER_FIT if is_fit else BORDER_NORMAL)
-	var width := 2 if (is_selected or is_fit) else 1
+func set_visual(is_selected: bool, status_tag := "") -> void:
+	var fill := BG_SELECTED if is_selected else BG_NORMAL
+	var border := BORDER_SELECTED if is_selected else BORDER_NORMAL
+	var width := 2 if is_selected else 1
 	add_theme_stylebox_override("normal", _box(fill, border, width))
 	add_theme_stylebox_override("hover",
-			_box(BG_SELECTED if is_selected else (BG_FIT if is_fit else BG_HOVER),
-					border if (is_selected or is_fit) else BORDER_HOVER, width))
+			_box(BG_SELECTED if is_selected else BG_HOVER,
+					BORDER_SELECTED if is_selected else BORDER_HOVER, width))
 	add_theme_stylebox_override("pressed", _box(BG_SELECTED, BORDER_SELECTED, 2))
 	add_theme_stylebox_override("focus", _box(fill, BORDER_SELECTED, 2))
-	if is_fit:
-		_set_badge("FITS", Color("ffd494"), Color(0.36, 0.22, 0.08, 0.95))
-	elif status_tag:
+	if status_tag:
 		_set_badge(status_tag, Color("79e5cb"), Color(0.08, 0.25, 0.24, 0.95))
 	else:
 		_badge_box.hide()
@@ -117,7 +113,7 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _get_drag_data(_at_position: Vector2) -> Variant:
-	if not is_instance_valid(item) or not can_combine.is_valid():
+	if not is_instance_valid(item) or not allow_drag:
 		return null
 	var preview := PauseScreen.picture(_icon.texture)
 	preview.custom_minimum_size = Vector2(72, 72)
@@ -127,8 +123,7 @@ func _get_drag_data(_at_position: Vector2) -> Variant:
 
 
 func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
-	return (data is Interactable and data != item
-			and can_combine.is_valid() and can_combine.call(data, item))
+	return allow_drag and data is Interactable and data != item
 
 
 func _drop_data(_at_position: Vector2, data: Variant) -> void:

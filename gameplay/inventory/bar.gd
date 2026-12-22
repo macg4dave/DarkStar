@@ -172,9 +172,6 @@ func _describe() -> void:
 	words.visible = item != null
 	if item:
 		words.text = said + item.title
-		var places := inventory.compatible_places(item)
-		if places:
-			words.text += "   ·   Use with: " + ", ".join(places)
 
 
 func _open() -> void:

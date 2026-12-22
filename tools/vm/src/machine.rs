@@ -22,13 +22,16 @@ pub struct Machine {
     pub modem: Option<Modem>,
     pub printer: Option<Printer>,
 }
-/// What the drives have done. The CD is told apart by its device name. QEMU does not count
-/// floppy requests, so that drive reports whether its motor runs.
+/// What the drives and the modem have done. The CD is told apart by its device name. QEMU does not
+/// count floppy requests, so that drive reports whether its motor runs. Sent and received count
+/// packets on the telephone line.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct Operations {
     disk: u64,
     cd: u64,
     floppy: bool,
+    sent: u64,
+    received: u64,
 }
 impl Operations {
     fn count(drives: &Value) -> Self {
@@ -237,7 +240,7 @@ impl Machine {
         }
         false
     }
-    /// Reads and writes so far, for the disk light and the sounds of each drive.
+    /// Reads, writes and packets so far, for the lights and the sounds of each drive.
     pub fn operations(&mut self) -> Result<Operations> {
         let drives = self.call("query-blockstats", json!({}))?;
         let mut used = Operations::count(&drives);
@@ -246,6 +249,9 @@ impl Machine {
             let command = json!({"command-line":"i /1xb 0x3f2"});
             let reply = self.call("human-monitor-command", command)?;
             used.floppy = motor(reply.as_str().unwrap_or_default());
+        }
+        if let Some(modem) = &self.modem {
+            (used.sent, used.received) = modem.carried();
         }
         Ok(used)
     }
@@ -277,7 +283,10 @@ mod tests {
         let drive = |name: &str, reads: u64, writes: u64| json!({"qdev":name,"stats":{"rd_operations":reads,"wr_operations":writes}});
         let disk = "/machine/peripheral-anon/device[0]/virtio-backend";
         let used = Operations::count(&json!([drive(disk, 5, 2), drive("cd", 3, 0),]));
-        assert_eq!(json!(used), json!({"disk":7,"cd":3,"floppy":false}));
+        assert_eq!(
+            json!(used),
+            json!({"disk":7,"cd":3,"floppy":false,"sent":0,"received":0})
+        );
     }
 
     #[test]

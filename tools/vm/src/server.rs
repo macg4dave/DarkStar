@@ -118,6 +118,10 @@ impl Modem {
         }
         Ok(())
     }
+    /// Packets sent and received over the line so far.
+    pub fn carried(&self) -> (u64, u64) {
+        self.line.carried()
+    }
     /// True once, when the server has answered the call.
     pub fn answered(&mut self) -> Result<bool> {
         let Some(server) = self.server.as_mut().filter(|_| self.waiting) else {

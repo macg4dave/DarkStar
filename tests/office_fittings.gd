@@ -2,6 +2,9 @@ extends "ui/office_check.gd"
 ## Run with godot --headless --path . --script tests/office_fittings.gd
 ## Add -- --only=window,cloth to run some stages alone while working on them.
 
+## A conversation for the telephone, which does not ring by itself yet.
+const CALL := preload("res://resources/definitions/office_phone_call.tres")
+
 
 func _use(path: String) -> void:
 	var item := room.get_node(path + "/Interactable") as Interactable
@@ -38,12 +41,13 @@ func _call(audio: AudioStreamPlayer3D) -> void:
 	var popup := room.get_node("Dialogue") as DialoguePopup
 	var hook: Interactable = phone.hook
 	var timer: Timer = phone.timer
-	check(timer.time_left > 0 and phone.first_call != null, "No call is on its way")
-	timer.timeout.emit()
-	check(phone.calling == phone.first_call and not audio.playing, "An unplugged phone rang")
+	check(phone.first_call == null, "The phone rings by itself before it has conversations")
+	var dialogue := CALL
+	check(phone.ring(dialogue) and phone.calling == dialogue and not audio.playing,
+			"An unplugged phone rang")
 	_use("Telephone/PhonePlug")
 	check(audio.playing and hook.available(&"")[0].label == "Answer", "The phone does not ring")
-	check(not phone.ring(phone.first_call), "Two calls at once")
+	check(not phone.ring(dialogue), "Two calls at once")
 	_use("Telephone/Receiver")
 	check(popup.visible and paused and hook.state.on, "Answering opened no conversation")
 	check(not audio.playing, "Ringing or dial tone during a call")
@@ -55,7 +59,7 @@ func _call(audio: AudioStreamPlayer3D) -> void:
 	check(not hook.state.on and not audio.playing, "The receiver was not put back")
 	check(timer.is_stopped(), "An answered caller rings again")
 	print("STAGE missed call")
-	check(phone.ring(phone.first_call) and audio.playing, "No second call")
+	check(phone.ring(dialogue) and audio.playing, "No second call")
 	timer.timeout.emit()
 	check(not audio.playing and not phone.calling and timer.time_left > 0, "It rings for ever")
 	timer.timeout.emit()
@@ -507,8 +511,8 @@ func _initialize() -> void:
 			only = option.trim_prefix("--only=")
 	for stage: Callable in [_desktop_blockers, _clearance, _names, _sight, _bounce, _mirror, _plastics,
 			_garden, _leads, _level_leads, _books, _storage, _drops, _pendant, _lamp, _computer,
-			_telephone, _sitting, _drawers_and_curtains, _window, _cloth, _obstacle, _sockets,
-			_hooks, _equipment]:
+			_telephone, _modem_lamps, _sitting, _drawers_and_curtains, _window, _cloth, _obstacle,
+			_sockets, _hooks, _equipment]:
 		var id := stage.get_method().trim_prefix("_")
 		if only and id not in only.split(","):
 			continue
@@ -543,23 +547,74 @@ func _pendant() -> void:
 	var light := room.get_node("Lighting/Ceiling") as Light3D
 	check(not light.visible, "Ceiling starts off")
 	var shade := room.get_node("Layout/Pendant/Shade")
-	var fixture := shade.find_child("Body", true, false) as MeshInstance3D
-	var glow: Array[StandardMaterial3D] = []
+	var fixture := shade.find_child("Hanging", true, false) as MeshInstance3D
+	var glass := shade.find_child("Glass", true, false) as MeshInstance3D
+	var bulb := glass.get_active_material(0) as ShaderMaterial
+	var cloth: StandardMaterial3D
 	for i in fixture.mesh.get_surface_count():
-		var finish := fixture.mesh.surface_get_material(i).resource_name
-		if finish in ["glaze", "curtain"]:
-			var local := fixture.get_active_material(i) as StandardMaterial3D
-			check(local != Finish.named(finish), "Pendant changed the shared " + finish)
-			check(not local.emission_enabled, "Unlit pendant emits light")
-			glow.append(local)
-	check(glow.size() == 2, "Missing bulb or fabric")
+		if fixture.mesh.surface_get_material(i).resource_name == "curtain":
+			cloth = fixture.get_active_material(i) as StandardMaterial3D
+	check(bulb != null and cloth != null, "Missing bulb or fabric")
+	if not (bulb and cloth):
+		return
+	check(cloth != Finish.named("curtain"), "Pendant changed the shared curtain")
+	# The shade blocks the light around it, but the glass lets it out.
+	check(light.shadow_caster_mask & fixture.layers and fixture.cast_shadow
+			and glass.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+			"The lampshade does not block the light, or the bulb hides it")
+	var lit := func() -> Array[bool]:
+		return [bulb.get_shader_parameter("energy") > 0.0, cloth.emission_enabled]
+	check(lit.call() == [false, false], "Unlit pendant emits light")
 	_use("Electrics/CeilingSwitch")
 	check(light.visible, "Wall rocker must light the ceiling")
-	for surface in glow:
-		check(surface.emission_enabled, "Pendant stayed dark")
+	check(lit.call() == [true, true], "Pendant stayed dark: %s" % [lit.call()])
 	_use("Electrics/CeilingSwitch")
-	for surface in glow:
-		check(not surface.emission_enabled, "Pendant stayed lit")
+	check(lit.call() == [false, false], "Pendant stayed lit: %s" % [lit.call()])
+	await _swing(fixture, light)
+
+
+## Dragging the lampshade leans it towards the hand, with the light. Let go, it swings and settles.
+func _swing(fixture: MeshInstance3D, light: Light3D) -> void:
+	var path := "Layout/Pendant/Shade/Swing/Lampshade"
+	var handle := room.get_node(path + "/Handle") as OfficePendant
+	var item := room.get_node(path + "/Interactable") as Interactable
+	check(item.actions.size() == 1 and item.actions[0].mode == InteractionAction.Mode.MOVE,
+			"The lampshade is not moved by dragging")
+	var rest := [fixture.global_transform, light.global_position]
+	var rose := (room.get_node("Layout/Pendant/Shade/Swing") as Node3D).global_position
+	# Eyes below and to the side, grabbing the middle of the shade, then moving the hand along x.
+	var eyes := rose + Vector3(0, -0.8, 0.7)
+	var grabbed := (room.get_node(path) as Node3D).global_position
+	var reach := eyes.distance_to(grabbed)
+	handle.take(grabbed)
+	for i in 30:
+		var hand := grabbed + Vector3(0.006 * i, 0, 0)
+		handle.follow(eyes, (hand - eyes).normalized(), reach, 1.0 / 60.0)
+		await physics_frame
+	var moved := light.global_position - (rest[1] as Vector3)
+	check(moved.x > 0.02 and absf(moved.z) < moved.x, "The lampshade did not follow the hand: %s"
+			% moved)
+	check(not fixture.global_transform.is_equal_approx(rest[0]), "The shade stayed still")
+	check(absf(light.global_position.distance_to(rose) - (rest[1] as Vector3).distance_to(rose))
+			< 0.001, "The bulb left its cord")
+	var held := handle.lean
+	await ticks(10)
+	check(handle.lean == held, "The lampshade swung while held")
+	handle.let_go()
+	var back := false
+	var first := 0.0
+	for i in 60:
+		first = maxf(first, handle.lean.length())
+		back = back or handle.lean.x < 0.0
+		await physics_frame
+	check(back, "The lampshade did not swing back when let go")
+	await ticks(240)
+	var later := 0.0
+	for i in 60:
+		later = maxf(later, handle.lean.length())
+		await physics_frame
+	check(later < first * 0.5, "The swing does not die down: %.3f then %.3f" % [first, later])
+	check(first <= OfficePendant.WIDEST, "It swung too far")
 
 
 func _lamp() -> void:
@@ -621,11 +676,13 @@ func _shared_line() -> void:
 	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
 	check(modem.connected, "The modem does not connect")
 	_use("Telephone/PhonePlug")
-	_use("Telephone/Receiver")
-	check(modem.connected, "An unplugged telephone cut off the Internet")
-	_use("Telephone/Receiver")
+	check(not modem.connected, "Unplugging the phone line kept the Internet")
+	modem.machine.reported.emit(dial)
+	check(not modem.playing, "The modem dials without a phone line")
 	_use("Telephone/PhonePlug")
-	check(modem.connected, "Plugging in the telephone cut off the Internet")
+	modem.machine.reported.emit(dial)
+	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
+	check(modem.connected, "The modem cannot connect after the line is plugged in again")
 	_use("Telephone/Receiver")
 	check(not modem.connected, "Lifting the receiver does not cut off the Internet")
 	_use("Telephone/Receiver")
@@ -636,7 +693,7 @@ func _shared_line() -> void:
 	check(modem.playing, "The modem cannot dial again after the line was cut")
 	var phone := room.get_node("Telephone")
 	var waiting: DialogueScript = phone._next
-	check(phone.ring(phone.first_call) and phone.calling == null and not phone.audio.playing,
+	check(phone.ring(CALL) and phone.calling == null and not phone.audio.playing,
 			"The telephone rings while the Internet has the line")
 	modem.hang_up()
 	phone.timer.timeout.emit()
@@ -665,6 +722,45 @@ func _telephone() -> void:
 	_use("Telephone/Receiver")
 	await _call(audio)
 	await _reconnect("Telephone/PhonePlug")
+
+
+## The lamps on the modem show its power, the call and the packets on the line, as Modem.LAMPS
+## names them.
+func _modem_lamps() -> void:
+	var accessories := room.get_node("Electrics/Accessories") as OfficeAccessories
+	var modem := accessories.modem
+	var lit := func() -> Array[bool]:
+		var on: Array[bool] = []
+		for lamp in accessories.lamps:
+			on.append(lamp.material_override == Finish.named("led_green"))
+		return on
+	check(accessories.lamps.size() == Modem.LAMPS.size(), "The modem has the wrong lamps")
+	# Every lamp lights for a moment when the power comes on.
+	await create_timer(0.8).timeout
+	check(lit.call() == [true, false, false, false, false, false],
+			"An idle modem lights more than PWR")
+	modem.machine.reported.emit(PackedStringArray(["modem", "dial"]))
+	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
+	modem.machine.received += 3
+	await ticks(2)
+	check(lit.call() == [true, true, true, false, true, false],
+			"A call that receives does not light CD, RX and OH: %s" % [lit.call()])
+	modem.hang_up()
+	await create_timer(0.2).timeout
+	check(lit.call() == [true, false, false, false, false, false],
+			"The lamps stayed lit after hanging up: %s" % [lit.call()])
+	modem.machine.reported.emit(PackedStringArray(["modem", "dial"]))
+	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
+	_use("Electrics/Accessories/ModemSwitch")
+	check(not modem.connected, "Switching off the modem kept the Internet")
+	modem.machine.reported.emit(PackedStringArray(["modem", "dial"]))
+	check(not modem.playing, "The modem dials without power")
+	modem.machine.sent += 3
+	await ticks(2)
+	check(not lit.call().has(true), "A modem without power lights up")
+	_use("Electrics/Accessories/ModemSwitch")
+	await create_timer(0.8).timeout
+	check(lit.call() == [true, false, false, false, false, false], "PWR did not return with power")
 
 
 ## Let an unplugged lead fall, then find it and plug it in again.

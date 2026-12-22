@@ -1,0 +1,9 @@
+#!/bin/sh
+# The other people on YellowWire. Sends as many zero bytes as asked, at most 16 KB, so that the
+# line carries what the program shows. Only digits are kept from the question.
+export PATH=/bin
+bytes=$(echo "$QUERY_STRING" | sed -n 's/^bytes=\([0-9]\{1,5\}\)$/\1/p')
+[ "${bytes:-0}" -le 16384 ] || bytes=16384
+echo "Content-type: application/octet-stream"
+echo
+head -c "${bytes:-0}" /dev/zero

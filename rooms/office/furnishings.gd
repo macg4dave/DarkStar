@@ -88,11 +88,21 @@ func _block(path: String) -> LayoutBlock:
 
 
 func _pendant() -> void:
-	var shade := _block("Pendant/Shade").fit(preload("models/pendant.glb"))
+	var block := _block("Pendant/Shade")
+	var shade := block.fit(preload("models/pendant.glb"))
 	# The shade diffuses the bulb. Exclude its own geometry from the point light.
 	shade.layers = 8
-	var mesh := shade.content.find_child("Body", true, false) as MeshInstance3D
-	Finish.lit_by(mesh, ceiling)
+	var meshes: Array[MeshInstance3D] = []
+	for id: String in ["Hanging", "Glass"]:
+		meshes.append(shade.content.find_child(id, true, false) as MeshInstance3D)
+		Finish.lit_by(meshes[-1], ceiling)
+	# The shade blocks the bulb's light, so it leaves a ring on the ceiling and a pool below. The
+	# light sits inside the glass, which must let it through.
+	meshes[1].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var grip := OfficePendant.new()
+	# The top of the cord, in the model, where it leaves the ceiling rose.
+	grip.setup(block, Vector3(0, 0.386, 0), meshes, ceiling, block.to_global(Vector3(0, 0.1, 0)),
+			Vector3(0.34, 0.2, 0.34))
 
 
 func _drawers() -> void:

@@ -14,6 +14,11 @@ const TRAIN := 5.5
 ## Pairs of notes for the keys 1 to 9 and 0.
 const LOW: Array[float] = [697, 697, 697, 770, 770, 770, 852, 852, 852, 941]
 const HIGH: Array[float] = [1209, 1336, 1477, 1209, 1336, 1477, 1209, 1336, 1477, 1336]
+## The lamps on the front from left to right: power, carrier, receive, send, off hook and auto
+## answer, which is never set.
+const LAMPS: Array[String] = ["PWR", "CD", "RX", "TX", "OH", "AA"]
+## Milliseconds a data lamp stays lit after packets pass. The service counts every 200.
+const FLASH := 120
 
 ## The modem has begun to dial.
 signal dialling
@@ -32,8 +37,23 @@ var taken := false:
 		if value and not taken:
 			hang_up()
 		taken = value
+## Whether the modem has power, and whether the phone line is plugged in. Without either it cannot
+## call, and a call ends.
+var powered := true:
+	set(value):
+		if not value and powered:
+			hang_up()
+		powered = value
+var plugged := true:
+	set(value):
+		if not value and plugged:
+			hang_up()
+		plugged = value
 ## Seconds until the server is asked, while the modem dials.
 var _left := 0.0
+## Packets counted so far, and until when each data lamp stays lit, in milliseconds.
+var _carried := [0, 0]
+var _flash := [0, 0]
 var _random := RandomNumberGenerator.new()
 
 
@@ -54,6 +74,18 @@ func _process(delta: float) -> void:
 		_left -= delta
 		if _left <= 0.0:
 			machine.dial(web)
+	var now := Time.get_ticks_msec()
+	for i in 2:
+		var count: int = [machine.received, machine.sent][i]
+		if count != _carried[i]:
+			_carried[i] = count
+			_flash[i] = now + FLASH
+
+
+## Which lamps on the front are lit, as LAMPS names them, while the modem has power.
+func lamps() -> Array[bool]:
+	var now := Time.get_ticks_msec()
+	return [true, connected, now < _flash[0], now < _flash[1], in_use, false]
 
 
 func hang_up() -> void:
@@ -65,7 +97,7 @@ func hang_up() -> void:
 
 
 func _reported(words: PackedStringArray) -> void:
-	var free := not in_use and not taken
+	var free := not in_use and not taken and powered and plugged
 	if words == PackedStringArray(["modem", "dial"]) and free:
 		in_use = true
 		_left = stream.get_length()

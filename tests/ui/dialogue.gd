@@ -13,7 +13,7 @@ var endings: Array[bool] = []
 func _initialize() -> void:
 	await open(true)
 	popup = room.get_node("Dialogue")
-	demo = room.get_node("Telephone").first_call
+	demo = load("res://resources/definitions/office_phone_call.tres")
 	popup.replied.connect(
 			func(_dialogue: StringName, reply: StringName) -> void: replies.append(reply))
 	popup.finished.connect(

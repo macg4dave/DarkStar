@@ -14,9 +14,10 @@ const PATIENCE := 30.0
 @export var proxy: LayoutBlock
 @export var socket: LayoutBlock
 @export var popup: DialoguePopup
-## Shares the line, so lifting the receiver cuts off the Internet.
+## Shares the line, so lifting the receiver or unplugging the line cuts off the Internet.
 @export var modem: Modem
-## Rings by itself after a while. A missed call is tried again.
+## Rings by itself after a while. A missed call is tried again. The office leaves it empty until the
+## telephone has real conversations, as the user decided on 2026-12-22.
 @export var first_call: DialogueScript
 @export var call_after := 20.0
 var hook: Interactable
@@ -150,6 +151,7 @@ func _refresh() -> void:
 	cord.visible = not up
 	extended.visible = up
 	jack.connect_power(line.state.on)
+	modem.plugged = line.state.on
 	modem.taken = up and line.state.on
 	_update_line(up and line.state.on and not _talking)
 

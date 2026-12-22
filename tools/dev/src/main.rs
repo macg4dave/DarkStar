@@ -29,6 +29,7 @@ use std::{
 const DEV: &str = "tools/dev/Cargo.toml";
 const LAYOUT: &str = "tools/layout/Cargo.toml";
 const VM: &str = "tools/vm/Cargo.toml";
+const YELLOWWIRE: &str = "tools/vm/yellowwire/Cargo.toml";
 
 /// Checks that play the office. Each extends tests/ui/office_check.gd, which prints NAME_READY.
 const OFFICE: [&str; 11] = [
@@ -229,12 +230,18 @@ fn run(mode: Mode) -> Result<()> {
 }
 
 fn lint() -> Result<()> {
-    for (name, manifest) in [("dev", DEV), ("layout", LAYOUT), ("vm", VM)] {
+    let crates = [
+        ("dev", DEV),
+        ("layout", LAYOUT),
+        ("vm", VM),
+        ("yellowwire", YELLOWWIRE),
+    ];
+    for (name, manifest) in crates {
         let mut format = Command::new("cargo");
         format.args(["fmt", "--check", "--manifest-path", manifest]);
         check(&format!("format_{name}"), &mut format, "")?;
-        // The service builds only on Windows.
-        if name != "vm" || cfg!(windows) {
+        // The service builds only on Windows, and YellowWire needs CMake and the libraries of X.
+        if !matches!(name, "vm" | "yellowwire") || cfg!(windows) {
             let args = ["--quiet", "--all-targets", "--", "-D", "warnings"];
             let mut clippy = cargo("clippy", manifest, &args);
             check(&format!("clippy_{name}"), &mut clippy, "")?;
@@ -305,7 +312,9 @@ fn measure() -> Result<()> {
 }
 
 fn service_tests() -> Result<()> {
-    check("vm_unit", &mut cargo("test", VM, &[]), "test result: ok")
+    check("vm_unit", &mut cargo("test", VM, &[]), "test result: ok")?;
+    let mut program = cargo("test", YELLOWWIRE, &[]);
+    check("yellowwire_unit", &mut program, "test result: ok")
 }
 
 fn content(args: &[String]) -> Result<()> {
@@ -469,6 +478,13 @@ fn vm() -> Result<()> {
         &home,
         &script("tests/vm/print.gd"),
         "PRINT_READY",
+    )?;
+    boot(
+        "vm_yellowwire",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/yellowwire.gd"),
+        "YELLOWWIRE_READY",
     )?;
     boot(
         "vm_disks",

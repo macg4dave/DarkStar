@@ -14,7 +14,7 @@ if [ "${2:-}" != inside ]; then
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   cd "$work"
-  curl -fsSL -o mini.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v${version%.*}/releases/x86_64/alpine-minirootfs-$version-x86_64.tar.gz"
+  curl -fsSL --connect-timeout 30 --retry 10 --retry-delay 20 --retry-all-errors -o mini.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v${version%.*}/releases/x86_64/alpine-minirootfs-$version-x86_64.tar.gz"
   echo "$sum  mini.tar.gz" | sha256sum -c --quiet
   unshare -rmpf bash "$src/build.sh" "$out" inside
   "$img" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
@@ -39,7 +39,7 @@ ready root
   chroot maker /sbin/apk add --usermode --no-cache --no-interactive build-base bison coreutils curl-dev \
     expat-dev flex gperf gtk+3.0-dev lcms2-dev libharu-dev libidn-dev libjpeg-turbo-dev libmng-dev \
     libpng-dev librsvg-dev libwebp-dev openssl-dev perl perl-html-parser vim
-  curl -fsSL -o netsurf.tar.gz "https://download.netsurf-browser.org/netsurf/releases/source-full/netsurf-all-$netsurf.tar.gz"
+  curl -fsSL --connect-timeout 30 --retry 10 --retry-delay 20 --retry-all-errors -o netsurf.tar.gz "https://distfiles.alpinelinux.org/distfiles/v${version%.*}/netsurf-all-$netsurf.tar.gz"
   echo "$netsurf_sum  netsurf.tar.gz" | sha256sum -c --quiet
   tar xzf netsurf.tar.gz -C maker --no-same-owner
   chroot maker /usr/bin/patch -d "/netsurf-all-$netsurf" -p1 < "$src/netsurf-print.patch"
@@ -78,7 +78,7 @@ cp root/bin/busybox-extras server/bin/
 for name in ld-musl libc.musl; do cp -L root/lib/$name-x86_64.so.1 server/lib/; done
 cp "$src/../server/init" server/init
 cp -r "$src/../server/search" server/
-chmod +x server/init server/search/cgi-bin/find
+chmod +x server/init server/search/cgi-bin/*
 n=10
 for m in virtio_pci virtio_blk virtio_net isofs; do
   chroot root /sbin/modprobe -S "$release" --show-depends $m | awk '$1 == "insmod" {print $2}'

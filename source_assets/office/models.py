@@ -482,8 +482,9 @@ def swivel():
     for side in (-1,1):
         for i in range(34):
             y = -.158+i*.0095
-            box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"gloss_dark",.0002)
-            box("BackStitch",(.0014,.001,.006),(.182*side,.1685+y*.105,.825+y),"gloss_dark",.0002)
+            # Dark matte thread. The pale gloss paint shone as white lines on the cloth.
+            box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"ink",.0002)
+            box("BackStitch",(.0014,.001,.006),(.182*side,.1685+y*.105,.825+y),"ink",.0002)
     for obj in bpy.context.scene.objects:
         if obj.name.startswith(("Seat","Lumbar","Shell","Stitch","BackStitch","Tray","Lever","Spine","Grip")):
             obj["group"] = "Swivel"
@@ -561,8 +562,21 @@ def pendant():
     for low, r in ((-.002, .1675), (.192, .1025)):
         lathe("Trim", [(r, low), (r+.0035, low+.001), (r+.002, low+.01), (r-.001, low+.01)], "paper", steps=80, caps=(False, False))
     lathe("Socket", [(.016, .13), (.02, .19), (.014, .21)], "gloss")
-    lathe("Bulb", [(.004, .045), (.028, .062), (.031, .087), (.014, .132)], "glaze")
-    lathe("Cord", [(.003, .21), (.003, .38), (.042, .39), (.043, .4)], "gloss")
+    # A 60 mm pearl bulb: a round glass end that narrows into the neck, under a screw cap.
+    glass = [(.03 * math.cos(math.radians(a)), .055 + .03 * math.sin(math.radians(a)))
+             for a in range(-90, 46, 5)]
+    glass += [(.0135 + (.0212 - .0135) * (1 - t) ** 2, .0762 + (.105 - .0762) * t)
+              for t in (i / 10 for i in range(1, 11))]
+    glass[0] = (.0005, glass[0][1])
+    lathe("Bulb", glass, "glaze", steps=48, smooth=60)
+    thread = [(.0136 if i % 2 else .0128, .105 + i * .0021) for i in range(12)]
+    lathe("Cap", [(.0128, .1045), *thread, (.0128, .1305)], "metal", steps=36, smooth=60)
+    lathe("Cord", [(.003, .21), (.003, .386)], "gloss")
+    # Everything below the ceiling rose swings from the top of the cord. See rooms/office/pendant.gd.
+    # The glass is apart so that the light inside it can shine through: the rest casts shadows.
+    for obj in bpy.context.scene.objects:
+        obj["group"] = "Glass" if obj.name.startswith("Bulb") else "Hanging"
+    lathe("Rose", [(.003, .384), (.042, .39), (.043, .4)], "gloss")
 
 
 def panel_door():

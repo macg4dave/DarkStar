@@ -138,7 +138,7 @@ func _printer() -> void:
 	await _printed(printer)
 	_use("Electrics/Inkjet/OutputSheet")
 	await ticks(2)
-	check(printer.pages.size() == OfficePrinter.MOST and lying not in printer.pages,
+	check(printer.pages.size() == OfficePrinter.MOST and not is_instance_valid(lying),
 			"The printer ran out of paper")
 	check(carried in printer.pages and held in printer.pages,
 			"A sheet that the player has made way for a new one")

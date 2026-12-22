@@ -16,7 +16,9 @@ func _initialize() -> void:
 	)
 	root.add_child(machine)
 	await process_frame
-	for round_number in 2:
+	# With -- --second, only the start with disks in the drives.
+	var rounds := [1] if "--second" in OS.get_cmdline_user_args() else [0, 1]
+	for round_number: int in rounds:
 		print("STAGE boot %d" % (round_number + 1))
 		heard.clear()
 		if not round_number:
@@ -43,6 +45,14 @@ func _initialize() -> void:
 		await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
 		if not await settle():
 			return
+		if round_number:
+			# The desktop program can crash, and the window of a disk can then start before it.
+			await type_text("killall -9 pcmanfm; pcmanfm /media/Floppy &")
+			if not await settle():
+				return
+			await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
+			if not await settle():
+				return
 		# The guest switches off only if every key, the clock and the fresh disk are right.
 		if round_number:
 			# The images must be mounted as file systems, with plain files in them.
@@ -108,14 +118,17 @@ func check_media() -> bool:
 ## Windows that are still loading take the keyboard when they open. The drives are as slow as real
 ## ones, so wait until the hard disk has been quiet for a while.
 func settle() -> bool:
-	var seen := {"disk": -1, "since": 0}
+	var seen := {"disk": -1, "since": 0, "began": Time.get_ticks_msec(), "asked": false}
 	return await reach(
 			func() -> bool:
 				if machine.disk != seen.disk:
 					seen.disk = machine.disk
 					seen.since = Time.get_ticks_msec()
-				return Time.get_ticks_msec() - seen.since > 2500,
-			30, "quiet hard disk")
+				if not seen.asked and Time.get_ticks_msec() - seen.began > 20000:
+					seen.asked = true
+					_show_session()
+				return not seen.asked and Time.get_ticks_msec() - seen.since > 2500,
+			60, "quiet hard disk")
 
 
 ## Keep the desktop for a person to look at.
@@ -212,3 +225,13 @@ func type_text(text: String) -> void:
 		else:
 			await type_key(letter.to_upper().unicode_at(0) as Key)
 	await type_key(KEY_ENTER)
+
+
+## Leave a picture of what the desktop says about itself, for a disk that never goes quiet.
+func _show_session() -> void:
+	await type_key(KEY_T, [KEY_CTRL, KEY_ALT])
+	await create_timer(4).timeout
+	await type_text("clear; grep ended /var/log/session.log | tail -n 5; ps | grep pcman; "
+			+ "grep ext4 /proc/mounts; sleep 4; find / -xdev -mmin -1 2>/dev/null | tail -n 15")
+	await create_timer(6).timeout
+	await keep_picture()

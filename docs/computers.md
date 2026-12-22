@@ -35,7 +35,7 @@ VirtualMachine.reset restarts the service instead of asking QEMU for a warm rese
 
 ## Contract
 
-Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media, call, paper or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A reply with disk, cd and floppy is sent when one changes. The first two count requests so far. QEMU counts none for a floppy, so floppy tells whether its motor runs, read from the controller. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
+Godot starts darkvm --images FOLDER STATION. Without --images it uses DARKVM_HOME, then .local/vm. machine.json in the folder names the stations and sets the clock, keyboard, boot text and whether changes are kept. Without that file the stations are east and west. A guest that switches itself off ends with a stopped reply. Requests are one JSON object per line on stdin with op key, pointer, release, pause, resume, restart, shutdown, off, status, media, call, paper or frame. Unknown fields are rejected. Replies are JSON lines on stdout. A reply with disk, cd, floppy, sent and received is sent when one changes. Disk and cd count requests so far. QEMU counts none for a floppy, so floppy tells whether its motor runs, read from the controller. Sent and received count packets that crossed the telephone line. A frame reply gives w and h, then w × h × 3 raw RGB bytes.
 
 The guest can affect the game only through the exact serial line ATRIUM_OPEN and its [printed pages](#printing). It becomes a door request that the office checks against the interaction rules and records in the [simulation scope](simulation.md). Add guest actions the same way, with fixed messages validated by the owning system. Never pass guest text to paths, commands or method names.
 
@@ -67,6 +67,7 @@ To keep it easy for anyone to use:
 - A disk opens its own window, as autorun did, when it goes in or once the desktop is ready if it was in the drive at power-on. The user reported the missing window on 2026-12-20.
 - The file manager and text editor open side by side, from the tiled group in .jwmrc and the window sizes in pcmanfm.conf and 90_desk.gschema.override. The two widths must fit 1024 pixels together.
 - pcmanfm draws the desktop and the folder windows in one process, and sometimes crashes when a disk with an open window goes out. .session starts it again within a second, so the icons come back. A disk waits for it before opening its window. The fault is in the packaged program. vm_room found it on 2026-12-20.
+- The guest disk is mounted with noatime. Its files are newer than the clock of 2002, so otherwise every read also writes, and the light and sound of the hard disk never stop.
 - The eject arrow runs our umount in usr/local/bin. For a CD it reports eject cd on COM1, and MediaDrives opens the tray only if it holds a disc. PC floppy drives eject by hand, so the floppy arrow says to press the button on the drive.
 - The disk ID is in .id, which the file manager hides.
 
@@ -89,6 +90,7 @@ Every new computer is a system: a thin layer of its own files over one shared, f
 | tools/vm/core | packages to install, files shared by every system, and the install step build.sh |
 | tools/vm/systems/NAME/system.json | clock, keyboard, boot_text, bios_seconds, speed, the date of its files and dates for single files by path |
 | tools/vm/systems/NAME/files | Files copied onto the disk at the same path. They replace core files |
+| tools/vm/yellowwire | [YellowWire](../tools/vm/yellowwire/README.md), a program of our own that every system gets |
 | .local/images/NAME | The built image. Its core is a link, so a system adds about 1 MB and keeps working when the core is rebuilt |
 
 To make a system, copy the [continuity example](../tools/vm/systems/continuity/system.json), change its files and run cargo dev image NAME. Useful files:
@@ -103,7 +105,7 @@ To make a system, copy the [continuity example](../tools/vm/systems/continuity/s
 | home/operator/Documents, home/operator/Desktop | Documents and desktop icons |
 | home/operator/.config, home/operator/.jwmrc | Colours, icons and menus |
 
-Files under home/operator belong to the user, all others to root. Files starting with #! are executable. The content of continuity is a placeholder for looks, not story.
+Files under home/operator belong to the user, all others to root. Scripts that start with #! and Linux programs are executable. The content of continuity is a placeholder for looks, not story.
 
 The Alpine release and checksum are fixed in build.sh and packages are signed, but Alpine replaces packages within a release, so a rebuilt core can differ. The core folder lists the versions used. Rebuild it only on purpose.
 
@@ -114,10 +116,11 @@ The office boots continuity unless told otherwise. Only the atrium computers sti
 The computer has a made-up Internet of our own HTML files. A hidden server, a second virtual machine with 128 MB and no screen or disk of its own, holds the sites. A telephone line joins the two at 5 KB a second.
 
 - **Sites** — each folder in tools/vm/media/web1 is one site, named after its address, with an index.html. cargo dev image NAME packs them as web1.iso. Folders web2 and up hold other sets. Use relative links inside a site and full addresses between sites. Old browsers show plain HTML best.
-- **Going online** — the Internet icon writes dial to /run/power. Modem (gameplay/computer/modem.gd) plays the call and sends the service a call request with the number of the set. The service starts the server, joins the line when it answers and tells the guest. The browser opens http://search.local/, which lists the sites and searches their pages. Hanging up or switching off ends the server.
+- **Going online** — the Internet icon writes dial to /run/power. dial --no-browser only connects, for programs such as YellowWire. Modem (gameplay/computer/modem.gd) plays the call and sends the service a call request with the number of the set. The service starts the server, joins the line when it answers and tells the guest. The browser opens http://search.local/, which lists the sites and searches their pages. Hanging up or switching off ends the server.
 - **Server** — tools/vm/server has its init and the search page. It starts from memory on the kernel of the core, gives the PC a list of its addresses and forgets everything after a call. Pages on the sites cannot run programs. Rebuild the core after a change.
 - **Line** — tools/vm/src/line.rs passes whole packets between the two machines during a call only, and drops what does not fit, as a modem does. Set modem_kb in speed.
-- **Shared with the telephone** — lifting a receiver that is plugged in ends the call, and the modem cannot dial until it is down again. The telephone never rings while the modem has the line. The caller tries again after call_after seconds.
+- **Lamps** — the modem on the desk lights PWR with power, CD while connected, OH while it has the line, and RX and TX for 120 ms when packets cross. AA stays dark. Modem.lamps() gives them and rooms/office/accessories.gd shows them.
+- **Shared with the telephone** — lifting a receiver that is plugged in ends the call, and the modem cannot dial until it is down again. So does unplugging the phone line or switching off the modem's power, as the user decided on 2026-12-22. Modem.plugged and Modem.powered hold them, and the dial script then reports no answer. The telephone never rings while the modem has the line. The caller tries again after call_after seconds.
 - **Other sites later in the story** — set web on the Modem node to another number. It applies from the next call.
 - **Test pages** — a site folder with a .gitignore containing * stays on your own PC. Saved copies of real sites belong to their owners, so never commit or release them.
 
@@ -149,7 +152,7 @@ Requires QEMU in C:\Program Files\qemu with WHPX, and WSL with curl, cpio, e2fsp
 | cargo dev image NAME | Build a system, and the core if there is none. Then start it twice, use it and save .local/desktop.png |
 | cargo dev image core | Rebuild the shared core. Existing systems change only when they are built again |
 | cargo dev office --system NAME | Open the office with that system on the desk in place of continuity |
-| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, go online and time a page, print from three programs, and use it in the office room. Needs .local/vm and .local/images/continuity |
+| cargo dev vm | Run the Rust tests, build the service, boot east headlessly, then boot the home computer twice, open every file on the four example disks, go online and time a page, print from three programs, use YellowWire, and use it in the office room. Needs .local/vm and .local/images/continuity |
 
 The check sets DARKVM_HOME to a disposable .local/vm_test with hard-linked images and uses the atrium_test campaign, so your own disks and saves stay unchanged. Logs are .local/vm_unit.log, .local/vm_build.log and .local/vm.log. On Windows, cargo dev test also runs the Rust tests.
 

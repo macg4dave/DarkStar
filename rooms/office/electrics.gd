@@ -56,6 +56,7 @@ func _ready() -> void:
 	accessories = OfficeAccessories.new()
 	accessories.name = "Accessories"
 	add_child(accessories)
+	accessories.modem = computer.get_node("Modem") as Modem
 	accessories.setup(corner, sockets, live.bind("Extension"))
 	accessories.switched.connect(_refresh)
 	var extension := controls["ExtensionPlug"].get_parent() as OfficePlug

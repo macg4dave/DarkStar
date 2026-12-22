@@ -29,7 +29,7 @@ The existing Godot buttons use StyleBoxFlat for separate hover and keyboard focu
 
 The pop-up pauses the game. Enter, Space or a click continues, arrow keys choose and Escape leaves. A conversation waits while the game is paused or the player is in the middle of an action, so it never takes keys meant for a computer. Waiting ones open in order, and the same one waits only once. Connect replied(dialogue, reply) and finished(dialogue, completed) to react. completed is false after Escape.
 
-**Status and open work** — the office phone uses resources/definitions/office_phone_call.tres. Its text is temporary. Lines have no conditions and waiting conversations are not saved.
+**Status and open work** — the checks ring the office phone with resources/definitions/office_phone_call.tres. Its text is temporary, so since 2026-12-22 the phone does not ring by itself in play. Lines have no conditions and waiting conversations are not saved.
 
 **Checks** — cargo dev unit dialogue for definitions, then tests/ui/dialogue.gd for the window, which cargo dev test runs. Add --keep-pictures in a small window to see it.
 

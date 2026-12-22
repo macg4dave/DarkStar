@@ -9,7 +9,9 @@ mkdir -p /dev/pts /dev/shm
 mount -t devpts devpts /dev/pts
 mount -t tmpfs tmpfs /dev/shm
 mount -t tmpfs tmpfs /run
-mount -o remount,rw /
+# Its files are newer than the clock of 2002, so without noatime every read would also be a write, and
+# the hard disk would never be quiet.
+mount -o remount,rw,noatime /
 hostname -F /etc/hostname
 cat /etc/issue
 mkfifo /run/power

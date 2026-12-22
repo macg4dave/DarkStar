@@ -5,7 +5,10 @@ export PATH=/usr/local/bin:$PATH
 # out. Start it again, or the icons stay away until the computer restarts.
 while :; do
   pcmanfm --desktop --profile default
-  echo "pcmanfm ended with $?"
+  code=$?
+  echo "pcmanfm ended with $code"
+  # After a crash the window of a disk can start first. It draws the desktop too, so this one ends well.
+  while [ $code = 0 ] && pidof pcmanfm >/dev/null; do sleep 0.5; done
   sleep 0.5
 done &
 [ -s /etc/notice ] && xmessage -center -title Notice -buttons Accept -default Accept -file /etc/notice &

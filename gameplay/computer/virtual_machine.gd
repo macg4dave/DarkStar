@@ -53,6 +53,9 @@ var disk := 0
 var cd_reads := 0
 ## Whether the guest runs the floppy motor, as it does for every access.
 var floppy_motor := false
+## Packets sent and received over the telephone line so far.
+var sent := 0
+var received := 0
 ## Pictures received since the start.
 var frames := 0
 ## Shortest time between pictures, in milliseconds. Negative stops them.
@@ -127,6 +130,8 @@ func start() -> void:
 	disk = 0
 	cd_reads = 0
 	floppy_motor = false
+	sent = 0
+	received = 0
 	frames = 0
 	_buttons = 0
 	_waiting = false
@@ -261,6 +266,10 @@ func _report(packet: Dictionary) -> void:
 		cd_reads = int(packet.cd)
 	if packet.get("floppy") is bool:
 		floppy_motor = packet.floppy
+	if packet.get("sent") is float:
+		sent = int(packet.sent)
+	if packet.get("received") is float:
+		received = int(packet.received)
 	if packet.has("pid") and state == State.STARTING:
 		_enter(State.RUNNING)
 		for drive: String in _media:

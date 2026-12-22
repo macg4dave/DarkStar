@@ -14,6 +14,9 @@ var board: OfficeSockets
 var previous := false
 var startup: Tween
 var wires: Array[MeshInstance3D] = []
+## The computer's modem, whose lamps these are. Without it only the power lamp lights.
+var modem: Modem
+var _shown: Array[bool] = []
 
 
 ## Fed says whether the strip itself has power.
@@ -40,14 +43,20 @@ func setup(corner: Node3D, sockets: OfficeSockets, fed: Callable) -> void:
 		board.add(id, frame, func() -> bool: return control.state.on and fed.call())
 		if i < 2:
 			_plug(i, position_on_strip)
-	var modem := OfficeProp.of(preload("models/modem.glb"))
-	modem.name = "ModemModel"
-	modem.position = Vector3(-1.2, 1.152, -1.6)
-	modem.rotation.y = PI / 2
-	add_child(modem)
-	OfficeControl.target(self, "Modem", modem.position + Vector3.UP * 0.02, Vector3(0.118, 0.04, 0.178))
-	for part: MeshInstance3D in modem.find_children("LED*", "MeshInstance3D", true, false):
+	var box := OfficeProp.of(preload("models/modem.glb"))
+	box.name = "ModemModel"
+	box.position = Vector3(-1.2, 1.152, -1.6)
+	box.rotation.y = PI / 2
+	add_child(box)
+	OfficeControl.target(self, "Modem", box.position + Vector3.UP * 0.02, Vector3(0.118, 0.04, 0.178))
+	for part: MeshInstance3D in box.find_children("LED*", "MeshInstance3D", true, false):
 		lamps.append(part)
+	# In the order of Modem.LAMPS, from left to right as seen from the front.
+	var across := func(part: MeshInstance3D) -> float:
+		return (box.global_transform.affine_inverse() * part.global_transform
+				* part.get_aabb().get_center()).x
+	lamps.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+		return across.call(a) < across.call(b))
 	for id: String in ["SpeakerNear", "SpeakerFar"]:
 		var part := corner.get_node(id).find_child("Body", true, false) as MeshInstance3D
 		speakers.append(part)
@@ -114,6 +123,8 @@ func refresh() -> void:
 				speaker.set_surface_override_material(i,
 						Finish.named("led_green" if live else "led_off"))
 	var modem_on := board.is_live(plugs[0].get_parent() as OfficePlug)
+	if modem:
+		modem.powered = modem_on
 	if previous == modem_on:
 		return
 	previous = modem_on
@@ -126,7 +137,22 @@ func refresh() -> void:
 		startup.tween_callback(_indicators.bind(true, false))
 
 
+## The lamps follow the modem once it has power and has tested them.
+func _process(_delta: float) -> void:
+	if modem and previous and not (startup and startup.is_running()):
+		_light(modem.lamps())
+
+
 func _indicators(on: bool, test: bool) -> void:
+	var lit: Array[bool] = []
 	for i in lamps.size():
-		var lit := on and (i == 0 or test)
-		lamps[i].material_override = Finish.named("led_green" if lit else "led_off")
+		lit.append(on and (i == 0 or test))
+	_light(lit)
+
+
+func _light(lit: Array[bool]) -> void:
+	if lit == _shown:
+		return
+	_shown = lit
+	for i in lamps.size():
+		lamps[i].material_override = Finish.named("led_green" if lit[i] else "led_off")

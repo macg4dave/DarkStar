@@ -4,6 +4,8 @@ extends RefCounted
 ## Every material in the office, by name. Models carry only the names.
 
 const ART := "res://assets/office/%s_%s.jpg"
+## Glow of the ceiling bulb's middle while it is on. Its rim glows about a quarter of this.
+const BULB_GLOW := 9.0
 ## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
 const PLAIN := {
 	"ochre": [Color("d09b31"), 0.72, 0.0, 0.4, 0.15],
@@ -321,17 +323,24 @@ static func unbaked(root: Node) -> void:
 static func lit_by(mesh: MeshInstance3D, light: Light3D) -> void:
 	for i in mesh.mesh.get_surface_count():
 		var finish := mesh.mesh.surface_get_material(i).resource_name
-		if finish not in ["glaze", "curtain"]:
+		if finish == "glaze":
+			var glass := ShaderMaterial.new()
+			glass.shader = preload("res://rooms/office/bulb.gdshader")
+			var shine := func() -> void:
+				glass.set_shader_parameter("energy", BULB_GLOW if light.visible else 0.0)
+			shine.call()
+			light.visibility_changed.connect(shine)
+			mesh.set_surface_override_material(i, glass)
 			continue
-		var local := StandardMaterial3D.new()
-		if finish == "curtain":
-			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
-			local.emission_texture = local.albedo_texture
-			# The turned shade has no UVs.
-			local.uv1_triplanar = true
-			local.uv1_scale = Vector3.ONE * 5.0
+		if finish != "curtain":
+			continue
+		var local := mesh.get_active_material(i).duplicate() as StandardMaterial3D
+		local.emission_texture = local.albedo_texture
+		# The turned shade has no UVs.
+		local.uv1_triplanar = true
+		local.uv1_scale = Vector3.ONE * 5.0
 		local.emission = Color(1, 0.8, 0.55)
-		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
+		local.emission_energy_multiplier = 0.5
 		local.emission_enabled = light.visible
 		mesh.set_surface_override_material(i, local)
 		light.visibility_changed.connect(func() -> void:

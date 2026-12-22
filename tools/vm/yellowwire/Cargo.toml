@@ -1,0 +1,15 @@
+[package]
+name = "yellowwire"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+# Text without Pango, so the only libraries it needs are those of X.
+fltk = { version = "1.5", features = ["no-pango"] }
+# Saves the picture of --show.
+png = "0.18"
+
+[profile.release]
+strip = true

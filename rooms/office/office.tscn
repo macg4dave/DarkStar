@@ -27,7 +27,6 @@
 [ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="11"]
 [ext_resource type="Resource" path="res://gameplay/interaction/adjust.tres" id="12"]
 [ext_resource type="Script" path="res://gameplay/dialogue/dialogue_popup.gd" id="dialogue"]
-[ext_resource type="Resource" path="res://resources/definitions/office_phone_call.tres" id="phone_call"]
 
 [sub_resource type="PanoramaSkyMaterial" id="dusk"]
 panorama = ExtResource("4")
@@ -183,7 +182,6 @@ light_energy = 1.0
 light_size = 0.085
 light_specular = 0.18
 light_cull_mask = 4294967287
-shadow_caster_mask = 4294967287
 omni_range = 5.0
 shadow_enabled = true
 
@@ -274,6 +272,11 @@ position = Vector3(-0.45, 1.35, -0.55)
 rotation_degrees = Vector3(-40, 65, 0)
 fov = 60.0
 
+[node name="Bulb" type="Camera3D" parent="Views"]
+position = Vector3(0.15, 1.8, 0.25)
+rotation_degrees = Vector3(53, 45, 0)
+fov = 30.0
+
 
 [node name="Furnishings" type="Node3D" parent="." node_paths=PackedStringArray("layout", "seat", "player", "ceiling")]
 script = ExtResource("furniture")
@@ -304,7 +307,6 @@ light = NodePath("../Lighting/Standing")
 script = ExtResource("telephone")
 modem = NodePath("../Computer/Modem")
 popup = NodePath("../Dialogue")
-first_call = ExtResource("phone_call")
 phone = NodePath("../Corner/Phone")
 proxy = NodePath("../Layout/Phone/Handset")
 socket = NodePath("../Layout/Walls/PhoneSocket")

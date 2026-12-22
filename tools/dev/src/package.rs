@@ -339,7 +339,13 @@ fn notices(project: &Path, to: &Path) -> Result<()> {
 
     let rows: Value = serde_json::from_slice(&fs::read(assets::CATALOGUE)?)?;
     fs::write(to.join("assets.txt"), credits(&rows)?)?;
-    fs::write(to.join("darkvm.txt"), crates()?)?;
+    let service = crates("DARKVM", crate::VM, "x86_64-pc-windows-msvc")?;
+    fs::write(to.join("darkvm.txt"), service)?;
+    let mut program = String::from(
+        "YellowWire is based in part on the work of the FLTK project (https://www.fltk.org).\n\n",
+    );
+    program += &crates("YELLOWWIRE", crate::YELLOWWIRE, "x86_64-unknown-linux-musl")?;
+    fs::write(to.join("yellowwire.txt"), program)?;
 
     let version = fs::read_to_string(Path::new(QEMU).join("VERSION"))?;
     let mut linux = format!(
@@ -382,15 +388,13 @@ fn credits(rows: &Value) -> Result<String> {
     Ok(text)
 }
 
-/// Licence files of the Rust libraries in the service.
-fn crates() -> Result<String> {
+/// Licence files of the Rust libraries in one of our programs.
+fn crates(name: &str, manifest: &str, target: &str) -> Result<String> {
     let options = ["--format-version", "1", "--filter-platform"];
-    let output = cargo("metadata", crate::VM, &options)
-        .arg("x86_64-pc-windows-msvc")
-        .output()?;
+    let output = cargo("metadata", manifest, &options).arg(target).output()?;
     ensure!(output.status.success(), "cargo metadata failed");
     let data: Value = serde_json::from_slice(&output.stdout)?;
-    let mut text = String::from("RUST LIBRARIES IN DARKVM\n");
+    let mut text = format!("RUST LIBRARIES IN {name}\n");
     for package in data["packages"].as_array().context("no packages")? {
         if package["source"].is_null() {
             continue;

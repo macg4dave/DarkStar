@@ -118,7 +118,7 @@ func _power() -> void:
 
 func _changed(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
 	# Books and things that hold an item or play a tape make their own sounds.
-	if action.id == &"inspect" or Inventory.CARRIED in action.tags:
+	if Inventory.CARRIED in action.tags:
 		return
 	var body := item.get_parent_node_3d()
 	var at := item.global_position

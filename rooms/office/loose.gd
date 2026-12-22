@@ -51,7 +51,6 @@ func _ready() -> void:
 	item.reach = 2.0
 	item.actions = [
 		preload("res://gameplay/interaction/pick_up.tres"),
-		preload("res://gameplay/interaction/inspect.tres"),
 	]
 	item.add_to_group(&"storable")
 	item.set_meta(&"kind", String(definition.kind) if definition else "")
@@ -79,11 +78,7 @@ func _ready() -> void:
 
 
 func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.id == &"inspect" and not get_tree().paused:
-		var preview := preload("inspection.gd").new()
-		add_child(preview)
-		preview.show_item(item)
-	elif action.id == &"store":
+	if action.id == &"store":
 		_remember(item)
 
 

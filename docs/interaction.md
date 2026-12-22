@@ -29,7 +29,7 @@ Whatever is orange answers the first left click, as the user asked on 2026-12-20
 
 Targeting follows the pointer while it is up, so every Interactable works without changes. Walking still works.
 
-- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel goes on to Inspect and Add to inventory, or changes the distance of an item in hand. Hold the middle button to rotate movable props.
+- Left click uses or places, and holding it holds a HOLD action or drags a movable item until the button is let go. Right click cancels. The wheel goes on to Add to inventory, or changes the distance of an item in hand. Hold the middle button to rotate movable props.
 - Ending the free pointer keeps an item in hand, so it can be carried across the room. Space puts it down. It cancels a HOLD action begun with the mouse.
 - With a storable item in hand, Q puts it straight into the inventory.
 - An action begun with the pointer keeps its target until it ends, wherever the mouse or view goes. Distance and solid objects in the way still end it.
@@ -53,7 +53,7 @@ Choice, 2026-12-20: native material_overlay with three small shaders of our own.
 
 ## Moving things
 
-In the office press Alt and drag an equipment casing. Speakers, mouse and mat, keyboard, CRT, tower, printer, telephone, modem, power strip, calendar, noticeboard, picture and clock are movable. Buttons, the CRT screen, drives and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The desk, shelving, filing cabinet and building fittings are heavy and remain fixed.
+In the office press Alt and drag a loose prop or movable item. Mouse and mat, keyboard, calendar, pictures and clock are movable; big equipment and both boards stay fixed while their buttons, CRT screen, drives, plugs and telephone receiver retain their own actions. Aim a held plug at any free outlet its lead reaches, or use a loose plug to reconnect it. Aim a held wall item at its hook, or let go near it, to hang it again. Wheel to Slide clamp along desk on the lamp. The desk, shelving, filing cabinet and building fittings are heavy and remain fixed.
 
 A MOVE action works on any body with a node named Handle beside its Interactable. The Handle extends MoveHandle, which the Interactor calls with the line of sight on each tick.
 
@@ -65,16 +65,24 @@ A MOVE action works on any body with a node named Handle beside its Interactable
 - Check: tests/ui/handling.gd, which cargo dev test runs. Add --keep-pictures in a small window to see it.
 - Choice, 2026-12-19: Jolt, which is built into Godot 4.8, replaces the older default engine. No add-on is needed. [First person prop pickup](https://github.com/cptfurball/basic-first-person-prop-pickup) (CC0) is for Godot 3. Its source was read and only the idea of steering by velocity is used. [Cogito](https://cogito.readthedocs.io/) (MIT) is a whole template and was judged from its documents only.
 
-## Inventory
+## Examine Mode
 
-Wheel to Inspect on loose office props, including removable media. The preview pauses play. Grip position is local to the prop and the first pickup position is in world coordinates. Inspecting alone leaves no mark.
+Press **E** (`examine`, remappable in settings) while looking at any item in normal first-person view—or while holding an item—to open [ItemInspector](../gameplay/examine/item_inspector.gd) without using the free pointer. You can also open it from **Examine** in the inventory window.
+
+- **3D inspection** — drag to rotate in camera space, right-drag to pan, scroll to zoom. Hover and click highlighted `TouchPart`s directly on the 3D model to operate them (such as Play, Rewind, or Window on the cassette player).
+- **Context-aware actions** — the bottom bar shows only what applies to the item right now: **Read** / **Read text** (opens [BookReader](../gameplay/reading/book_reader.gd) for books or a plain-text sheet for printouts/notes), item actions, compatible **Put in ...** combinations, **Add to inventory**, **Hold**, and **Drop**.
+- Grip position is local to the prop and the first pickup position is in world coordinates. Examining alone leaves no mark.
+
+Choice, 2026-12-22: studied open-source Godot 4 and Unity first-person puzzle/escape/immersive-sim projects—[COGITO](https://codeberg.org/Phazorknight/Cogito) (MIT), [ImmersiveSimGodotController](https://github.com/eucomoareia/ImmersiveSimGodotController) (MIT), [godot-immersive-first-person-toolkit](https://github.com/CrookedSmileStudios/godot-immersive-first-person-toolkit-dev), [BeforeOpeningTime](https://github.com/Witchoy/BeforeOpeningTime), and [Unity-FirstPersonInteractionToolkit](https://github.com/stevenharmongames/Unity-FirstPersonInteractionToolkit) (MPL-2.0, design reference only). Built natively in Godot 4.8 on top of `PauseScreen`, `SubViewport`, `Interactable`, `TouchPart`, and `ItemSlot` so it integrates directly with DarkStar's saved entity state and requires no external addon.
+
+## Inventory
 
 The office has one [inventory](../gameplay/inventory/inventory.gd), the Inventory node. An item is in one location at a time: world, inventory, drive, storage or slot. The same entity keeps that location in interaction state, and the room restores visibility and physics from it.
 
 - **Definition** — a [PropDefinition](../gameplay/inventory/prop_definition.gd) in resources/definitions/props gives the title, weight, kind (CD, Floppy or small, which storage spots use) and tool. Every LooseProp can be collected, also without one. So can the small wall items that hang on a hook: the two pictures, clock and calendar. Big and useful things stay where they are, as the user decided on 2026-12-20: the wipe board, notice board, computer, printer, telephone, modem, speakers, power strip, radio, floor lamp and ironing board. Their buttons, plugs and slots still work. Give new fixed furniture a block in layout.tscn and fit a model to it in furnishings.gd.
-- **Collecting** — a click picks up every loose thing the same way. Q, dropping it on the bar or the Add button beside the bar puts it away.
+- **Collecting** — a click picks up every loose thing the same way, or press **E** and click **Add to inventory**. Q, dropping it on the bar or the Add button beside the bar puts it away.
 - **Quick bar** — the [bar](../gameplay/inventory/bar.gd) is always in view at the bottom and shows up to nine carried items as [pictures](../gameplay/inventory/item_picture.gd) taken from their own models. Keys 1 to 9 take one in hand, and the same key puts it back. With the free pointer, click them. An item keeps its number while it is in the hand. The line above names what is held and what it works with.
-- **Window** — I or the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. Each row has a picture, the name, what it works with, Hold, and a button for everything else it can do, such as Read or Put in Floppy drive when that is in reach. What is held comes up to 60 cm ahead, or stays put when nothing there is free. What was in the hand goes back. I or Escape closes it.
+- **Window** — I or the Inventory button opens the [picker](../gameplay/inventory/picker.gd), which pauses play. A 3-column grid of [ItemCard](../gameplay/inventory/item_card.gd) tiles on the left shows each carried item with its hotbar number and active status (`PLAY`, `IN`); selecting an item highlights compatible carried items in amber (`FITS`) and opens its focused detail and action panel on the right (hero preview that opens 3D Examine on click, live status, what it works with, prioritised **Put in ...** / carried actions, **Hold**, **Examine**, and **Drop**). Drag one card onto a compatible card—or click its amber **Put in ...** button—to combine items directly in the inventory. Double-click a card to hold it, press **E** to examine the selected item, or press I / Escape to close.
 - **Places** — a HeldUse has a plain name, set with named(). Its second argument does the job straight from the window.
 - **Storage spots** — a [StorageSpot](../gameplay/inventory/storage_spot.gd) has places, each with a size. Let go of a fitting item over an empty place, or choose Put something in. The item is held still and moves with the spot. Give each spot a permanent id, because saves keep it. Set opened on a spot that can be shut. To add one, copy _compartments in rooms/office/furnishings.gd.
 - Check: tests/ui/inventory.gd and tests/office_storage.gd.

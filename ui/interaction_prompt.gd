@@ -64,7 +64,7 @@ func _draw() -> void:
 		if player.pointer.on:
 			lines.append(key + "look around")
 		elif is_instance_valid(item) and player.movable:
-			lines.append("%s   %spick up" % [item.title, key])
+			lines.append("%s   %s examine   %spick up" % [item.title, binding("examine"), key])
 		elif not player.choices:
 			lines.append(key + "see what you can touch")
 	if player.debug_draw:
@@ -149,13 +149,15 @@ func _describe_active(lines: Array[String]) -> void:
 				use = "Release, then " + use.to_lower()
 		if player.can_store():
 			turn += binding("interaction_next") + " add to inventory   "
+		turn += binding("examine") + " examine   "
 		lines.append("%s%s %s" % [turn, use, result])
 
 
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
 	var use := binding("interact") + " or click"
 	var action := player.choices[player.selected]
-	lines.append("%s   %s %s" % [item.title, use, action.label])
+	var extra := "" if player.pointer.on else "   %s examine" % binding("examine")
+	lines.append("%s   %s %s%s" % [item.title, use, action.label, extra])
 	var long := player.long_choice()
 	if long and player.selected == 0:
 		lines.append(long.label)

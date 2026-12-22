@@ -15,12 +15,15 @@ const ALIKE: usize = 6;
 /// Longest function, in lines of code. One longer than this does several jobs.
 const LONG: usize = 100;
 /// Godot calls these itself.
-const ENGINE: [&str; 20] = [
+const ENGINE: [&str; 23] = [
+    "_can_drop_data",
     "_draw",
+    "_drop_data",
     "_enter_tree",
     "_exit_tree",
     "_finalize",
     "_get_configuration_warnings",
+    "_get_drag_data",
     "_gui_input",
     "_init",
     "_initialize",

@@ -154,7 +154,7 @@ func check_carried() -> void:
 	check(works.audio.global_position.distance_to(player.eyes.global_position) < 0.6,
 			"The music does not follow the player")
 	inventory.move(item(BOOK), "inventory")
-	inventory.browse()
+	inventory.browse(item(PLAYER))
 	var stop := choice("Stop tape")
 	check(stop != null, "The window cannot stop the tape")
 	await picture("window")

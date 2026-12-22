@@ -97,8 +97,12 @@ func _used(action: InteractionAction, _decision: Dictionary) -> void:
 	if action == _take:
 		take_out()
 	elif action.id == &"slot_insert":
+		var in_inv: bool = owner_item.state.get("location", "world") == "inventory"
 		inventory.picker.choose(owner_item.title, inventory.matching().filter(accepts), "Insert",
-				insert)
+				func(chosen: Interactable) -> void:
+					insert(chosen)
+					if in_inv:
+						inventory.browse())
 
 
 ## Follow the saved state of the items.

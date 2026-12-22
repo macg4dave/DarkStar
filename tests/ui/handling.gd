@@ -65,29 +65,24 @@ func check_mug() -> void:
 
 
 func check_inspection() -> void:
+	await point(false)
 	var mug := corner.get_node("Mug") as LooseProp
 	var at := mug.global_position + Vector3.UP * 0.05
 	var before := mug.global_transform
-	aim(at)
-	await ticks(3)
-	var wheel := InputEventMouseButton.new()
-	wheel.position = player.eyes.unproject_position(at)
-	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel.pressed = true
-	root.push_input(wheel, true)
-	await ticks(2)
-	await click_at(at)
-	check(paused and mug.has_node("Inspection"), "Inspection did not open")
+	look(player.eyes.global_position, at)
+	await ticks(5)
+	await press(KEY_E)
+	check(paused and inventory.inspector.visible
+			and inventory.inspector.item == mug.get_node("Interactable"),
+			"Examine Mode did not open on E without the free pointer")
 	if paused:
 		await picture("inspect")
-		var escape := InputEventAction.new()
-		escape.action = &"menu"
-		escape.pressed = true
-		root.push_input(escape)
+		await press(KEY_ESCAPE)
 		await ticks(3)
-	check(not paused and not mug.has_node("Inspection"), "Inspection did not close")
-	check(mug.global_transform.is_equal_approx(before), "Inspection moved the mug")
+	check(not paused and not inventory.inspector.visible, "Examine Mode did not close")
+	check(mug.global_transform.is_equal_approx(before), "Examine Mode moved the mug")
 	check((mug.get_node("Interactable") as Interactable).state.has("contact"), "No grip mark")
+	await point(true)
 
 
 ## Pens travel with their cup, and a button held down drags.

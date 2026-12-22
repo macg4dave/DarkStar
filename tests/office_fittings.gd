@@ -395,6 +395,18 @@ func _sockets() -> void:
 	check(not things.light.visible, "The unplugged floor lamp stayed lit")
 	radio = _drag_to("Radio", "SpareLeft")
 	check(radio.seated() and radio.outlet() == "SpareLeft", "The radio plug did not go in")
+	var aim_right: HeldUse = null
+	for use in radio.held_uses(power.controls["RadioPlug"]):
+		if use.at.origin.is_equal_approx(power.sockets.frames["SpareRight"].origin):
+			aim_right = use
+			break
+	check(aim_right != null, "Free adjacent outlet missing from held uses")
+	if aim_right:
+		aim_right.act.call()
+	check(radio.seated() and radio.outlet() == "SpareRight",
+			"Aimed outlet lost to adjacent snap")
+	radio = _drag_to("Radio", "SpareLeft")
+	check(radio.seated() and radio.outlet() == "SpareLeft", "The radio plug did not go in")
 	check(radio.global_transform.is_equal_approx(power.sockets.frames["SpareLeft"]),
 			"The radio plug is not in its outlet")
 	_use("Electrics/SpareRightOutlet")

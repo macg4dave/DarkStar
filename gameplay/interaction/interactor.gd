@@ -25,7 +25,7 @@ var active: InteractionAction
 var choices: Array[InteractionAction]
 ## The target can be picked up or collected, which needs the free pointer.
 var movable := false
-## The target can be read or operated, and not just moved, collected or inspected.
+## The target can be read or operated, and not just moved or collected.
 var key := false
 var selected := 0
 var elapsed := 0.0
@@ -316,8 +316,8 @@ func _tap(delta: float) -> void:
 		_long = active != null
 
 
-## Picking up, collecting and inspecting are left to the free pointer. Otherwise the use key only
-## reads and operates things, so that it never takes what the player happens to look at.
+## Picking up and collecting are left to the free pointer or Examine Mode. Otherwise the use key
+## only reads and operates things, so that it never takes what the player happens to look at.
 func _list_choices() -> void:
 	movable = false
 	key = false
@@ -339,7 +339,7 @@ func _list_choices() -> void:
 
 
 func plain(choice: InteractionAction) -> bool:
-	return choice.mode == InteractionAction.Mode.MOVE or choice.id in [&"store", &"inspect"]
+	return choice.mode == InteractionAction.Mode.MOVE or choice.id == &"store"
 
 
 func _store() -> void:

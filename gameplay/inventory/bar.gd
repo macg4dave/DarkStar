@@ -93,7 +93,8 @@ func _slot(index: int) -> Button:
 
 
 func _process(delta: float) -> void:
-	visible = not actor.captured and actor.camera.current and not picker.visible
+	visible = (not actor.captured and actor.camera.current
+			and not picker.visible and not inventory.inspector.visible)
 	browse.disabled = not actor.pointer.on
 	var held := actor.in_hand()
 	if held and not inventory.kinds.has(held):
@@ -171,7 +172,7 @@ func _describe() -> void:
 	words.visible = item != null
 	if item:
 		words.text = said + item.title
-		var places := HeldUse.places(HeldUse.gather(get_tree(), item))
+		var places := inventory.compatible_places(item)
 		if places:
 			words.text += "   ·   Use with: " + ", ".join(places)
 

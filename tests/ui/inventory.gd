@@ -11,6 +11,8 @@ func _initialize() -> void:
 	await check_bar()
 	await check_window()
 	await check_aside()
+	await check_combine()
+	await check_examine()
 	await check_deck()
 	await close()
 
@@ -81,6 +83,8 @@ func check_window() -> void:
 	var front := room.get_node("Computer/Tower") as Node3D
 	look(Vector3(-0.35, 1.5, -1.3), front.to_global(Vector3(0, 0.28, 0.2)))
 	await press(KEY_I)
+	picker.select(floppy)
+	await frames(2)
 	await picture("window")
 	var into := choice("Put in Floppy drive")
 	check(into != null, "The window cannot put the floppy in the drive beside the player")
@@ -90,6 +94,97 @@ func check_window() -> void:
 	await ticks(40)
 	(room.get_node("Drives") as MediaDrives).refresh()
 	inventory.move(floppy, "inventory")
+
+
+## Two carried items can be used together directly inside the inventory.
+func check_combine() -> void:
+	var tape_player := item("Clutter/CassettePlayer")
+	var tape := item("Clutter/Cassette")
+	var works := room.get_node("Clutter/CassettePlayer/Works") as TapePlayer
+	inventory.move(tape_player, "inventory")
+	inventory.move(tape, "inventory")
+	await press(KEY_I)
+	check(inventory.picker.selected_item == tape, "Most recently added item was not pre-selected")
+	await picture("combine")
+	var put_in := choice("Put in Cassette player")
+	check(put_in != null, "Cannot put a carried tape into a carried cassette player")
+	if put_in:
+		put_in.pressed.emit()
+	await frames(2)
+	check(works.slot.content == tape and inventory.picker.visible and paused
+			and inventory.picker.selected_item == tape_player,
+			"Combining in inventory did not load the tape and focus the cassette player")
+	var play := choice("Play tape")
+	check(play != null, "Play tape did not appear after loading in inventory")
+	if play:
+		play.pressed.emit()
+	await ticks(8)
+	check(works.audio.playing, "Cassette player did not play after loading in inventory")
+	await press(KEY_I)
+	inventory.picker.select(tape_player)
+	var stop := choice("Stop tape")
+	if stop:
+		stop.pressed.emit()
+	await ticks(3)
+	await press(KEY_I)
+	inventory.picker.select(tape_player)
+	var take_out := choice("Take out " + tape.title)
+	check(take_out != null, "Take out tape missing in inventory")
+	if take_out:
+		take_out.pressed.emit()
+	await ticks(3)
+	check(works.slot.content == null and tape.state.location == "inventory",
+			"Taking tape out of carried player did not return it to inventory")
+	# Also verify direct combine via inventory.combine (used by drag-and-drop on cards).
+	var host := inventory.combine(tape, tape_player)
+	check(host == tape_player and works.slot.content == tape,
+			"Direct drag-and-drop combine failed")
+	works.slot.take_out()
+	await ticks(3)
+	inventory.move(tape_player, "world")
+
+
+## Examine Mode opens directly on E without the free pointer, and also from the inventory.
+func check_examine() -> void:
+	var mug := item("Corner/Mug")
+	inventory.move(mug, "world")
+	var mug_body := mug.get_parent_node_3d()
+	look(mug_body.global_position + Vector3(0.45, 0.35, 0.45), mug_body.global_position)
+	await ticks(5)
+	check(not actor.pointer.on and actor.target == mug, "Not looking at mug in normal view")
+	await press(KEY_E)
+	var inspector := inventory.inspector
+	check(paused and inspector.visible and inspector.item == mug,
+			"E did not open Examine Mode on the aimed item")
+	var take := inspector.button_named("Add to inventory")
+	check(take != null, "Examine Mode missing Add to inventory button")
+	if take:
+		take.pressed.emit()
+	check(mug.state.location == "inventory", "Add to inventory from Examine Mode failed")
+	await press(KEY_E)
+	check(not paused and not inspector.visible, "E did not close Examine Mode")
+	# Examine a readable book from inventory, open BookReader, and return cleanly.
+	var book := item("Furnishings/Book4_9")
+	inventory.move(book, "inventory")
+	await press(KEY_I)
+	var examine_btn := choice("Examine")
+	check(examine_btn != null, "Inventory missing Examine button")
+	inventory.picker.resume()
+	inspector.open(book, true)
+	var read_btn := inspector.button_named("Read")
+	check(read_btn != null, "Examine Mode missing Read button on a book")
+	if read_btn:
+		read_btn.pressed.emit()
+	check(inventory.reader.visible and paused, "Read in Examine Mode did not open BookReader")
+	await press(KEY_ESCAPE)
+	check(not inventory.reader.visible and inspector.visible and paused,
+			"Closing book did not return to Examine Mode")
+	await press(KEY_ESCAPE)
+	check(not inspector.visible and inventory.picker.visible and paused,
+			"Closing Examine Mode did not return to inventory")
+	await press(KEY_ESCAPE)
+	check(not paused and not inventory.picker.visible, "Escape did not close inventory")
+	inventory.move(book, "world")
 
 
 ## The item in hand must not hide the place it goes to.

@@ -106,8 +106,12 @@ func held_uses(item: Interactable) -> Array[HeldUse]:
 
 
 func _plug_into(id: String) -> void:
-	if seated():
+	if board and not board.can_take(id, self):
 		return
+	if seated():
+		if not board or outlet() == id:
+			return
+		_item.state.on = false
 	if board:
 		_item.state.socket = id
 	for action in _item.available(&""):

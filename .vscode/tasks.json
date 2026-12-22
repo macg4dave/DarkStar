@@ -2,6 +2,47 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "DarkStar: Docs & Lint",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "dev",
+        "docs"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "DarkStar: Fast Checks",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "dev",
+        "fast"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "DarkStar: Office (Full Screen)",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "dev",
+        "office"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "DarkStar: Office Unit Suite",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "dev",
+        "unit",
+        "home_office"
+      ],
+      "problemMatcher": []
+    },
+    {
       "label": "Godot test",
       "type": "process",
       "command": "cargo",

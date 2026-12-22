@@ -24,8 +24,14 @@ var slots: Dictionary[String, ItemSlot] = {}
 @onready var picker := Picker.new()
 @onready var bar := Bar.new()
 @onready var reader := BookReader.new()
+@onready var inspector := ItemInspector.new()
 ## The book was opened from the inventory window, so closing it goes back there.
 var _from_window := false
+## The book was opened from Examine Mode, so closing it goes back there.
+var _return_inspect: Interactable
+var _return_inspect_inv := false
+## Most recently carried item, pre-selected when opening the inventory.
+var _last_added: Interactable
 var _pictures: Dictionary[Interactable, ItemPicture] = {}
 
 
@@ -36,6 +42,8 @@ func _ready() -> void:
 	picker.inventory = self
 	add_child(reader)
 	reader.closed.connect(_put_book_down)
+	add_child(inspector)
+	inspector.inventory = self
 	bar.inventory = self
 	bar.picker = picker
 	bar.actor = player.interactor
@@ -95,7 +103,8 @@ func _register(item: Interactable, kind: String) -> void:
 	(item.get_node("../Handle") as PropHandle).taken.connect(_taken.bind(item))
 
 
-## The inventory key works whenever nothing else has the keyboard, and so do the numbers of the bar.
+## The inventory and examine keys work whenever nothing else has the keyboard, and so do the
+## numbers of the bar.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo or get_tree().paused or not player.interactor.camera.current:
@@ -104,6 +113,14 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		browse()
 		return
+	if event.is_action_pressed("examine") and not player.interactor.captured:
+		var target := player.interactor.in_hand()
+		if not target:
+			target = player.interactor.target
+		if is_instance_valid(target):
+			get_viewport().set_input_as_handled()
+			inspector.open(target, false)
+			return
 	var index := key.physical_keycode - KEY_1
 	if index < 0 or index >= Bar.SLOTS or _bound(event):
 		return
@@ -117,9 +134,11 @@ func _bound(event: InputEvent) -> bool:
 		return event.is_action(action))
 
 
-## Open the inventory window.
-func browse() -> void:
-	picker.choose("", matching(), "Hold", hand)
+## Open the inventory window, optionally focusing a specific item.
+func browse(focus: Interactable = null) -> void:
+	var carried := matching()
+	var wanted := focus if (focus and focus in carried) else _last_added
+	picker.choose("", carried, "Hold", hand, wanted)
 
 
 ## A place of the bar was chosen. The item comes into the hand, or goes back when it is there.
@@ -143,10 +162,93 @@ func _perform(item: Interactable, action: InteractionAction) -> void:
 	item.commit(action, {})
 
 
+## Open a book from Examine Mode and return to Examine Mode when closed.
+func open_book_from_inspector(item: Interactable, return_to_inventory: bool) -> void:
+	_return_inspect = item
+	_return_inspect_inv = return_to_inventory
+	reader.open(item, item.get_meta(&"text"))
+
+
 func _put_book_down() -> void:
+	if is_instance_valid(_return_inspect):
+		var target := _return_inspect
+		var back := _return_inspect_inv
+		_return_inspect = null
+		_return_inspect_inv = false
+		inspector.open(target, back)
+		return
 	if _from_window:
 		_from_window = false
 		browse()
+
+
+## All places an item can be used, including carried items with compatible slots.
+func compatible_places(item: Interactable) -> PackedStringArray:
+	var names := HeldUse.places(HeldUse.gather(get_tree(), item))
+	for slot: ItemSlot in slots.values():
+		if (slot.owner_item != item
+				and slot.owner_item.state.get("location", "world") == "inventory"
+				and slot.accepts.call(item)
+				and slot.owner_item.title not in names):
+			names.append(slot.owner_item.title)
+	return names
+
+
+## Whether two carried items can be combined (in either order) via an ItemSlot.
+func can_combine(first: Interactable, second: Interactable) -> bool:
+	return _combine_slot(first, second) != null or _combine_slot(second, first) != null
+
+
+## Combine two carried items in either order. Returns the host item that received the other, or null.
+func combine(first: Interactable, second: Interactable) -> Interactable:
+	var into := _combine_slot(first, second)
+	if into:
+		into.swap(first)
+		return into.owner_item
+	var reverse := _combine_slot(second, first)
+	if reverse:
+		reverse.swap(second)
+		return reverse.owner_item
+	return null
+
+
+func _combine_slot(guest: Interactable, host: Interactable) -> ItemSlot:
+	for slot: ItemSlot in slots.values():
+		if (slot.owner_item == host and host != guest
+				and host.state.get("location", "world") == "inventory"
+				and slot.accepts.call(guest)):
+			return slot
+	return null
+
+
+## Direct uses available right now for an item: carried item-to-item combinations first, then
+## nearby world places within reach.
+func direct_uses(item: Interactable) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for slot: ItemSlot in slots.values():
+		if (slot.owner_item == item
+				or slot.owner_item.state.get("location", "world") != "inventory"
+				or not slot.accepts.call(item)):
+			continue
+		var verb := "Swap into " if slot.content else "Put in "
+		found.append({
+			"label": verb + slot.owner_item.title,
+			"act": slot.swap.bind(item),
+			"in_inventory": true,
+			"host": slot.owner_item,
+		})
+	var camera := get_viewport().get_camera_3d()
+	if not camera:
+		return found
+	var eyes := camera.global_position
+	for use in HeldUse.gather(get_tree(), item):
+		if use.direct.is_valid() and eyes.distance_to(use.middle()) < HeldUse.REACH:
+			found.append({
+				"label": "Put in " + use.place,
+				"act": use.direct,
+				"in_inventory": false,
+			})
+	return found
 
 
 func matching(kind := "", location := "inventory") -> Array[Interactable]:
@@ -161,8 +263,10 @@ func matching(kind := "", location := "inventory") -> Array[Interactable]:
 
 func move(item: Interactable, location: String) -> void:
 	item.state.location = location
-	if location == "inventory" and _pictures.has(item):
-		_pictures[item].take()
+	if location == "inventory":
+		_last_added = item
+		if _pictures.has(item):
+			_pictures[item].take()
 	_sync(item)
 
 

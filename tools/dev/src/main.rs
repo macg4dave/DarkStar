@@ -287,7 +287,18 @@ fn catalogue() -> Result<()> {
     Ok(())
 }
 
+fn build_xpbd() -> Result<()> {
+    let mut build = cargo("build", XPBD, &["--release"]);
+    check_within(
+        Duration::from_secs(600),
+        "xpbd_build",
+        &mut build,
+        "Finished",
+    )
+}
+
 fn import() -> Result<()> {
+    build_xpbd()?;
     // A fresh checkout compresses the pictures of every model, which is slow on a small machine.
     let limit = Duration::from_secs(1800);
     check_within(limit, "import", &mut godot(["--headless", "--import"]), "")

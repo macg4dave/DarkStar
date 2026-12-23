@@ -34,7 +34,10 @@ pub struct Args {
 }
 
 pub fn main(args: &Args) -> Result<()> {
-    ensure!(cfg!(windows), "Images need a Windows host with WSL");
+    ensure!(
+        cfg!(any(windows, target_os = "linux")),
+        "Images need a Windows host with WSL or Linux"
+    );
     let name = args.name.as_str();
     ensure!(plain(name), "bad system name {name}");
     if name == "core" {
@@ -51,7 +54,22 @@ pub fn main(args: &Args) -> Result<()> {
         core()?;
     }
     system(name)?;
-    boot(name)
+    if cfg!(windows) {
+        boot(name)
+    } else {
+        println!("Built {name} on Linux (skipping Windows boot check)");
+        Ok(())
+    }
+}
+
+pub(super) fn linux_command(program: &str) -> Command {
+    if cfg!(windows) {
+        let mut command = Command::new("wsl");
+        command.args(["--exec", program]);
+        command
+    } else {
+        Command::new(program)
+    }
 }
 
 /// Start the finished image twice and use it. The image is frozen, so this leaves no trace in it.
@@ -100,9 +118,39 @@ pub fn release(name: &str, target: &Path) -> Result<()> {
         built.join("machine.json"),
         stage.path().join("machine.json"),
     )?;
-    finish(stage.path(), &settings, &local)?;
+    let expected = media::expected()?;
+    if local.is_empty() && copy_verified_media(&built, stage.path(), &manifest, &expected)? {
+        let files = FROZEN
+            .into_iter()
+            .chain(expected.iter().map(String::as_str));
+        let sums: String = files
+            .map(|file| sum(&stage.path().join(file)))
+            .collect::<Result<_>>()?;
+        fs::write(stage.path().join("images.sha256"), sums)?;
+    } else {
+        finish(stage.path(), &settings, &local)?;
+    }
     fs::rename(stage.keep(), target)?;
     Ok(())
+}
+
+/// Copy prebuilt media files when every expected disc is present and matches images.sha256.
+fn copy_verified_media(
+    built: &Path,
+    stage: &Path,
+    manifest: &str,
+    expected: &[String],
+) -> Result<bool> {
+    for file in expected {
+        let source = built.join(file);
+        if !source.is_file() || !manifest.contains(&sum(&source)?) {
+            return Ok(false);
+        }
+    }
+    for file in expected {
+        fs::copy(built.join(file), stage.join(file))?;
+    }
+    Ok(true)
 }
 
 /// Add the discs to a system, and the list of sums that the computer service checks.
@@ -119,11 +167,22 @@ fn finish(stage: &Path, settings: &Settings, local: &HashSet<String>) -> Result<
 /// Names and versions of the Linux packages in the core of a built system.
 pub fn packages(name: &str) -> Result<String> {
     let core = folder("core");
+    let built = ready(name)?;
+    if core.join("core.qcow2").is_file() {
+        ensure!(
+            digest(&core.join("core.qcow2"))? == digest(&built.join("core.qcow2"))?,
+            "{name} uses an older core. Run cargo dev image {name}"
+        );
+        return Ok(fs::read_to_string(core.join("versions"))?);
+    }
+    let bundled = built.join("versions");
     ensure!(
-        digest(&core.join("core.qcow2"))? == digest(&ready(name)?.join("core.qcow2"))?,
-        "{name} uses an older core. Run cargo dev image {name}"
+        bundled.is_file(),
+        "no package list in {} or {}",
+        core.display(),
+        built.display()
     );
-    Ok(fs::read_to_string(core.join("versions"))?)
+    Ok(fs::read_to_string(bundled)?)
 }
 
 fn ignored(folders: &[&str]) -> Result<HashSet<String>> {
@@ -177,8 +236,8 @@ fn staged(name: &str, fill: impl FnOnce(&Path) -> Result<()>) -> Result<()> {
 
 fn core() -> Result<()> {
     staged("core", |stage| {
-        let mut build = Command::new("wsl");
-        build.args(["--exec", "bash", "tools/vm/core/build.sh"]);
+        let mut build = linux_command("bash");
+        build.arg("tools/vm/core/build.sh");
         let place = stage.file_name().context("unnamed folder")?;
         build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
         // It also downloads and compiles the browser.
@@ -227,8 +286,8 @@ fn yellowwire() -> Result<PathBuf> {
         }
     }
     staged("yellowwire", |stage| {
-        let mut build = Command::new("wsl");
-        build.args(["--exec", "bash", "tools/vm/yellowwire/build.sh"]);
+        let mut build = linux_command("bash");
+        build.arg("tools/vm/yellowwire/build.sh");
         let place = stage.file_name().context("unnamed folder")?;
         build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
         let limit = Duration::from_secs(1200);
@@ -249,6 +308,7 @@ fn system(name: &str) -> Result<()> {
         for file in ["core.qcow2", "server.kernel", "server.initrd"] {
             fs::hard_link(core.join(file), stage.join(file))?;
         }
+        fs::copy(core.join("versions"), stage.join("versions"))?;
         let raw = stage.join("disk.raw");
         let parent = stage.join("core.qcow2");
         qemu_img(&["convert", "-O", "raw"], &[&parent, &raw])?;
@@ -284,7 +344,11 @@ fn system(name: &str) -> Result<()> {
 }
 
 fn qemu_img(words: &[&str], paths: &[&Path]) -> Result<()> {
-    let mut command = Command::new(qemu_dir().join("qemu-img.exe"));
+    let mut command = if cfg!(windows) {
+        Command::new(qemu_dir().join("qemu-img.exe"))
+    } else {
+        Command::new("qemu-img")
+    };
     command.args(words).args(paths);
     stdout(&mut command)?;
     Ok(())
@@ -486,10 +550,10 @@ fn apply(
         }
     }
     fs::write(stage.join("script"), script)?;
-    let mut write = Command::new("wsl");
+    let mut write = linux_command("bash");
     write
         .current_dir(stage)
-        .args(["--exec", "bash", "-c"])
+        .arg("-c")
         // debugfs always exits with success, so anything on stderr but its version is a failure.
         .arg(format!(
             "PATH=$PATH:/usr/sbin:/sbin; debugfs -w -f script '{PARTITION}' 2>errors >/dev/null; \
@@ -601,5 +665,20 @@ mod tests {
                 assert!(found.contains(&(dated.clone(), false)), "no file {dated}");
             }
         }
+    }
+    #[test]
+    fn prebuilt_media_is_verified_before_reuse() {
+        let built = tempfile::tempdir().unwrap();
+        let stage = tempfile::tempdir().unwrap();
+        let disc = built.path().join("cd1.iso");
+        fs::write(&disc, b"iso-bytes").unwrap();
+        let manifest = sum(&disc).unwrap();
+        let expected = vec!["cd1.iso".to_owned()];
+        assert!(copy_verified_media(built.path(), stage.path(), &manifest, &expected).unwrap());
+        assert_eq!(
+            fs::read(stage.path().join("cd1.iso")).unwrap(),
+            b"iso-bytes"
+        );
+        assert!(!copy_verified_media(built.path(), stage.path(), "wrong", &expected).unwrap());
     }
 }

@@ -6,3 +6,5 @@ reloadable = false
 [libraries]
 windows.debug.x86_64 = "res://tools/xpbd_sim/target/release/darkstar_xpbd.dll"
 windows.release.x86_64 = "res://tools/xpbd_sim/target/release/darkstar_xpbd.dll"
+linux.debug.x86_64 = "res://tools/xpbd_sim/target/release/libdarkstar_xpbd.so"
+linux.release.x86_64 = "res://tools/xpbd_sim/target/release/libdarkstar_xpbd.so"

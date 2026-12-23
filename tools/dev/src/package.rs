@@ -23,8 +23,10 @@ pub const VERSION: &str = "VERSION.txt";
 pub const SUMS: &str = "SHA256SUMS.txt";
 const SYSTEM: &str = "continuity";
 /// The only parts of the project that reach players.
-const SHIPPED: [&str; 8] = [
+const SHIPPED: [&str; 10] = [
+    "addons/xpbd_sim",
     "assets/office",
+    "assets/sound",
     "core",
     "gameplay",
     "resources",
@@ -33,6 +35,8 @@ const SHIPPED: [&str; 8] = [
     "project.godot",
     "tools/pack_textures.gd",
 ];
+const XPBD_DEV_DLL: &str = "res://tools/xpbd_sim/target/release/darkstar_xpbd.dll";
+const XPBD_SHIPPED_DLL: &str = "res://addons/xpbd_sim/darkstar_xpbd.dll";
 /// Firmware that QEMU opens by name. keymaps comes along whole.
 const FIRMWARE: [&str; 4] = [
     "bios-256k.bin",
@@ -93,7 +97,7 @@ pub fn main() -> Result<()> {
     image::release(SYSTEM, &computer.join("images").join(SYSTEM))?;
     qemu(&qemu_dir(), &computer.join("qemu"))?;
     let project = root.join("project");
-    stage(&project, &template, &version)?;
+    stage(&root, &project, &template, &version)?;
     notices(&project, &licences)?;
     export(&project, &target)?;
     try_out(&project, &target)?;
@@ -166,6 +170,35 @@ fn service(root: &Path, computer: &Path) -> Result<()> {
     Ok(())
 }
 
+/// The XPBD GDExtension with the C runtime inside, staged next to its .gdextension file.
+fn xpbd(root: &Path, project: &Path) -> Result<()> {
+    let folder = root.join("xpbd");
+    let mut build = cargo("build", crate::XPBD, &["--release", "--target-dir"]);
+    build
+        .arg(&folder)
+        .env("RUSTFLAGS", "-C target-feature=+crt-static");
+    let limit = Duration::from_secs(600);
+    check_within(limit, "package_xpbd", &mut build, "Finished")?;
+    let addon = project.join("addons/xpbd_sim");
+    fs::copy(
+        folder.join("release/darkstar_xpbd.dll"),
+        addon.join("darkstar_xpbd.dll"),
+    )?;
+    let descriptor = addon.join("xpbd_sim.gdextension");
+    let updated = rewrite_gdextension(&fs::read_to_string(&descriptor)?)?;
+    fs::write(&descriptor, updated)?;
+    Ok(())
+}
+
+fn rewrite_gdextension(text: &str) -> Result<String> {
+    let updated = text.replace(XPBD_DEV_DLL, XPBD_SHIPPED_DLL);
+    ensure!(
+        updated != text,
+        "xpbd_sim.gdextension did not name {XPBD_DEV_DLL}"
+    );
+    Ok(updated)
+}
+
 /// Copy the QEMU programs the service starts and only the libraries they can load.
 fn qemu(from: &Path, to: &Path) -> Result<()> {
     let mut libraries = BTreeMap::new();
@@ -221,7 +254,7 @@ fn mentioned(program: &[u8]) -> Result<BTreeSet<String>> {
 
 /// A copy of the project with nothing but the shipped parts, so tests and tools cannot get into a
 /// release and an open editor is left alone. Its import cache stays for the next time.
-fn stage(project: &Path, template: &Path, version: &Version) -> Result<()> {
+fn stage(root: &Path, project: &Path, template: &Path, version: &Version) -> Result<()> {
     fs::create_dir_all(project)?;
     for entry in fs::read_dir(project)? {
         let entry = entry?;
@@ -244,6 +277,7 @@ fn stage(project: &Path, template: &Path, version: &Version) -> Result<()> {
         fs::create_dir_all(copy.parent().context("no folder")?)?;
         fs::copy(&path, copy).with_context(|| path.clone())?;
     }
+    xpbd(root, project)?;
     fs::copy("tools/notices.gd", project.join("tools/notices.gd"))?;
     let template = template.to_string_lossy().replace('\\', "/");
     fs::write(
@@ -287,7 +321,7 @@ fn try_out(project: &Path, target: &Path) -> Result<()> {
             .env_remove("DARKVM_HOME");
         command
     };
-    let limit = Duration::from_secs(180);
+    let limit = Duration::from_secs(300);
     let mut room = start(&game, &["--headless", "--quit-after", "30"]);
     check_within(limit, "package_start", &mut room, "Godot Engine")?;
 
@@ -340,6 +374,8 @@ fn notices(project: &Path, to: &Path) -> Result<()> {
     fs::write(to.join("assets.txt"), credits(&rows)?)?;
     let service = crates("DARKVM", crate::VM, "x86_64-pc-windows-msvc")?;
     fs::write(to.join("darkvm.txt"), service)?;
+    let sim = crates("XPBD_SIM", crate::XPBD, "x86_64-pc-windows-msvc")?;
+    fs::write(to.join("xpbd.txt"), sim)?;
     let mut program = String::from(
         "YellowWire is based in part on the work of the FLTK project (https://www.fltk.org).\n\n",
     );
@@ -367,7 +403,8 @@ fn notices(project: &Path, to: &Path) -> Result<()> {
 fn credits(rows: &Value) -> Result<String> {
     let mut text = String::from("MODELS, PICTURES, SOUNDS AND FONTS\n");
     for row in rows.as_array().context("the catalogue is not a list")? {
-        if !assets::text(row, "path")?.starts_with("assets/office/") {
+        let path = assets::text(row, "path")?;
+        if !path.starts_with("assets/office/") && !path.starts_with("assets/sound/") {
             continue;
         }
         let part = |key| assets::text(row, key);
@@ -479,11 +516,25 @@ mod tests {
         };
         let rows = json!([
             row("assets/office/a.glb", "Rack"),
+            row("assets/sound/foley/click.ogg", "Click"),
             row("assets/demo/b.glb", "Crate")
         ]);
         let text = credits(&rows).unwrap();
-        assert!(text.contains("Rack by A") && !text.contains("Crate"));
+        assert!(
+            text.contains("Rack by A") && text.contains("Click by A") && !text.contains("Crate")
+        );
         assert!(credits(&json!([{"path": "assets/office/a.glb"}])).is_err());
+    }
+
+    #[test]
+    fn gdextension_paths_point_to_addon_folder() {
+        let dev = format!(
+            "windows.debug.x86_64 = \"{XPBD_DEV_DLL}\"\nwindows.release.x86_64 = \"{XPBD_DEV_DLL}\"\n"
+        );
+        let shipped = rewrite_gdextension(&dev).unwrap();
+        assert!(!shipped.contains("tools/xpbd_sim"));
+        assert!(shipped.contains(XPBD_SHIPPED_DLL));
+        assert!(rewrite_gdextension("windows.release.x86_64 = \"other.dll\"").is_err());
     }
 
     #[test]

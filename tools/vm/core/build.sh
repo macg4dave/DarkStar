@@ -8,7 +8,6 @@ version=3.25.1
 sum=b1382140c8e6c1b83d2aa7a1e2f1ea96d049110e9e75f79ea64af63ec0fa5a53
 netsurf=3.11
 netsurf_sum=4dea880ff3c2f698bfd62c982b259340f9abcd7f67e6c8eb2b32c61f71644b7b
-img="/mnt/c/Program Files/qemu/qemu-img.exe"
 export PATH=$PATH:/usr/sbin:/sbin
 if [ "${2:-}" != inside ]; then
   work=$(mktemp -d)
@@ -17,7 +16,11 @@ if [ "${2:-}" != inside ]; then
   curl -fsSL --connect-timeout 30 --retry 10 --retry-delay 20 --retry-all-errors -o mini.tar.gz "https://dl-cdn.alpinelinux.org/alpine/v${version%.*}/releases/x86_64/alpine-minirootfs-$version-x86_64.tar.gz"
   echo "$sum  mini.tar.gz" | sha256sum -c --quiet
   unshare -rmpf bash "$src/build.sh" "$out" inside
-  "$img" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
+  if command -v wslpath >/dev/null 2>&1 && [ -x "/mnt/c/Program Files/qemu/qemu-img.exe" ]; then
+    "/mnt/c/Program Files/qemu/qemu-img.exe" convert -f raw -O qcow2 "$(wslpath -w "$PWD/disk")" "$(wslpath -w "$out/os.qcow2")"
+  else
+    qemu-img convert -f raw -O qcow2 "$PWD/disk" "$out/os.qcow2"
+  fi
   cp tree versions server.kernel server.initrd "$out/"
   echo CORE_READY
   exit

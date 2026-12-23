@@ -43,7 +43,10 @@ pub fn blender() -> PathBuf {
 }
 
 pub fn qemu_dir() -> PathBuf {
-    PathBuf::from(r"C:\Program Files\qemu")
+    env::var_os("QEMU_DIR")
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(r"C:\Program Files\qemu"))
 }
 
 /// Run a command and return its UTF-8 stdout. Fails with stderr on nonzero exit.

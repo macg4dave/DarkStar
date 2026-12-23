@@ -5,7 +5,6 @@ use std::{
     collections::HashSet,
     fs,
     path::Path,
-    process::Command,
     time::{Duration, SystemTime},
 };
 
@@ -18,6 +17,21 @@ fn extension(id: &str) -> Result<&'static str> {
         }
     }
     anyhow::bail!("expected cdN, floppyN or webN, got {id}")
+}
+
+/// Expected disc filenames from tools/vm/media, sorted.
+pub(super) fn expected() -> Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in fs::read_dir(super::MEDIA)? {
+        let entry = entry?;
+        let id = entry
+            .file_name()
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("bad disk name"))?;
+        names.push(format!("{id}.{}", extension(&id)?));
+    }
+    names.sort();
+    Ok(names)
 }
 
 /// local holds the files that Git ignores, which a release leaves out.
@@ -168,23 +182,22 @@ fn check_sites(files: &[(String, bool)]) -> Result<()> {
 }
 
 fn tool(name: &str, args: &[&str]) -> Result<()> {
-    let mut cmd = Command::new("wsl");
-    cmd.arg("--exec");
     let local = format!(".local/media-tools/usr/bin/{name}");
-    if Path::new(&local).is_file() {
-        cmd.args([
-            "env",
+    let mut cmd = if Path::new(&local).is_file() {
+        let mut c = super::linux_command("env");
+        c.args([
             "LD_LIBRARY_PATH=.local/media-tools/usr/lib/x86_64-linux-gnu",
             &local,
         ]);
+        c
     } else {
-        cmd.arg(name);
-    }
+        super::linux_command(name)
+    };
     let log = format!(".local/{name}.log");
     let (status, _) = logged(cmd.args(args), Path::new(&log), Duration::from_secs(90))?;
     ensure!(
         status.success(),
-        "{name} failed, see {log}. WSL needs genisoimage and mtools"
+        "{name} failed, see {log}. Needs genisoimage and mtools"
     );
     Ok(())
 }

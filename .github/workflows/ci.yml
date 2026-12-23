@@ -1,0 +1,192 @@
+# Continuous integration: fast tests on every push/PR, plus full Windows room + VM packaging on main/tags/manual.
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Build and upload the packaged Windows .zip
+        type: boolean
+        default: true
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  linux-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            tools/dev/target
+            tools/layout/target
+            tools/xpbd_sim/target
+          key: rust-linux-${{ hashFiles('tools/dev/Cargo.lock', 'tools/layout/Cargo.lock', 'tools/xpbd_sim/Cargo.lock') }}
+          restore-keys: |
+            rust-linux-
+      - name: Install Godot 4.8 standard
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=Godot_v4.8-stable_linux.x86_64
+          curl -fsSLO --retry 3 "https://github.com/godotengine/godot/releases/download/4.8-stable/$file.zip"
+          echo "3b56f9fe8f0ea24c9af9ed820d6f7897664aef4aa0fba5fa8cfc2ed6022782bba1a7a1ca69b940e680b0e942b3e154c651db1609c9eb9c96f31f2fad8352193b  $file.zip" | sha512sum -c
+          unzip -q "$file.zip"
+          chmod +x "$file"
+          echo "GODOT_PATH=$PWD/$file" >> "$GITHUB_ENV"
+      - name: Run test suite
+        run: cargo dev test
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-linux-test
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+          path: .local/*.log
+
+  windows-test:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            tools/dev/target
+            tools/vm/target
+            tools/xpbd_sim/target
+          key: rust-windows-${{ hashFiles('tools/dev/Cargo.lock', 'tools/vm/Cargo.lock', 'tools/xpbd_sim/Cargo.lock') }}
+          restore-keys: |
+            rust-windows-
+      - run: cargo dev lint
+      - run: cargo test --locked --manifest-path tools/vm/Cargo.toml
+      - run: cargo test --locked --manifest-path tools/xpbd_sim/Cargo.toml
+
+  vm-images:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.package)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install VM image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-utils genisoimage mtools e2fsprogs fdisk cpio zstd
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .local/images/core
+          key: vm-core-${{ hashFiles('tools/vm/core/**', 'tools/vm/server/**') }}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .local/images/yellowwire
+          key: vm-yellowwire-${{ hashFiles('tools/vm/yellowwire/**', 'tools/vm/core/build.sh') }}
+      - name: Build continuity VM image
+        run: cargo dev image continuity
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vm-continuity
+          path: .local/images/continuity
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-vm-images
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+          path: .local/*.log
+
+  package-windows:
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.package)
+    needs: [linux-test, windows-test, vm-images]
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: vm-continuity
+          path: .local/images/continuity
+      - name: Install Godot 4.8 and export template
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tools = Join-Path $env:RUNNER_TEMP 'godot-tools'
+          New-Item -ItemType Directory -Force -Path $tools | Out-Null
+
+          $godotZip = Join-Path $tools 'Godot_v4.8-stable_win64.exe.zip'
+          curl.exe -fsSL --retry 3 -o $godotZip 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip'
+          $hash = (Get-FileHash -Algorithm SHA512 $godotZip).Hash.ToLowerInvariant()
+          $expected = '77434f7784af1cdec189904028a8ba1fe491c101d95eed480f9fe09d960eb33c06bd1115b03f5ad70a644315973b869296eb1cc9b8be45940b0acce4a0dd9b7a'
+          if ($hash -ne $expected) { throw "Godot win64 SHA512 mismatch: $hash" }
+          Expand-Archive -Path $godotZip -DestinationPath $tools -Force
+          $godotExe = Join-Path $tools 'Godot_v4.8-stable_win64_console.exe'
+          "GODOT_PATH=$godotExe" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          $tpz = Join-Path $tools 'Godot_v4.8-stable_export_templates.zip'
+          curl.exe -fsSL --retry 3 -o $tpz 'https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_export_templates.tpz'
+          $thash = (Get-FileHash -Algorithm SHA512 $tpz).Hash.ToLowerInvariant()
+          $texpected = '1a9f118018565249d83751c9278940b08c1c00bf5c02951a55741a122cefed497fe7178832ec3818b3887f7adab03b0e4f07b0526080325292d2a08679f7e307'
+          if ($thash -ne $texpected) { throw "Export templates SHA512 mismatch: $thash" }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($tpz)
+          try {
+            $entry = $zip.GetEntry('templates/windows_release_x86_64.exe')
+            if (-not $entry) { throw 'windows_release_x86_64.exe not found in export templates' }
+            $templateOut = Join-Path $tools 'windows_release_x86_64.exe'
+            [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $templateOut, $true)
+          } finally {
+            $zip.Dispose()
+          }
+          Remove-Item $godotZip, $tpz
+          "GODOT_RELEASE_TEMPLATE=$templateOut" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install QEMU
+        shell: pwsh
+        run: choco install qemu --no-progress
+      - name: Package Windows build
+        run: cargo dev package
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: darkstar-windows
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            .local/package/DarkStar-*-windows.zip
+            .local/package/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-package-windows
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+          path: .local/*.log

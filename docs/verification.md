@@ -2,7 +2,7 @@
 
 - Purpose and entry — cargo dev runs [tools/dev](../tools/dev/src/main.rs), which orchestrates validation from the root. It needs Rust stable with Cargo and Godot 4.8 (GODOT_PATH or PATH). Pull Git LFS files first. .cargo/config.toml defines the alias. The first run compiles the tool.
 - Contract — cargo dev MODE returns nonzero for failed checks. Search .local/MODE.log by stage, e.g. rg -n -m 5 'ERROR|failed' .local/tests.log.
-- Status and open work — GitHub Actions runs CI tests on every push/PR and builds the Windows package on `main`, tags and manual runs; see [releases](releases.md) and [testing](testing.md).
+- Status and open work — GitHub Actions runs CI tests on every push/PR; releases and packaging run only when started by hand. See [releases](releases.md) and [testing](testing.md).
 - Decision — command-line tools are Rust and in-engine tools are GDScript, so the project needs no Python. The only exceptions run inside Blender, which offers just a Python API. docs checks this.
 - Checks and decisions — choose one sufficient mode. Fixture, runtime and visual run every unit suite but not the scenarios, placement or measurement checks in test. Runtime and visual include fixture.
 

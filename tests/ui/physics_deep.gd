@@ -13,12 +13,15 @@ func _initialize() -> void:
 	desk_top = room.get_node("Layout/Desk/Top") as StaticBody3D
 	desk_box = desk_top.global_transform * ItemShape.join(ItemShape.boxes(desk_top))
 	check_jolt_settings()
+	await check_coacd_hull_adoption()
 	await check_centered_stack()
 	await check_no_table_clip()
 	await check_notepad_overhang_flip()
 	await check_xpbd_paper_drape()
+	await check_held_paper_droop()
 	await check_paper_weight_pin()
 	await check_xpbd_cable_collision()
+	await check_live_unplugged_cable()
 	await check_contact_audio()
 	await close()
 
@@ -98,8 +101,15 @@ func check_notepad_overhang_flip() -> void:
 	check(pad.global_basis.y.y > 0.98 and pad_bottom >= top_y - 0.003,
 			"Overhanging pad failed to rest flat before loading: up.y=%.3f bottom=%.4f desk=%.4f"
 			% [pad.global_basis.y.y, pad_bottom, top_y])
-	# Drop the heavy mug onto the overhanging end past the desk edge.
+	# Negative boundary case: a light pen (0.03 kg) on the overhanging end must NOT flip the pad.
+	var pen := corner.get_node("Pen1") as LooseProp
 	var mug_x := edge_x + overhang * 0.55
+	_place_body(pen, Vector3(mug_x, top_y + pad_box.size.y + 0.012, cz))
+	await ticks(45)
+	check(pad.global_basis.y.y > 0.96,
+			"Light pen unexpectedly flipped the overhanging pad: up.y=%.3f" % pad.global_basis.y.y)
+	# Move pen aside, then drop the heavy mug onto the overhanging end: pad MUST flip off.
+	_place_body(pen, Vector3(-1.15, top_y + 0.02, -0.52))
 	_place_body(mug, Vector3(mug_x, top_y + pad_box.size.y - mug_box.position.y + 0.015, cz))
 	await ticks(120)
 	var flipped := pad.global_basis.y.y < 0.7 or pad.global_position.y < top_y - 0.05
@@ -148,6 +158,60 @@ func check_paper_weight_pin() -> void:
 	paper.wake_sheet()
 	await ticks(30)
 	check(paper.is_pinned_by_weight(), "Heavy mug resting on Bill did not pin the XPBD sheet")
+
+
+## Holding a sheet by one corner via PropHandle causes the free corners to droop dynamically.
+func check_held_paper_droop() -> void:
+	var bill := room.get_node("Clutter/Bill") as LooseProp
+	var paper := bill.get_node("PaperSheet") as PaperSheet
+	var handle := bill.get_node("Handle") as PropHandle
+	var top_y := desk_box.end.y
+	_place_body(bill, Vector3(-0.92, top_y + 0.35, -0.82))
+	paper.wake_sheet()
+	var corner_pt := bill.global_position + Vector3(0.11, 0.0, -0.08)
+	handle.take(corner_pt)
+	await ticks(45)
+	var held_droop := paper.vertical_droop()
+	handle.let_go()
+	check(held_droop > 0.035,
+			"Held XPBD paper did not droop from its grabbed corner: droop=%.4f m" % held_droop)
+
+
+## Multi-hull -convcolonly proxies from CoACD are adopted onto the RigidBody3D and wrappers freed.
+func check_coacd_hull_adoption() -> void:
+	var host := RigidBody3D.new()
+	var model_root := Node3D.new()
+	var wrapper := StaticBody3D.new()
+	for i in 2:
+		var cs := CollisionShape3D.new()
+		var hull := ConvexPolygonShape3D.new()
+		hull.points = PackedVector3Array([
+			Vector3(0, 0, 0), Vector3(0.05, 0, 0), Vector3(0, 0.05, 0), Vector3(0, 0, 0.05)
+		])
+		cs.shape = hull
+		cs.position = Vector3(float(i) * 0.04, 0.0, 0.0)
+		wrapper.add_child(cs)
+	model_root.add_child(wrapper)
+	host.add_child(model_root)
+	var adopted := ItemShape.adopt_hulls(host, host)
+	check(adopted == 2, "Expected 2 adopted CoACD hulls, got %d" % adopted)
+	check(wrapper.is_queued_for_deletion(), "StaticBody3D hull wrapper was not queued for deletion")
+	check(ItemShape.boxes(host).size() == 2, "Adopted hulls missing on host body")
+	host.free()
+
+
+## Unplugging a live office plug routes its lead through XpbdCable without sagging through the desk.
+func check_live_unplugged_cable() -> void:
+	var electrics := room.get_node("Electrics") as OfficeElectrics
+	var plug := electrics.controls["MonitorPlug"].get_parent() as OfficePlug
+	var lead_mesh_node := electrics.leads["Monitor"] as MeshInstance3D
+	plug.connect_power(null)
+	plug.global_position = Vector3(-1.15, desk_box.end.y + 0.04, -1.05)
+	plug.sleeping = true
+	await ticks(4)
+	var arr := lead_mesh_node.mesh.surface_get_arrays(0)
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	check(verts.size() > 40, "Live unplugged Monitor lead mesh was empty")
 
 
 ## Rust XpbdCable draped across the desk collides with the tabletop instead of sagging through it.

@@ -2,12 +2,8 @@
 
 use godot::prelude::*;
 
-/// Real-time XPBD elastic rod/cable solver for desk leads, power flex and cords.
-/// Combines inextensible segment constraints, 2-hop bending stiffness, pinned endpoints
-/// and per-node surface/obstacle collision resolution.
-#[derive(GodotClass)]
-#[class(base=RefCounted)]
-pub struct XpbdCable {
+/// Pure-Rust XPBD elastic rod/cable solver state (testable via `cargo test` without Godot runtime).
+pub struct CableCore {
     pos: Vec<Vector3>,
     prev: Vec<Vector3>,
     vel: Vec<Vector3>,
@@ -15,12 +11,10 @@ pub struct XpbdCable {
     radius: f32,
     bend_compliance: f32,
     substeps: usize,
-    base: Base<RefCounted>,
 }
 
-#[godot_api]
-impl IRefCounted for XpbdCable {
-    fn init(base: Base<RefCounted>) -> Self {
+impl CableCore {
+    pub fn new() -> Self {
         Self {
             pos: Vec::new(),
             prev: Vec::new(),
@@ -29,12 +23,39 @@ impl IRefCounted for XpbdCable {
             radius: 0.003,
             bend_compliance: 0.008,
             substeps: 4,
-            base,
         }
     }
-}
 
-impl XpbdCable {
+    pub fn setup(&mut self, start: Vector3, end: Vector3, length: f32, segments: i32, radius: f32) {
+        let segs = segments.clamp(4, 48) as usize;
+        let dist = start.distance_to(end);
+        let total = length.max(dist);
+        self.seg_len = total / (segs as f32);
+        self.radius = radius.max(0.001);
+        let sag = (total * total - dist * dist).max(0.0).sqrt() * 0.35;
+
+        self.pos.clear();
+        self.prev.clear();
+        self.vel.clear();
+        for i in 0..=segs {
+            let t = (i as f32) / (segs as f32);
+            let mut p = start.lerp(end, t);
+            p.y -= sag * 4.0 * t * (1.0 - t);
+            self.pos.push(p);
+            self.prev.push(p);
+            self.vel.push(Vector3::ZERO);
+        }
+    }
+
+    pub fn set_endpoints(&mut self, start: Vector3, end: Vector3) {
+        if let Some(first) = self.pos.first_mut() {
+            *first = start;
+        }
+        if let Some(last) = self.pos.last_mut() {
+            *last = end;
+        }
+    }
+
     fn solve_segments(&mut self, dt2: f32) {
         let n = self.pos.len();
         let alpha = 1.0e-7_f32 / dt2;
@@ -104,53 +125,14 @@ impl XpbdCable {
             }
         }
     }
-}
 
-#[godot_api]
-impl XpbdCable {
-    /// Initialize a cable between `start` and `end` with total `length` and `segments` pieces.
-    #[func]
-    fn setup(&mut self, start: Vector3, end: Vector3, length: f32, segments: i32, radius: f32) {
-        let segs = segments.clamp(4, 48) as usize;
-        let dist = start.distance_to(end);
-        let total = length.max(dist);
-        self.seg_len = total / (segs as f32);
-        self.radius = radius.max(0.001);
-        let sag = (total * total - dist * dist).max(0.0).sqrt() * 0.35;
-
-        self.pos.clear();
-        self.prev.clear();
-        self.vel.clear();
-        for i in 0..=segs {
-            let t = (i as f32) / (segs as f32);
-            let mut p = start.lerp(end, t);
-            p.y -= sag * 4.0 * t * (1.0 - t);
-            self.pos.push(p);
-            self.prev.push(p);
-            self.vel.push(Vector3::ZERO);
-        }
-    }
-
-    #[func]
-    fn set_endpoints(&mut self, start: Vector3, end: Vector3) {
-        if let Some(first) = self.pos.first_mut() {
-            *first = start;
-        }
-        if let Some(last) = self.pos.last_mut() {
-            *last = end;
-        }
-    }
-
-    /// Advance the cable by `delta` seconds with per-node floor/obstacle support heights.
-    #[func]
-    fn step(&mut self, delta: f32, gravity: Vector3, support_y: PackedFloat32Array) {
+    pub fn step_slice(&mut self, delta: f32, gravity: Vector3, sup: &[f32]) {
         let n = self.pos.len();
         if n < 3 || delta <= 0.0 {
             return;
         }
         let dt = delta.min(1.0 / 30.0) / (self.substeps as f32);
         let dt2 = dt * dt;
-        let sup = support_y.as_slice();
         let start = self.pos[0];
         let end = self.pos[n - 1];
 
@@ -173,9 +155,88 @@ impl XpbdCable {
             }
         }
     }
+}
+
+/// Real-time XPBD elastic rod/cable solver exposed to Godot 4.8.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct XpbdCable {
+    core: CableCore,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for XpbdCable {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            core: CableCore::new(),
+            base,
+        }
+    }
+}
+
+#[godot_api]
+impl XpbdCable {
+    #[func]
+    fn setup(&mut self, start: Vector3, end: Vector3, length: f32, segments: i32, radius: f32) {
+        self.core.setup(start, end, length, segments, radius);
+    }
+
+    #[func]
+    fn set_endpoints(&mut self, start: Vector3, end: Vector3) {
+        self.core.set_endpoints(start, end);
+    }
+
+    #[func]
+    fn step(&mut self, delta: f32, gravity: Vector3, support_y: PackedFloat32Array) {
+        self.core.step_slice(delta, gravity, support_y.as_slice());
+    }
 
     #[func]
     fn points(&self) -> PackedVector3Array {
-        PackedVector3Array::from(self.pos.as_slice())
+        PackedVector3Array::from(self.core.pos.as_slice())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cable_respects_floor_and_keeps_endpoints() {
+        let mut c = CableCore::new();
+        let a = Vector3::new(0.0, 0.05, 0.0);
+        let b = Vector3::new(0.4, 0.05, 0.0);
+        c.setup(a, b, 0.6, 14, 0.003);
+        let sup = vec![0.0_f32; c.pos.len()];
+        for _ in 0..40 {
+            c.step_slice(1.0 / 60.0, Vector3::new(0.0, -9.81, 0.0), &sup);
+        }
+        assert_eq!(c.pos[0], a);
+        assert_eq!(*c.pos.last().unwrap(), b);
+        for p in &c.pos {
+            assert!(p.y >= 0.0025, "cable penetrated floor: y={}", p.y);
+        }
+    }
+
+    #[test]
+    fn cable_preserves_approximate_total_length() {
+        let mut c = CableCore::new();
+        c.setup(
+            Vector3::new(0.0, 0.5, 0.0),
+            Vector3::new(0.4, 0.5, 0.0),
+            0.55,
+            14,
+            0.003,
+        );
+        for _ in 0..40 {
+            c.step_slice(1.0 / 60.0, Vector3::new(0.0, -9.81, 0.0), &[]);
+        }
+        let total: f32 = c.pos.windows(2).map(|w| w[0].distance_to(w[1])).sum();
+        assert!(
+            (total - 0.55).abs() < 0.05,
+            "cable stretched/shrunk unexpectedly: total={}",
+            total
+        );
     }
 }

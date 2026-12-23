@@ -30,12 +30,14 @@ const DEV: &str = "tools/dev/Cargo.toml";
 const LAYOUT: &str = "tools/layout/Cargo.toml";
 const VM: &str = "tools/vm/Cargo.toml";
 const YELLOWWIRE: &str = "tools/vm/yellowwire/Cargo.toml";
+const XPBD: &str = "tools/xpbd_sim/Cargo.toml";
 
 /// Checks that play the office. Each extends tests/ui/office_check.gd, which prints NAME_READY.
-const OFFICE: [&str; 11] = [
+const OFFICE: [&str; 12] = [
     "ui/menu",
     "ui/dialogue",
     "ui/handling",
+    "ui/physics_deep",
     "ui/reach",
     "ui/action",
     "ui/writing",
@@ -235,6 +237,7 @@ fn lint() -> Result<()> {
         ("layout", LAYOUT),
         ("vm", VM),
         ("yellowwire", YELLOWWIRE),
+        ("xpbd", XPBD),
     ];
     for (name, manifest) in crates {
         let mut format = Command::new("cargo");
@@ -255,6 +258,11 @@ fn docs_stage() -> Result<()> {
     check(
         "tool_tests",
         &mut cargo("test", DEV, &[]),
+        "test result: ok",
+    )?;
+    check(
+        "xpbd_tests",
+        &mut cargo("test", XPBD, &[]),
         "test result: ok",
     )?;
     // Both run, so that one look at the output shows all that is wrong.
@@ -383,9 +391,9 @@ fn test() -> Result<()> {
     let mut failed = Vec::new();
     for script in OFFICE {
         let label = script.rsplit('/').next().unwrap_or(script);
-        // These two measure movement, which must not depend on how fast this PC is.
+        // These measure movement or physics, which must not depend on how fast this PC is.
         let steady: &[&str] = match label {
-            "handling" | "reach" => &["--fixed-fps", "60"],
+            "handling" | "reach" | "physics_deep" => &["--fixed-fps", "120"],
             _ => &[],
         };
         let mut command = godot(["--headless", "--path", "."]);

@@ -37,10 +37,11 @@ Always work by evolving existing modular systems, never by inventing a second or
 - **Rust** — services, CLI tools, validation, automation and bulk edits. Follow [Rust standards](docs/rust.md). Add or widen a small single-responsibility module and `Mode` inside `tools/dev` instead of creating standalone scripts or new crates. [Never write throwaway scripts](docs/rust.md#no-throwaway-scripts); use `cargo dev replace` for bulk edits. Add `anyhow` error context, use checked/bounded parsing, avoid `unwrap`/`expect` on external I/O, write atomically via temp files and avoid speculative traits. Run `cargo dev lint` after Rust edits.
 - **Python (Blender only)** — strictly limited to the four Blender scripts (`tools/export.py`, `tools/prepare.py`, `source_assets/office/foliage.py`, `source_assets/office/models.py`). Reuse and widen shared helpers inside those files; never create new Python scripts or use Python outside Blender. Add no other languages without approval.
 
-## Verification
+## Verification & Test-Based Coding (Required Norm)
 
-- Use the cheapest decisive check: source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem.
-- Write a [failing test](tests/AGENTS.md) for every bug and a [rule](docs/verification.md#every-failure-leaves-a-rule) for every other failure.
+- **Test-based coding is the norm for every feature, subsystem, physics change, and bug fix** — not only bug fixes. Before or alongside writing production code, write automated tests covering positive, negative, and boundary cases (pure Rust `#[test]` for Rust logic, headless Godot suites for engine/physics behaviour). Every new crate or test suite must be wired into `cargo dev docs` / `cargo dev test` in the same change so nothing is orphaned.
+- Use the cheapest decisive check: unit test / source, then a focused suite, then a scenario, then live console or MCP queries of properties, input and metrics. The index lists the check for each subsystem.
+- Write a [failing test](tests/AGENTS.md) for every bug and every new behaviour, and a [rule](docs/verification.md#every-failure-leaves-a-rule) for every other failure.
 - Test once. Finish related edits, then run only the check that covers them. Never repeat a passed check unless later edits could break it. Measure performance only when affected.
 - Reserve cargo dev test for broad changes.
 - Never leave old test runs going. Log long work, say how long it takes and repeat it once at most. Follow [hangs and crashes](docs/verification.md#hangs-and-crashes).

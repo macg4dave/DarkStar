@@ -18,13 +18,8 @@ struct BendConstraint {
     compliance: f32,
 }
 
-/// Real-time XPBD thin-shell solver for flexible office paper sheets.
-/// Combines inextensible structural/shear distance constraints, second-ring bending
-/// stiffness with optional crease plasticity, anisotropic aerodynamic drag, pin
-/// constraints (for hand grip or paperweights), and per-vertex support surface contact.
-#[derive(GodotClass)]
-#[class(base=RefCounted)]
-pub struct XpbdSheet {
+/// Pure-Rust XPBD thin-shell solver state (testable via `cargo test` without Godot runtime).
+pub struct SheetCore {
     cols: usize,
     rows: usize,
     width: f32,
@@ -45,12 +40,10 @@ pub struct XpbdSheet {
     drag_edge: f32,
     sleeping: bool,
     sleep_timer: f32,
-    base: Base<RefCounted>,
 }
 
-#[godot_api]
-impl IRefCounted for XpbdSheet {
-    fn init(base: Base<RefCounted>) -> Self {
+impl SheetCore {
+    pub fn new() -> Self {
         Self {
             cols: 0,
             rows: 0,
@@ -72,12 +65,28 @@ impl IRefCounted for XpbdSheet {
             drag_edge: 0.6,
             sleeping: false,
             sleep_timer: 0.0,
-            base,
         }
     }
-}
 
-impl XpbdSheet {
+    pub fn setup(
+        &mut self,
+        length: f32,
+        width: f32,
+        cols: i32,
+        rows: i32,
+        mass: f32,
+        origin: Transform3D,
+    ) {
+        self.cols = cols.clamp(2, 24) as usize;
+        self.rows = rows.clamp(2, 32) as usize;
+        self.length = length.max(0.02);
+        self.width = width.max(0.02);
+        self.build_particles(mass, origin);
+        self.build_constraints();
+        self.sleeping = false;
+        self.sleep_timer = 0.0;
+    }
+
     fn build_particles(&mut self, mass: f32, origin: Transform3D) {
         let count = (self.cols + 1) * (self.rows + 1);
         let inv_m = (count as f32) / mass.max(0.001);
@@ -255,44 +264,15 @@ impl XpbdSheet {
             self.sleep_timer = 0.0;
         }
     }
-}
 
-#[godot_api]
-impl XpbdSheet {
-    /// Initialize a rectangular thin-shell paper grid in world space.
-    /// Local +X runs along length (top to bottom), +Z along width (left to right), +Y is sheet normal.
-    #[func]
-    fn setup(
-        &mut self,
-        length: f32,
-        width: f32,
-        cols: i32,
-        rows: i32,
-        mass: f32,
-        origin: Transform3D,
-    ) {
-        self.cols = cols.clamp(2, 24) as usize;
-        self.rows = rows.clamp(2, 32) as usize;
-        self.length = length.max(0.02);
-        self.width = width.max(0.02);
-        self.build_particles(mass, origin);
-        self.build_constraints();
-        self.sleeping = false;
-        self.sleep_timer = 0.0;
-    }
-
-    /// Tune paper bending compliance (lower = stiffer cardstock, higher = softer tissue).
-    #[func]
-    fn set_bend_compliance(&mut self, compliance: f32) {
+    pub fn set_bend_compliance(&mut self, compliance: f32) {
         self.bend_compliance = compliance.clamp(1.0e-5, 1.0);
         for b in &mut self.bend {
             b.compliance = self.bend_compliance;
         }
     }
 
-    /// Snap all particles to a rigid transform (e.g. on teleport, restore or spawn).
-    #[func]
-    fn reset_pose(&mut self, origin: Transform3D) {
+    pub fn reset_pose(&mut self, origin: Transform3D) {
         let stride = self.cols + 1;
         for row in 0..=self.rows {
             let x = (0.5 - (row as f32) / (self.rows as f32)) * self.length;
@@ -309,17 +289,14 @@ impl XpbdSheet {
         self.sleep_timer = 0.0;
     }
 
-    #[func]
-    fn clear_pins(&mut self) {
+    pub fn clear_pins(&mut self) {
         for i in 0..self.pinned.len() {
             self.pinned[i] = false;
             self.inv_mass[i] = self.base_inv_mass[i];
         }
     }
 
-    /// Pin particles within `radius` of a world-space point (e.g. hand grip or paperweight).
-    #[func]
-    fn pin_near(&mut self, world_point: Vector3, radius: f32) {
+    pub fn pin_near(&mut self, world_point: Vector3, radius: f32) {
         let r_sq = radius * radius;
         let mut any = false;
         let mut nearest = 0usize;
@@ -346,9 +323,7 @@ impl XpbdSheet {
         self.sleep_timer = 0.0;
     }
 
-    /// Move all currently pinned particles by a world-space rigid delta transform.
-    #[func]
-    fn move_pins(&mut self, delta_transform: Transform3D) {
+    pub fn move_pins(&mut self, delta_transform: Transform3D) {
         let mut moved = false;
         for i in 0..self.pinned.len() {
             if self.pinned[i] {
@@ -362,28 +337,12 @@ impl XpbdSheet {
         }
     }
 
-    #[func]
-    fn wake(&mut self) {
-        self.sleeping = false;
-        self.sleep_timer = 0.0;
-    }
-
-    #[func]
-    fn is_sleeping(&self) -> bool {
-        self.sleeping
-    }
-
-    /// Advance the XPBD thin-shell simulation by `delta` seconds.
-    /// `support_y` has one entry per particle: the highest solid surface Y directly under that
-    /// particle (or `-1000.0` when overhanging empty air).
-    #[func]
-    fn step(&mut self, delta: f32, gravity: Vector3, support_y: PackedFloat32Array) {
+    pub fn step_slice(&mut self, delta: f32, gravity: Vector3, sup: &[f32]) {
         if self.pos.is_empty() || self.sleeping || delta <= 0.0 {
             return;
         }
         let dt = delta.min(1.0 / 30.0) / (self.substeps as f32);
         let dt2 = dt * dt;
-        let sup = support_y.as_slice();
 
         for _ in 0..self.substeps {
             self.predict_particles(dt, gravity);
@@ -401,25 +360,7 @@ impl XpbdSheet {
         self.update_sleep(delta);
     }
 
-    /// Return current particle positions in world space.
-    #[func]
-    fn world_positions(&self) -> PackedVector3Array {
-        PackedVector3Array::from(self.pos.as_slice())
-    }
-
-    /// Return current particle positions transformed into `inv_origin` local space.
-    #[func]
-    fn local_positions(&self, inv_origin: Transform3D) -> PackedVector3Array {
-        let mut out = Vec::with_capacity(self.pos.len());
-        for p in &self.pos {
-            out.push(inv_origin * *p);
-        }
-        PackedVector3Array::from(out.as_slice())
-    }
-
-    /// Maximum vertical droop (in metres) below the highest vertex — useful for testing & curl checks.
-    #[func]
-    fn vertical_span(&self) -> f32 {
+    pub fn vertical_span(&self) -> f32 {
         if self.pos.is_empty() {
             return 0.0;
         }
@@ -431,14 +372,164 @@ impl XpbdSheet {
         }
         hi - lo
     }
+}
+
+/// Real-time XPBD thin-shell solver exposed to Godot 4.8 for flexible office paper sheets.
+#[derive(GodotClass)]
+#[class(base=RefCounted)]
+pub struct XpbdSheet {
+    core: SheetCore,
+    base: Base<RefCounted>,
+}
+
+#[godot_api]
+impl IRefCounted for XpbdSheet {
+    fn init(base: Base<RefCounted>) -> Self {
+        Self {
+            core: SheetCore::new(),
+            base,
+        }
+    }
+}
+
+#[godot_api]
+impl XpbdSheet {
+    #[func]
+    fn setup(
+        &mut self,
+        length: f32,
+        width: f32,
+        cols: i32,
+        rows: i32,
+        mass: f32,
+        origin: Transform3D,
+    ) {
+        self.core.setup(length, width, cols, rows, mass, origin);
+    }
+
+    #[func]
+    fn set_bend_compliance(&mut self, compliance: f32) {
+        self.core.set_bend_compliance(compliance);
+    }
+
+    #[func]
+    fn reset_pose(&mut self, origin: Transform3D) {
+        self.core.reset_pose(origin);
+    }
+
+    #[func]
+    fn clear_pins(&mut self) {
+        self.core.clear_pins();
+    }
+
+    #[func]
+    fn pin_near(&mut self, world_point: Vector3, radius: f32) {
+        self.core.pin_near(world_point, radius);
+    }
+
+    #[func]
+    fn move_pins(&mut self, delta_transform: Transform3D) {
+        self.core.move_pins(delta_transform);
+    }
+
+    #[func]
+    fn wake(&mut self) {
+        self.core.sleeping = false;
+        self.core.sleep_timer = 0.0;
+    }
+
+    #[func]
+    fn is_sleeping(&self) -> bool {
+        self.core.sleeping
+    }
+
+    #[func]
+    fn step(&mut self, delta: f32, gravity: Vector3, support_y: PackedFloat32Array) {
+        self.core.step_slice(delta, gravity, support_y.as_slice());
+    }
+
+    #[func]
+    fn world_positions(&self) -> PackedVector3Array {
+        PackedVector3Array::from(self.core.pos.as_slice())
+    }
+
+    #[func]
+    fn local_positions(&self, inv_origin: Transform3D) -> PackedVector3Array {
+        let mut out = Vec::with_capacity(self.core.pos.len());
+        for p in &self.core.pos {
+            out.push(inv_origin * *p);
+        }
+        PackedVector3Array::from(out.as_slice())
+    }
+
+    #[func]
+    fn vertical_span(&self) -> f32 {
+        self.core.vertical_span()
+    }
 
     #[func]
     fn grid_cols(&self) -> i32 {
-        self.cols as i32
+        self.core.cols as i32
     }
 
     #[func]
     fn grid_rows(&self) -> i32 {
-        self.rows as i32
+        self.core.rows as i32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn flat_sheet_rests_and_sleeps_on_table() {
+        let mut s = SheetCore::new();
+        s.setup(0.297, 0.21, 6, 8, 0.005, Transform3D::IDENTITY);
+        let sup = vec![0.0_f32; s.pos.len()];
+        for _ in 0..120 {
+            s.step_slice(1.0 / 120.0, Vector3::new(0.0, -9.81, 0.0), &sup);
+        }
+        assert!(s.vertical_span() < 0.002, "flat sheet should not droop");
+        assert!(s.sleeping, "flat sheet should converge to sleep");
+    }
+
+    #[test]
+    fn overhanging_sheet_drapes_without_stretching() {
+        let mut s = SheetCore::new();
+        s.setup(0.297, 0.21, 6, 8, 0.005, Transform3D::IDENTITY);
+        let sup: Vec<f32> = s
+            .pos
+            .iter()
+            .map(|p| if p.x < 0.0 { 0.0 } else { -1000.0 })
+            .collect();
+        for _ in 0..90 {
+            s.step_slice(1.0 / 120.0, Vector3::new(0.0, -9.81, 0.0), &sup);
+        }
+        assert!(
+            s.vertical_span() > 0.025,
+            "overhanging half should drape downward: {}",
+            s.vertical_span()
+        );
+        for c in &s.stretch {
+            let d = s.pos[c.a].distance_to(s.pos[c.b]);
+            let rel_err = (d - c.rest).abs() / c.rest;
+            assert!(rel_err < 0.06, "paper stretched too much: {:.3}", rel_err);
+        }
+    }
+
+    #[test]
+    fn corner_pin_droops_free_end() {
+        let mut s = SheetCore::new();
+        s.setup(0.297, 0.21, 6, 8, 0.005, Transform3D::IDENTITY);
+        s.pin_near(Vector3::new(0.148, 0.0, -0.105), 0.045);
+        for _ in 0..80 {
+            s.step_slice(1.0 / 120.0, Vector3::new(0.0, -9.81, 0.0), &[]);
+        }
+        assert!(
+            s.vertical_span() > 0.05,
+            "corner-pinned sheet should droop in air: {}",
+            s.vertical_span()
+        );
     }
 }

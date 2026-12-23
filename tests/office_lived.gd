@@ -265,11 +265,19 @@ func _pick_up() -> void:
 	await _press(inventory.bar.store)
 	check(spare.state.location == "inventory", "Action bar missed CD")
 	var at := _seen(floppy.global_position)
+	# Tapping a loose item in Free Pointer mode opens Examine Mode; pressing Space picks it up.
 	mouse(at, true)
 	await physics_frame
 	mouse(at + Vector2(2, 1), false)
 	await physics_frame
-	check(actor.in_hand() == floppy, "Single click missed the floppy")
+	check(inventory.inspector.visible and inventory.inspector.item == floppy,
+			"Single click did not open Examine Mode on floppy")
+	inventory.inspector.close()
+	await physics_frame
+	move_to(at)
+	await physics_frame
+	await tap(KEY_SPACE)
+	check(actor.in_hand() == floppy, "Space did not pick up the floppy")
 	await tap(KEY_Q)
 	check(floppy.state.location == "inventory", "The key did not put it away")
 

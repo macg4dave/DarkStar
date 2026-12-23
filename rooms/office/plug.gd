@@ -155,11 +155,18 @@ func _report_move() -> void:
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
-	var delta := state.transform.origin - guide
-	if delta.length_squared() <= length * length:
-		return
-	var out := delta.normalized()
 	var pose := state.transform
-	pose.origin = guide + out * length
-	state.transform = pose
-	state.linear_velocity -= out * maxf(0.0, state.linear_velocity.dot(out))
+	var moved_pose := false
+	var delta := pose.origin - guide
+	if delta.length_squared() > length * length:
+		var out := delta.normalized()
+		pose.origin = guide + out * length
+		state.linear_velocity -= out * maxf(0.0, state.linear_velocity.dot(out))
+		moved_pose = true
+	if pose.origin.y < 0.015:
+		pose.origin.y = 0.015
+		if state.linear_velocity.y < 0.0:
+			state.linear_velocity.y = 0.0
+		moved_pose = true
+	if moved_pose:
+		state.transform = pose

@@ -149,7 +149,7 @@ func offered() -> Array:
 func check_carried() -> void:
 	inventory.move(item(PLAYER), "inventory")
 	look(Vector3(-0.4, 1.6, 0.4), Vector3(-1, 1.2, 0.2))
-	await ticks(5)
+	await frames(2)
 	check(works.audio.playing, "The music stopped in the inventory")
 	check(works.audio.global_position.distance_to(player.eyes.global_position) < 0.6,
 			"The music does not follow the player")
@@ -238,6 +238,7 @@ func check_room_book() -> void:
 	await press(KEY_ESCAPE)
 	check(not reader.visible and not paused, "Escape did not close the book")
 	check(not inventory.picker.visible, "A book in the room opened the inventory")
+	await ticks(3)
 	await click()
 	check(reader.visible and reader.left == last, "A click did not open the book at its page")
 	reader.close()

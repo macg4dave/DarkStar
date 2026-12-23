@@ -1,8 +1,14 @@
 class_name Synth
 extends RefCounted
-## Sounds that are worked out instead of recorded, and the speakers that play them in the room.
+## Sounds that are worked out instead of recorded, and pooled 3D speakers that play them.
 
 const RATE := 22050
+const MAX_POOL_VOICES := 24
+
+static var _pools: Dictionary[int, Array] = {}
+static var _pool_cursors: Dictionary[int, int] = {}
+static var _scrape_loops: Dictionary[StringName, AudioStreamWAV] = {}
+static var _roll_loops: Dictionary[StringName, AudioStreamWAV] = {}
 
 
 ## Room for a sound of this length.
@@ -46,6 +52,86 @@ static func spin(seconds: float, from: float, to: float, turns: float, hiss: Vec
 	return wave(samples, from == to)
 
 
+## Seamless looping friction sound shaped for continuous sliding of a material class.
+static func scrape_loop(kind: StringName) -> AudioStreamWAV:
+	if _scrape_loops.has(kind):
+		return _scrape_loops[kind]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (String(kind) + "_scrape_v2").hash()
+	var hp := 0.12
+	var lp := 0.35
+	var grit := 0.15
+	var tone_hz := 0.0
+	var tone_mix := 0.0
+	match kind:
+		&"paper", &"cardboard":
+			hp = 0.22; lp = 0.55; grit = 0.12
+		&"wood":
+			hp = 0.06; lp = 0.28; grit = 0.28; tone_hz = 240.0; tone_mix = 0.14
+		&"ceramic", &"glass":
+			hp = 0.30; lp = 0.72; grit = 0.10; tone_hz = 1950.0; tone_mix = 0.10
+		&"metal":
+			hp = 0.26; lp = 0.68; grit = 0.24; tone_hz = 1320.0; tone_mix = 0.16
+		&"rubber", &"fabric", &"carpet":
+			hp = 0.04; lp = 0.18; grit = 0.08
+		_:
+			hp = 0.14; lp = 0.42; grit = 0.16
+	var stream := _friction_loop(0.85, hp, lp, grit, tone_hz, tone_mix, 0.0, rng)
+	_scrape_loops[kind] = stream
+	return stream
+
+
+## Seamless looping contact sound shaped for rolling bodies (adds low-frequency cadence).
+static func roll_loop(kind: StringName) -> AudioStreamWAV:
+	if _roll_loops.has(kind):
+		return _roll_loops[kind]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (String(kind) + "_roll_v2").hash()
+	var hp := 0.05
+	var lp := 0.26
+	var tone_hz := 180.0
+	var tone_mix := 0.12
+	match kind:
+		&"ceramic", &"glass":
+			hp = 0.14; lp = 0.48; tone_hz = 920.0; tone_mix = 0.15
+		&"metal":
+			hp = 0.12; lp = 0.45; tone_hz = 640.0; tone_mix = 0.18
+		&"rubber", &"fabric", &"carpet":
+			hp = 0.02; lp = 0.14; tone_hz = 95.0; tone_mix = 0.10
+		_:
+			hp = 0.06; lp = 0.30; tone_hz = 210.0; tone_mix = 0.12
+	var stream := _friction_loop(0.90, hp, lp, 0.20, tone_hz, tone_mix, 5.5, rng)
+	_roll_loops[kind] = stream
+	return stream
+
+
+static func _friction_loop(seconds: float, hp: float, lp: float, grit: float, tone_hz: float,
+		tone_mix: float, roll_hz: float, rng: RandomNumberGenerator) -> AudioStreamWAV:
+	var n := roundi(seconds * RATE)
+	var raw := PackedFloat32Array()
+	raw.resize(n)
+	var low := 0.0
+	var dc := 0.0
+	var env := 0.6
+	for i in n:
+		var t := float(i) / RATE
+		var w := rng.randf_range(-1.0, 1.0)
+		low = lerpf(low, w, lp)
+		dc = lerpf(dc, low, hp)
+		var band := low - dc
+		env = lerpf(env, 0.55 + rng.randf_range(0.0, grit), 0.015)
+		var cadence := 1.0 + (0.28 * sin(TAU * roll_hz * t) if roll_hz > 0.0 else 0.0)
+		var body := sin(TAU * tone_hz * t) * tone_mix if tone_hz > 0.0 else 0.0
+		raw[i] = clampf((band * env + body * absf(band)) * cadence * 1.15, -1.0, 1.0)
+	# Crossfade tail into head so the loop boundary is click-free.
+	var fade := mini(1200, n / 6)
+	for i in fade:
+		var k := float(i) / float(fade)
+		raw[i] = lerpf(raw[n - fade + i], raw[i], k)
+	var trimmed := raw.slice(0, n - fade)
+	return wave(trimmed, true)
+
+
 ## Let one speaker play many short sounds at once. Returns what plays them.
 static func voices(on: AudioStreamPlayer3D, most: int, db: float) -> AudioStreamPlaybackPolyphonic:
 	var many := AudioStreamPolyphonic.new()
@@ -71,10 +157,57 @@ static func speaker(to: Node3D, stream: AudioStream, at: Vector3, db: float,
 	return made
 
 
-## Play something once and clear it away.
+## Play something once using a bounded voice pool on the host's scene tree so burst collisions
+## never clip or churn nodes, and sounds finish even if the source prop is stowed.
 static func once(to: Node3D, stream: AudioStream, at: Vector3, db: float, pitch := 1.0,
 		size := 10.0) -> void:
-	var made := speaker(to, stream, at, db, size)
-	made.pitch_scale = pitch
-	made.finished.connect(made.queue_free)
-	made.play()
+	if not to or not stream or not to.is_inside_tree():
+		return
+	var player := _acquire_voice(to)
+	if not player:
+		return
+	player.stop()
+	player.stream = stream
+	player.volume_db = db
+	player.max_db = db + 4.0
+	player.unit_size = size
+	player.pitch_scale = clampf(pitch, 0.4, 2.5)
+	player.global_position = at
+	player.play()
+
+
+## Number of live pooled voices on the given node's tree (for diagnostics/tests).
+static func pool_size(for_node: Node) -> int:
+	if not for_node or not for_node.is_inside_tree():
+		return 0
+	var key := for_node.get_tree().get_instance_id()
+	return (_pools.get(key, []) as Array).size()
+
+
+static func _acquire_voice(to: Node3D) -> AudioStreamPlayer3D:
+	var tree := to.get_tree()
+	if not tree or not tree.root:
+		return null
+	var key := tree.get_instance_id()
+	var pool: Array = _pools.get(key, [])
+	# Prune freed voices if a test tore down its root.
+	var alive: Array = []
+	for item in pool:
+		if is_instance_valid(item) and (item as Node).is_inside_tree():
+			alive.append(item)
+	pool = alive
+	_pools[key] = pool
+	for item in pool:
+		var p := item as AudioStreamPlayer3D
+		if not p.playing:
+			return p
+	if pool.size() < MAX_POOL_VOICES:
+		var created := AudioStreamPlayer3D.new()
+		created.name = "SynthPoolVoice%d" % pool.size()
+		tree.root.add_child(created)
+		pool.append(created)
+		return created
+	# Voice stealing: reuse round-robin cursor so bursts stay bounded.
+	var cursor := int(_pool_cursors.get(key, 0)) % pool.size()
+	_pool_cursors[key] = (cursor + 1) % pool.size()
+	return pool[cursor] as AudioStreamPlayer3D

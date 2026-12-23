@@ -20,6 +20,9 @@ var hands: Array[Node3D] = []
 
 func _ready() -> void:
 	_chair()
+	var floor_block := layout.get_node_or_null("Floor")
+	if floor_block:
+		floor_block.set_meta(&"material_spec", MaterialSpec.preset(&"carpet"))
 	_block("Door/Leaf").fit(preload("models/panel_door.glb"))
 	_block("Door/Leaf").add_child(OfficeProp.of(preload("models/strike.glb")))
 	_block("Door/Handle").fit(preload("models/lever.glb"), PI)
@@ -110,7 +113,9 @@ func _pendant() -> void:
 ## clip through thin seams, the misaligned back panel, or behind the drawer pedestal.
 func _desk() -> void:
 	var top := _block("Desk/Top")
-	top.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
+	var wood := MaterialSpec.preset(&"wood")
+	top.physics_material_override = wood.physics_material()
+	top.set_meta(&"material_spec", wood)
 	for part: String in ["Desk/SideFar", "Desk/SideNear", "Desk/Back", "Desk/Drawers"]:
 		_block(part).solid = false
 	# Side panels (flush with outer desk ends at local z = +-0.6875, full height 0..0.705).
@@ -127,7 +132,9 @@ func _desk() -> void:
 func _drawers() -> void:
 	var cabinet := _block("Cabinet/Case")
 	cabinet.solid = false
-	cabinet.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
+	var wood := MaterialSpec.preset(&"wood")
+	cabinet.physics_material_override = wood.physics_material()
+	cabinet.set_meta(&"material_spec", wood)
 	for side: float in [-0.242, 0.242]:
 		ItemShape.add_box(cabinet, Vector3(0.44, 0.6, 0.016), Vector3(-0.01, 0.3, side))
 	for height: float in [0.008, 0.592]:
@@ -192,7 +199,9 @@ func _side_table() -> void:
 	var block := _block("Side/Table")
 	block.shown = false
 	block.solid = false
-	block.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
+	var wood := MaterialSpec.preset(&"wood")
+	block.physics_material_override = wood.physics_material()
+	block.set_meta(&"material_spec", wood)
 	var table := TABLE.instantiate() as Node3D
 	table.rotation.y = QUARTER
 	block.add_child(table)

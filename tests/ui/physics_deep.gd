@@ -358,27 +358,74 @@ func check_xpbd_cable_collision() -> void:
 			"XpbdCable sagged through the desk: min_y=%.4f desk=%.4f" % [min_y, top_y])
 
 
-## Dropping and sliding the ceramic mug triggers ContactAudio impact and scrape audio.
+## Verifies SoundLibrary banks, pooled voices, two-surface impacts, scrape/roll loops and handling.
 func check_contact_audio() -> void:
+	# 1. Every SoundLibrary bank must load non-empty AudioStreamRandomizer with no-repeat mode.
+	var banks := SoundLibrary.bank_ids()
+	check(banks.size() >= 30, "Expected >= 30 SoundLibrary banks, got %d" % banks.size())
+	for id: StringName in banks:
+		var rand := SoundLibrary.bank(id)
+		check(rand.streams_count > 0, "SoundLibrary bank %s has 0 streams" % id)
+		check(rand.playback_mode == AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS,
+				"SoundLibrary bank %s missing RANDOM_NO_REPEATS" % id)
+	# 2. Every material preset resolves every physical/handling state to a valid stream.
+	for mat_id: StringName in [&"paper", &"cardboard", &"wood", &"plastic", &"ceramic",
+			&"glass", &"metal", &"rubber", &"fabric", &"carpet"]:
+		var spec := MaterialSpec.preset(mat_id)
+		check(spec.id == mat_id, "MaterialSpec preset mismatch for %s" % mat_id)
+		for state: StringName in [&"impact_light", &"impact_medium", &"impact_heavy",
+				&"pickup", &"place", &"rustle", &"scrape", &"roll"]:
+			check(SoundLibrary.material_stream(spec.acoustic_class, state) != null,
+					"Missing stream for %s/%s" % [mat_id, state])
+	# 3. Dropping the ceramic mug onto the wood desk triggers two-surface impact audio.
 	var mug := corner.get_node("Mug") as LooseProp
 	var audio := mug.get_node("ContactAudio") as ContactAudio
 	check(audio != null, "Mug missing ContactAudio")
 	audio.last_class = &""
+	audio.last_surface = &""
+	audio.last_tier = &""
 	audio.last_speed = 0.0
 	audio.last_slide_speed = 0.0
+	audio.last_roll_speed = 0.0
+	check(desk_top.has_meta(&"material_spec"), "Desk/Top missing MaterialSpec metadata")
 	var mug_box := ItemShape.join(ItemShape.boxes(mug))
 	var top_y := desk_box.end.y
-	_place_body(mug, Vector3(-0.84, top_y - mug_box.position.y + 0.14, -0.55))
+	# Drop directly onto bare wood at the front-right corner of the desk.
+	_place_body(mug, Vector3(-0.78, top_y - mug_box.position.y + 0.14, -0.25))
 	await ticks(45)
 	check(audio.last_class == &"ceramic" and audio.last_speed > ContactAudio.MIN_SPEED,
 			"ContactAudio did not trigger on mug drop: class=%s speed=%.3f"
 			% [audio.last_class, audio.last_speed])
-	# Slide the mug horizontally across the desk to verify continuous scrape/slide audio.
+	check(audio.last_surface == &"wood",
+			"Expected wood desk surface coupling, got %s" % audio.last_surface)
+	check(audio.last_tier in [&"impact_light", &"impact_medium", &"impact_heavy"],
+			"Unexpected impact tier: %s" % audio.last_tier)
+	# 4. Sliding horizontally engages continuous scrape loop.
 	mug.sleeping = false
 	mug.linear_velocity = Vector3(-0.35, 0.0, 0.0)
-	await ticks(25)
+	await ticks(20)
 	check(audio.last_slide_speed >= ContactAudio.SLIDE_MIN,
-			"ContactAudio did not trigger slide/scrape sound: slide=%.3f" % audio.last_slide_speed)
+			"ContactAudio did not trigger continuous scrape: slide=%.3f" % audio.last_slide_speed)
+	# 5. Spinning while in contact engages continuous roll loop.
+	mug.sleeping = false
+	mug.linear_velocity = Vector3(-0.20, 0.0, 0.0)
+	mug.angular_velocity = Vector3(0.0, 0.0, 3.0)
+	await ticks(10)
+	check(audio.last_roll_speed >= ContactAudio.ROLL_MIN,
+			"ContactAudio did not trigger continuous roll: roll=%.3f" % audio.last_roll_speed)
+	# 6. Handling states (pickup, place, rustle) emit cleanly.
+	audio.play_pickup()
+	check(audio.last_state == &"pickup", "Expected pickup state, got %s" % audio.last_state)
+	audio.play_place()
+	check(audio.last_state == &"place", "Expected place state, got %s" % audio.last_state)
+	ContactAudio.rustle_on(mug, 0.6)
+	check(audio.last_state == &"rustle", "Expected rustle state, got %s" % audio.last_state)
+	# 7. Burst playback stays within Synth's bounded 3D voice pool.
+	var click := SoundLibrary.bank(&"click")
+	for _i in 40:
+		Synth.once(room, click, mug.global_position, -24.0)
+	check(Synth.pool_size(room) <= Synth.MAX_POOL_VOICES,
+			"Synth voice pool exceeded cap: %d" % Synth.pool_size(room))
 
 
 func _place_body(body: RigidBody3D, pos: Vector3, rot := Basis.IDENTITY) -> void:

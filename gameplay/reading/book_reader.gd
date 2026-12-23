@@ -6,7 +6,6 @@ extends PauseScreen
 signal closed
 
 const SERIF := preload("res://assets/office/font_serif.otf")
-const FLIP := preload("res://assets/office/office_book_flip1.ogg")
 const PAPER := Color("efe7d3")
 const INK := Color("2a2622")
 const COVER := Color("4a2f24")
@@ -34,7 +33,7 @@ func _ready() -> void:
 	layer = 19
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hide()
-	_sound.stream = FLIP
+	_sound.stream = SoundLibrary.bank(&"paper_rustle")
 	_sound.volume_db = -16
 	add_child(_sound)
 	var shade := ColorRect.new()
@@ -76,11 +75,14 @@ func open(book: Interactable, text: BookText) -> void:
 	left = clampi(int(item.state.get("page", 0)), 0, pages.size() - 1)
 	left -= left % 2
 	pause()
+	_sound.stream = SoundLibrary.bank(&"book_open")
 	_sound.play()
 	_fill()
 
 
 func close() -> void:
+	_sound.stream = SoundLibrary.bank(&"book_close")
+	_sound.play()
 	resume()
 	closed.emit()
 
@@ -95,6 +97,7 @@ func go_to(page: int) -> void:
 		return
 	left = page
 	item.state.page = left
+	_sound.stream = SoundLibrary.bank(&"paper_rustle")
 	_sound.play()
 	_fill()
 

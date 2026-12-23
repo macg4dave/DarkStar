@@ -1,24 +1,6 @@
 extends Node3D
 ## The player hears sounds at the originating object, including the disk of the real machine.
 
-const STEP := [
-	preload("res://assets/office/office_footstep_carpet_000.ogg"),
-	preload("res://assets/office/office_footstep_carpet_001.ogg"),
-	preload("res://assets/office/office_footstep_carpet_002.ogg"),
-]
-const ON := preload("res://assets/office/office_switch_001.ogg")
-const OFF := preload("res://assets/office/office_switch_002.ogg")
-const KEY := preload("res://assets/office/office_click_001.ogg")
-const CREAK := preload("res://assets/office/office_creak1.ogg")
-const CLOTH := preload("res://assets/office/office_cloth1.ogg")
-const PAGE := preload("res://assets/office/office_book_flip1.ogg")
-const BOOK := preload("res://assets/office/office_book_place1.ogg")
-const CLICK := preload("res://assets/office/office_metal_click.ogg")
-const LATCH := preload("res://assets/office/office_metal_latch.ogg")
-const WOOD := preload("res://assets/office/office_impact_wood_light_001.ogg")
-const CERAMIC := preload("res://assets/office/office_impact_glass_light_000.ogg")
-const SOFT := preload("res://assets/office/office_impact_soft_medium_002.ogg")
-
 ## Samples a second of the steady hums, which have no high notes.
 const RATE := 12000
 
@@ -33,7 +15,6 @@ var drawn := 1.0
 var ajar := 0.0
 var previous: Vector3
 var walked := 0.0
-var step := 0
 var random := RandomNumberGenerator.new()
 
 
@@ -101,12 +82,12 @@ func _physics_process(_delta: float) -> void:
 		walked += Vector2(moved.x, moved.z).length()
 	if walked > 0.61:
 		walked = 0
-		_once(STEP[step], player.position, -16 if player.height > 1.4 else -23)
-		step = (step + 1) % STEP.size()
+		_once(SoundLibrary.bank(&"footstep_carpet"), player.position,
+				-16 if player.height > 1.4 else -23)
 
 
 func _tick() -> void:
-	_once(KEY, clock.global_position, -33, 1.45)
+	_once(SoundLibrary.bank(&"tick"), clock.global_position, -33, 1.25)
 
 
 func _power() -> void:
@@ -126,43 +107,37 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 	if "removable_media" in action.tags:
 		# The drives make their own sounds. Only the button clicks.
 		if item == drives.eject:
-			_once(CLICK, at, -24, 1.3)
+			_once(SoundLibrary.bank(&"metal_click"), at, -24, 1.3)
 	elif action.id == &"press_stapler":
-		_once(LATCH, at, -14, 1.4)
+		_once(SoundLibrary.bank(&"metal_latch"), at, -14, 1.35)
 	elif body is LooseProp:
-		var sound := SOFT
-		if id == "Mug":
-			sound = CERAMIC
-		elif id.begins_with("Book"):
-			sound = BOOK
-		elif (body as LooseProp).sheet or id.begins_with("Sheet") \
-				or id in ["Envelope", "Sums", "Guide", "Pad", "Notebook"]:
-			sound = PAGE
-		elif action.point:
-			sound = KEY
-		_once(sound, at, -19)
+		# Pick-up, drop, impact, slide and roll audio are owned by ContactAudio.
+		if action.point:
+			_once(SoundLibrary.bank(&"click"), at, -19)
 	elif body is OfficeDrawer:
-		_once(WOOD, at, -16, 0.84)
+		var opened := bool(item.state.get("on", false))
+		_once(SoundLibrary.bank(&"drawer_open" if opened else &"drawer_close"), at, -16, 0.92)
 	elif body is OfficePlug or body is DeskLamp:
-		_once(CLICK, at, -18)
+		_once(SoundLibrary.bank(&"metal_click"), at, -18)
 	elif id.ends_with("Curtain"):
-		_once(CLOTH, at, -16)
+		_once(SoundLibrary.bank(&"fabric_rustle"), at, -16)
 	elif body is OfficeCasement:
-		_once(CREAK, at, -19, 1.25)
+		_once(SoundLibrary.bank(&"creak"), at, -19, 1.2)
 	elif id == "RollingChair":
-		_once(CREAK, at, -22)
+		_once(SoundLibrary.bank(&"creak"), at, -22)
 	elif id == "Handle":
-		_once(LATCH, at, -14)
+		_once(SoundLibrary.bank(&"metal_latch"), at, -14)
 	elif id == "PaperFeed":
-		_once(PAGE, at, -12, 0.65)
+		_once(SoundLibrary.bank(&"paper_rustle"), at, -12, 0.72)
 	elif id.begins_with("PhoneKey") or action.mode == InteractionAction.Mode.FOCUS:
 		return
 	else:
-		_once(ON if item.state.get("on", false) else OFF, at, -18)
+		var turned_on := bool(item.state.get("on", false))
+		_once(SoundLibrary.bank(&"switch_on" if turned_on else &"switch_off"), at, -18)
 
 
 func _once(stream: AudioStream, at: Vector3, db: float, pitch := 1.0) -> void:
-	Synth.once(self, stream, at, db, pitch * random.randf_range(0.96, 1.04), 1.5)
+	Synth.once(self, stream, at, db, pitch, 1.5)
 
 
 func _loop(samples: PackedFloat32Array) -> AudioStreamWAV:

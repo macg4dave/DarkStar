@@ -37,7 +37,7 @@ cargo dev docs fails on copies, on functions over 100 lines and on GDScript func
 | Parts to aim at | TouchPart.add, OfficeControl.target |
 | The free pointer, and the item in the hand | InteractionPointer, HeldItem |
 | Windows that pause play, their backgrounds and margins | PauseScreen |
-| Generated sound and speakers in the room | Synth |
+| Generated sound, pooled 3D voices and foley banks | Synth, SoundLibrary |
 | Models, plain blocks and materials | OfficeProp.of, Finish |
 | A model or loose thing in place of a layout block | LayoutBlock.fit and loosen |
 | Checks that play the office | tests/ui/office_check.gd |

@@ -311,6 +311,9 @@ func _step_xpbd(delta: float) -> void:
 	var grav := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	if _held:
 		var delta_xform := _body.global_transform * _last_xform.affine_inverse()
+		var move_speed := delta_xform.origin.length() / maxf(delta, 0.001)
+		if move_speed > 0.45:
+			ContactAudio.rustle_on(_body, clampf((move_speed - 0.45) / 1.4, 0.2, 0.9))
 		_xpbd.move_pins(delta_xform)
 		_last_xform = _body.global_transform
 		_refresh_support()

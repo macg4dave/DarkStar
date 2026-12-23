@@ -162,10 +162,11 @@ func _bin() -> void:
 			var at := bin.position + Vector3(cos(angle) * 0.055, 0.008 + layer * 0.066,
 					sin(angle) * 0.055)
 			var ball := OfficeProp.of(SCRAP, "Ball%d" % ((i + layer) % 3))
-			_place("Scrap%d" % (i + layer * 4), ball, at, 47 * i + 80 * layer, 0.009)
+			_place("Scrap%d" % (i + layer * 4), ball, at, 47 * i + 80 * layer, 0.009, null, &"paper")
 
 	# One missed.
-	_place("Scrap12", OfficeProp.of(SCRAP, "Ball1"), bin.position + Vector3(0.21, 0, 0.16), 20, 0.009)
+	_place("Scrap12", OfficeProp.of(SCRAP, "Ball1"), bin.position + Vector3(0.21, 0, 0.16), 20, 0.009,
+			null, &"paper")
 
 
 func _street() -> void:
@@ -192,8 +193,10 @@ func _park(x: float, angle: float, tint: Color) -> void:
 
 
 func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float,
-		definition: PropDefinition = null) -> void:
+		definition: PropDefinition = null, material_kind := &"") -> void:
 	var body := LooseProp.make(id, OfficeControl.words(id), weight,
 			Transform3D(Basis(Vector3.UP, deg_to_rad(angle)), at), definition)
+	if material_kind != &"":
+		body.material_id = material_kind
 	body.add_child(visual)
 	add_child(body)

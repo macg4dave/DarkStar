@@ -86,6 +86,7 @@ func take(at: Vector3) -> void:
 		body.axis_lock_angular_x = true
 		body.axis_lock_angular_z = true
 		# Collide with desk/walls while held, but slide cleanly out from under resting props.
+		body.collision_layer = 0
 		body.collision_mask = FIXED
 	body.gravity_scale = 0.0
 	body.can_sleep = false
@@ -181,6 +182,10 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	if aside and _box.get_longest_axis_size() < SMALL:
 		goal = _beside(from, ahead, minf(reach, from.distance_to(hit.position) if hit else reach))
 		rising = false
+	if not magnet.is_finite():
+		var floor_y := _support_floor(goal, middle)
+		if floor_y > goal.y:
+			goal.y = floor_y
 	var is_sheet := body is LooseProp and (body as LooseProp).sheet
 	var way := goal - middle
 	if rising and not is_sheet:
@@ -203,7 +208,7 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 		# A 5g sheet has too little mass for F=ma to beat static friction without overshooting;
 		# steering velocity smoothly keeps Jolt contacts intact with zero fling.
 		body.linear_velocity = body.linear_velocity.move_toward(
-				desired.limit_length(1.2), 16.0 * delta)
+				desired.limit_length(1.2), 24.0 * delta)
 	else:
 		var grip_force := (accel * body.mass).limit_length(MAX_GRIP_FORCE)
 		body.apply_central_force(grip_force)
@@ -226,6 +231,19 @@ func _vertical_goal(from: Vector3, ahead: Vector3, middle: Vector3,
 	var target_y := clampf((hit_pt as Vector3).y - world_offset.y, LIFT_MIN_Y,
 			from.y + LIFT_MAX_ABOVE_EYES)
 	return Vector3(middle.x, target_y, middle.z)
+
+
+## Prevent dragging or lowering a held object into a fixed horizontal tabletop directly below it.
+func _support_floor(goal: Vector3, middle: Vector3) -> float:
+	var gap := _extent(Vector3.UP)
+	var ray := PhysicsRayQueryParameters3D.create(
+			Vector3(goal.x, maxf(middle.y, goal.y) + 0.08, goal.z),
+			Vector3(goal.x, goal.y - gap - 0.06, goal.z), FIXED)
+	ray.exclude = [body.get_rid()]
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit and (hit.normal as Vector3).y > 0.7:
+		return (hit.position as Vector3).y + gap + REST
+	return -INF
 
 
 ## Glide on a horizontal plane at `plane_y` so height stays locked or crossing gaps never lurches.
@@ -307,6 +325,7 @@ func let_go() -> void:
 	body.axis_lock_angular_x = false
 	body.axis_lock_angular_z = false
 	if body is LooseProp and (body as LooseProp).sheet:
+		body.collision_layer = LOOSE
 		body.collision_mask = FIXED | LOOSE
 	body.gravity_scale = 1
 	body.can_sleep = true

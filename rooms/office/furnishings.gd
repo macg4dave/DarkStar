@@ -35,6 +35,7 @@ func _ready() -> void:
 	_block("Cabinet/Printer").fit(preload("models/inkjet.glb"), QUARTER).age = 0.05
 	_block("Cabinet/Paper").shown = false
 	_block("Cabinet/Case").fit(preload("models/filing.glb"), QUARTER)
+	_desk()
 	_drawers()
 	_side_table()
 	OfficeBookshelf.new(layout, self).fill()
@@ -105,18 +106,33 @@ func _pendant() -> void:
 			Vector3(0.34, 0.2, 0.34))
 
 
+## Unified compound wood collider for the desk, aligned 1:1 with desk.glb so objects cannot
+## clip through thin seams, the misaligned back panel, or behind the drawer pedestal.
+func _desk() -> void:
+	var top := _block("Desk/Top")
+	top.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
+	for part: String in ["Desk/SideFar", "Desk/SideNear", "Desk/Back", "Desk/Drawers"]:
+		_block(part).solid = false
+	# Side panels (flush with outer desk ends at local z = +-0.6875, full height 0..0.705).
+	ItemShape.add_box(top, Vector3(0.76, 0.705, 0.025), Vector3(-0.005, -0.3525, -0.6875))
+	ItemShape.add_box(top, Vector3(0.76, 0.705, 0.025), Vector3(-0.005, -0.3525, 0.6875))
+	# Back modesty panel aligned to desk.glb (world x = -1.41, local x = -0.33).
+	ItemShape.add_box(top, Vector3(0.024, 0.36, 1.35), Vector3(-0.33, -0.185, 0.0))
+	# Drawer pedestal divider, floor-sealed plinth, and full-height rear backstop.
+	ItemShape.add_box(top, Vector3(0.66, 0.605, 0.020), Vector3(-0.02, -0.3025, 0.256))
+	ItemShape.add_box(top, Vector3(0.66, 0.10, 0.41), Vector3(-0.02, -0.655, 0.47))
+	ItemShape.add_box(top, Vector3(0.024, 0.705, 0.41), Vector3(-0.33, -0.3525, 0.47))
+
+
 func _drawers() -> void:
-	var desk := _block("Desk/Drawers")
-	desk.solid = false
 	var cabinet := _block("Cabinet/Case")
 	cabinet.solid = false
+	cabinet.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
 	for side: float in [-0.242, 0.242]:
 		ItemShape.add_box(cabinet, Vector3(0.44, 0.6, 0.016), Vector3(-0.01, 0.3, side))
 	for height: float in [0.008, 0.592]:
 		ItemShape.add_box(cabinet, Vector3(0.44, 0.016, 0.468), Vector3(-0.01, height, 0))
 	ItemShape.add_box(cabinet, Vector3(0.016, 0.568, 0.468), Vector3(-0.222, 0.3, 0))
-	ItemShape.add_box(desk, Vector3(0.66, 0.02, 0.41), Vector3(-0.01, 0.01, 0))
-	ItemShape.add_box(desk, Vector3(0.66, 0.605, 0.018), Vector3(-0.01, 0.3225, -0.214))
 	for i in 3:
 		var tray := OfficeDrawer.new()
 		tray.name = "DeskDrawer%d" % i
@@ -176,11 +192,14 @@ func _side_table() -> void:
 	var block := _block("Side/Table")
 	block.shown = false
 	block.solid = false
+	block.physics_material_override = MaterialSpec.preset(&"wood").physics_material()
 	var table := TABLE.instantiate() as Node3D
 	table.rotation.y = QUARTER
 	block.add_child(table)
-	for top: float in [0.05, 0.35, 0.548]:
-		ItemShape.add_box(block, Vector3(0.45, 0.021, 0.55), Vector3(0, top - 0.0105, 0))
+	# Floor-sealed lower shelf plus reinforced middle and top shelves at exact visual heights.
+	ItemShape.add_box(block, Vector3(0.45, 0.05, 0.55), Vector3(0, 0.025, 0))
+	for top: float in [0.35, 0.548]:
+		ItemShape.add_box(block, Vector3(0.45, 0.028, 0.55), Vector3(0, top - 0.014, 0))
 	for x: float in [-0.2, 0.2]:
 		for z: float in [-0.25, 0.25]:
 			ItemShape.add_box(block, Vector3(0.045, 0.54, 0.045), Vector3(x, 0.27, z))

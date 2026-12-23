@@ -96,7 +96,7 @@ Choice, 2026-12-20, for the quick bar, with the source opened: [Inventory System
 
 ## Writing
 
-A [WritingSurface](../gameplay/writing/writing_surface.gd) is a flat area that the right tools mark while the use key or left button is held. The wipe board takes markers and the wiper. The notepad takes pens and pencils. Anywhere else the tool is only carried, and Space puts it down.
+A [WritingSurface](../gameplay/writing/writing_surface.gd) is an area that the right tools mark while the use key or left button is held. The wipe board takes markers and the wiper. All flat paper objects (notepad, sticky notes, bills, letters, printouts, receipts, envelopes, folded notes, weekly planner, printer paper, books/notebooks and the wall calendar) take pens and pencils; on curved or XPBD-deforming [PaperSheet](../gameplay/interaction/paper_sheet.gd) props, `WritingSurface.sync_sheet` conforms the ink overlay to the live paper mesh. Anywhere else the tool is only carried, and Space puts it down.
 
 - **Tools** — a [WritingTool](../gameplay/writing/writing_tool.gd) in a PropDefinition gives the kind, colour, width and the point that touches. A tool with wipes set cleans instead.
 - **A new surface** — add the node with X right, Y up and Z out, set size and tools, and call belong with its Interactable. A LooseProp does that for its direct children.

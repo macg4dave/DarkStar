@@ -8,4 +8,5 @@ title = "Printout"
 mass = 0.005
 kind = &"small"
 id = &"prop_printout"
+material_id = &"paper"
 category = &"prop"

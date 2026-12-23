@@ -23,7 +23,9 @@ const STAVES := 12
 ## Flat paper supports things on its face, below the curled corners of its mesh.
 @export var sheet := false
 @export var draw_up := false
-## Physical material override; falls back to definition.physical_material() or plastic.
+## Physical material preset name (paper, cardboard, wood, plastic, ceramic, metal, rubber, fabric)
+## or an explicit MaterialSpec override.
+@export var material_id: StringName = &""
 @export var material: MaterialSpec
 ## What it says, for a book that can be opened and read.
 @export var text: BookText
@@ -88,6 +90,8 @@ func _ready() -> void:
 		item.set_meta(&"text", text)
 		Inventory.add_carried(item, &"read", "Read")
 		item.drag_action = item.actions[0]
+	if find_children("*", "WritingSurface", false, false).is_empty() and (spec.id == &"paper" or sheet):
+		WritingSurface.attach_paper(self, box, sheet)
 	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
 		page.belong(item)
 	item.changed.connect(_used.bind(item))
@@ -107,10 +111,12 @@ func _ready() -> void:
 func _resolve_material() -> MaterialSpec:
 	if material:
 		return material
-	if definition:
-		return definition.physical_material()
+	if material_id != &"":
+		return MaterialSpec.preset(material_id)
 	if sheet:
 		return MaterialSpec.preset(&"paper")
+	if definition:
+		return definition.physical_material()
 	if hollow > 0.0:
 		return MaterialSpec.preset(&"ceramic")
 	return MaterialSpec.preset(&"plastic")

@@ -17,6 +17,7 @@ func _initialize() -> void:
 		check_coacd_hull_adoption,
 		check_centered_stack,
 		check_no_table_clip,
+		check_table_unified_colliders,
 		check_notepad_overhang_flip,
 		check_xpbd_paper_drape,
 		check_held_paper_droop,
@@ -79,6 +80,35 @@ func check_no_table_clip() -> void:
 	check(min_bottom >= top_y - 0.005,
 			"Mug clipped into desk under full grip force: min_bottom=%.4f desk=%.4f"
 			% [min_bottom, top_y])
+
+
+## Unified desk and side table use compound wood colliders with no misaligned back panel or clipping.
+func check_table_unified_colliders() -> void:
+	check(desk_top.physics_material_override != null
+			and is_equal_approx(desk_top.physics_material_override.friction, 0.58),
+			"Desk/Top does not use wood MaterialSpec physics material")
+	check(ItemShape.boxes(desk_top).size() >= 7,
+			"Desk/Top should hold unified compound colliders (got %d)" % ItemShape.boxes(desk_top).size())
+	var side_table := room.get_node("Layout/Side/Table") as StaticBody3D
+	check(side_table.physics_material_override != null
+			and is_equal_approx(side_table.physics_material_override.friction, 0.58),
+			"Side/Table does not use wood MaterialSpec physics material")
+	# Pushing a held mug down onto the side table top shelf (y = 0.548) must never clip through.
+	var mug := corner.get_node("Mug") as LooseProp
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var shelf_y := 0.548
+	var spot := Vector3(1.235, shelf_y + 0.04, 1.02)
+	_place_body(mug, spot)
+	var handle := mug.get_node("Handle") as PropHandle
+	handle.take(spot)
+	var min_bottom := INF
+	for _i: int in 45:
+		handle.follow(spot + Vector3(-0.3, 0.4, 0.0), Vector3(0.4, -0.9, 0.0).normalized(), 0.8, 1.0 / 60.0)
+		await physics_frame
+		min_bottom = minf(min_bottom, (mug.global_transform * mug_box).position.y)
+	handle.let_go()
+	check(min_bottom >= shelf_y - 0.005,
+			"Mug clipped into side table while held: min_bottom=%.4f shelf=%.4f" % [min_bottom, shelf_y])
 
 
 ## Placing a heavy mug on the overhanging end of a notepad must flip the notepad off the edge.
@@ -200,14 +230,14 @@ func check_paper_desk_move_no_clip() -> void:
 			var p := (prop as LooseProp).global_position
 			if p.y > top_y - 0.05 and p.x > -1.30 and p.z > -0.95 and p.z < -0.35:
 				_place_body(prop as LooseProp, Vector3(-1.35, top_y + 0.02, -1.55))
-	var start := Vector3(-0.94, top_y + 0.002, -0.72)
-	var dest := Vector3(-1.14, top_y + 0.002, -0.58)
+	var start := Vector3(-0.82, top_y + 0.002, -0.78)
+	var dest := Vector3(-0.82, top_y + 0.002, -0.54)
 	_place_body(bill, start)
 	_place_body(printout, dest)
 	bill_paper.wake_sheet()
 	printout_paper.wake_sheet()
 	await ticks(15)
-	var eyes_from := Vector3(-0.35, top_y + 0.55, -0.65)
+	var eyes_from := Vector3(-0.30, top_y + 0.55, -0.66)
 	look(eyes_from, start)
 	await ticks(2)
 	var bill_item := item("Clutter/Bill")

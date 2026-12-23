@@ -222,6 +222,7 @@ rotation_degrees = Vector3(0, 104, 0)
 mass = 0.25
 script = ExtResource("loose")
 title = "Notepad"
+material_id = &"paper"
 
 [node name="Model" type="Node3D" parent="Pad"]
 script = ExtResource("prop")
@@ -263,6 +264,7 @@ rotation_degrees = Vector3(0, 72, 0)
 mass = 0.06
 script = ExtResource("loose")
 title = "Sticky notes"
+material_id = &"paper"
 
 [node name="Model" type="Node3D" parent="Sticky"]
 script = ExtResource("prop")

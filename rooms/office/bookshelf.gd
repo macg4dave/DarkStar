@@ -70,12 +70,15 @@ func fill() -> void:
 		var book := block.loosen("Book", 0.48)
 		match place[0]:
 			"1":
+				book.material_id = &"cardboard"
 				_binder(book, block.size, index, boards)
 			"3":
+				book.material_id = &"paper"
 				_encyclopedia(book, block.size, encyclopedia, index, leather)
 			var row:
 				var number := index if row == "4" else 10 + index
 				book.title = TITLES[number]
+				book.material_id = &"paper"
 				book.text = TEXTS.get(number)
 				book.wear(titled.find_child("Volume%02d" % number, true, false), block.size)
 				home.add_child(book)
@@ -93,6 +96,7 @@ func _pile(source: Node) -> void:
 		var book := LooseProp.make("Pile%d" % index, TITLES[index], 0.48, Transform3D(
 				Basis(Vector3.UP, sin(index * 5.0) * 0.16),
 				Vector3(1.35 + sin(index * 2.0) * 0.015, height, -0.07 + cos(index * 3.0) * 0.012)))
+		book.material_id = &"paper"
 		book.text = TEXTS.get(index)
 		var part := MeshInstance3D.new()
 		part.mesh = (source.find_child("Volume%02d" % index, true, false) as MeshInstance3D).mesh

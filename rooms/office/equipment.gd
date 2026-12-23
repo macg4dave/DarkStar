@@ -26,7 +26,16 @@ func _ready() -> void:
 	_floor_lamp()
 	_wipeboard()
 	_model("Noticeboard", room.get_node("Clutter/Noticeboard"), 1.4)
-	_model("Calendar", room.get_node("Clutter/Calendar"), 0.15, true)
+	var cal := _model("Calendar", room.get_node("Clutter/Calendar"), 0.15, true)
+	var cal_bounds := ItemShape.seen(room.get_node("Clutter/Calendar") as Node3D)
+	var cal_face := WritingSurface.new()
+	cal_face.name = "Page"
+	cal_face.size = Vector2(cal_bounds.size.x * 0.92, cal_bounds.size.y * 0.92)
+	cal_face.position = Vector3(cal_bounds.get_center().x, cal_bounds.get_center().y, cal_bounds.end.z)
+	cal_face.tools = [&"pen"]
+	cal_face.depth = 0.008
+	cal_face.belong(cal.get_node("Interactable") as Interactable)
+	cal.add_child(cal_face)
 	for id: String in ["Picture", "Seascape", "Clock"]:
 		var block := layout.get_node("Walls/" + id) as LayoutBlock
 		block.solid = false

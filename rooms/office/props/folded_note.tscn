@@ -8,6 +8,7 @@
 [node name="FoldedNote" type="RigidBody3D" unique_id=925260971]
 script = ExtResource("1_c61g2")
 definition = ExtResource("2_1ves2")
+sheet = true
 
 [node name="Model" type="Node3D" parent="." unique_id=105307375]
 script = ExtResource("3_dm2o2")

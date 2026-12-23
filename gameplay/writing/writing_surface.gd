@@ -8,7 +8,7 @@ const GROUP := &"writing_surface"
 ## Most characters of a saved picture. Full scribbles stay well below it.
 const LIMIT := 4000000
 ## Marks lie this far off the surface, in metres.
-const LIFT := 0.0004
+const LIFT := 0.0005
 ## A pen leans this way from its tip.
 const LEAN := Vector3(0.45, -0.45, 0.77)
 ## Part of a line's width between two dots of it.
@@ -23,7 +23,11 @@ const STEP := 0.25
 @export var depth := 0.004
 var keeper: Interactable
 var image: Image
+## Optional curved/deforming sheet mesh whose top face this ink layer conforms to.
+var conforms_to: MeshInstance3D
 var _texture: ImageTexture
+var _face: MeshInstance3D
+var _ink_mat: StandardMaterial3D
 var _brushes: Dictionary[WritingTool, Image] = {}
 ## The last place touched in dots, or infinity when the tool is off the surface.
 var _last := Vector2.INF
@@ -40,6 +44,28 @@ func _ready() -> void:
 	add_to_group(ItemPair.GROUP)
 	add_to_group(GROUP)
 	set_physics_process(false)
+
+
+## Attach a pen-writable surface onto the top face of a flat paper prop or curved sheet.
+static func attach_paper(body: Node3D, bounds: AABB, is_sheet := false) -> WritingSurface:
+	if bounds.size.x < 0.04 or bounds.size.z < 0.04:
+		return null
+	if bounds.size.y >= minf(bounds.size.x, bounds.size.z) * 0.6:
+		return null
+	var page := WritingSurface.new()
+	page.name = "Page"
+	page.size = Vector2(bounds.size.x, bounds.size.z)
+	page.tools = [&"pen"]
+	page.rotation_degrees = Vector3(-90, 0, 0)
+	var center := bounds.get_center()
+	if is_sheet:
+		page.position = Vector3(center.x, bounds.position.y + 0.0005, center.z)
+		page.depth = maxf(0.008, bounds.size.y + 0.004)
+	else:
+		page.position = Vector3(center.x, bounds.end.y, center.z)
+		page.depth = 0.006
+	body.add_child(page)
+	return page
 
 
 ## The thing that carries this surface and remembers the marks.
@@ -258,20 +284,87 @@ func _soften() -> void:
 
 ## Only made for the first mark, so a blank surface costs nothing.
 func _show() -> void:
-	var ink := StandardMaterial3D.new()
-	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ink.albedo_texture = _texture
-	ink.roughness = 0.45
-	ink.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var face := MeshInstance3D.new()
+	_ink_mat = StandardMaterial3D.new()
+	_ink_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_ink_mat.albedo_texture = _texture
+	_ink_mat.roughness = 0.45
+	_ink_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_face = MeshInstance3D.new()
+	_face.material_override = _ink_mat
+	_face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_face.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	add_child(_face)
+	if is_instance_valid(conforms_to) and conforms_to.mesh:
+		sync_sheet(conforms_to)
+	else:
+		_use_quad()
+
+
+func _use_quad() -> void:
 	var sheet := QuadMesh.new()
 	sheet.size = size
-	face.mesh = sheet
-	face.material_override = ink
-	face.position.z = LIFT
-	face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	face.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	add_child(face)
+	_face.mesh = sheet
+	_face.position = Vector3(0, 0, LIFT)
+
+
+## Conform the ink overlay mesh to the top face of a curved or XPBD-deforming sheet mesh.
+func sync_sheet(sheet_mesh: MeshInstance3D) -> void:
+	conforms_to = sheet_mesh
+	if not _face or not is_instance_valid(sheet_mesh) or not sheet_mesh.mesh:
+		return
+	var src := sheet_mesh.mesh
+	if src.get_surface_count() == 0:
+		_use_quad()
+		return
+	var arrays := src.surface_get_arrays(0)
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	if verts.is_empty():
+		_use_quad()
+		return
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var to_local_xform := transform.affine_inverse() * _relative_to_parent(sheet_mesh)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tri_count := (indices.size() if not indices.is_empty() else verts.size()) / 3
+	var emitted := 0
+	var inv_sx := 1.0 / maxf(0.001, size.x)
+	var inv_sy := 1.0 / maxf(0.001, size.y)
+	for t: int in tri_count:
+		var i0 := indices[t * 3] if not indices.is_empty() else t * 3
+		var i1 := indices[t * 3 + 1] if not indices.is_empty() else t * 3 + 1
+		var i2 := indices[t * 3 + 2] if not indices.is_empty() else t * 3 + 2
+		var p0 := to_local_xform * verts[i0]
+		var p1 := to_local_xform * verts[i1]
+		var p2 := to_local_xform * verts[i2]
+		var n := (p2 - p0).cross(p1 - p0)
+		var n_len := n.length()
+		if n_len < 1.0e-9:
+			continue
+		n /= n_len
+		if n.z < 0.25:
+			continue
+		var lift := n * (LIFT * 1.4)
+		for p: Vector3 in [p0, p1, p2]:
+			st.set_normal(n)
+			st.set_uv(Vector2(p.x * inv_sx + 0.5, 0.5 - p.y * inv_sy))
+			st.add_vertex(p + lift)
+		emitted += 1
+	if emitted == 0:
+		_use_quad()
+		return
+	_face.mesh = st.commit()
+	_face.position = Vector3.ZERO
+
+
+func _relative_to_parent(node: Node3D) -> Transform3D:
+	var root := get_parent()
+	var pose := Transform3D.IDENTITY
+	var cur: Node = node
+	while cur and cur != root:
+		if cur is Node3D:
+			pose = (cur as Node3D).transform * pose
+		cur = cur.get_parent()
+	return pose
 
 
 ## Put the marks in the state of their keeper, ready for a save.

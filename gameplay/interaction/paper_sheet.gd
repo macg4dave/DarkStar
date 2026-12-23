@@ -96,6 +96,9 @@ func _init_xpbd() -> void:
 	if handle:
 		handle.taken.connect(_on_taken)
 		handle.dropped.connect(_on_dropped)
+	var writing := _body.get_node_or_null("Page") as WritingSurface
+	if writing:
+		writing.sync_sheet(_mesh_node)
 
 
 func _mesh_origin() -> Transform3D:
@@ -388,6 +391,9 @@ func _apply_xpbd_to_mesh() -> void:
 		live.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
 		if s < _surface_mats.size() and _surface_mats[s]:
 			live.surface_set_material(s, _surface_mats[s])
+	var writing := _body.get_node_or_null("Page") as WritingSurface
+	if writing:
+		writing.sync_sheet(_mesh_node)
 
 
 ## Build a subdivided curved sheet matching the room's desk documents.

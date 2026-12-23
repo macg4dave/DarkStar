@@ -8,4 +8,5 @@ title = "Address book"
 mass = 0.105
 kind = &"small"
 id = &"prop_address_book"
+material_id = &"paper"
 category = &"prop"

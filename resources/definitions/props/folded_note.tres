@@ -8,4 +8,5 @@ title = "Sums"
 mass = 0.008
 kind = &"small"
 id = &"prop_folded_note"
+material_id = &"paper"
 category = &"prop"

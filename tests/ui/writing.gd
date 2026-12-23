@@ -17,6 +17,7 @@ func _initialize() -> void:
 	await check_marker()
 	await check_mouse()
 	await check_pad()
+	await check_all_paper_writable()
 	await check_save()
 	await check_wiper()
 	await check_return()
@@ -141,6 +142,60 @@ func check_pad() -> void:
 	await picture("pad")
 	actor.cancel("Checked")
 	inventory.move(pen, "inventory")
+
+
+## Every paper object in the room has paper material and accepts pens (both in-world and carried).
+func check_all_paper_writable() -> void:
+	var pen := item("Corner/Pen1")
+	var marker := item("Clutter/Marker1")
+	var paper_paths: Array[String] = [
+		"Corner/Pad", "Corner/Sticky", "Furnishings/DrawerNotes",
+		"Furnishings/DrawerPaper0", "Furnishings/DrawerPaper1",
+		"Clutter/Bill", "Clutter/Letter", "Clutter/Printout",
+		"Clutter/Receipt", "Clutter/OpenedPost", "Clutter/Post",
+		"Clutter/Envelope", "Clutter/Sums", "Clutter/WeeklyPlanner",
+		"Clutter/Notebook", "Clutter/AddressBook", "Clutter/Magazine",
+		"Equipment/Calendar",
+	]
+	for path: String in paper_paths:
+		var node := room.get_node(path)
+		var surface := node.get_node_or_null("Page") as WritingSurface
+		check(surface != null, path + " has no WritingSurface")
+		if not surface:
+			continue
+		check(&"pen" in surface.tools, path + " does not accept pens")
+		check(not (&"marker" in surface.tools), path + " should not accept board markers")
+		if node is LooseProp:
+			var spec := node.get_meta(&"material_spec") as MaterialSpec
+			check(spec != null and spec.id == &"paper",
+					path + " does not use paper MaterialSpec")
+	# Write with a real held pen onto a curved PaperSheet (Clutter/Bill) on the desk.
+	var bill := room.get_node("Clutter/Bill") as LooseProp
+	var bill_page := bill.get_node("Page") as WritingSurface
+	var spot := bill_page.global_position
+	look(spot + Vector3(0.35, 0.55, 0.1), spot)
+	inventory.move(pen, "inventory")
+	inventory.hand(pen)
+	await ticks(40)
+	check(actor.hand.fit != null and actor.hand.fit.label == "Write",
+			"Bill takes no pen: %s" % actor.describe())
+	var across := bill_page.global_basis.x
+	send(KEY_SPACE, true)
+	for i in 40:
+		look(spot + Vector3(0.35, 0.55, 0.1), spot + across * (i - 20) * 0.0015)
+		await physics_frame
+	send(KEY_SPACE, false)
+	await ticks(5)
+	check(inked(bill_page) > 50, "Pen wrote %d dots on Bill" % inked(bill_page))
+	actor.cancel("Checked")
+	inventory.move(pen, "inventory")
+	# Carried pen pairs with carried Letter in inventory.
+	var letter_item := item("Clutter/Letter")
+	inventory.move(letter_item, "inventory")
+	check(ItemPair.between(self, pen, letter_item) != null,
+			"Carried pen does not pair with carried Letter")
+	check(ItemPair.between(self, marker, letter_item) == null,
+			"Carried marker should not pair with carried Letter")
 
 
 func _on_pad(use: HeldUse) -> bool:

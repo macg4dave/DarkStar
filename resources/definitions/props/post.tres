@@ -8,4 +8,5 @@ title = "Post"
 mass = 0.02
 kind = &"small"
 id = &"prop_post"
+material_id = &"paper"
 category = &"prop"

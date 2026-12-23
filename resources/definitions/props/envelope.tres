@@ -8,4 +8,5 @@ title = "Envelope"
 mass = 0.014
 kind = &"small"
 id = &"prop_envelope"
+material_id = &"paper"
 category = &"prop"

@@ -8,4 +8,5 @@ title = "Bill"
 mass = 0.005
 kind = &"small"
 id = &"prop_bill"
+material_id = &"paper"
 category = &"prop"

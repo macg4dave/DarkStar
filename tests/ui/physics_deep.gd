@@ -467,7 +467,7 @@ func _check_pair_audio(top_y: float) -> void:
 	floppy_audio.last_impact_db = -60.0
 	_place_body(eraser, Vector3(-0.78, top_y + floppy_box.size.y - eraser_box.position.y + 0.14,
 			-0.35))
-	await ticks(35)
+	await wait_until(func() -> bool: return eraser_audio.last_impact_state == &"object_impact", 45)
 	check(eraser_audio.last_impact_state == &"object_impact" and eraser_audio.last_class == &"rubber"
 			and eraser_audio.last_impact_surface == &"plastic",
 			"Eraser-on-floppy pair impact did not fire: state=%s class=%s surface=%s"

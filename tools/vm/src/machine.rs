@@ -257,7 +257,7 @@ impl Machine {
     }
     pub fn call(&mut self, name: &str, args: Value) -> Result<Value> {
         writeln!(
-            self.process.stdin.as_mut().unwrap(),
+            self.process.stdin.as_mut().context("no QEMU input")?,
             "{}",
             json!({"execute":name,"arguments":args})
         )?;

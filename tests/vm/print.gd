@@ -7,15 +7,9 @@ var pages: Array[PrintedPage] = []
 
 
 func _initialize() -> void:
-	machine = VirtualMachine.new()
-	machine.reported.connect(func(words: PackedStringArray) -> void:
-		heard[words[0]] = words[1] if words.size() > 1 else ""
-		print("GUEST ", " ".join(words)))
-	machine.printed.connect(func(page: PrintedPage) -> void: pages.append(page))
-	root.add_child(machine)
-	await process_frame
-	machine.start()
-	if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
+	await boot(false, func(vm: VirtualMachine) -> void:
+		vm.printed.connect(func(page: PrintedPage) -> void: pages.append(page)))
+	if not heard.has("desktop"):
 		return
 	if not await settle():
 		return
@@ -67,8 +61,7 @@ func _choose(id: String) -> void:
 
 
 func _picture(id: String) -> void:
-	await keep_picture()
-	DirAccess.rename_absolute("res://.local/desktop.png", "res://.local/print_%s.png" % id)
+	await keep_picture("res://.local/print_%s.png" % id)
 
 
 func _arrives(id: String, passage: String) -> bool:

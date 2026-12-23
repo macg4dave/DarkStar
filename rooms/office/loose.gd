@@ -27,6 +27,18 @@ const STAVES := 12
 @export var text: BookText
 
 
+## Build a loose prop with its identity, title, weight and placement.
+static func make(id: String, title_text: String, weight: float, at := Transform3D.IDENTITY,
+		def: PropDefinition = null) -> LooseProp:
+	var body := LooseProp.new()
+	body.definition = def
+	body.name = id
+	body.title = title_text
+	body.mass = weight
+	body.transform = at
+	return body
+
+
 func _ready() -> void:
 	if definition:
 		title = definition.title

@@ -4,8 +4,6 @@ extends PauseScreen
 ## inventory without the free pointer. Supports smooth 3D rotation, zoom, pan, clicking TouchParts
 ## directly on the model, reading text/books, operating the item, and combining compatible items.
 
-signal closed
-
 const TURN := 0.008
 const CLICK_DRAG := 6.0
 const PRINT_SHADER := preload("res://rooms/office/print.gdshader")
@@ -35,7 +33,6 @@ var _actions_row := HBoxContainer.new()
 var _sheet := PanelContainer.new()
 var _sheet_text := Label.new()
 var _part_box: MeshInstance3D
-var _hovered_part: TouchPart
 var _hovered_action: InteractionAction
 var _press_pos := Vector2.ZERO
 var _dragged := false
@@ -145,7 +142,6 @@ func open(target: Interactable, return_to_inventory := false) -> void:
 	zoom = 1.0
 	pan = Vector2.ZERO
 	_orient = Basis.IDENTITY
-	_hovered_part = null
 	_hovered_action = null
 	_sheet.hide()
 	_rebuild_model()
@@ -163,7 +159,7 @@ func open_writing(surface: WritingSurface, tool_item: Interactable,
 		return_to_inventory := true) -> void:
 	if not is_instance_valid(surface) or not is_instance_valid(surface.keeper):
 		return
-	surface.ensure_texture()
+	surface.prepare()
 	open(surface.keeper, return_to_inventory)
 	writing_surface = surface
 	writing_tool_item = tool_item
@@ -192,7 +188,6 @@ func close() -> void:
 	var go_back := from_inventory
 	from_inventory = false
 	resume()
-	closed.emit()
 	if go_back and inventory:
 		inventory.browse(focus_after)
 
@@ -256,20 +251,14 @@ func _details_text() -> String:
 	var lines: Array[String] = []
 	if writing_surface and writing_tool_item:
 		lines.append("Using: " + writing_tool_item.title)
-	var slot := _slot_of(item)
-	if slot:
-		if slot.content:
-			var status := "Playing" if item.state.get("on", false) else "Loaded"
-			lines.append("%s: %s" % [status, slot.content.title])
-		else:
-			lines.append("Empty %s slot" % slot.noun)
+	if inventory:
+		var status := inventory.status_of(item)
+		if status and not item.has_meta(&"recording"):
+			lines.append(status)
 	if item.has_meta(&"recording"):
 		var rec := item.get_meta(&"recording") as TapeRecording
 		var wound := float(item.state.get("wound", 0.0))
 		lines.append("Tape position: %s / %s" % [_clock(wound), _clock(rec.length())])
-	if item.has_meta(&"text"):
-		var page := int(item.state.get("page", 0))
-		lines.append("Readable book" + (" (page %d)" % (page - 1) if page >= 2 else ""))
 	if item.state.has("origin"):
 		var body := item.get_parent_node_3d()
 		var moved := body.global_position.distance_to(_point(item.state.origin))
@@ -322,10 +311,10 @@ func _add_button(label: String, act: Callable) -> void:
 func _run_action(action: InteractionAction) -> void:
 	if action.id == &"read" and item.has_meta(&"text") and inventory:
 		resume()
-		inventory.open_book_from_inspector(item, from_inventory)
+		inventory.open_book(item, open.bind(item, from_inventory))
 		return
 	if action.id == &"slot_insert":
-		var slot := _slot_of(item)
+		var slot := inventory.slot_of(item) if inventory else null
 		if slot and inventory:
 			var candidates := inventory.matching().filter(slot.accepts)
 			if candidates.size() == 1:
@@ -371,11 +360,7 @@ func _drop_item() -> void:
 
 
 func _readable_text() -> String:
-	if item.has_meta(&"readable_text"):
-		return str(item.get_meta(&"readable_text"))
-	if item.state.has("words"):
-		return str(item.state.words)
-	return ""
+	return str(item.state.words) if item.state.has("words") else ""
 
 
 func _toggle_sheet() -> void:
@@ -488,17 +473,8 @@ func _surface_uv(screen_pos: Vector2) -> Vector2:
 	if rect.size.x <= 0 or rect.size.y <= 0:
 		return Vector2.INF
 	var vp_pos := (screen_pos - rect.position) / rect.size * Vector2(_view.size)
-	var ray_from := camera.project_ray_origin(vp_pos)
-	var ray_dir := camera.project_ray_normal(vp_pos)
-	var surface_xform := _model.global_transform * writing_surface.transform
-	var back := surface_xform.affine_inverse()
-	var hit: Variant = Plane(Vector3.BACK).intersects_ray(back * ray_from, back.basis * ray_dir)
-	if hit == null:
-		return Vector2.INF
-	var half := writing_surface.size / 2
-	if absf(hit.x) > half.x or absf(hit.y) > half.y:
-		return Vector2.INF
-	return Vector2(hit.x / writing_surface.size.x + 0.5, 0.5 - hit.y / writing_surface.size.y)
+	return writing_surface.hit_uv(camera.project_ray_origin(vp_pos),
+			camera.project_ray_normal(vp_pos), _model.global_transform * writing_surface.transform)
 
 
 func _update_hover(screen_pos: Vector2) -> void:
@@ -524,7 +500,8 @@ func _update_hover(screen_pos: Vector2) -> void:
 		var action := _part_action(part.name)
 		if not action:
 			continue
-		var box := AABB(part.position - part.size / 2, part.size).grow(TouchPart.MARGIN)
+		var box := part.box().grow(TouchPart.MARGIN)
+		box.position += part.position
 		var hit: Variant = box.intersects_ray(local_from, local_dir)
 		if hit != null:
 			var dist := local_from.distance_to(hit as Vector3)
@@ -533,7 +510,6 @@ func _update_hover(screen_pos: Vector2) -> void:
 				best_part = part
 				best_action = action
 	if best_part:
-		_hovered_part = best_part
 		_hovered_action = best_action
 		_part_box.position = best_part.position
 		(_part_box.mesh as BoxMesh).size = best_part.size + Vector3.ONE * 0.004
@@ -547,7 +523,6 @@ func _update_hover(screen_pos: Vector2) -> void:
 
 
 func _clear_hover() -> void:
-	_hovered_part = null
 	_hovered_action = null
 	if _part_box:
 		_part_box.hide()
@@ -568,16 +543,6 @@ func _over_ui(pos: Vector2) -> bool:
 	if _sheet.visible and _sheet.get_global_rect().has_point(pos):
 		return true
 	return false
-
-
-static func _slot_of(target: Interactable) -> ItemSlot:
-	var parent := target.get_parent()
-	if not parent:
-		return null
-	for child in parent.get_children():
-		if child is ItemSlot:
-			return child as ItemSlot
-	return null
 
 
 static func _point(values: Array) -> Vector3:

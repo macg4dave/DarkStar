@@ -80,7 +80,7 @@ func _notification(what: int) -> void:
 
 
 func clear() -> void:
-	for mesh: Variant in _lit:
+	for mesh: MeshInstance3D in _lit:
 		if is_instance_valid(mesh):
 			mesh.material_overlay = null
 	_lit.clear()
@@ -178,12 +178,12 @@ func _meshes(node: Node, into: Look) -> void:
 
 func _light() -> void:
 	var wanted: Dictionary[MeshInstance3D, Style] = {}
-	for item in shown:
-		for mesh: Variant in look(item).meshes:
+	for item: Interactable in shown:
+		for mesh: MeshInstance3D in look(item).meshes:
 			# A lid belongs to its machine too, so the stronger mark stays.
 			if is_instance_valid(mesh) and shown[item] >= wanted.get(mesh, Style.TOUCH):
 				wanted[mesh] = shown[item]
-	for mesh: Variant in _lit:
+	for mesh: MeshInstance3D in _lit:
 		if is_instance_valid(mesh) and not wanted.has(mesh):
 			mesh.material_overlay = null
 	for mesh in wanted:
@@ -197,7 +197,7 @@ func _place_frames() -> void:
 	var part: TouchPart
 	if not actor.active and actor.pointer.on and actor.key and is_instance_valid(actor.target):
 		part = _part()
-	for item: Variant in shown:
+	for item: Interactable in shown:
 		if is_instance_valid(item):
 			var found := look(item)
 			for box in found.boxes:

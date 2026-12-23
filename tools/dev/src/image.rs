@@ -3,7 +3,8 @@
 mod media;
 use crate::assets::digest;
 use crate::package::sum;
-use crate::process::{cargo, check, check_within, godot, logged, publish};
+use crate::process::{cargo, check, check_within, godot, logged, publish, qemu_dir, stdout};
+use crate::VM;
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -20,7 +21,6 @@ const SYSTEMS: &str = "tools/vm/systems";
 const MEDIA: &str = "tools/vm/media";
 const YELLOWWIRE: &str = "tools/vm/yellowwire";
 const IMAGES: &str = ".local/images";
-const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
 /// The files of every system that never change once it is built.
 const FROZEN: [&str; 4] = ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"];
 const CORE_DATE: &str = "2002-01-15T12:00:00";
@@ -56,7 +56,7 @@ pub fn main(args: &Args) -> Result<()> {
 
 /// Start the finished image twice and use it. The image is frozen, so this leaves no trace in it.
 fn boot(name: &str) -> Result<()> {
-    let mut service = cargo("build", "tools/vm/Cargo.toml", &["--release"]);
+    let mut service = cargo("build", VM, &["--release"]);
     check("vm_build", &mut service, "Finished")?;
     let mut start = godot(["--headless", "--path", ".", "--script", "tests/vm/home.gd"]);
     start.env("DARKVM_HOME", ready(name)?);
@@ -101,7 +101,7 @@ pub fn release(name: &str, target: &Path) -> Result<()> {
         stage.path().join("machine.json"),
     )?;
     finish(stage.path(), &settings, &local)?;
-    fs::rename(stage.path(), target)?;
+    fs::rename(stage.keep(), target)?;
     Ok(())
 }
 
@@ -133,15 +133,13 @@ fn ignored(folders: &[&str]) -> Result<HashSet<String>> {
 
 /// Paths that git ls-files gives.
 pub fn git_files(options: &[&str], folders: &[&str]) -> Result<Vec<String>> {
-    let output = Command::new("git")
+    let mut command = Command::new("git");
+    command
         .args(["ls-files", "-z"])
         .args(options)
         .arg("--")
-        .args(folders)
-        .output()
-        .context("cannot start git")?;
-    ensure!(output.status.success(), "git ls-files failed");
-    let text = String::from_utf8(output.stdout)?;
+        .args(folders);
+    let text = stdout(&mut command)?;
     Ok(text.split_terminator('\0').map(str::to_owned).collect())
 }
 
@@ -286,13 +284,9 @@ fn system(name: &str) -> Result<()> {
 }
 
 fn qemu_img(words: &[&str], paths: &[&Path]) -> Result<()> {
-    let output = Command::new(QEMU_IMG)
-        .args(words)
-        .args(paths)
-        .output()
-        .context("cannot start qemu-img")?;
-    let error = String::from_utf8_lossy(&output.stderr);
-    ensure!(output.status.success(), "qemu-img {}: {error}", words[0]);
+    let mut command = Command::new(qemu_dir().join("qemu-img.exe"));
+    command.args(words).args(paths);
+    stdout(&mut command)?;
     Ok(())
 }
 

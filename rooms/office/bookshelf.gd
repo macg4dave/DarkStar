@@ -10,12 +10,12 @@ const QUARTER := PI / 2
 const BOARDS: Array[Color] = [Color("1b4a7d"), Color("1c1c1e"), Color("7d231f"), Color("27523a"),
 		Color("6f7276")]
 ## Label, colour and lettering of each ring binder, from the left. Labelled over several years.
-const BINDERS := [["House", 0, "sans_bold"], ["Bank", 0, "sans_bold"], ["tax 2000", 1, "hand"],
-		["tax 2001", 1, "hand"], ["Insurance", 0, "sans_bold"], ["car", 1, "marker"],
-		["Computer bits", 3, "cursive"], ["guarantees", 4, "hand"], ["receipts", 4, "hand"],
-		["phone + gas", 1, "marker"], ["Recipes", 2, "cursive"]]
+const BINDERS: Array[Array] = [["House", 0, "sans_bold"], ["Bank", 0, "sans_bold"],
+		["tax 2000", 1, "hand"], ["tax 2001", 1, "hand"], ["Insurance", 0, "sans_bold"],
+		["car", 1, "marker"], ["Computer bits", 3, "cursive"], ["guarantees", 4, "hand"],
+		["receipts", 4, "hand"], ["phone + gas", 1, "marker"], ["Recipes", 2, "cursive"]]
 ## Books from volumes.glb lying in a pile on the floor, from the bottom, with their thickness.
-const PILE := {21: 0.021, 22: 0.024, 23: 0.033, 24: 0.019}
+const PILE: Dictionary[int, float] = {21: 0.021, 22: 0.024, 23: 0.033, 24: 0.019}
 ## Names of the books in volumes.glb, as on the spines made by VOLUMES in
 ## source_assets/office/models.py.
 const TITLES: Array[String] = ["The Bedside Crossword Book", "First Aid at Home",
@@ -40,7 +40,7 @@ const SET_SIZE := Vector2(0.19, 0.258)
 ## Middle of a loaded shelf hangs this much lower. Matches SAG in source_assets/office/models.py.
 const SAG := 0.007
 ## Shelves bowed by books, with the height of their upper face.
-const BOWED := {"Board2": 0.82, "Board3": 1.18}
+const BOWED: Dictionary[String, float] = {"Board2": 0.82, "Board3": 1.18}
 var layout: Node3D
 ## Every book becomes a child of this.
 var home: Node3D
@@ -90,19 +90,16 @@ func _pile(source: Node) -> void:
 	var height := 0.0
 	for index: int in PILE:
 		var thick: float = PILE[index]
-		var book := LooseProp.new()
-		book.name = "Pile%d" % index
-		book.title = TITLES[index]
+		var book := LooseProp.make("Pile%d" % index, TITLES[index], 0.48, Transform3D(
+				Basis(Vector3.UP, sin(index * 5.0) * 0.16),
+				Vector3(1.35 + sin(index * 2.0) * 0.015, height, -0.07 + cos(index * 3.0) * 0.012)))
 		book.text = TEXTS.get(index)
-		book.mass = 0.48
 		var part := MeshInstance3D.new()
 		part.mesh = (source.find_child("Volume%02d" % index, true, false) as MeshInstance3D).mesh
 		var bounds := part.get_aabb()
 		part.basis = Basis(Vector3.RIGHT, -QUARTER)
 		part.position = Vector3(0, thick / 2, bounds.get_center().y)
 		book.add_child(part)
-		book.position = Vector3(1.35 + sin(index * 2.0) * 0.015, height, -0.07 + cos(index * 3.0) * 0.012)
-		book.rotation.y = sin(index * 5.0) * 0.16
 		height += thick
 		home.add_child(book)
 		Finish.dress(book)

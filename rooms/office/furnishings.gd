@@ -203,11 +203,8 @@ func _split(path: String, model: PackedScene, title: String, weight: float) -> v
 		var bounds := part.transform * part.get_aabb()
 		var base := bounds.get_center()
 		base.y = bounds.position.y
-		var body := LooseProp.new()
-		body.name = part.name
-		body.title = title
-		body.mass = weight
-		body.transform = turned * Transform3D(Basis.IDENTITY, base)
+		var body := LooseProp.make(part.name, title, weight,
+				turned * Transform3D(Basis.IDENTITY, base))
 		part.get_parent().remove_child(part)
 		part.owner = null
 		part.position -= base

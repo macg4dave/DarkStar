@@ -30,7 +30,7 @@ func check_object() -> void:
 	check(phone.ring(demo), "The phone could not ring")
 	var hook: Interactable = phone.hook
 	act(hook)
-	check(await reach(func() -> bool: return popup.visible), "Using the object opened nothing")
+	check(await wait_until(func() -> bool: return popup.visible, PATIENCE), "Using the object opened nothing")
 	if not popup.visible:
 		return
 	check(paused and popup.speaker.text == demo.speaker, "Expected a pause and the speaker")
@@ -80,27 +80,19 @@ func check_waiting() -> void:
 		await process_frame
 	check(not popup.visible, "Opened over another window")
 	paused = false
-	check(await reach(func() -> bool: return popup.visible), "Never opened after the window")
+	check(await wait_until(func() -> bool: return popup.visible, PATIENCE), "Never opened after the window")
 	await press(KEY_ESCAPE)
 	var targets := preload("res://tests/interaction/targets.gd").new()
 	room.add_child(targets)
 	var screen := targets.get_node("Screen0/Interactable") as Interactable
 	actor.camera.look_at(screen.global_position)
-	check(await reach(func() -> bool: return actor.target == screen), "Screen out of reach")
+	check(await wait_until(func() -> bool: return actor.target == screen, PATIENCE), "Screen out of reach")
 	await press(KEY_SPACE)
-	check(await reach(func() -> bool: return actor.captured), "The screen was not used")
+	check(await wait_until(func() -> bool: return actor.captured, PATIENCE), "The screen was not used")
 	popup.play(demo)
 	await press(KEY_ENTER)
 	check(actor.captured and not popup.visible, "Interrupted someone at a computer")
 	await press(KEY_ESCAPE)
-	check(await reach(func() -> bool: return popup.visible), "Never opened after the computer")
+	check(await wait_until(func() -> bool: return popup.visible, PATIENCE), "Never opened after the computer")
 	await press(KEY_ESCAPE)
 	check(not popup.visible and not paused, "Did not close")
-
-
-func reach(done: Callable) -> bool:
-	for i in PATIENCE:
-		if done.call():
-			return true
-		await physics_frame
-	return false

@@ -25,11 +25,8 @@ var slots: Dictionary[String, ItemSlot] = {}
 @onready var bar := Bar.new()
 @onready var reader := BookReader.new()
 @onready var inspector := ItemInspector.new()
-## The book was opened from the inventory window, so closing it goes back there.
-var _from_window := false
-## The book was opened from Examine Mode, so closing it goes back there.
-var _return_inspect: Interactable
-var _return_inspect_inv := false
+## Action to run when the book reader closes (e.g. returning to the inventory or Examine Mode).
+var _after_book: Callable
 ## Most recently carried item, pre-selected when opening the inventory.
 var _last_added: Interactable
 var _pictures: Dictionary[Interactable, ItemPicture] = {}
@@ -158,28 +155,45 @@ func picture(item: Interactable) -> Texture2D:
 
 
 func _perform(item: Interactable, action: InteractionAction) -> void:
-	_from_window = action.id == &"read"
+	_after_book = browse if action.id == &"read" else Callable()
 	item.commit(action, {})
 
 
-## Open a book from Examine Mode and return to Examine Mode when closed.
-func open_book_from_inspector(item: Interactable, return_to_inventory: bool) -> void:
-	_return_inspect = item
-	_return_inspect_inv = return_to_inventory
+## Open a book and optionally run a callback when it closes.
+func open_book(item: Interactable, after := Callable()) -> void:
+	_after_book = after
 	reader.open(item, item.get_meta(&"text"))
 
 
 func _put_book_down() -> void:
-	if is_instance_valid(_return_inspect):
-		var target := _return_inspect
-		var back := _return_inspect_inv
-		_return_inspect = null
-		_return_inspect_inv = false
-		inspector.open(target, back)
-		return
-	if _from_window:
-		_from_window = false
-		browse()
+	if _after_book.is_valid():
+		var next := _after_book
+		_after_book = Callable()
+		next.call()
+
+
+## The ItemSlot owned by this item, if any.
+func slot_of(item: Interactable) -> ItemSlot:
+	for slot: ItemSlot in slots.values():
+		if slot.owner_item == item:
+			return slot
+	return null
+
+
+## Short human-readable status line for a carried or inspected item.
+func status_of(item: Interactable) -> String:
+	var slot := slot_of(item)
+	if slot:
+		if slot.content:
+			var state := "Playing" if item.state.get("on", false) else "Loaded"
+			return "%s  ·  %s" % [state, slot.content.title]
+		return "Empty %s slot" % slot.noun
+	if item.has_meta(&"text"):
+		var page := int(item.state.get("page", 0))
+		return "Book  ·  Page %d" % (page - 1) if page >= 2 else "Readable book"
+	if item.has_meta(&"recording"):
+		return "Audio cassette"
+	return ""
 
 
 ## Re-render an item's inventory thumbnail (e.g. after writing on a carried notepad).
@@ -205,18 +219,15 @@ func combine(first: Interactable, second: Interactable) -> Interactable:
 
 
 ## Nearby world places within reach that accept this item directly from the inventory.
-func world_uses(item: Interactable) -> Array[Dictionary]:
-	var found: Array[Dictionary] = []
+func world_uses(item: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return found
 	var eyes := camera.global_position
 	for use in HeldUse.gather(get_tree(), item):
 		if use.direct.is_valid() and eyes.distance_to(use.middle()) < HeldUse.REACH:
-			found.append({
-				"label": "Put in " + use.place,
-				"act": use.direct,
-			})
+			found.append(use)
 	return found
 
 

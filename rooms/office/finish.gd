@@ -120,7 +120,7 @@ const GROUND := {
 ## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is wood for plain
 ## boxes, which have no useful UVs.
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer", "ceiling"]
-static var made := {}
+static var made: Dictionary = {}
 
 
 static func named(id: String) -> Material:

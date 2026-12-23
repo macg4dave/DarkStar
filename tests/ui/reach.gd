@@ -19,7 +19,8 @@ func _initialize() -> void:
 	check(spots.size() > 10, "Only %d places to stand" % spots.size())
 	for id: String in ["Marker0", "Marker1", "Marker2", "BoardWiper", "Disc", "SpareDisc",
 			"FloppyDisk", "SpareFloppy", "CassettePlayer", "Cassette"]:
-		var thing := room.get_node("Clutter/%s/Interactable" % id) as Interactable
+		var thing := item("Clutter/" + id)
+		check(thing != null, "Missing Clutter/" + id)
 		if thing:
 			check_easy(thing)
 	var left: Array[Interactable] = []

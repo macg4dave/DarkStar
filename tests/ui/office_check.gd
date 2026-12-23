@@ -139,6 +139,15 @@ func ticks(count: int) -> void:
 		await physics_frame
 
 
+## Wait up to `limit` physics ticks for `done` to return true.
+func wait_until(done: Callable, limit := 120) -> bool:
+	for i in limit:
+		if done.call():
+			return true
+		await physics_frame
+	return done.call()
+
+
 func frames(count: int) -> void:
 	for i in count:
 		await process_frame

@@ -32,8 +32,7 @@ func _initialize() -> void:
 	check(root.gui_get_focus_owner() == null, "The menu kept the keyboard")
 	var start := player.position
 	send(KEY_I, true)
-	for i in 20:
-		await physics_frame
+	await ticks(20)
 	send(KEY_I, false)
 	check(player.position.distance_to(start) > 0.1, "The new key does not walk")
 	var stored := ConfigFile.new()
@@ -112,17 +111,11 @@ func check_lean() -> void:
 	player.eyes.rotation.x = 0
 	item.state.lit = true
 	await point(true)
-	await physics_frame
-	await physics_frame
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = player.eyes.unproject_position(glass)
-	for down: bool in [true, false]:
-		click.pressed = down
-		root.push_input(click, true)
+	await ticks(2)
+	button(glass, true)
+	button(glass, false)
 	var before := -player.eyes.global_basis.z
-	await physics_frame
-	await physics_frame
+	await ticks(2)
 	check(actor.captured, "The click did not open the screen: %s" % actor.describe())
 	await process_frame
 	var turned := before.angle_to(-player.eyes.global_basis.z)
@@ -131,22 +124,11 @@ func check_lean() -> void:
 	send(KEY_ALT, true)
 	await physics_frame
 	send(KEY_ALT, false)
-	for i in 90:
-		await physics_frame
+	await ticks(90)
 	check(actor.captured, "Leaning in lost the screen: %s" % actor.message)
 	actor.cancel("Checked")
-	for i in 90:
-		await physics_frame
+	await ticks(90)
 	check(not player._place, "The player did not lean back")
 	check(actor.pointer.on, "The free pointer did not come back after the computer")
 	await point(false)
 	check(not actor.pointer.on, "The free pointer stayed on")
-
-
-func point(on: bool) -> void:
-	if player.interactor.pointer.wanted == on:
-		return
-	for down: bool in [true, false]:
-		send(KEY_ALT, down)
-		await physics_frame
-		await physics_frame

@@ -202,12 +202,16 @@ fn name(id: &str, dep: &str, key: &str) -> String {
 }
 fn create(file: &str, parent: &str) -> Result<()> {
     ensure!(!Path::new(file).try_exists()?, "overlay already exists");
-    let status = Command::new(qemu("qemu-img.exe")?)
+    let output = Command::new(qemu("qemu-img.exe")?)
         .args([
             "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", parent, file,
         ])
-        .status()?;
-    ensure!(status.success(), "overlay creation failed");
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "overlay creation failed: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
     Ok(())
 }
 fn regular(file: &str) -> Result<()> {
@@ -266,13 +270,24 @@ pub fn branch(profile: &Profile, dep: &str, restore: Option<&str>) -> Result<Str
         create(&name(id, dep, &next), &source)?;
     }
     if restore.is_none() {
-        fs::write(format!("{parent}.sealed"), dep)?
+        write_atomic(&format!("{parent}.sealed"), dep)?;
     }
-    let temp = format!("{next}.pending");
-    fs::write(&temp, &next)?;
-    File::options().write(true).open(&temp)?.sync_all()?;
-    fs::rename(temp, format!("{dep}.head"))?;
+    write_atomic(&format!("{dep}.head"), &next)?;
     Ok(parent.to_string())
+}
+
+fn write_atomic(target: &str, contents: &str) -> Result<()> {
+    let temp = format!("{target}.pending");
+    let result = (|| -> Result<()> {
+        fs::write(&temp, contents)?;
+        File::options().write(true).open(&temp)?.sync_all()?;
+        fs::rename(&temp, target)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 #[cfg(test)]

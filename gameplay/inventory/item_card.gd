@@ -32,11 +32,9 @@ func setup(target: Interactable, texture: Texture2D, slot_num: int, status_tag: 
 	custom_minimum_size = CARD_SIZE
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	var root := MarginContainer.new()
+	var root := PauseScreen.inset(Vector2i(10, 10))
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["margin_left", "margin_right", "margin_top", "margin_bottom"]:
-		root.add_theme_constant_override(side, 10)
 	add_child(root)
 	var col := VBoxContainer.new()
 	col.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -77,32 +75,32 @@ func _build_badge(status_tag: String) -> void:
 	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_badge_box.add_child(_badge)
 	add_child(_badge_box)
-	_set_badge(status_tag, Color("79e5cb"), Color(0.08, 0.25, 0.24, 0.95))
+	_set_badge(status_tag)
 
 
-func _set_badge(words: String, ink: Color, fill: Color) -> void:
+func _set_badge(words: String) -> void:
 	_badge_box.visible = not words.is_empty()
 	if words.is_empty():
 		return
 	_badge.text = words
-	_badge.add_theme_color_override("font_color", ink)
-	_badge_box.add_theme_stylebox_override("panel", PauseScreen.plate(fill, 4, Vector2i(6, 2)))
+	_badge.add_theme_color_override("font_color", Color("79e5cb"))
+	_badge_box.add_theme_stylebox_override("panel",
+			PauseScreen.plate(Color(0.08, 0.25, 0.24, 0.95), 4, Vector2i(6, 2)))
 
 
 func set_visual(is_selected: bool, status_tag := "") -> void:
 	var fill := BG_SELECTED if is_selected else BG_NORMAL
 	var border := BORDER_SELECTED if is_selected else BORDER_NORMAL
 	var width := 2 if is_selected else 1
-	add_theme_stylebox_override("normal", _box(fill, border, width))
-	add_theme_stylebox_override("hover",
-			_box(BG_SELECTED if is_selected else BG_HOVER,
-					BORDER_SELECTED if is_selected else BORDER_HOVER, width))
-	add_theme_stylebox_override("pressed", _box(BG_SELECTED, BORDER_SELECTED, 2))
-	add_theme_stylebox_override("focus", _box(fill, BORDER_SELECTED, 2))
-	if status_tag:
-		_set_badge(status_tag, Color("79e5cb"), Color(0.08, 0.25, 0.24, 0.95))
-	else:
-		_badge_box.hide()
+	add_theme_stylebox_override("normal", PauseScreen.plate(fill, 8, Vector2i.ZERO, border, width))
+	add_theme_stylebox_override("hover", PauseScreen.plate(
+			BG_SELECTED if is_selected else BG_HOVER, 8, Vector2i.ZERO,
+			BORDER_SELECTED if is_selected else BORDER_HOVER, width))
+	add_theme_stylebox_override("pressed",
+			PauseScreen.plate(BG_SELECTED, 8, Vector2i.ZERO, BORDER_SELECTED, 2))
+	add_theme_stylebox_override("focus",
+			PauseScreen.plate(fill, 8, Vector2i.ZERO, BORDER_SELECTED, 2))
+	_set_badge(status_tag)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -129,10 +127,3 @@ func _can_drop_data(_at_position: Vector2, data: Variant) -> bool:
 func _drop_data(_at_position: Vector2, data: Variant) -> void:
 	if data is Interactable:
 		combined.emit(data, item)
-
-
-static func _box(fill: Color, border: Color, width: int) -> StyleBoxFlat:
-	var style := PauseScreen.plate(fill, 8, Vector2i.ZERO)
-	style.border_color = border
-	style.set_border_width_all(width)
-	return style

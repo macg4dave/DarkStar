@@ -181,11 +181,10 @@ fn host() -> String {
 }
 
 fn revision() -> String {
-    let output = Command::new("git")
-        .args(["rev-parse", "--short", "HEAD"])
-        .output();
-    output
-        .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_owned())
+    let mut command = Command::new("git");
+    command.args(["rev-parse", "--short", "HEAD"]);
+    crate::process::stdout(&mut command)
+        .map(|text| text.trim().to_owned())
         .unwrap_or_default()
 }
 

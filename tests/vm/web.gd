@@ -6,17 +6,8 @@ const SITE := "http://www.example.com/"
 
 
 func _initialize() -> void:
-	machine = VirtualMachine.new()
-	machine.reported.connect(func(words: PackedStringArray) -> void:
-		heard[words[0]] = words[1] if words.size() > 1 else ""
-		print("GUEST ", " ".join(words)))
-	root.add_child(machine)
-	var modem := Modem.new()
-	modem.machine = machine
-	root.add_child(modem)
-	await process_frame
-	machine.start()
-	if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
+	var modem := await boot(true)
+	if not modem:
 		return
 	if not await settle():
 		return

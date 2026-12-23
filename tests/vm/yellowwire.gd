@@ -17,17 +17,7 @@ const ICONS := Rect2i(0, 0, 130, 740)
 
 
 func _initialize() -> void:
-	machine = VirtualMachine.new()
-	machine.reported.connect(func(words: PackedStringArray) -> void:
-		heard[words[0]] = words[1] if words.size() > 1 else ""
-		print("GUEST ", " ".join(words)))
-	root.add_child(machine)
-	var modem := Modem.new()
-	modem.machine = machine
-	root.add_child(modem)
-	await process_frame
-	machine.start()
-	if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
+	if not await boot(true):
 		return
 	if not await settle():
 		return
@@ -83,10 +73,7 @@ func _initialize() -> void:
 
 
 func _picture(id: String) -> Image:
-	await keep_picture()
-	var path := "res://.local/yellowwire_%s.png" % id
-	DirAccess.rename_absolute("res://.local/desktop.png", path)
-	return Image.load_from_file(path)
+	return await keep_picture("res://.local/yellowwire_%s.png" % id)
 
 
 func _click(at: Vector2i) -> void:

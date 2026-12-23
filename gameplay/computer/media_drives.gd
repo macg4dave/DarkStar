@@ -136,8 +136,13 @@ func insert(item: Interactable, kind: String) -> bool:
 func _load(item: Interactable, kind: String) -> void:
 	if kind == CD and not eject.state.open:
 		_toggle()
-		await motion.finished
+		if motion and motion.is_valid():
+			await motion.finished
+		if not is_inside_tree() or not is_instance_valid(item):
+			return
 		await get_tree().physics_frame
+		if not is_inside_tree() or not is_instance_valid(item):
+			return
 	insert(item, kind)
 
 

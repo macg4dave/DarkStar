@@ -45,9 +45,18 @@ fn compiled(plan: &str, catalog: &[Value]) -> Result<(String, BTreeMap<String, S
 fn build(plan: &str, catalog: &[Value]) -> Result<()> {
     let (output, files) = compiled(plan, catalog)?;
     for (path, data) in &files {
-        fs::create_dir_all(Path::new(path).parent().unwrap())?;
-        if fs::read_to_string(path).ok().as_ref() != Some(data) {
-            fs::write(path, data)?;
+        let target = Path::new(path);
+        let parent = target
+            .parent()
+            .ok_or_else(|| format!("no parent for {path}"))?;
+        fs::create_dir_all(parent)?;
+        if fs::read_to_string(target).ok().as_ref() != Some(data) {
+            let temp = target.with_extension("tmp");
+            fs::write(&temp, data)?;
+            if let Err(err) = fs::rename(&temp, target) {
+                let _ = fs::remove_file(&temp);
+                return Err(err.into());
+            }
         }
     }
     println!("build {} files in {output}", files.len());

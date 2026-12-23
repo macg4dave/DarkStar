@@ -14,7 +14,12 @@ func _initialize() -> void:
 	var licences := Engine.get_license_info()
 	for licence: String in licences:
 		lines.append("\n\n%s\n\n%s" % [licence, licences[licence]])
-	var file := FileAccess.open(OS.get_cmdline_user_args()[0], FileAccess.WRITE)
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty():
+		push_error("Expected output file path after --")
+		quit(1)
+		return
+	var file := FileAccess.open(args[0], FileAccess.WRITE)
 	if not file or not file.store_string("\n".join(lines)):
 		push_error("Cannot write the engine notices")
 		quit(1)

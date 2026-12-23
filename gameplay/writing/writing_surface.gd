@@ -101,24 +101,26 @@ func item_pairs(item: Interactable) -> Array[ItemPair]:
 	return found
 
 
-## Prepare and return the ink texture for 2D writing in the inventory.
-func ensure_texture() -> ImageTexture:
+## Raycast onto this writing surface at `at` and return normalised UV (0..1, top-left origin),
+## or Vector2.INF on miss.
+func hit_uv(from: Vector3, ahead: Vector3, at := global_transform) -> Vector2:
+	var back := at.affine_inverse()
+	var hit: Variant = Plane(Vector3.BACK).intersects_ray(back * from, back.basis * ahead)
+	if hit == null or absf(hit.x) > size.x / 2 or absf(hit.y) > size.y / 2:
+		return Vector2.INF
+	return Vector2(hit.x / size.x + 0.5, 0.5 - hit.y / size.y)
+
+
+## Prepare the ink texture before 2D or 3D drawing.
+func prepare() -> void:
 	_prepare()
-	return _texture
 
 
 ## Draw or wipe a stroke in normalised UV coordinates (0..1, top-left origin).
 func stroke_uv(from_uv: Vector2, to_uv: Vector2, tool: WritingTool) -> void:
 	_prepare()
 	var dims := Vector2(image.get_size())
-	var start := from_uv * dims
-	var spot := to_uv * dims
-	var gap := (minf(tool.wipes.x, tool.wipes.y) if tool.wipes else tool.width) * sharpness * STEP
-	var steps := maxi(1, ceili(start.distance_to(spot) / maxf(1.0, gap)))
-	for i in range(0, steps + 1):
-		_dab(start.lerp(spot, float(i) / steps), tool)
-	_changed = true
-	_texture.update(image)
+	_stroke(from_uv * dims, to_uv * dims, tool, true)
 
 
 ## Finalise mipmaps after a 2D stroke session ends.
@@ -133,22 +135,25 @@ func _draw(from: Vector3, ahead: Vector3, down: bool, item: Interactable,
 		tool: WritingTool) -> void:
 	_used_at = Engine.get_physics_frames()
 	set_physics_process(true)
-	var back := global_transform.affine_inverse()
-	var hit: Variant = Plane(Vector3.BACK).intersects_ray(back * from, back.basis * ahead)
-	if hit == null or absf(hit.x) > size.x / 2 or absf(hit.y) > size.y / 2:
+	var uv := hit_uv(from, ahead)
+	if uv == Vector2.INF:
 		_last = Vector2.INF
 		return
-	if not _pose(item, tool, hit) or not down:
+	var local_hit := Vector3((uv.x - 0.5) * size.x, (0.5 - uv.y) * size.y, 0.0)
+	if not _pose(item, tool, local_hit) or not down:
 		_last = Vector2.INF
 		return
 	_prepare()
-	var spot := Vector2(hit.x + size.x / 2, size.y / 2 - hit.y) * sharpness
-	var start := spot if _last == Vector2.INF else _last
+	var spot := uv * Vector2(image.get_size())
+	_stroke(spot if _last == Vector2.INF else _last, spot, tool, false)
+	_last = spot
+
+
+func _stroke(start: Vector2, spot: Vector2, tool: WritingTool, include_start: bool) -> void:
 	var gap := (minf(tool.wipes.x, tool.wipes.y) if tool.wipes else tool.width) * sharpness * STEP
 	var steps := maxi(1, ceili(start.distance_to(spot) / maxf(1.0, gap)))
-	for i in range(1, steps + 1):
+	for i in range(0 if include_start else 1, steps + 1):
 		_dab(start.lerp(spot, float(i) / steps), tool)
-	_last = spot
 	_changed = true
 	_texture.update(image)
 

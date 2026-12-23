@@ -224,6 +224,8 @@ func _touch(at: Vector2) -> Vector2i:
 
 func _read_glass() -> void:
 	var found := _surface(monitor, "screen")
+	if found.is_empty():
+		return
 	_glass_node = found[0]
 	var arrays := _glass_node.mesh.surface_get_arrays(found[1])
 	var corners: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -252,6 +254,8 @@ static func _surface(model: Node3D, title: String) -> Array:
 ## Give a named surface its own copy of its material, so changing it affects nothing else.
 static func _own(model: Node3D, title: String) -> Material:
 	var found := _surface(model, title)
+	if found.is_empty():
+		return null
 	var part: MeshInstance3D = found[0]
 	var copy := part.get_active_material(found[1]).duplicate() as Material
 	part.set_surface_override_material(found[1], copy)

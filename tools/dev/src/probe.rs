@@ -130,7 +130,10 @@ impl Server {
             let shot = self.call("capture-screenshot", size)?;
             ensure!(shot["type"] == "image", "Expected PNG");
             let data = shot["data"].as_str().context("Expected PNG")?;
-            fs::write(".local/probe.png", STANDARD.decode(data)?)?;
+            crate::process::publish(
+                std::path::Path::new(".local/probe.png"),
+                &STANDARD.decode(data)?,
+            )?;
         }
         for pressed in [true, false] {
             self.call(

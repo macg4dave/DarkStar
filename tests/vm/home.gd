@@ -5,16 +5,38 @@ extends SceneTree
 
 const DESKTOP_TIME := 90.0
 var machine: VirtualMachine
-var heard := {}
+var heard: Dictionary[String, String] = {}
 
 
-func _initialize() -> void:
+func _attach(with_modem := false) -> Modem:
 	machine = VirtualMachine.new()
 	machine.reported.connect(func(words: PackedStringArray) -> void:
 		heard[words[0]] = words[1] if words.size() > 1 else ""
 		print("GUEST ", " ".join(words))
 	)
 	root.add_child(machine)
+	var modem: Modem = null
+	if with_modem:
+		modem = Modem.new()
+		modem.machine = machine
+		root.add_child(modem)
+	return modem
+
+
+## Start the guest and wait until the desktop reports ready.
+func boot(with_modem := false, on_machine := Callable()) -> Modem:
+	var modem := _attach(with_modem)
+	if on_machine.is_valid():
+		on_machine.call(machine)
+	await process_frame
+	machine.start()
+	if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
+		return null
+	return modem
+
+
+func _initialize() -> void:
+	_attach()
 	await process_frame
 	# With -- --second, only the start with disks in the drives.
 	var rounds := [1] if "--second" in OS.get_cmdline_user_args() else [0, 1]
@@ -131,15 +153,18 @@ func settle() -> bool:
 			60, "quiet hard disk")
 
 
-## Keep the desktop for a person to look at.
-func keep_picture() -> void:
+## Keep the desktop for a person to look at, and return the captured image.
+func keep_picture(path := "res://.local/desktop.png") -> Image:
 	# Without a window, only a new texture can be read back.
 	machine.texture = null
 	while machine.texture == null and machine.is_on():
 		machine.point(Vector2i(1000, 600 + machine.frames % 2))
 		await process_frame
-	if machine.texture:
-		machine.texture.get_image().save_png("res://.local/desktop.png")
+	if not machine.texture:
+		return null
+	var shot := machine.texture.get_image()
+	shot.save_png(path)
+	return shot
 
 
 ## A frozen computer has no changes for a world save to seal.

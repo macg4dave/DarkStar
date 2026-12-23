@@ -127,6 +127,7 @@ func check_combine() -> void:
 	await press(KEY_I)
 	inventory.picker.select(tape_player)
 	var stop := choice("Stop tape")
+	check(stop != null, "Stop tape did not appear while playing in inventory")
 	if stop:
 		stop.pressed.emit()
 	await ticks(3)

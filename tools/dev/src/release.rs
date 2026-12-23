@@ -1,6 +1,6 @@
 //! Versions, release notes and the last look at a package before it is published. See
 //! docs/releases.md
-use crate::{assets, package};
+use crate::{package, process::publish};
 use anyhow::{bail, ensure, Context, Result};
 use std::{fs, fs::File, io::Read, path::Path};
 
@@ -79,7 +79,7 @@ pub fn main(action: &Action) -> Result<()> {
             );
             let notes = notes(&fs::read_to_string("CHANGELOG.md")?, &version.text)?;
             fs::create_dir_all(".local")?;
-            fs::write(NOTES, notes)?;
+            publish(Path::new(NOTES), notes.as_bytes())?;
             // The release workflow reads these lines.
             println!("prerelease={}", version.prerelease());
             println!("archive={}", package::archive(&version));
@@ -114,8 +114,11 @@ fn verify(version: &Version, commit: &str, folder: &Path) -> Result<()> {
     let name = package::archive(version);
     let archive = folder.join(&name);
     let sums = fs::read_to_string(folder.join(package::SUMS)).context("no checksum file")?;
-    let sum = format!("{}  {name}", assets::digest(&archive)?);
-    ensure!(sums.trim_end() == sum, "{name} does not match its checksum");
+    let sum = package::sum(&archive)?;
+    ensure!(
+        sums.trim_end() == sum.trim_end(),
+        "{name} does not match its checksum"
+    );
     let mut zip = zip::ZipArchive::new(File::open(&archive)?)?;
     let mut built = String::new();
     zip.by_name(&format!("{}/{}", package::NAME, package::VERSION))

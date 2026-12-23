@@ -1,6 +1,6 @@
 //! Builds the game as one folder that runs on any Windows PC, and a zip of it. See
 //! docs/application.md
-use crate::process::{cargo, check_within, godot, tools_home};
+use crate::process::{cargo, check_within, godot, publish, qemu_dir, stdout, tools_home};
 use crate::release::Version;
 use crate::{assets, image};
 use anyhow::{ensure, Context, Result};
@@ -22,7 +22,6 @@ pub const NAME: &str = "DarkStar";
 pub const VERSION: &str = "VERSION.txt";
 pub const SUMS: &str = "SHA256SUMS.txt";
 const SYSTEM: &str = "continuity";
-const QEMU: &str = r"C:\Program Files\qemu";
 /// The only parts of the project that reach players.
 const SHIPPED: [&str; 8] = [
     "assets/office",
@@ -92,7 +91,7 @@ pub fn main() -> Result<()> {
 
     service(&root, &computer)?;
     image::release(SYSTEM, &computer.join("images").join(SYSTEM))?;
-    qemu(Path::new(QEMU), &computer.join("qemu"))?;
+    qemu(&qemu_dir(), &computer.join("qemu"))?;
     let project = root.join("project");
     stage(&project, &template, &version)?;
     notices(&project, &licences)?;
@@ -101,7 +100,7 @@ pub fn main() -> Result<()> {
 
     let archive = root.join(archive(&version));
     pack(&target, &archive)?;
-    fs::write(root.join(SUMS), sum(&archive)?)?;
+    publish(&root.join(SUMS), sum(&archive)?.as_bytes())?;
     let size = |files: &BTreeMap<String, u64>| files.values().sum::<u64>() / 1_000_000;
     println!("Folder {} ({} MB)", target.display(), size(&list(&target)?));
     let zipped = fs::metadata(&archive)?.len() / 1_000_000;
@@ -127,9 +126,9 @@ pub fn sum(archive: &Path) -> Result<String> {
 /// The commit being packaged. Anything uncommitted is marked, and a release refuses it.
 fn commit() -> Result<String> {
     let git = |args: &[&str]| -> Result<String> {
-        let output = Command::new("git").args(args).output()?;
-        ensure!(output.status.success(), "git {} failed", args[0]);
-        Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+        let mut command = Command::new("git");
+        command.args(args);
+        Ok(stdout(&mut command)?.trim().to_owned())
     };
     let head = git(&["rev-parse", "HEAD"])?;
     let clean = git(&["status", "--porcelain"])?.is_empty();
@@ -347,7 +346,7 @@ fn notices(project: &Path, to: &Path) -> Result<()> {
     program += &crates("YELLOWWIRE", crate::YELLOWWIRE, "x86_64-unknown-linux-musl")?;
     fs::write(to.join("yellowwire.txt"), program)?;
 
-    let version = fs::read_to_string(Path::new(QEMU).join("VERSION"))?;
+    let version = fs::read_to_string(qemu_dir().join("VERSION"))?;
     let mut linux = format!(
         "QEMU {}\nLicence: GNU GPL version 2, in computer/qemu/COPYING. Unmodified Windows build.\n\
          Source: https://www.qemu.org/download/ and https://repo.or.cz/qemu/ar7.git\n\
@@ -391,9 +390,9 @@ fn credits(rows: &Value) -> Result<String> {
 /// Licence files of the Rust libraries in one of our programs.
 fn crates(name: &str, manifest: &str, target: &str) -> Result<String> {
     let options = ["--format-version", "1", "--filter-platform"];
-    let output = cargo("metadata", manifest, &options).arg(target).output()?;
-    ensure!(output.status.success(), "cargo metadata failed");
-    let data: Value = serde_json::from_slice(&output.stdout)?;
+    let mut command = cargo("metadata", manifest, &options);
+    command.arg(target);
+    let data: Value = serde_json::from_str(&stdout(&mut command)?)?;
     let mut text = format!("RUST LIBRARIES IN {name}\n");
     for package in data["packages"].as_array().context("no packages")? {
         if package["source"].is_null() {

@@ -52,8 +52,8 @@ var plugged := true:
 ## Seconds until the server is asked, while the modem dials.
 var _left := 0.0
 ## Packets counted so far, and until when each data lamp stays lit, in milliseconds.
-var _carried := [0, 0]
-var _flash := [0, 0]
+var _carried: Array[int] = [0, 0]
+var _flash: Array[int] = [0, 0]
 var _random := RandomNumberGenerator.new()
 
 

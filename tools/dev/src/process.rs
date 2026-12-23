@@ -42,6 +42,23 @@ pub fn blender() -> PathBuf {
     })
 }
 
+pub fn qemu_dir() -> PathBuf {
+    PathBuf::from(r"C:\Program Files\qemu")
+}
+
+/// Run a command and return its UTF-8 stdout. Fails with stderr on nonzero exit.
+pub fn stdout(command: &mut Command) -> Result<String> {
+    let program = command.get_program().to_string_lossy().into_owned();
+    let output = command
+        .output()
+        .with_context(|| format!("cannot start {program}"))?;
+    if !output.status.success() {
+        let error = String::from_utf8_lossy(&output.stderr);
+        bail!("{program} failed ({}): {}", output.status, error.trim());
+    }
+    String::from_utf8(output.stdout).with_context(|| format!("{program} output is not UTF-8"))
+}
+
 pub fn godot<S: AsRef<OsStr>>(args: impl IntoIterator<Item = S>) -> Command {
     let mut command = Command::new(engine());
     command.args(args);

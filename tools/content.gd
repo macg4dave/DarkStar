@@ -33,8 +33,17 @@ func _initialize() -> void:
 			return
 		if action == "probe":
 			var sample := item as SampleDefinition
+			if not sample or not sample.scene:
+				push_error("Definition is not a valid SampleDefinition: " + term)
+				quit(1)
+				return
 			var root_node := sample.scene.instantiate()
-			var state := root_node.get_node("State") as SampleState
+			var state := root_node.get_node_or_null("State") as SampleState
+			if not state:
+				root_node.free()
+				push_error("Sample scene has no SampleState node: " + term)
+				quit(1)
+				return
 			state.configure(sample, "probe_1")
 			print(JSON.stringify(state.snapshot()))
 			root_node.free()

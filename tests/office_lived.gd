@@ -147,11 +147,8 @@ func _printer() -> void:
 
 
 func _printed(printer: OfficePrinter) -> void:
-	for i in 1200:
-		if not printer.working():
-			return
-		await ticks(1)
-	check(false, "The printer never finished")
+	check(await wait_until(func() -> bool: return not printer.working(), 1200),
+			"The printer never finished")
 
 
 ## A page from the computer comes out strip by strip, waits while the lid is up, and can be taken.

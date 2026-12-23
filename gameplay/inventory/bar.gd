@@ -36,7 +36,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	words.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	words.add_theme_stylebox_override("normal", plate(Color(0, 0, 0, 0.6), Color.TRANSPARENT))
+	words.add_theme_stylebox_override("normal",
+			PauseScreen.plate(Color(0, 0, 0, 0.6), 4, Vector2i(10, 0), Color.TRANSPARENT, 2))
 	add_child(words)
 	_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_row.add_theme_constant_override("separation", 6)
@@ -52,7 +53,9 @@ func _ready() -> void:
 		button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		button.add_theme_color_override("font_disabled_color", Color.WHITE)
 		for state: String in ["normal", "disabled"]:
-			button.add_theme_stylebox_override(state, plate(Color(0, 0, 0, 0.55), Color.TRANSPARENT))
+			button.add_theme_stylebox_override(state,
+					PauseScreen.plate(Color(0, 0, 0, 0.55), 4, Vector2i(10, 0),
+							Color.TRANSPARENT, 2))
 	browse.pressed.connect(_open)
 	store.pressed.connect(_store)
 	actor.acquired.connect(_focus)
@@ -64,13 +67,6 @@ func _ready() -> void:
 ## This item is on its way to the hand.
 func expect(item: Interactable) -> void:
 	_held = item
-
-
-static func plate(fill: Color, edge: Color) -> StyleBoxFlat:
-	var box := PauseScreen.plate(fill)
-	box.border_color = edge
-	box.set_border_width_all(2)
-	return box
 
 
 func _slot(index: int) -> Button:
@@ -132,7 +128,7 @@ func _focus(item: Interactable) -> void:
 
 func _refresh() -> void:
 	var carried := inventory.matching()
-	items = items.filter(func(item: Variant) -> bool:
+	items = items.filter(func(item: Interactable) -> bool:
 		return is_instance_valid(item) and (item in carried or item == _held))
 	for item in carried:
 		if item not in items:
@@ -147,7 +143,8 @@ func _refresh() -> void:
 			edge = InteractionHighlight.TINTS[InteractionHighlight.Style.FIT]
 		for state: String in ["normal", "hover", "pressed"]:
 			var fill := Color(0.25, 0.28, 0.3, 0.85 if state == "normal" else 1.0)
-			slots[i].add_theme_stylebox_override(state, plate(fill, edge))
+			slots[i].add_theme_stylebox_override(state,
+					PauseScreen.plate(fill, 4, Vector2i(10, 0), edge, 2))
 	var key := GameSettings.label(&"inventory")
 	browse.text = "%s  Inventory\n%d carried" % [key, carried.size()]
 	if _takes:

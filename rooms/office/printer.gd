@@ -232,15 +232,11 @@ func _clear_one() -> int:
 
 
 func _spawn() -> LooseProp:
-	var loose := LooseProp.new()
 	var number := pages.size()
 	if number == MOST:
 		number = _clear_one()
-	loose.name = "Sheet%d" % number
-	loose.title = "Printer paper"
-	loose.mass = 0.01
-	loose.position = Vector3(0.38, 0.105, 0)
-	loose.transform = global_transform * loose.transform
+	var loose := LooseProp.make("Sheet%d" % number, "Printer paper", 0.01,
+			global_transform * Transform3D(Basis.IDENTITY, Vector3(0.38, 0.105, 0)))
 	loose.top_level = true
 	loose.add_child(Finish.block(SHEET, "paper"))
 	add_child(loose)

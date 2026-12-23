@@ -28,11 +28,17 @@ func measure(node: Node, parent: Transform3D, info: Dictionary) -> void:
 
 
 func _initialize() -> void:
-	var rows: Array = JSON.parse_string(FileAccess.get_file_as_string(
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(
 			"res://source_assets/catalogue.json"))
+	if not parsed is Array:
+		push_error("Cannot parse source_assets/catalogue.json")
+		quit(1)
+		return
+	var rows: Array = parsed
 	for row: Dictionary in rows:
 		var resource := load("res://" + str(row.path))
 		if not resource:
+			push_error("Cannot load " + str(row.path))
 			quit(1)
 			return
 		if resource is PackedScene:
@@ -61,6 +67,10 @@ func _initialize() -> void:
 			print(row.id, " ", size, " ", info.triangles, " tris ", info.max_texture)
 		row.status = "imported"
 	var output := FileAccess.open("res://.local/measured.json", FileAccess.WRITE)
+	if not output:
+		push_error("Cannot write res://.local/measured.json")
+		quit(1)
+		return
 	output.store_string(JSON.stringify(rows, "  ", true, true) + "\n")
 	output.close()
 	print("MEASURED")

@@ -193,12 +193,7 @@ func _park(x: float, angle: float, tint: Color) -> void:
 
 func _place(id: String, visual: Node3D, at: Vector3, angle: float, weight: float,
 		definition: PropDefinition = null) -> void:
-	var body := LooseProp.new()
-	body.definition = definition
-	body.name = id
-	body.title = OfficeControl.words(id)
-	body.mass = weight
-	body.position = at
-	body.rotation_degrees.y = angle
+	var body := LooseProp.make(id, OfficeControl.words(id), weight,
+			Transform3D(Basis(Vector3.UP, deg_to_rad(angle)), at), definition)
 	body.add_child(visual)
 	add_child(body)

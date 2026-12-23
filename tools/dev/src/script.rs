@@ -8,7 +8,7 @@ use std::{
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// The .rs file. Keep it in the session scratchpad or .local
+    /// An existing .rs script file (legacy only; do not add new scripts)
     file: PathBuf,
     /// Passed on to the script
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]

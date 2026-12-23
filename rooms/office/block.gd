@@ -68,9 +68,4 @@ func fit(model: PackedScene, angle := 0.0) -> OfficeProp:
 func loosen(title: String, weight: float) -> LooseProp:
 	shown = false
 	solid = false
-	var body := LooseProp.new()
-	body.name = name
-	body.title = title
-	body.mass = weight
-	body.transform = transform
-	return body
+	return LooseProp.make(name, title, weight, transform)

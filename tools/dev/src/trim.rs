@@ -25,23 +25,42 @@ pub struct Args {
 }
 
 fn word(data: &[u8], at: usize) -> Result<u32> {
-    let bytes = data.get(at..at + 4).context("truncated GLB")?;
+    let end = at.checked_add(4).context("GLB offset overflow")?;
+    let bytes = data.get(at..end).context("truncated GLB")?;
     Ok(u32::from_le_bytes(bytes.try_into()?))
 }
 
 fn load(data: &[u8]) -> Result<(Value, &[u8])> {
+    let total = usize::try_from(word(data, 8)?).context("GLB length overflow")?;
     ensure!(
-        word(data, 0)? == MAGIC && word(data, 4)? == 2 && word(data, 8)? as usize == data.len(),
+        word(data, 0)? == MAGIC
+            && word(data, 4)? == 2
+            && total == data.len()
+            && word(data, 16)? == JSON_CHUNK,
         "expected a GLB 2 file"
     );
-    let end = 20 + word(data, 12)? as usize;
+    let json_len = usize::try_from(word(data, 12)?).context("GLB JSON length overflow")?;
+    let end = 20usize.checked_add(json_len).context("GLB JSON overflow")?;
     let document: Value = serde_json::from_slice(data.get(20..end).context("truncated GLB")?)?;
     let buffers = document["buffers"].as_array();
     ensure!(
         buffers.is_some_and(|rows| rows.len() == 1 && rows[0].get("uri").is_none()),
         "expected one embedded buffer"
     );
-    Ok((document, data.get(end + 8..).context("truncated GLB")?))
+    let bin_len = usize::try_from(word(data, end)?).context("GLB binary length overflow")?;
+    let bin_type = end.checked_add(4).context("GLB binary offset overflow")?;
+    ensure!(
+        word(data, bin_type)? == BINARY_CHUNK,
+        "expected GLB binary chunk"
+    );
+    let bin_start = end.checked_add(8).context("GLB binary start overflow")?;
+    let bin_end = bin_start
+        .checked_add(bin_len)
+        .context("GLB binary end overflow")?;
+    Ok((
+        document,
+        data.get(bin_start..bin_end).context("truncated GLB")?,
+    ))
 }
 
 fn pack(document: &Value, binary: &[u8]) -> Vec<u8> {
@@ -182,15 +201,16 @@ fn trim(document: &mut Value, binary: &[u8], drop: &[String], keep: &[String]) -
     compact(document, "bufferViews", view_references)?;
     let mut out: Vec<u8> = Vec::new();
     for view in rows(document, "bufferViews") {
-        let start = view["byteOffset"].as_u64().unwrap_or(0) as usize;
-        let length = view["byteLength"].as_u64().context("no byteLength")? as usize;
+        let start = usize::try_from(view["byteOffset"].as_u64().unwrap_or(0))
+            .context("bufferView byteOffset overflow")?;
+        let length = usize::try_from(view["byteLength"].as_u64().context("no byteLength")?)
+            .context("bufferView byteLength overflow")?;
+        let end = start
+            .checked_add(length)
+            .context("bufferView range overflow")?;
         out.resize(out.len().next_multiple_of(4), 0);
         view["byteOffset"] = json!(out.len());
-        out.extend(
-            binary
-                .get(start..start + length)
-                .context("truncated buffer")?,
-        );
+        out.extend(binary.get(start..end).context("truncated buffer")?);
     }
     out.resize(out.len().next_multiple_of(4), 0);
     document["buffers"] = json!([{"byteLength": out.len()}]);

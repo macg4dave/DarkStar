@@ -63,7 +63,7 @@ func _run() -> void:
 	await open()
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_prepare_screen()
-	var height: int = screen.get("size").y
+	var height := int(screen.get_visible_rect().size.y)
 	for path in _option("without", "").split(",", false):
 		check(room.has_node(path), "Nothing to hide at " + path)
 		if room.has_node(path):
@@ -137,7 +137,7 @@ func _prepare_screen() -> void:
 		screen = larger
 	var lines := _option("lines", "").to_int()
 	if lines:
-		var height: int = screen.get("size").y
+		var height := int(screen.get_visible_rect().size.y)
 		screen.scaling_3d_scale = minf(1.0, float(lines) / height)
 	RenderingServer.viewport_set_measure_render_time(screen.get_viewport_rid(), true)
 
@@ -187,7 +187,7 @@ func _view(camera: Camera3D, label: String, lights: String) -> void:
 func _film(camera: Camera3D, label: String) -> void:
 	camera.make_current()
 	await frames(SETTLE)
-	var whole: Vector2i = screen.get("size")
+	var whole := Vector2i(screen.get_visible_rect().size)
 	var cell := whole / 2
 	var sheet := Image.create_empty(cell.x * FILM.x, cell.y * FILM.y, false, Image.FORMAT_RGB8)
 	for path in _option("use", "").split(",", false):

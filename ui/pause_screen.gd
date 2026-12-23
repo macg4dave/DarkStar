@@ -28,7 +28,8 @@ func resume() -> void:
 
 
 ## A flat background, with this much room sideways and up or down around what is on it.
-static func plate(fill: Color, corner := 4, room := Vector2i(10, 0)) -> StyleBoxFlat:
+static func plate(fill: Color, corner := 4, room := Vector2i(10, 0),
+		border := Color.TRANSPARENT, width := 0) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.set_corner_radius_all(corner)
@@ -38,6 +39,9 @@ static func plate(fill: Color, corner := 4, room := Vector2i(10, 0)) -> StyleBox
 	if room.y:
 		box.content_margin_top = room.y
 		box.content_margin_bottom = room.y
+	if width > 0:
+		box.border_color = border
+		box.set_border_width_all(width)
 	return box
 
 

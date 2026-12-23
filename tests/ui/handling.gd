@@ -249,8 +249,6 @@ func click_at(at: Vector3) -> void:
 ## Wait until a carried item is over its place and has come to a stop. The checks that follow
 ## report one that never gets there.
 func arrive(prop: LooseProp, goal: Vector3) -> void:
-	for i in 300:
-		await physics_frame
+	await wait_until(func() -> bool:
 		var off := Vector2(prop.position.x - goal.x, prop.position.z - goal.z).length()
-		if off < 0.05 and prop.linear_velocity.length() < 0.01:
-			return
+		return off < 0.05 and prop.linear_velocity.length() < 0.01, 300)

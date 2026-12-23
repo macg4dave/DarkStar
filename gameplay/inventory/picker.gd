@@ -52,9 +52,8 @@ func _ready() -> void:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(center)
 	var shell := PanelContainer.new()
-	var shell_style := plate(Color(0.065, 0.09, 0.118, 0.97), 12, Vector2i.ZERO)
-	shell_style.border_color = Color(0.24, 0.34, 0.42, 0.65)
-	shell_style.set_border_width_all(1)
+	var shell_style := plate(Color(0.065, 0.09, 0.118, 0.97), 12, Vector2i.ZERO,
+			Color(0.24, 0.34, 0.42, 0.65), 1)
 	shell_style.shadow_color = Color(0, 0, 0, 0.55)
 	shell_style.shadow_size = 24
 	shell.add_theme_stylebox_override("panel", shell_style)
@@ -190,10 +189,8 @@ func _build_body(items: Array[Interactable], focus: Interactable) -> Control:
 func _build_detail_panel() -> void:
 	_detail_panel = PanelContainer.new()
 	_detail_panel.custom_minimum_size = Vector2(DETAIL_WIDTH, GRID_HEIGHT)
-	var style := plate(Color(0.085, 0.115, 0.15, 0.98), 10, Vector2i.ZERO)
-	style.border_color = Color(0.20, 0.28, 0.35, 0.75)
-	style.set_border_width_all(1)
-	_detail_panel.add_theme_stylebox_override("panel", style)
+	_detail_panel.add_theme_stylebox_override("panel", plate(Color(0.085, 0.115, 0.15, 0.98),
+			10, Vector2i.ZERO, Color(0.20, 0.28, 0.35, 0.75), 1))
 	var pad := inset(Vector2i(18, 18))
 	_detail_panel.add_child(pad)
 	_detail_body = VBoxContainer.new()
@@ -221,7 +218,7 @@ func _rebuild_detail() -> void:
 	title.add_theme_color_override("font_color", Color("eef7f6"))
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD
 	_detail_body.add_child(title)
-	var status := _status_of(item)
+	var status := inventory.status_of(item)
 	if status:
 		var note := Label.new()
 		note.text = status
@@ -246,12 +243,12 @@ func _build_hero(item: Interactable) -> Control:
 	hero.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	hero.tooltip_text = "Click to examine in 3D"
 	hero.pressed.connect(_examine.bind(item))
-	hero.add_theme_stylebox_override("normal",
-			ItemCard._box(Color(0.11, 0.15, 0.195, 1.0), Color(0.22, 0.31, 0.38, 0.7), 1))
-	hero.add_theme_stylebox_override("hover",
-			ItemCard._box(Color(0.13, 0.19, 0.24, 1.0), Color("6ee2c8"), 1))
-	hero.add_theme_stylebox_override("pressed",
-			ItemCard._box(Color(0.12, 0.21, 0.24, 1.0), Color("6ee2c8"), 2))
+	hero.add_theme_stylebox_override("normal", plate(Color(0.11, 0.15, 0.195, 1.0), 8,
+			Vector2i.ZERO, Color(0.22, 0.31, 0.38, 0.7), 1))
+	hero.add_theme_stylebox_override("hover", plate(Color(0.13, 0.19, 0.24, 1.0), 8,
+			Vector2i.ZERO, Color("6ee2c8"), 1))
+	hero.add_theme_stylebox_override("pressed", plate(Color(0.12, 0.21, 0.24, 1.0), 8,
+			Vector2i.ZERO, Color("6ee2c8"), 2))
 	var view := picture(inventory.picture(item))
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 12)
 	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -264,9 +261,9 @@ func _add_detail_actions(item: Interactable) -> void:
 	stack.add_theme_constant_override("separation", 8)
 	_detail_body.add_child(stack)
 	var has_primary := false
-	for entry: Dictionary in inventory.world_uses(item):
+	for use: HeldUse in inventory.world_uses(item):
 		has_primary = true
-		stack.add_child(_styled_button(entry.label, "amber", _do.bind(entry.act)))
+		stack.add_child(_styled_button("Put in " + use.place, "amber", _do.bind(use.direct)))
 	for action in item.actions:
 		if Inventory.CARRIED in action.tags and action.matches(item.state):
 			var tone := "primary" if not has_primary else "secondary"
@@ -299,32 +296,18 @@ func _styled_button(words: String, tone: String, then: Callable) -> Button:
 		"muted": [Color(0.105, 0.135, 0.17), Color(0.17, 0.21, 0.26), Color(0.22, 0.28, 0.34)],
 	}
 	var palette: Array = colors[tone]
-	button.add_theme_stylebox_override("normal", ItemCard._box(palette[0], palette[2], 1))
-	button.add_theme_stylebox_override("hover", ItemCard._box(palette[1], palette[2], 1))
-	button.add_theme_stylebox_override("pressed", ItemCard._box(palette[1], palette[2], 2))
+	button.add_theme_stylebox_override("normal", plate(palette[0], 8, Vector2i.ZERO, palette[2], 1))
+	button.add_theme_stylebox_override("hover", plate(palette[1], 8, Vector2i.ZERO, palette[2], 1))
+	button.add_theme_stylebox_override("pressed",
+			plate(palette[1], 8, Vector2i.ZERO, palette[2], 2))
 	button.pressed.connect(then)
 	return button
 
 
 func _short_badge(item: Interactable) -> String:
-	for slot: ItemSlot in inventory.slots.values():
-		if slot.owner_item == item and slot.content:
-			return "PLAY" if item.state.get("on", false) else "IN"
-	return ""
-
-
-func _status_of(item: Interactable) -> String:
-	for slot: ItemSlot in inventory.slots.values():
-		if slot.owner_item == item:
-			if slot.content:
-				var state := "Playing" if item.state.get("on", false) else "Loaded"
-				return "%s  ·  %s" % [state, slot.content.title]
-			return "Empty %s slot" % slot.noun
-	if item.has_meta(&"text"):
-		var page := int(item.state.get("page", 0))
-		return "Book  ·  Page %d" % (page - 1) if page >= 2 else "Readable book"
-	if item.has_meta(&"recording"):
-		return "Audio cassette"
+	var slot := inventory.slot_of(item)
+	if slot and slot.content:
+		return "PLAY" if item.state.get("on", false) else "IN"
 	return ""
 
 

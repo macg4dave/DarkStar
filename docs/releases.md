@@ -2,7 +2,7 @@
 
 - Purpose and entry — how a beta or a full version reaches players. Ask for the [prepare-release skill](../.agents/skills/prepare-release/SKILL.md) to be followed.
 - Contract — config/version in project.godot is the only place the version is set. [CHANGELOG.md](../CHANGELOG.md) holds what players will notice. tools/dev/src/release.rs checks both.
-- Status and open work — `.github/workflows/ci.yml` runs tests on every push/PR (with optional manual packaging). `release.yml` packages and drafts a release only when started by hand. The program is not signed.
+- Status and open work — `.github/workflows/ci.yml`, `release.yml` and `publish.yml` run only when started by hand (`workflow_dispatch`). Nothing runs automatically on push, pull request or schedule. The program is not signed.
 - Checks — cargo dev release check VERSION, and the tests in release.rs.
 
 ## Versions
@@ -33,8 +33,7 @@ Run `cargo dev release local` to mirror GitHub Actions locally using Docker ([to
 
 ## When GitHub is used
 
-- **CI (`ci.yml`)** runs Rust lint/tests and Godot headless tests on every push and pull request. It never creates a release; Windows packaging only runs when triggered manually (`workflow_dispatch`) or via `release.yml`.
-- **Releases (`release.yml`, `publish.yml`)** run by hand from `main`.
+- **Actions (`ci.yml`, `release.yml`, `publish.yml`)** run only when started by hand (`workflow_dispatch`). Nothing runs on a push, a pull request or a timer. Between runs, use `cargo dev` locally (or `cargo dev release local` with Docker).
 - **Issues** are only for big things that need a plan. Fix small bugs and changes directly, and record open work in the note of its subsystem. Agents do not open issues unless asked.
 - Actions are pinned by commit. Look for newer ones when preparing a release.
 

@@ -1,21 +1,18 @@
-# Continuous integration: tests on every push/PR; Windows room + VM packaging only on manual run (or release.yml).
+# Continuous integration: started by hand only (workflow_dispatch).
+# Nothing runs automatically on push, pull request, or schedule.
 name: CI
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       package:
-        description: Build and upload the packaged Windows .zip artifact
+        description: Also build and upload the packaged Windows .zip artifact
         type: boolean
-        default: true
+        default: false
 permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: false
 jobs:
   linux-test:
     runs-on: ubuntu-24.04

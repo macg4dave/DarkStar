@@ -22,11 +22,10 @@ tar xzf mini.tar.gz -C maker --no-same-owner
 cp /etc/resolv.conf maker/etc/
 if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
   cp /etc/ssl/certs/ca-certificates.crt maker/tmp/ca-certificates.crt
-  export SSL_CERT_FILE=/tmp/ca-certificates.crt
 fi
 for n in null zero random urandom; do touch maker/dev/$n; mount --bind /dev/$n maker/dev/$n; done
 mount -t proc proc maker/proc
-chroot maker /sbin/apk add --usermode --no-cache --no-interactive cargo cmake g++ libx11-dev \
+chroot maker /usr/bin/env SSL_CERT_FILE=/tmp/ca-certificates.crt /sbin/apk add --usermode --no-cache --no-interactive cargo cmake g++ libx11-dev \
   libxcursor-dev libxext-dev libxfixes-dev libxft-dev libxinerama-dev libxrender-dev make
 mkdir maker/yellowwire
 cp -r "$src"/{Cargo.toml,Cargo.lock,files.txt,src} maker/yellowwire/

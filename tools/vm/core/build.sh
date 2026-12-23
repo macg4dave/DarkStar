@@ -31,10 +31,17 @@ ready() {
   cp /etc/resolv.conf "$1/etc/"
   if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
     cp /etc/ssl/certs/ca-certificates.crt "$1/tmp/ca-certificates.crt"
-    export SSL_CERT_FILE=/tmp/ca-certificates.crt
   fi
   for n in null zero random urandom; do touch "$1/dev/$n"; mount --bind /dev/$n "$1/dev/$n"; done
   mount -t proc proc "$1/proc"
+}
+apk_in() {
+  local dir=$1; shift
+  if [ -f "$dir/tmp/ca-certificates.crt" ]; then
+    chroot "$dir" /usr/bin/env SSL_CERT_FILE=/tmp/ca-certificates.crt /sbin/apk "$@"
+  else
+    chroot "$dir" /sbin/apk "$@"
+  fi
 }
 mkdir root early
 ready root
@@ -43,7 +50,7 @@ ready root
 (
   mkdir maker
   ready maker
-  chroot maker /sbin/apk add --usermode --no-cache --no-interactive build-base bison coreutils curl-dev \
+  apk_in maker add --usermode --no-cache --no-interactive build-base bison coreutils curl-dev \
     expat-dev flex gperf gtk+3.0-dev lcms2-dev libharu-dev libidn-dev libjpeg-turbo-dev libmng-dev \
     libpng-dev librsvg-dev libwebp-dev openssl-dev perl perl-html-parser vim
   curl -fsSL --connect-timeout 30 --retry 10 --retry-delay 20 --retry-all-errors -o netsurf.tar.gz "https://distfiles.alpinelinux.org/distfiles/v${version%.*}/netsurf-all-$netsurf.tar.gz"
@@ -57,7 +64,7 @@ ready root
 ) > maker.log 2>&1 &
 maker=$!
 # The image is built by one ordinary user, so file owners are set later.
-chroot root /sbin/apk add --usermode --no-cache --no-interactive $(cat "$src/packages")
+apk_in root add --usermode --no-cache --no-interactive $(cat "$src/packages")
 chroot root /sbin/apk list --installed 2>/dev/null | cut -d' ' -f1 | sort > versions
 # The print window of every program names its only printer. Both names have twelve letters, as the
 # text lies in a library.
@@ -66,7 +73,7 @@ grep -q "Print to LPR" $backend
 sed -i 's/Print to LPR/Home printer/' $backend
 # A small GRUB that only knows how to read this disk. Its package is not needed afterwards, and its
 # scripts would set up a loader for the machine that builds.
-chroot root /sbin/apk add --usermode --no-cache --no-interactive --no-scripts \
+apk_in root add --usermode --no-cache --no-interactive --no-scripts \
   --virtual .loader grub-bios
 chroot root /usr/bin/grub-mkimage -O i386-pc -o /loader.img -p "(hd0,msdos1)/boot/grub" \
   biosdisk part_msdos ext2 normal linux echo sleep

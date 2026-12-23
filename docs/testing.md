@@ -8,6 +8,9 @@ Run from the root after cargo dev import on a clean checkout. See [verification]
 | --- | --- |
 | cargo dev play list | Discover suites, scenario scenes and graphical requirements |
 | cargo dev fast | Docs, command and resource checks without game startup |
+| cargo dev syntax [PATHS] | Fast GDScript parse and static-type check without booting scenes |
+| cargo dev check --changed | Auto-select only checks affected by git status (skips unchanged Rust crates) |
+| cargo dev check NAME --only STAGE | Run one office check (with automatic `--fixed-fps 60`) or unit/play target, optionally filtered to one stage |
 | cargo dev unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
 | cargo dev play run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | cargo dev play run input | Isolated input transitions. Other names include spatial and placement |

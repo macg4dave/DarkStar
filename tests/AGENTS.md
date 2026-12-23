@@ -5,7 +5,7 @@ Keep tests modular, shared and non-duplicative. Never copy-paste wait loops, set
 ## Modular workflow and delete-before-add
 
 - Before adding a test helper or check, run `cargo dev functions tests` and `rg` for existing helpers.
-- Checks that play the office must extend tests/ui/office_check.gd. Widen it instead of adding per-test helpers or duplicate setup/wait code.
+- Checks that play the office must extend tests/ui/office_check.gd. Widen it instead of adding per-test helpers or duplicate setup/wait code. Use `run_stages`, `check_eq` and `check_near` so `--only STAGE` works and failures show actual vs. expected without debug-print reruns.
 - If a defect appears in duplicated test code, merge the copies into one shared helper and delete the duplicates in the same change. Delete obsolete assertions or dead test helpers when replacing behaviour.
 
 ## Writing checks (GDScript & Rust)

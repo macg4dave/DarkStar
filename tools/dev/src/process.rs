@@ -147,19 +147,43 @@ fn passed(status: ExitStatus, text: &str, marker: &str) -> bool {
     status.success() && !text.contains("ERROR:") && text.contains(marker)
 }
 
+fn is_error_line(line: &str) -> bool {
+    line.contains("ERROR:")
+        || line.contains("Error:")
+        || line.contains("SCRIPT ERROR:")
+        || line.contains("Parse Error:")
+        || line.contains("panicked at")
+        || line.contains("FAILED")
+}
+
 fn diagnostics(text: &str) -> Vec<String> {
+    const MAX_LINES: usize = 25;
+    const TAIL_LINES: usize = 15;
     let lines: Vec<&str> = text.lines().collect();
-    let mut chosen: Vec<&str> = lines
-        .iter()
-        .copied()
-        .filter(|line| line.contains("ERROR:") || line.contains("Error:"))
-        .collect();
-    if chosen.is_empty() {
-        chosen = lines[lines.len().saturating_sub(10)..].to_vec();
+    let mut keep = vec![false; lines.len()];
+    let mut any_error = false;
+    for (i, line) in lines.iter().enumerate() {
+        if is_error_line(line) {
+            any_error = true;
+            let start = i.saturating_sub(1);
+            let end = (i + 4).min(lines.len());
+            for slot in &mut keep[start..end] {
+                *slot = true;
+            }
+        }
     }
+    let chosen: Vec<&str> = if any_error {
+        lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, line)| keep[i].then_some(*line))
+            .collect()
+    } else {
+        lines[lines.len().saturating_sub(TAIL_LINES)..].to_vec()
+    };
     chosen
         .iter()
-        .take(10)
+        .take(MAX_LINES)
         .map(|line| line.chars().take(300).collect())
         .collect()
 }
@@ -290,8 +314,23 @@ mod tests {
 
     #[test]
     fn diagnostics_prefer_errors_and_stay_bounded() {
-        assert_eq!(diagnostics("fine\nERROR: bad\nfine"), ["ERROR: bad"]);
-        assert_eq!(diagnostics(&"line\n".repeat(50)).len(), 10);
+        let trace = "setup\nUSER ERROR: bad\n   at: check (office_check.gd:20)\n   [0] check_bar (inventory.gd:51)\nafter\ntrailing";
+        assert_eq!(
+            diagnostics(trace),
+            [
+                "setup",
+                "USER ERROR: bad",
+                "   at: check (office_check.gd:20)",
+                "   [0] check_bar (inventory.gd:51)",
+                "after",
+            ]
+        );
+        let panic = "running 1 test\nthread 'x' panicked at src/a.rs:1:\nassertion `left == right` failed\n  left: 1\n right: 2";
+        assert!(diagnostics(panic)
+            .iter()
+            .any(|line| line.contains("right: 2")));
+        assert_eq!(diagnostics(&"line\n".repeat(50)).len(), 15);
+        assert_eq!(diagnostics(&"ERROR: x\n".repeat(50)).len(), 25);
         assert_eq!(diagnostics(&"é".repeat(400))[0].chars().count(), 300);
     }
 

@@ -7,13 +7,15 @@ extends "office_check.gd"
 func _initialize() -> void:
 	await open()
 	await ticks(5)
-	check_rules()
-	await check_bar()
-	await check_window()
-	await check_aside()
-	await check_combine()
-	await check_examine()
-	await check_deck()
+	await run_stages([
+		check_rules,
+		check_bar,
+		check_window,
+		check_aside,
+		check_combine,
+		check_examine,
+		check_deck,
+	])
 	await close()
 
 

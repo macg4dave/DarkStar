@@ -56,8 +56,8 @@ func check_collecting() -> void:
 		actor.cancel("Checked")
 		await ticks(2)
 		inventory.move(thing, "inventory")
-	var picture := room.get_node("Layout/Walls/Picture") as Node3D
-	check(not picture.visible, "The picture hangs on the wall and lies in the inventory")
+	var wall_picture := room.get_node("Layout/Walls/Picture") as Node3D
+	check(not wall_picture.visible, "The picture hangs on the wall and lies in the inventory")
 
 
 func check_marker() -> void:
@@ -182,7 +182,7 @@ func check_wiper() -> void:
 			await picture("wiped")
 	send(KEY_SPACE, false)
 	await ticks(5)
-	check(inked(board) < before / 10, "The wiper left %d of %d dots" % [inked(board), before])
+	check(inked(board) < floori(before / 10.0), "The wiper left %d of %d dots" % [inked(board), before])
 	actor.cancel("Checked")
 
 

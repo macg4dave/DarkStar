@@ -163,10 +163,10 @@ func check_cup(goal: Vector3, slow := false) -> void:
 	check(player.interactor.active == null, "Letting go of the button must put the cup down")
 	check(cup.global_basis.y.y > 0.99, "The cup fell over")
 	check(cup.position.distance_to(goal) < 0.12, "The cup is at %s" % cup.position)
-	for title: String in ["Pencil1", "Pencil2", "Pen1", "Pen2"]:
-		var pen: LooseProp = corner.get_node(title)
+	for pen_name: String in ["Pencil1", "Pencil2", "Pen1", "Pen2"]:
+		var pen: LooseProp = corner.get_node(pen_name)
 		check(pen.position.distance_to(cup.position) < 0.16,
-				"%s fell out, to %s" % [title, pen.position])
+				"%s fell out, to %s" % [pen_name, pen.position])
 
 
 ## Equipment stays where it is, however hard it is pulled.
@@ -197,7 +197,6 @@ func check_pen() -> void:
 	var top := pen.global_transform * ItemShape.seen(pen).get_center()
 	var far := pen.global_basis.x.normalized() * 0.065
 	await hold_at(top + (far if far.y > 0 else -far))
-	var actor := player.interactor
 	check(actor.active != null, "No pen was picked")
 	var held := actor.target.get_parent() as LooseProp if actor.target else null
 	check(held != null and held.draw_up, "Expected a pen, not %s" % actor.entity)
@@ -262,9 +261,9 @@ func check_lamp(lamp: DeskLamp) -> void:
 			"The pose was not restored")
 
 
-func place(at: Vector3, look: Vector3) -> void:
+func place(at: Vector3, target: Vector3) -> void:
 	player.global_position = at
-	var way := look - (at + Vector3(0, 1.62, 0))
+	var way := target - (at + Vector3(0, 1.62, 0))
 	player.rotation.y = atan2(-way.x, -way.z)
 	player.eyes.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
 

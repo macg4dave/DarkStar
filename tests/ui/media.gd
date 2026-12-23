@@ -32,7 +32,7 @@ func check_texts() -> void:
 		var text := load(folder + file) as BookText
 		check(text.validate().is_empty(), "%s: %s" % [file, text.validate()])
 		var said := ""
-		for page in BookReader.flow(text).slice(2):
+		for page: Array in BookReader.flow(text).slice(2):
 			var used := -BookReader.GAP
 			for block: Dictionary in page:
 				used += BookReader.height_of(block.words, block.size) + BookReader.GAP

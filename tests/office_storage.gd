@@ -80,10 +80,10 @@ func _initialize() -> void:
 	var disc := item("Clutter/Disc")
 	var clip := item("Clutter/BinderClip")
 	var book := item("Clutter/AddressBook")
-	for item: Interactable in [disc, clip, book]:
-		act(item, &"store")
-		check(item.state.location == "inventory", item.title + " was not stored")
-		check(not item.get_parent_node_3d().visible, item.title + " is still in the room")
+	for thing: Interactable in [disc, clip, book]:
+		act(thing, &"store")
+		check(thing.state.location == "inventory", thing.title + " was not stored")
+		check(not thing.get_parent_node_3d().visible, thing.title + " is still in the room")
 	act(drawer.item, &"put_away")
 	var rows := inventory.picker.main
 	check(paused and rows.keys() == [clip, disc], "The drawer should offer the disc and the clip")
@@ -137,8 +137,8 @@ func _initialize() -> void:
 	disc.commit(pick, {})
 	check(disc.state.location == "storage", "Letting go over the drawer missed the place")
 	inventory.move(disc, "inventory")
-	var player := save.player
-	player.position = Vector3(0.6, 0, 0.6)
+	var saved_player := save.player
+	saved_player.position = Vector3(0.6, 0, 0.6)
 	await ticks(2)
 	check(inventory.take_out(disc), "No room to take the disc out in an empty room")
 	check(disc.state.location == "world" and body.visible and not body.freeze, "Disc not in hand")

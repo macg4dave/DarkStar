@@ -100,16 +100,15 @@ func move_mouse() -> void:
 
 ## Open the computer screen with a click to one side of the view. No guest is needed.
 func check_lean() -> void:
-	var item := (root.find_children("*", "DeskComputer", true,
+	var screen := (root.find_children("*", "DeskComputer", true,
 			false)[0] as DeskComputer).screen_item
-	var glass := item.get_parent_node_3d().global_position
-	var front := item.get_parent_node_3d().global_basis.z.normalized()
-	var actor := player.interactor
+	var glass := screen.get_parent_node_3d().global_position
+	var front := screen.get_parent_node_3d().global_basis.z.normalized()
 	player.global_position = Vector3(glass.x, player.global_position.y, glass.z) + front * 1.0
 	player.look_at(Vector3(glass.x, player.global_position.y, glass.z))
 	player.rotation.y += 0.35
 	player.eyes.rotation.x = 0
-	item.state.lit = true
+	screen.state.lit = true
 	await point(true)
 	await ticks(2)
 	button(glass, true, MOUSE_BUTTON_RIGHT)

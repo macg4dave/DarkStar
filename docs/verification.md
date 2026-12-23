@@ -11,6 +11,8 @@
 | lint | rustfmt and Clippy for every Rust crate, with warnings denied |
 | docs | Lint and offline tool tests, then agent instruction pairs and size, note links, named paths, index coverage, open work and scripts in other languages. No engine needed |
 | unit NAME | Named suites only, e.g. unit simulation. Needs an earlier import |
+| check TARGETS | Focused mix of unit suites, office checks (parallel), scenarios, or `--changed` from git status. Use `--only STAGE` to filter office check stages |
+| syntax [PATHS] | Fast GDScript parse and type check without booting scenes |
 | fast | Docs plus the command and content suites |
 | import | Headless resource import |
 | test | Docs, catalogue, Rust placement and deterministic demo files, then import, measurements, every unit suite including [content validation](content.md), headless scenarios and a startup smoke test |

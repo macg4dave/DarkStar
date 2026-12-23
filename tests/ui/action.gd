@@ -12,16 +12,18 @@ func _initialize() -> void:
 	glow = player.find_children("*", "InteractionHighlight", true, false)[0]
 	drives = room.get_node("Drives")
 	await ticks(5)
-	await check_look()
-	await check_pointer()
-	await check_pointer_controls()
-	await check_carry()
-	await check_media()
-	await check_drawer()
-	await check_parts()
-	await check_plug()
-	await check_dropped()
-	await check_hook()
+	await run_stages([
+		check_look,
+		check_pointer,
+		check_pointer_controls,
+		check_carry,
+		check_media,
+		check_drawer,
+		check_parts,
+		check_plug,
+		check_dropped,
+		check_hook,
+	])
 	await close()
 
 
@@ -278,7 +280,7 @@ func check_parts() -> void:
 		done.append(action.id)
 	# Only the input is checked here, so keep the machine out of it.
 	var links := tower.changed.get_connections()
-	for link in links:
+	for link: Dictionary in links:
 		tower.changed.disconnect(link.callable)
 	tower.changed.connect(note)
 	await tap(KEY_SPACE)
@@ -292,22 +294,22 @@ func check_parts() -> void:
 	await ticks(4)
 	check(actor.active == null and done.is_empty(), "Letting go early did %s" % [done])
 	tower.changed.disconnect(note)
-	for link in links:
+	for link: Dictionary in links:
 		tower.changed.connect(link.callable)
 	tower.state.on = false
 	await check_computer(pc)
 
 
 ## One orange frame, and no blue one in the same place that hides it.
-func check_frame(title: String) -> void:
+func check_frame(label: String) -> void:
 	var seen := glow._frames.filter(func(frame: MeshInstance3D) -> bool: return frame.visible)
 	var orange := seen.filter(func(frame: MeshInstance3D) -> bool:
 		return frame.material_override == glow._edges[Style.AIMED])
-	check(orange.size() == 1, "%s has %d orange frames" % [title, orange.size()])
+	check(orange.size() == 1, "%s has %d orange frames" % [label, orange.size()])
 	for frame: MeshInstance3D in seen:
 		if orange and frame != orange[0]:
 			check(not frame.global_transform.is_equal_approx(orange[0].global_transform),
-					title + " has a blue frame over the orange one")
+					label + " has a blue frame over the orange one")
 
 
 ## Each button on the front of the computer does its own job.
@@ -413,16 +415,17 @@ func check_plug() -> void:
 	await ticks(60)
 	actor.hold(plug)
 	await ticks(5)
-	var open: Array[String] = []
-	for id in board.frames:
+	var free_outlets: Array[String] = []
+	for id: String in board.frames:
 		if board.can_take(id, body):
-			open.append(id)
-	check(open.size() > 1 and actor.hand.fits.size() == open.size(), "Free outlets are not all framed")
+			free_outlets.append(id)
+	check(free_outlets.size() > 1 and actor.hand.fits.size() == free_outlets.size(),
+			"Free outlets are not all framed")
 	var other := ""
-	for id in open:
+	for id: String in free_outlets:
 		if id != body.outlet() and board.frames[id].origin.x > 1.0:
 			other = id
-	check(other != "", "No second outlet by the door: %s" % [open])
+	check(other != "", "No second outlet by the door: %s" % [free_outlets])
 	look(Vector3(0.7, 1.0, 0.35), board.frames[other].origin)
 	await ticks(40)
 	await picture("plug")
@@ -457,8 +460,8 @@ func check_dropped() -> void:
 ## The end of a lead stays at its plug.
 func check_lead(plug: OfficePlug, lead: MeshInstance3D) -> void:
 	var nearest := INF
-	for point: Vector3 in lead.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
-		nearest = minf(nearest, (lead.global_transform * point).distance_to(plug.global_position))
+	for vertex: Vector3 in lead.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+		nearest = minf(nearest, (lead.global_transform * vertex).distance_to(plug.global_position))
 	check(nearest < 0.045, "The lead of %s is %.2f m away from it" % [plug.name, nearest])
 
 

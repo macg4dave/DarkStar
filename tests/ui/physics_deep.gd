@@ -12,25 +12,26 @@ func _initialize() -> void:
 	corner = room.get_node("Corner") as Node3D
 	desk_top = room.get_node("Layout/Desk/Top") as StaticBody3D
 	desk_box = desk_top.global_transform * ItemShape.join(ItemShape.boxes(desk_top))
-	check_jolt_settings()
-	await check_coacd_hull_adoption()
-	await check_centered_stack()
-	await check_no_table_clip()
-	await check_notepad_overhang_flip()
-	await check_xpbd_paper_drape()
-	await check_held_paper_droop()
-	await check_paper_weight_pin()
-	await check_xpbd_cable_collision()
-	await check_live_unplugged_cable()
-	await check_contact_audio()
+	await run_stages([
+		check_jolt_settings,
+		check_coacd_hull_adoption,
+		check_centered_stack,
+		check_no_table_clip,
+		check_notepad_overhang_flip,
+		check_xpbd_paper_drape,
+		check_held_paper_droop,
+		check_paper_weight_pin,
+		check_xpbd_cable_collision,
+		check_live_unplugged_cable,
+		check_contact_audio,
+	])
 	await close()
 
 
 func check_jolt_settings() -> void:
-	check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics",
+	check_eq(str(ProjectSettings.get_setting("physics/3d/physics_engine")), "Jolt Physics",
 			"Jolt Physics is not active")
-	check(Engine.physics_ticks_per_second == 60,
-			"Expected 60 Hz physics, got %d" % Engine.physics_ticks_per_second)
+	check_eq(Engine.physics_ticks_per_second, 60, "Physics tick rate mismatch")
 	var mug := corner.get_node("Mug") as LooseProp
 	check(mug.angular_damp < 0.5,
 			"Blanket high angular_damp still present on Mug: %.2f" % mug.angular_damp)
@@ -57,8 +58,7 @@ func check_centered_stack() -> void:
 			"Pad clipped into desk: bottom=%.4f desk=%.4f" % [pad_bottom, top_y])
 	check(mug_bottom >= top_y + pad_box.size.y - 0.004,
 			"Mug clipped through pad/desk: bottom=%.4f pad_top=%.4f" % [mug_bottom, pad_top])
-	check(mug.global_basis.y.y > 0.98,
-			"Centered mug tilted unexpectedly: up.y=%.3f" % mug.global_basis.y.y)
+	check_near(mug.global_basis.y.y, 1.0, 0.02, "Centered mug tilted unexpectedly")
 
 
 ## Applying downward hand force onto the desk must not drive the mug through the tabletop.

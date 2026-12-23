@@ -60,12 +60,12 @@ func _use(path: String, part := &"") -> void:
 
 
 ## Click a button, or drag from a place in the view to it.
-func _press(button: Button, from := Vector2.INF) -> void:
+func _press(btn: Button, from := Vector2.INF) -> void:
 	if from.is_finite():
 		mouse(from, true)
 		await physics_frame
 	# The bar makes room for what is picked up, so only now is the button where it stays.
-	var at := button.get_global_rect().get_center()
+	var at := btn.get_global_rect().get_center()
 	check(root.get_visible_rect().has_point(at), "Button off screen")
 	if from.is_finite():
 		move_to(at)
@@ -164,10 +164,10 @@ func _printed(printer: OfficePrinter) -> void:
 ## and emerges as a curved document sheet with paper physics.
 func _prints() -> void:
 	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
-	var picture := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
-	picture.fill(Color.WHITE)
-	picture.fill_rect(Rect2i(200, 160, 800, 120), Color.DARK_BLUE)
-	var made := PrintedPage.of(picture, "Dear  reader,\nthis is A TEST")
+	var img := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
+	img.fill(Color.WHITE)
+	img.fill_rect(Rect2i(200, 160, 800, 120), Color.DARK_BLUE)
+	var made := PrintedPage.of(img, "Dear  reader,\nthis is A TEST")
 	check(made.inked.count(1) in [3, 4], "%d strips have ink" % made.inked.count(1))
 	check(made.says("this is a test") and not made.says("a letter") and not made.says(" "),
 			"The words of a page cannot be told")

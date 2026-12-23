@@ -1,5 +1,6 @@
 //! DarkStar development tools. Run from the repository root with cargo dev.
 mod assets;
+mod check;
 mod debug;
 mod discover;
 mod docs;
@@ -68,6 +69,13 @@ enum Mode {
     Unit {
         #[arg(required = true)]
         names: Vec<String>,
+    },
+    /// Focused checks: unit suites, office checks, scenarios, or --changed
+    Check(check::Args),
+    /// Fast GDScript parse and type check without booting scenes
+    Syntax {
+        /// Optional .gd paths; checks every .gd file when omitted
+        paths: Vec<String>,
     },
     /// Query and check definitions
     Content {
@@ -172,6 +180,8 @@ fn run(mode: Mode) -> Result<()> {
             unit(&["commands".into(), "content".into()])
         }
         Mode::Unit { names } => unit(&names),
+        Mode::Check(args) => check::main(&args),
+        Mode::Syntax { paths } => check::syntax(&paths),
         Mode::Content { args } => content(&args),
         Mode::Layout { args } => interactive(cargo("run", LAYOUT, &["--quiet", "--"]).args(args)),
         Mode::Import => {
@@ -387,28 +397,8 @@ fn test() -> Result<()> {
         bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
     }
     all_units()?;
-    // Every check runs, so that one look at the output shows all that is wrong.
-    let mut failed = Vec::new();
-    for script in OFFICE {
-        let label = script.rsplit('/').next().unwrap_or(script);
-        // These measure movement or physics, which must not depend on how fast this PC is.
-        let steady: &[&str] = match label {
-            "handling" | "reach" | "physics_deep" => &["--fixed-fps", "60"],
-            _ => &[],
-        };
-        let mut command = godot(["--headless", "--path", "."]);
-        command
-            .args(steady)
-            .args(["--script", &format!("tests/{script}.gd")]);
-        let marker = format!("{}_READY", label.to_uppercase());
-        if let Err(error) = check(label, &mut command, &marker) {
-            println!("{error:#}");
-            failed.push(label);
-        }
-    }
-    if !failed.is_empty() {
-        bail!("office checks failed: {}", failed.join(", "));
-    }
+    // Every check runs in parallel, so that one look at the output shows all that is wrong.
+    check::run_offices(&OFFICE, None, 4)?;
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;

@@ -20,6 +20,56 @@ func check(passed: bool, context: String) -> void:
 		push_error(context)
 
 
+## Check equality and print actual vs. expected on failure to avoid debug-print reruns.
+func check_eq(actual: Variant, expected: Variant, context: String) -> void:
+	if actual != expected:
+		check(false, "%s (got %s, expected %s)" % [context, var_to_str(actual), var_to_str(expected)])
+
+
+## Check float proximity and print actual vs. expected on failure.
+func check_near(actual: float, expected: float, tolerance: float, context: String) -> void:
+	if absf(actual - expected) > tolerance:
+		check(false, "%s (got %.4f, expected %.4f +- %.4f)" % [context, actual, expected, tolerance])
+
+
+## Run stage callables, optionally filtered by --only NAME[,NAME...] after --.
+func run_stages(stages: Array[Callable]) -> void:
+	var filters := only_filters()
+	var matched := 0
+	for stage in stages:
+		var name := String(stage.get_method())
+		if not filters.is_empty() and not matches_filter(name, filters):
+			continue
+		matched += 1
+		await stage.call()
+	if not filters.is_empty() and matched == 0:
+		var names: PackedStringArray = []
+		for stage in stages:
+			names.append(String(stage.get_method()))
+		check(false, "No stage matched --only %s (available: %s)" % [",".join(filters), ", ".join(names)])
+
+
+func only_filters() -> PackedStringArray:
+	var args := OS.get_cmdline_user_args()
+	var filters: PackedStringArray = []
+	for i in args.size():
+		var arg := args[i]
+		if arg == "--only" and i + 1 < args.size():
+			filters.append_array(args[i + 1].split(",", false))
+		elif arg.begins_with("--only="):
+			filters.append_array(arg.substr(7).split(",", false))
+	return filters
+
+
+func matches_filter(name: String, filters: PackedStringArray) -> bool:
+	var lower := name.to_lower()
+	for raw in filters:
+		var needle := raw.strip_edges().to_lower()
+		if not needle.is_empty() and needle in lower:
+			return true
+	return false
+
+
 ## Walking is for checks that move the player by key. The others place the eyes themselves.
 func open(walking := false) -> void:
 	DirAccess.remove_absolute(settings())

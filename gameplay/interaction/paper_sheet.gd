@@ -45,13 +45,13 @@ var _support_y := PackedFloat32Array()
 var _support_tick := 0
 
 
-static func attach(body: RigidBody3D, area := A4_AREA, seed := 0) -> PaperSheet:
+static func attach(body: RigidBody3D, area := A4_AREA, sheet_seed := 0) -> PaperSheet:
 	var sheet := PaperSheet.new()
 	sheet.name = "PaperSheet"
 	sheet._body = body
 	sheet._drag_scale = clampf(area / A4_AREA, 0.45, 1.4)
-	sheet._phase = fmod(absf(float(seed) * 1.73), TAU)
-	sheet._freq = FLUTTER_HZ * (0.88 + 0.24 * fposmod(float(seed) * 0.618, 1.0))
+	sheet._phase = fmod(absf(float(sheet_seed) * 1.73), TAU)
+	sheet._freq = FLUTTER_HZ * (0.88 + 0.24 * fposmod(float(sheet_seed) * 0.618, 1.0))
 	body.add_child(sheet)
 	return sheet
 
@@ -232,11 +232,11 @@ func _step_aero(delta: float) -> void:
 func _step_xpbd(delta: float) -> void:
 	if not _xpbd or not _mesh_node or _rest_surfaces.is_empty():
 		return
+	var grav := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	if _held:
 		var delta_xform := _body.global_transform * _last_xform.affine_inverse()
 		_xpbd.move_pins(delta_xform)
 		_last_xform = _body.global_transform
-		var grav := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 		_xpbd.step(delta, grav, PackedFloat32Array())
 		_apply_xpbd_to_mesh()
 		return
@@ -254,7 +254,6 @@ func _step_xpbd(delta: float) -> void:
 		_support_tick = 0
 		_refresh_support()
 		_apply_weight_pins()
-	var grav := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	_xpbd.step(delta, grav, _support_y)
 	_apply_xpbd_to_mesh()
 
@@ -270,7 +269,7 @@ func _refresh_support() -> void:
 	var ray := PhysicsRayQueryParameters3D.new()
 	ray.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 	ray.exclude = [_body.get_rid()]
-	for i in count:
+	for i: int in count:
 		var p := world_pts[i]
 		ray.from = Vector3(p.x, p.y + 0.0015, p.z)
 		ray.to = Vector3(p.x, p.y - 0.18, p.z)
@@ -322,14 +321,14 @@ func _apply_xpbd_to_mesh() -> void:
 ## Build a subdivided curved sheet matching the room's desk documents.
 ## Local +X points to the top of the page, +Z to the right, +Y up.
 ## Surface 0 is the top face (with full page UVs); surface 1 is the plain underside.
-static func build_mesh(size := A4, curl := 0.011, wave := 0.0005, seed := 0,
+static func build_mesh(size := A4, curl := 0.011, wave := 0.0005, sheet_seed := 0,
 		droop := 0.0) -> ArrayMesh:
 	var length := size.x
 	var width := size.y
 	var grid: Array[Array] = []
 	var normals: Array[Array] = []
-	var phase_a := float(seed) * 1.37
-	var phase_b := float(seed) * 2.91
+	var phase_a := float(sheet_seed) * 1.37
+	var phase_b := float(sheet_seed) * 2.91
 	for r in ROWS + 1:
 		var row_pts: Array[Vector3] = []
 		var row_nrm: Array[Vector3] = []
@@ -414,10 +413,10 @@ static func _emit(st: SurfaceTool, point: Vector3, normal: Vector3, uv: Vector2)
 
 ## Create a curved document visual that accepts a PrintedPage material on its top face.
 static func make_visual(paper_material: Material, printed: PrintedPage = null, curl := 0.011,
-		seed := 0, droop := 0.0) -> MeshInstance3D:
+		sheet_seed := 0, droop := 0.0) -> MeshInstance3D:
 	var shown := MeshInstance3D.new()
 	shown.name = "SheetMesh"
-	shown.mesh = build_mesh(A4, curl, 0.0005, seed, droop)
+	shown.mesh = build_mesh(A4, curl, 0.0005, sheet_seed, droop)
 	shown.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 	apply_surface(shown, paper_material, printed)
 	return shown

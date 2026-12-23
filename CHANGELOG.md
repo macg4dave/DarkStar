@@ -4,11 +4,14 @@ What players will notice, newest first. Versions are MAJOR.MINOR.PATCH. Before 1
 
 ## Unreleased
 
-First version for Windows, planned as 0.1.0.
+## 0.1.0-beta.1
 
-- One detailed office to explore, with objects to pick up, use, store and write on.
-- A working computer: a real virtual machine with a desktop, CDs, floppy disks and a dial-up modem.
-- Big and useful things, such as the computer and the wipe board, stay in place. Small things can be carried.
+First playable version for Windows:
+
+- One detailed office to explore, with objects to pick up, inspect, use, store, and write on.
+- A working computer: a real Linux virtual machine with a desktop, CDs, floppy disks, YellowWire, and a dial-up modem to a local set of websites.
+- A working inkjet printer that loads paper and prints pages from the computer.
+- Realistic physics and audio: flexible paper and cables, interactive radio and cassette player, and surface-aware foley sounds.
 - A telephone that rings and lets you choose replies.
 
 ### Known issues

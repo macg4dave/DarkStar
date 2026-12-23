@@ -29,6 +29,10 @@ fi
 ready() {
   tar xzf mini.tar.gz -C "$1" --no-same-owner
   cp /etc/resolv.conf "$1/etc/"
+  if [ -f /etc/ssl/certs/ca-certificates.crt ]; then
+    cp /etc/ssl/certs/ca-certificates.crt "$1/tmp/ca-certificates.crt"
+    export SSL_CERT_FILE=/tmp/ca-certificates.crt
+  fi
   for n in null zero random urandom; do touch "$1/dev/$n"; mount --bind /dev/$n "$1/dev/$n"; done
   mount -t proc proc "$1/proc"
 }
@@ -99,7 +103,7 @@ rm -rf root/lib/modules
 mv kept/root/lib/modules root/lib/
 chroot root /sbin/depmod "$release"
 rm -rf root/usr/lib/libLLVM* root/usr/lib/libgallium* root/usr/lib/dri root/usr/lib/girepository-1.0 \
-  root/var/cache/apk/* root/etc/resolv.conf root/usr/share/{man,doc,gtk-doc}
+  root/var/cache/apk/* root/etc/resolv.conf root/tmp/ca-certificates.crt root/usr/share/{man,doc,gtk-doc}
 cp root/boot/vmlinuz-virt kernel
 cp kernel server.kernel
 rm -rf root/boot/*

@@ -189,11 +189,10 @@ func _prints() -> void:
 	printed = printer.pages[-1].get_node("Interactable")
 	check(printed.title == "Printed page" and printed.get_parent().has_node("Ink"),
 			"The page came out blank")
-	act(printed, &"inspect")
-	var close_up := printed.get_parent().get_node("Inspection")
-	check((close_up.pivot.basis * Vector3.RIGHT).is_equal_approx(Vector3.UP),
+	inventory.inspector.open(printed, false)
+	check((inventory.inspector.pivot.basis * Vector3.RIGHT).is_equal_approx(Vector3.UP),
 			"An inspected page is not upright")
-	close_up.queue_free()
+	inventory.inspector.close()
 	await ticks(2)
 	check(not paused, "Inspecting a page did not end")
 	check(player.interactor.in_hand() == printed or printed.state.location == "inventory",

@@ -128,7 +128,7 @@ func _focus(item: Interactable) -> void:
 
 func _refresh() -> void:
 	var carried := inventory.matching()
-	items = items.filter(func(item: Interactable) -> bool:
+	items = items.filter(func(item: Variant) -> bool:
 		return is_instance_valid(item) and (item in carried or item == _held))
 	for item in carried:
 		if item not in items:

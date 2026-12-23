@@ -38,6 +38,9 @@ func _input(event: InputEvent) -> void:
 	elif _browse and is_instance_valid(selected_item) and event.is_action_pressed("examine"):
 		get_viewport().set_input_as_handled()
 		_examine(selected_item)
+	elif _browse and is_instance_valid(selected_item) and event.is_action_pressed("ui_accept"):
+		get_viewport().set_input_as_handled()
+		_select(selected_item)
 
 
 func _ready() -> void:

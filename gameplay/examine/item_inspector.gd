@@ -25,10 +25,10 @@ var _stage: TextureRect
 var _orient := Basis.IDENTITY
 var _model: Node3D
 var _bounds := AABB()
-var _title_label := Label.new()
-var _details_label := Label.new()
-var _part_tip := Label.new()
-var _hint_label := Label.new()
+var _title_label: Label
+var _details_label: Label
+var _part_tip: Label
+var _hint_label: Label
 var _actions_row := HBoxContainer.new()
 var _sheet := PanelContainer.new()
 var _sheet_text := Label.new()

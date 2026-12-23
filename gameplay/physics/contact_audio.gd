@@ -3,13 +3,13 @@ extends Node
 ## State-driven acoustic emitter for rigid bodies: two-surface energy-tiered impacts, continuous
 ## modulated scrape and roll loops, and handling states (pickup, gentle place, rustle).
 
-const MIN_SPEED := 0.24
+const MIN_SPEED := 0.14
 const MAX_SPEED := 3.5
 const MEDIUM_ENERGY := 1.10
 const HEAVY_ENERGY := 2.40
 const LIGHT_MAX_MASS := 0.09
 const MEDIUM_MAX_MASS := 0.45
-const COOLDOWN := 0.08
+const COOLDOWN := 0.07
 const RUSTLE_COOLDOWN := 0.18
 const SLIDE_MIN := 0.08
 const ROLL_MIN := 0.9
@@ -151,26 +151,76 @@ func _on_hit(other: Node) -> void:
 	var host := _body.get_parent_node_3d()
 	if not host:
 		return
+	var other_audio := other.get_node_or_null("ContactAudio") as ContactAudio
+	if other_audio:
+		# Pair tie-breaker: let the faster body (or lower instance id) emit both voices once.
+		var my_speed := _prev_vel.length()
+		var their_speed := other_vel.length()
+		if their_speed > my_speed + 0.05 \
+				or (absf(their_speed - my_speed) <= 0.05
+				and _body.get_instance_id() > other.get_instance_id()):
+			return
+		_emit_object_pair(host, other as RigidBody3D, other_audio, impact)
+		return
+	_emit_surface_hit(host, other, impact)
+
+
+## Emit both objects' acoustic voices when two loose props collide (e.g. eraser on floppy disk).
+func _emit_object_pair(host: Node3D, other: RigidBody3D, other_audio: ContactAudio,
+		impact: float) -> void:
+	_cooldown = COOLDOWN
+	other_audio._cooldown = COOLDOWN
+	var my_spec := _spec if _spec else MaterialSpec.of(_body, _acoustic)
+	var other_spec := other_audio._spec if other_audio._spec \
+			else MaterialSpec.of(other, other_audio._acoustic)
+	_surface = other_spec
+	other_audio._surface = my_spec
+	var speed_frac := clampf((impact - MIN_SPEED) / (MAX_SPEED - MIN_SPEED), 0.06, 1.0)
+	var my_mass := maxf(_body.mass, 0.005)
+	var other_mass := maxf(other.mass, 0.005)
+	var my_tier := impact_tier_for(my_mass, impact)
+	var other_tier := impact_tier_for(other_mass, impact)
+	var at := (_body.global_position + other.global_position) * 0.5
+	# Primary voice (impactor), damped by the struck object's softness.
+	var my_db := clampf(lerpf(-21.0, -8.0, sqrt(speed_frac)) + _mass_db_for(my_mass)
+			- other_spec.acoustic_damping * 4.5, -27.0, -6.0)
+	var my_pitch := _mass_pitch_for(my_mass) * my_spec.base_pitch
+	var reach := maxf(_reach_size_for(my_mass), _reach_size_for(other_mass))
+	Synth.once(host, SoundLibrary.material_stream(_acoustic, my_tier), at, my_db, my_pitch, reach)
+	# Secondary voice (struck object), damped by impactor's softness and slightly pitch-offset
+	# when both share a material so two plastics or two ceramics clatter distinctly.
+	var same_bias := 0.93 if other_spec.acoustic_class == _acoustic else 1.0
+	var other_db := clampf(lerpf(-19.5, -8.5, sqrt(speed_frac)) + _mass_db_for(other_mass)
+			- my_spec.acoustic_damping * 2.5, -26.0, -7.0)
+	var other_pitch := _mass_pitch_for(other_mass) * other_spec.base_pitch * same_bias
+	Synth.once(host, SoundLibrary.material_stream(other_spec.acoustic_class, other_tier),
+			at, other_db, other_pitch, reach)
+	_record(&"object_impact", other_spec.acoustic_class, my_tier, impact, my_db)
+	other_audio._record(&"object_impact", _acoustic, other_tier, impact, other_db)
+
+
+## Emit primary body voice + damped static surface response (desk, carpet, shelf, wall).
+func _emit_surface_hit(host: Node3D, other: Node, impact: float) -> void:
 	_cooldown = COOLDOWN
 	var surface := MaterialSpec.of(other, &"wood")
 	_surface = surface
 	var mass := maxf(_body.mass, 0.005)
 	var tier := impact_tier_for(mass, impact)
-	var speed_frac := clampf((impact - MIN_SPEED) / (MAX_SPEED - MIN_SPEED), 0.05, 1.0)
+	var speed_frac := clampf((impact - MIN_SPEED) / (MAX_SPEED - MIN_SPEED), 0.06, 1.0)
 	var damping := surface.acoustic_damping
-	# Weight-linked loudness: a 16 g CD or 60 g notepad stays delicate; heavy props hit hard.
-	var body_db := clampf(lerpf(-27.0, -10.0, sqrt(speed_frac)) + _mass_db() - damping * 7.5,
-			-44.0, -7.0)
-	var pitch := _mass_pitch() * (_spec.base_pitch if _spec else 1.0)
-	var reach := _reach_size()
+	# Crisp, clearly audible even for 5-30 g small props, while heavier props sound fuller/deeper.
+	var body_db := clampf(lerpf(-21.0, -8.0, sqrt(speed_frac)) + _mass_db_for(mass)
+			- damping * 5.5, -28.0, -6.0)
+	var pitch := _mass_pitch_for(mass) * (_spec.base_pitch if _spec else 1.0)
+	var reach := _reach_size_for(mass)
 	Synth.once(host, SoundLibrary.material_stream(_acoustic, tier),
 			_body.global_position, body_db, pitch, reach)
-	# Secondary surface coupling layer: scaled by object weight so light items never boom the desk.
-	if surface.acoustic_class != _acoustic and speed_frac > 0.14 and mass >= 0.04:
+	# Secondary surface layer: subtle desk tap for light props, fuller resonance for heavy props.
+	if surface.acoustic_class != _acoustic and speed_frac > 0.10:
 		var surf_tier: StringName = &"impact_medium" if tier == &"impact_heavy" \
 				else &"impact_light"
-		var surf_db := clampf(lerpf(-33.0, -16.0, sqrt(speed_frac)) + _mass_db() * 0.85 \
-				- (1.0 - damping) * 4.5, -46.0, -13.0)
+		var surf_db := clampf(lerpf(-28.0, -14.0, sqrt(speed_frac)) + _mass_db_for(mass) * 1.1
+				- (1.0 - damping) * 3.5, -34.0, -11.0)
 		Synth.once(host, SoundLibrary.material_stream(surface.acoustic_class, surf_tier),
 				_body.global_position, surf_db, surface.base_pitch, reach)
 	_record(&"impact", surface.acoustic_class, tier, impact, body_db)
@@ -255,21 +305,27 @@ func _stop_loop() -> void:
 
 
 func _mass_db() -> float:
-	if not _body:
-		return 0.0
-	return clampf(10.0 * log(maxf(_body.mass, 0.005) / 0.40) / log(10.0), -16.0, 3.5)
+	return _mass_db_for(_body.mass if _body else 0.35)
+
+
+static func _mass_db_for(mass: float) -> float:
+	return clampf(5.5 * log(maxf(mass, 0.005) / 0.35) / log(10.0), -6.5, 3.0)
 
 
 func _mass_pitch() -> float:
-	if not _body:
-		return 1.0
-	return clampf(pow(0.35 / maxf(_body.mass, 0.01), 0.16), 0.76, 1.36)
+	return _mass_pitch_for(_body.mass if _body else 0.35)
+
+
+static func _mass_pitch_for(mass: float) -> float:
+	return clampf(pow(0.35 / maxf(mass, 0.01), 0.16), 0.76, 1.36)
 
 
 func _reach_size() -> float:
-	if not _body:
-		return 1.8
-	return lerpf(1.1, 3.2, clampf(_body.mass, 0.0, 1.0))
+	return _reach_size_for(_body.mass if _body else 0.35)
+
+
+static func _reach_size_for(mass: float) -> float:
+	return lerpf(1.6, 3.4, clampf(mass, 0.0, 1.0))
 
 
 func _record(state: StringName, surface: StringName, tier: StringName, speed: float,

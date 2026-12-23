@@ -209,6 +209,7 @@ rotation_degrees = Vector3(0, 27, 0)
 mass = 0.03
 script = ExtResource("loose")
 title = "Eraser"
+material_id = &"rubber"
 
 [node name="Model" type="Node3D" parent="Eraser"]
 script = ExtResource("prop")

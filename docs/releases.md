@@ -2,7 +2,7 @@
 
 - Purpose and entry — how a beta or a full version reaches players. Ask for the [prepare-release skill](../.agents/skills/prepare-release/SKILL.md) to be followed.
 - Contract — config/version in project.godot is the only place the version is set. [CHANGELOG.md](../CHANGELOG.md) holds what players will notice. tools/dev/src/release.rs checks both.
-- Status and open work — `.github/workflows/ci.yml`, `release.yml` and `publish.yml` run only when started by hand (`workflow_dispatch`). Nothing runs automatically on push, pull request or schedule. The program is not signed.
+- Status and open work — `v0.1.0-beta.1` is published as the first pre-release on GitHub. `.github/workflows/ci.yml`, `release.yml` and `publish.yml` run only when started by hand (`workflow_dispatch`). Nothing runs automatically on push, pull request or schedule. The program is not signed.
 - Checks — cargo dev release check VERSION, and the tests in release.rs.
 
 ## Versions

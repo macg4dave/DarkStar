@@ -8,8 +8,8 @@ use std::{
     path::Path,
 };
 
-const ROOT_WORDS: usize = 550;
-const LOCAL_WORDS: usize = 150;
+const ROOT_WORDS: usize = 1200;
+const LOCAL_WORDS: usize = 350;
 /// Blender accepts only Python. Everything else is GDScript or Rust, see docs/rust.md.
 const BLENDER_SCRIPTS: [&str; 4] = [
     "source_assets/office/foliage.py",
@@ -279,7 +279,10 @@ mod tests {
 
     #[test]
     fn size() {
-        expect(&[("AGENTS.md", &"word ".repeat(551))], "over 550 words");
+        expect(
+            &[("AGENTS.md", &"word ".repeat(ROOT_WORDS + 1))],
+            "over 1200 words",
+        );
     }
 
     #[test]

@@ -17,14 +17,14 @@ Treat downloads as untrusted. Read code before running it, and keep it out of th
 
 ## Work with what exists
 
-Code changes by adding to what is there or by deleting it, as the user asked on 2026-12-20. Twelve checks each had their own copy of one wait, so the same fault came back in one file after another.
+Code changes by evolving existing modular systems and deleting obsolete code—never by inventing a second or third parallel implementation of the same responsibility. Twelve checks each had their own copy of one wait, so the same fault came back in one file after another. Follow this sequence on every code change:
 
-1. **List** — cargo dev functions PATHS prints every function in the files you will change and their folder, with its length and purpose. Then rg for anything that does a similar job. Read the ones that are close, and who calls them.
-2. **Choose** — in this order: use one as it is, widen one, merge two, move one to a shared owner, and write a new one last. Say in your reply which you looked at when you write a new one.
-3. **Fix the cause once** — a fault in copied code is a reason to merge the copies, not to mend one of them. Look for the same fault everywhere before finishing.
-4. **Delete** — everything the change leaves without a caller, in the same change. Never keep an old way beside a new one.
-5. **Keep parts small** — a function does one job and a file is about one thing. When a part of a file has its own state and several functions, move it to its own script, as HeldItem left Interactor. A long check becomes one function for each stage.
-6. **Read your own diff** — for each function it adds, ask which existing one could have done it. A fix that only adds lines needs a reason.
+1. **List** — run `cargo dev functions PATHS` on every file and folder you will change, which prints every function with its length and purpose. Then `rg` across the repository for anything that does a similar job, and check the shared owners table below. Read the existing owner and its callers before designing a solution.
+2. **Choose in strict order** — (1) use an existing owner/function as-is, (2) widen or parameterise an existing one cleanly, (3) merge two overlapping implementations into one shared owner, (4) move a cohesive responsibility to its own shared module or child scene, and (5) write a new one only as a last resort. When you write a new function or module, state in your reply which existing ones you inspected and why they could not be reused or widened.
+3. **One canonical path per job** — never create a parallel helper, alternate pipeline, wrapper layer or per-caller workaround beside an existing system. A fault in copied or scattered code is a reason to merge the copies into the single owner, not to patch one copy. Search for the same fault everywhere before finishing.
+4. **Delete before or alongside adding** — when replacing how something works, port every caller, scene and test to the canonical owner and delete the old code, unused parameters, dead branches and compatibility shims in the same change. Never leave an old way beside a new one.
+5. **Keep modules small and cohesive** — a function does one job and a file owns one concept. When part of a file accumulates its own state and several functions, extract it into a dedicated script or module, as `HeldItem` left `Interactor`. A long check becomes one small function per stage.
+6. **Audit your own diff** — inspect `git diff` before finishing. For every added function, file or branch, verify that no existing owner could have done the job and no dead or parallel path remains. A fix that only adds lines needs a clear reason.
 
 Merge only what does the same job for the same reason. Two things that merely look alike stay apart.
 

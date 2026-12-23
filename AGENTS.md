@@ -9,15 +9,33 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 - Filter logs and command output to the failure. Avoid complete scene trees and whole log files.
 - Keep replies and notes short and factual. Omit routine narration, session histories and anything Git already records.
 
-## Work
+## Modular System Mode (Required Before and After Every Edit)
+
+Always work by evolving existing modular systems, never by inventing a second or third parallel way to do the same job. Follow this exact sequence on every task:
+
+1. **Inventory existing code first.** Before designing or writing any code, run `cargo dev functions PATHS` on the files and folders you will touch, then `rg` across the repository for related types, helpers and callers. Check the shared owners table in [work with what exists](docs/assets.md#work-with-what-exists). Read the existing owner and its callers before proposing changes.
+2. **Follow the strict reuse order.** Choose the first option that fits:
+   - Reuse an existing function, component, scene or owner as-is.
+   - Widen or parameterise an existing owner cleanly so one implementation serves both old and new callers.
+   - Merge duplicate or overlapping implementations into a single shared owner.
+   - Extract a cohesive, single-responsibility module or child scene only when an existing file genuinely gains a second reason to change.
+   - Write a new function or module only as a last resort. When you do, state in your reply which existing functions or owners you inspected and why they could not be reused or widened.
+3. **One canonical system per responsibility.** Never build a parallel helper, alternate pipeline, duplicate state machine, wrapper layer or per-feature copy of an existing mechanism. If a bug exists in copied or scattered code, consolidate the copies into the owning module and fix the root cause once.
+4. **Delete and replace before adding.** When changing how a system works, port every caller, scene and test to the updated owner, then delete the old implementation, dead branches and unused helpers in the same change. Never leave old and new paths side by side or keep compatibility shims that hide the old design.
+5. **Audit your own diff.** Before running final checks or reporting done, inspect `git diff` for every added function, file and branch. Verify that no existing owner could have handled it, no parallel system was introduced and no dead code remains. A bug fix that only adds lines needs a clear reason.
+
+## Work and Language Standards
 
 - Work autonomously within scope. Check Git status, preserve unrelated changes and ask only for missing decisions or access. Publish or open issues only with approval.
 - Trace the execution path, reproduce the issue and fix the root cause narrowly. No workarounds or compatibility layers that hide it.
-- Write GDScript for the game and tools that need engine APIs, and Rust for everything else and bulk edits. [Never write throwaway scripts](docs/rust.md#no-throwaway-scripts). Python is only for code inside Blender. Follow the [Rust standards](docs/rust.md). Add no other languages without approval.
-- Follow the [GDScript standards](docs/gdscript.md) for every script. Prefer small composed scenes and native Godot 4.8 APIs. Avoid speculative abstractions and dependencies.
-- Add to what exists, or delete. Before writing code, list the functions in the files and folder you will touch. Use, widen, merge or remove them. No helper per problem. Follow [work with what exists](docs/assets.md#work-with-what-exists).
 - Look before you make. Search our project, then Godot 4.8, then online for free open-source work. Use the best and improve it for us. Follow [find before making](docs/assets.md#find-before-making).
 - Update the affected note when behaviour, interfaces, status or decisions change.
+
+### Language Development Methods
+
+- **GDScript (Godot 4.8)** — game code and tools needing engine APIs. Follow [GDScript standards](docs/gdscript.md). Use strict static typing everywhere (variables, parameters, returns, signals, typed collections). Prefer small composed scenes and child components over inheritance or monolithic scripts. Keep one responsibility per script: calls down to children, past-tense signals up to parents, no cross-tree paths. Use `Resource` for data/definitions, `RefCounted` for pure logic and `Node` only for tree, physics or frame behaviour. Avoid autoloads; keep state in its authoritative owner. Confirm Godot 4.8 APIs before writing.
+- **Rust** — services, CLI tools, validation, automation and bulk edits. Follow [Rust standards](docs/rust.md). Add or widen a small single-responsibility module and `Mode` inside `tools/dev` instead of creating standalone scripts or new crates. [Never write throwaway scripts](docs/rust.md#no-throwaway-scripts); use `cargo dev replace` for bulk edits. Add `anyhow` error context, use checked/bounded parsing, avoid `unwrap`/`expect` on external I/O, write atomically via temp files and avoid speculative traits. Run `cargo dev lint` after Rust edits.
+- **Python (Blender only)** — strictly limited to the four Blender scripts (`tools/export.py`, `tools/prepare.py`, `source_assets/office/foliage.py`, `source_assets/office/models.py`). Reuse and widen shared helpers inside those files; never create new Python scripts or use Python outside Blender. Add no other languages without approval.
 
 ## Verification
 

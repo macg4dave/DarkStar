@@ -11,8 +11,8 @@ The player must know, without trying, what a thing is, what a click will do and 
 
 1. Say in one sentence what the player expects from the look of the thing. A deck with a tape bay plays tapes. A drawer opens. If it looks as if it works, make it work or make it look otherwise.
 2. List every object in the room that an item seems to fit, and make all of them take it. One that refuses is a bug, even if nobody asked for it.
-3. List the functions that touch it and work with them, as in docs/assets.md#work-with-what-exists. Then look for something better than building it.
-4. Read the sections of docs/interaction.md for parts, slots, held items and the inventory. Reuse TouchPart, ItemSlot, HeldUse, Inventory.add_carried and Inventory.give.
+3. Run `cargo dev functions PATHS` and `rg` on every file and folder you will touch, then follow the reuse and delete-before-add order in docs/assets.md#work-with-what-exists. Then look for something better than building it.
+4. Read the sections of docs/interaction.md for parts, slots, held items and the inventory. Reuse and widen TouchPart, ItemSlot, HeldUse, OfficeControl, InteractionAction.make, Interactable.make, Inventory.add_carried and Inventory.give. Never build a parallel interaction, raycast, prompt, slot or drag system for one object; if an object already has custom handling you are replacing, delete the old code in the same change.
 
 ## Rules
 

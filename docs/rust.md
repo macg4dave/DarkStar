@@ -26,9 +26,13 @@ The user ruled on 2026-12-20 that nothing is written to be thrown away. The more
 
 Two guards support this. .claude/settings.json denies Python, Node and Perl commands to Claude, and cargo dev docs fails on a script in another language unless it is one of the four Blender scripts listed in tools/dev/src/docs.rs.
 
-## Replacing code
+## Replacing code and modular development
 
-Port the behaviour and tests, including failure paths. Update every caller, workflow, task and note, then delete the old version in the same change. Never keep parallel versions.
+Before adding Rust code, run `cargo dev functions PATHS` on the crate and `rg` for existing modes and helpers (such as `tools/dev/src/process.rs`, `tools/dev/src/package.rs`, `tools/vm/src/machine.rs`). Widen an existing mode or helper before creating a new module or `Mode` variant, and never build a second implementation of an existing check, launcher or parser.
+
+When replacing behaviour, port every caller, test (including failure paths), workflow, task and note to the single canonical implementation, then delete the old version and any dead branches in the same change. Never keep parallel versions or compatibility wrappers.
+
+For the four Blender Python scripts (`tools/export.py`, `tools/prepare.py`, `source_assets/office/foliage.py`, `source_assets/office/models.py`), follow the same modular rule: reuse and widen shared helpers inside those files, delete replaced branches in the same change and never add new Python scripts.
 
 ## Code
 
@@ -37,8 +41,9 @@ Port the behaviour and tests, including failure paths. Update every caller, work
 - No silent fallbacks, ignored exit statuses, blind retries or fixed sleeps in place of a condition. Run external commands through process.rs, which checks status and keeps stderr.
 - Own temporary files so that they are removed on every path. Write to a temporary file and rename it, so a failed run never leaves something that looks finished.
 - Prefer no unsafe. Otherwise justify it in a SAFETY comment and test the behaviour it provides.
-- List the functions that exist first and [work with them](assets.md#work-with-what-exists).
-- Keep modules small with one responsibility. Add a mode to tools/dev rather than a crate. A new crate needs a different deployment target, as with the service. No speculative traits.
+- Run `cargo dev functions PATHS` first and [work with what exists](assets.md#work-with-what-exists).
+- Keep modules small with one responsibility. Add or widen a mode in `tools/dev` rather than creating a crate or standalone script. A new crate needs a different deployment target, as with the service. No speculative traits or unnecessary wrapper types.
+- Run `cargo dev lint` (rustfmt + Clippy with warnings denied) after Rust changes and audit `git diff` for dead code or parallel paths.
 - Prefer the standard library. Otherwise use the latest stable release of a maintained, licence-compatible crate, commit the lock file and add the reason below.
 
 ## Dependencies of tools/dev

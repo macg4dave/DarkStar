@@ -491,53 +491,156 @@ def swivel():
 
 
 def inkjet():
-    pad("Base", .43, .32, .058, .022, "casing_dark", (0, 0, .002), .005)
-    pad("Groove", .416, .28, .006, .018, "void", (0, .014, .058), .0005)
-    pad("Housing", .424, .288, .116, .024, "casing", (0, .014, .063), .008)
+    """A 2002 desktop colour inkjet with a recessed print bay, moving carriage and exit rollers."""
+    # Lower dark plinth, rubber feet and waist parting groove.
+    pad("Base", .43, .32, .058, .022, "casing_dark", (0, 0, .003), .005)
+    pad("Groove", .416, .282, .006, .018, "void", (0, .014, .059), .0005)
     for x in (-.17, .17):
         for y in (-.12, .12):
-            lathe("Foot", [(.012, 0), (.012, .004)], "rubber", (x, y, 0), steps=20)
-    lid = [pad("Lid", .31, .22, .026, .012, "casing", (0, -.016, .17), .004),
-           box("LidWindow", (.23, .062, .0016), (0, -.066, .1962), "smoke", .0006),
-           box("LidSeam", (.262, .0012, .0008), (0, -.012, .1961), "void", 0),
-           text("Badge", "COLOUR INKJET", .0115, (-.128, .052, .1964), (0, 0, 0), "ink_grey", "LEFT")]
+            lathe("Foot", [(.013, 0), (.013, .005)], "rubber", (x, y, 0), steps=20)
+
+    # Hollow upper housing framing the open print bay (X -0.145..0.145, Y -0.118..0.088).
+    box("LeftCheek", (.067, .288, .116), (-.1785, .014, .121), "casing", .007)
+    box("RightCheek", (.067, .288, .116), (.1785, .014, .121), "casing", .007)
+    box("BackShell", (.424, .070, .116), (0, .123, .121), "casing", .007)
+    box("FrontLower", (.31, .022, .014), (0, -.122, .068), "casing", .003)
+    box("FrontBrow", (.306, .024, .048), (0, -.121, .151), "casing", .005)
+    # Recessed dark rim around the bay opening so the closed lid seats cleanly.
+    box("BayRimLeft", (.006, .212, .008), (-.146, -.015, .175), "casing_dark", .001)
+    box("BayRimRight", (.006, .212, .008), (.146, -.015, .175), "casing_dark", .001)
+    box("BayRimBack", (.296, .008, .008), (0, .090, .175), "casing_dark", .001)
+    box("BayRimFront", (.296, .008, .008), (0, -.114, .172), "casing_dark", .001)
+
+    # Interior chassis deck, platen ribs, ink absorber pad and paper-feed mechanics.
+    box("ChassisDeck", (.292, .208, .006), (0, -.015, .079), "lamp_metal", .001)
+    box("LeftBulkhead", (.005, .206, .094), (-.144, -.015, .126), "lamp_metal", .0005)
+    box("RightBulkhead", (.005, .206, .094), (.144, -.015, .126), "lamp_metal", .0005)
+    box("BackBulkhead", (.290, .005, .094), (0, .086, .126), "lamp_metal", .0005)
+    box("PlatenTrough", (.230, .026, .003), (0, -.018, .0825), "grille", .0005)
+    for i in range(11):
+        box("PlatenRib", (.004, .148, .003), (-.105 + i * .021, -.018, .083), "rubber", .0008)
+    # Rear paper-entry shaft and pinch rollers.
+    tube("RearShaft", [(-.142, .054, .096), (.142, .054, .096)], .0032, "metal", 12, False)
+    for x in (-.092, -.032, .032, .092):
+        lathe("PinchRoller", [(.0085, -.010), (.0085, .010)], "rubber", (x, .054, .096), (0, 90, 0), 20)
+        box("PinchArm", (.018, .026, .009), (x, .062, .106), "casing_dark", .0015)
+    # Front star-wheel exit bar inside the bay.
+    tube("StarBar", [(-.138, -.088, .097), (.138, -.088, .097)], .0018, "metal", 10, False)
+    for i in range(7):
+        lathe("StarWheel", [(.0055, -.0012), (.0055, .0012)], "metal", (-.096 + i * .032, -.088, .097), (0, 90, 0), 16)
+    # Main polished steel carriage rail, secondary guide bar, timing belt and optical encoder strip.
+    tube("Rail", [(-.143, .020, .124), (.143, .020, .124)], .0045, "metal", 16, False)
+    tube("UpperBar", [(-.143, .044, .148), (.143, .044, .148)], .0024, "metal", 12, False)
+    for sx in (-1, 1):
+        box("RailBracket", (.008, .036, .048), (sx * .140, .030, .134), "metal", .001)
+    # Left idler pulley, right stepper motor & drive pulley, and toothed timing belt.
+    lathe("IdlerPulley", [(.008, -.004), (.008, .004)], "metal", (-.133, .036, .134), steps=20)
+    lathe("DrivePulley", [(.009, -.005), (.009, .005)], "metal", (.132, .036, .134), steps=20)
+    lathe("StepperMotor", [(.016, 0), (.016, .034)], "lamp_metal", (.130, .056, .102), steps=24)
+    for y in (.030, .041):
+        box("TimingBelt", (.265, .0016, .005), (0, y, .134), "rubber", .0002)
+    box("EncoderStrip", (.268, .0005, .0055), (0, .030, .145), "glass", 0)
+    # Left-side nylon gear train and right-side capping/parking station.
+    for y, z, r in ((.054, .096, .014), (.030, .102, .011), (.010, .094, .013)):
+        lathe("FeedGear", [(r, -.003), (r, .003)], "paper", (-.139, y, z), (0, 90, 0), 20)
+    box("CapStation", (.034, .062, .013), (.124, -.016, .088), "casing_dark", .002)
+    for dx in (-.008, .008):
+        box("CapPad", (.011, .022, .004), (.124 + dx, -.016, .0955), "rubber", .0006)
+    box("WiperBlade", (.002, .018, .009), (.106, -.016, .093), "rubber", .0003)
+    box("InterlockSwitch", (.007, .007, .008), (.137, -.106, .169), "ink_red", .001)
+
+    # Moving printhead carriage assembly (centred at X=0 so X moves it along the rail).
+    carriage = [
+        box("CarriageBody", (.084, .062, .052), (0, -.012, .124), "casing_dark", .003),
+        box("CarriageBack", (.076, .022, .038), (0, .022, .132), "casing_dark", .002),
+        lathe("RailBushingL", [(.008, -.010), (.008, .010)], "metal", (-.026, .020, .124), (0, 90, 0), 18),
+        lathe("RailBushingR", [(.008, -.010), (.008, .010)], "metal", (.026, .020, .124), (0, 90, 0), 18),
+        box("UpperShoe", (.044, .012, .010), (0, .044, .148), "lamp_metal", .0015),
+        box("BeltClamp", (.014, .010, .012), (0, .033, .134), "metal", .001),
+        box("NozzleShroud", (.064, .038, .010), (0, -.016, .096), "rubber", .0015),
+        box("NozzlePlate", (.052, .026, .002), (0, -.016, .0905), "print_gold", .0004),
+        # Black cartridge (left) and tri-colour cartridge (right).
+        box("CartBlack", (.034, .048, .044), (-.019, -.014, .134), "ink", .002),
+        box("CartBlackCap", (.031, .042, .004), (-.019, -.014, .157), "gloss_dark", .0008),
+        box("CartColour", (.034, .048, .044), (.019, -.014, .134), "ink", .002),
+        box("StripeCyan", (.009, .036, .0035), (.009, -.014, .157), "cover_teal", .0005),
+        box("StripeMagenta", (.009, .036, .0035), (.019, -.014, .157), "ink_red", .0005),
+        box("StripeYellow", (.009, .036, .0035), (.029, -.014, .157), "cover_yellow", .0005),
+        # Pivoting cartridge retaining latches.
+        box("LatchL", (.032, .046, .005), (-.019, -.016, .161), "sticker", .0012),
+        box("LatchR", (.032, .046, .005), (.019, -.016, .161), "sticker", .0012),
+        box("LatchTabL", (.016, .009, .007), (-.019, -.040, .159), "casing", .001),
+        box("LatchTabR", (.016, .009, .007), (.019, -.040, .159), "casing", .001),
+    ]
+    for obj in carriage:
+        obj["group"] = "Carriage"
+
+    # Hinged top access lid with real window opening, tinted acrylic pane, side skirts and hinge arms.
+    # Window cutout spans X -0.114..0.114, Y -0.092..-0.024.
+    lid = [
+        box("LidBack", (.312, .118, .022), (0, .035, .186), "casing", .004),
+        box("LidFront", (.312, .034, .022), (0, -.109, .186), "casing", .004),
+        box("LidSideL", (.042, .072, .022), (-.135, -.058, .186), "casing", .003),
+        box("LidSideR", (.042, .072, .022), (.135, -.058, .186), "casing", .003),
+        box("LidSkirtL", (.006, .196, .012), (-.149, -.016, .174), "casing", .001),
+        box("LidSkirtR", (.006, .196, .012), (.149, -.016, .174), "casing", .001),
+        box("WindowBezelT", (.236, .006, .006), (0, -.023, .195), "casing_dark", .001),
+        box("WindowBezelB", (.236, .006, .006), (0, -.093, .195), "casing_dark", .001),
+        box("WindowBezelL", (.006, .076, .006), (-.115, -.058, .195), "casing_dark", .001),
+        box("WindowBezelR", (.006, .076, .006), (.115, -.058, .195), "casing_dark", .001),
+        box("LidWindow", (.226, .068, .002), (0, -.058, .194), "glass", .0004),
+        box("LidSeam", (.268, .0012, .0008), (0, -.004, .1971), "void", 0),
+        text("Badge", "COLOUR INKJET", .0115, (-.130, .054, .1975), (0, 0, 0), "ink_grey", "LEFT"),
+    ]
+    for sx in (-1, 1):
+        lid.append(box("HingeArm", (.012, .024, .014), (sx * .128, .090, .178), "casing_dark", .002))
     for i in range(5):
-        lid.append(box("Grip", (.06, .0014, .0012), (0, -.102 + i * .003, .1962), "casing_dark", .0004))
+        lid.append(box("Grip", (.064, .0014, .0012), (0, -.116 + i * .003, .1972), "casing_dark", .0004))
     for obj in lid:
         if obj:
             obj["group"] = "Lid"
-    box("Bay", (.28, .134, .004), (0, -.016, .178), "rubber")
-    tube("Rail", [(-.135, .02, .185), (.135, .02, .185)], .003, "metal", 12, False)
-    for i in range(2):
-        box("Cartridge", (.052, .073, .012), (-.083+i*.056, -.025, .184), "ink")
-        box("Seal", (.04, .042, .002), (-.083+i*.056, -.025, .191), "sticker" if i else "gloss_dark")
-    # The mouth, with the rollers that push the sheet out.
-    box("Opening", (.267, .009, .054), (0, -.1285, .099), "void")
-    for x, z, w, h in ((0, .1275, .275, .003), (0, .0705, .275, .003), (-.136, .099, .003, .06), (.136, .099, .003, .06)):
-        box("Lip", (w, .006, h), (x, -.131, z), "casing_dark", .001)
+
+    # Front output mouth, spinning exit rollers and extendable output tray.
+    box("Opening", (.267, .014, .054), (0, -.126, .099), "void")
+    for x, z, w, h in ((0, .1275, .276, .004), (0, .0705, .276, .004), (-.137, .099, .004, .061), (.137, .099, .004, .061)):
+        box("Lip", (w, .008, h), (x, -.131, z), "casing_dark", .0012)
+    rollers = [tube("Axle", [(-.132, -.133, .094), (.132, -.133, .094)], .0022, "metal", 10, False)]
     for x in (-.09, -.03, .03, .09):
-        lathe("Roller", [(.0075, -.011), (.0075, .011)], "rubber", (x, -.133, .094), (0, 90, 0), 20)
-    tube("Axle", [(-.132, -.133, .094), (.132, -.133, .094)], .002, "metal", 8, False)
-    box("Tray", (.261, .103, .009), (0, -.173, .073), "casing_dark", .002)
+        rollers.append(lathe("Roller", [(.0078, -.011), (.0078, .011)], "rubber", (x, -.133, .094), (0, 90, 0), 20))
+    for obj in rollers:
+        obj["group"] = "Rollers"
+    box("Tray", (.262, .112, .009), (0, -.177, .073), "casing_dark", .002)
+    box("TrayExt", (.180, .054, .005), (0, -.249, .0735), "casing", .0015)
+    box("PaperStop", (.072, .008, .005), (0, -.274, .076), "casing_dark", .0012)
     for i in range(7):
-        box("Rib", (.0025, .094, .002), (-.105 + i * .035, -.174, .0782), "casing_dark", .0006)
+        box("Rib", (.0025, .100, .002), (-.105 + i * .035, -.178, .0782), "casing_dark", .0006)
     for x in (-.127, .127):
-        box("Guide", (.005, .1, .007), (x, -.173, .0795), "casing_dark", .0015)
-    box("Pull", (.06, .006, .005), (0, -.2235, .0735), "casing", .0015)
-    # Paper support at the back, with a sliding edge guide.
-    box("Feed", (.25, .012, .18), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
-    box("Extension", (.15, .006, .07), (0, .124, .345), "casing_dark", .002, (-6, 0, 0))
-    box("Paper", (.21, .01, .232), (0, .1235, .26), "paper", .0006, (-6, 0, 0))
-    box("EdgeGuide", (.008, .022, .075), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
-    pad("Panel", .036, .112, .0016, .006, "casing_dark", (.176, -.045, .1785), .0005)
+        box("Guide", (.005, .108, .008), (x, -.177, .080), "casing_dark", .0015)
+
+    # Rear angled paper feeder with extension wing, sliding width guide and paper ream.
+    box("Feed", (.254, .013, .185), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
+    for i in range(5):
+        box("FeedRib", (.003, .004, .155), (-.088 + i * .044, .131, .236), "casing_dark", .0008, (-6, 0, 0))
+    box("Extension", (.156, .006, .074), (0, .124, .346), "casing_dark", .002, (-6, 0, 0))
+    box("Paper", (.21, .011, .232), (0, .123, .26), "paper", .0006, (-6, 0, 0))
+    box("EdgeGuide", (.009, .024, .078), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
+    box("EdgeGuideTab", (.012, .010, .022), (.115, .115, .248), "sticker", .0015, (-6, 0, 0))
+
+    # Right-side control panel with tactile keys, labels and LED bezels.
+    pad("Panel", .038, .116, .0022, .006, "casing_dark", (.176, -.045, .1785), .0006)
     for i in range(3):
-        lathe("Key", [(.0082, 0), (.0082, .0035), (.0074, .0045)], "key_dark" if i == 0 else "casing", (.175, -.08+i*.031, .179))
+        lathe("Key", [(.0084, 0), (.0084, .0036), (.0074, .0048)], "key_dark" if i == 0 else "casing", (.175, -.08 + i * .031, .1792))
     for i, name in enumerate(("POWER", "FEED", "INK")):
-        text("Label", name, .0046, (.175, -.0925+i*.031, .1803), (0, 0, 0), "paper")
+        text("Label", name, .0046, (.175, -.0925 + i * .031, .1808), (0, 0, 0), "paper")
+
+    # Side cooling louvers, parting seam and rear connectors / rating plate.
     for side in (-1, 1):
         for i in range(14):
-            box("Vent", (.0012, .05, .0018), (side*.2118, .05, .09+i*.0048), "ink_grey", 0)
-    box("SideSeam", (.4248, .0008, .1), (0, -.06, .118), "ink_grey", 0)
+            box("Vent", (.0014, .054, .0018), (side * .212, .05, .09 + i * .0048), "ink_grey", 0)
+    box("SideSeam", (.425, .0008, .102), (0, -.06, .118), "ink_grey", 0)
+    box("PowerRecess", (.034, .006, .024), (-.138, .157, .042), "void", .001)
+    box("ParallelRecess", (.064, .006, .020), (.072, .157, .042), "metal", .001)
+    box("RatingPlate", (.086, .0012, .042), (-.02, .1585, .102), "paper", .0004)
 
 
 def waste():

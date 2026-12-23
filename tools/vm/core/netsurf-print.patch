@@ -82,3 +82,137 @@
  	}
  
  	free((void *)settings->output);
+--- a/netsurf/frontends/gtk/print.c
++++ b/netsurf/frontends/gtk/print.c
+@@ -445,15 +445,16 @@
+ }
+ 
+ 
+-static bool nsgtk_print_plot_pixbuf(int x, int y, int width, int height,
+-			      struct bitmap *bitmap, colour bg)
++static nserror nsgtk_print_plot_pixbuf(int x, int y, int width, int height,
++				       struct bitmap *bitmap, colour bg)
+ {
+ 	int x0, y0, x1, y1;
+ 	int dsrcx, dsrcy, dwidth, dheight;
+ 	int bmwidth, bmheight;
+ 
+ 	cairo_surface_t *bmsurface = bitmap->surface;
+ 
+ 	/* Bail early if we can */
+-	if (width == 0 || height == 0)
++	if (bmsurface == NULL || width <= 0 || height <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 	if ((x > (cliprect.x + cliprect.width)) ||
+ 			((x + width) < cliprect.x) ||
+ 			(y > (cliprect.y + cliprect.height)) ||
+ 			((y + height) < cliprect.y)) {
+ 		/* Image completely outside clip region */
+-		return true;	
++		return NSERROR_OK;
+ 	}
+ 
+ 	/* Get clip rectangle / image rectangle edge differences */
+@@ -498,12 +499,14 @@
+ 		dheight -= y1;
+ 	}
+ 
+-	if (dwidth == 0 || dheight == 0)
++	if (dwidth <= 0 || dheight <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 
+ 	bmwidth = cairo_image_surface_get_width(bmsurface);
+ 	bmheight = cairo_image_surface_get_height(bmsurface);
++	if (bmwidth <= 0 || bmheight <= 0)
++		return NSERROR_OK;
+ 
+ 	/* Render the bitmap */
+ 	if ((bmwidth == width) && (bmheight == height)) {
+@@ -514,48 +517,22 @@
+ 		cairo_fill(gtk_print_current_cr);
+ 
+ 	} else {
+-		/* Bitmap is scaled */
+-		if ((bitmap->scsurface != NULL) && 
+-		    ((cairo_image_surface_get_width(bitmap->scsurface) != width) || 
+-		     (cairo_image_surface_get_height(bitmap->scsurface) != height))){
+-			cairo_surface_destroy(bitmap->scsurface);
+-			bitmap->scsurface = NULL;
+-		} 
+-
+-		if (bitmap->scsurface == NULL) {
+-			bitmap->scsurface = cairo_surface_create_similar(bmsurface,CAIRO_CONTENT_COLOR_ALPHA, width, height);
+-			cairo_t *cr = cairo_create(bitmap->scsurface);
+-
+-			/* Scale *before* setting the source surface (1) */
+-			cairo_scale(cr, (double)width / bmwidth, (double)height / bmheight);
+-			cairo_set_source_surface(cr, bmsurface, 0, 0);
+-
+-			/* To avoid getting the edge pixels blended with 0
+-			 * alpha, which would occur with the default
+-			 * EXTEND_NONE. Use EXTEND_PAD for 1.2 or newer (2)
+-			 */
+-			cairo_pattern_set_extend(cairo_get_source(cr), 
+-						 CAIRO_EXTEND_REFLECT); 
+-
+-			/* Replace the destination with the source instead of
+-			 * overlaying 
+-			 */
+-			cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+-
+-			/* Do the actual drawing */
+-			cairo_paint(cr);
+-   
+-			cairo_destroy(cr);
+-
+-		}
+-		/* Plot the scaled bitmap */
+-		cairo_set_source_surface(gtk_print_current_cr, bitmap->scsurface, x, y);
+-		cairo_rectangle(gtk_print_current_cr, dsrcx, dsrcy, dwidth, dheight);
++		/* Scale directly into the print cairo context. */
++		double scale_x = (double)width / bmwidth;
++		double scale_y = (double)height / bmheight;
++
++		cairo_save(gtk_print_current_cr);
++		cairo_scale(gtk_print_current_cr, scale_x, scale_y);
++		cairo_set_source_surface(gtk_print_current_cr, bmsurface,
++				x / scale_x, y / scale_y);
++		cairo_rectangle(gtk_print_current_cr,
++				dsrcx / scale_x, dsrcy / scale_y,
++				dwidth / scale_x, dheight / scale_y);
+ 		cairo_fill(gtk_print_current_cr);
+-   
++		cairo_restore(gtk_print_current_cr);
+ 	}
+ 
+-	return true;
++	return NSERROR_OK;
+ }
+ 
+ 
+@@ -604,9 +581,9 @@
+ 	height = nsgtk_bitmap_get_height(bitmap);
+ 
+ 	/* Bail early if we can */
+-	if (width == 0 || height == 0)
++	if (width <= 0 || height <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 
+ 	if (y > cliprect.y) {
+ 		doneheight = (cliprect.y - height) + ((y - cliprect.y) % height);
+@@ -634,7 +611,7 @@
+ 			break;
+ 	}
+ 
+-	return true;
++	return NSERROR_OK;
+ }
+ 
+ 
+

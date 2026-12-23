@@ -276,9 +276,14 @@ func _storage() -> void:
 		var height := (room.get_node("Clutter/" + id) as LooseProp).position.y
 		check(absf(height - 0.73) < 0.0005, "%s has sunk or risen to %.4f" % [id, height])
 	var dropped := room.get_node("Clutter/Receipt") as LooseProp
+	check(dropped.has_node("PaperSheet"), "Paper lacks PaperSheet aerodynamics")
 	dropped.position.y += 0.4
 	dropped.sleeping = false
-	for i in 90:
+	for i in 18:
+		await physics_frame
+	# Free fall for 0.3s is 0.44m (already on desk); air drag keeps paper falling noticeably slower.
+	check(dropped.position.y > 0.85, "Dropped paper fell like a brick to %.3f" % dropped.position.y)
+	for i in 72:
 		await physics_frame
 	check(absf(dropped.position.y - 0.73) < 0.01, "Dropped paper ended at %s" % dropped.position)
 	for i in 14:

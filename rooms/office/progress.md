@@ -1,9 +1,11 @@
 # Office progress
 
-Last updated 2026-12-22.
+Last updated 2026-12-23.
 
 ## Now
 
+- The inkjet printer (`inkjet.glb` from `models.py` and `printer.gd`) has a recessed print bay, moving printhead carriage with black and tri-colour cartridges, flexible data ribbon, spinning exit rollers, telescoping output tray and windowed hinged lid. Printing continues with the lid open so the player can watch the printhead shuttle strip by strip, and finished pages stack directly onto the output tray as loose sheets without blocking the next page.
+- All loose sheets in the room (`Bill`, `Printout`, `Receipt`, `Letter`, `OpenedPost` and printed pages) share `gameplay/interaction/paper_sheet.gd`: anisotropic air drag, gentle aerodynamic flutter and soft non-bouncing landings. Printed pages use the same curved A4 sheet geometry and paper finish as the desk documents.
 - The pen cup carries its weight low. Held cups accelerate and brake below gravity. Since 2026-12-20 a held item lifts before it moves sideways and is set down on top of disks and paper, because a cup pressed on a floppy disk used to jam on it. tests/ui/handling.gd checks immediate release and a slow return around the near speaker with all four pens inside.
 - Alt and wheel to Inspect a loose object. Drag to turn it, right drag to pan, wheel to zoom, Escape to return. The office saves first pickup position, last grip and guest-reported mounts. The highlighted print is simulated.
 - Rain runs down the window. Closing the curtains softens its sound and opening the casement makes it louder. Screen-space indirect light runs at half resolution.

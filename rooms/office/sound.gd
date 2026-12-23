@@ -135,7 +135,8 @@ func _changed(action: InteractionAction, _decision: Dictionary, item: Interactab
 			sound = CERAMIC
 		elif id.begins_with("Book"):
 			sound = BOOK
-		elif id.begins_with("Sheet") or id in ["Envelope", "Sums", "Guide", "Pad", "Notebook"]:
+		elif (body as LooseProp).sheet or id.begins_with("Sheet") \
+				or id in ["Envelope", "Sums", "Guide", "Pad", "Notebook"]:
 			sound = PAGE
 		elif action.point:
 			sound = KEY

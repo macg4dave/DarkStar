@@ -70,8 +70,7 @@ func check_pointer() -> void:
 	for path: String in ["Furnishings/RollingChair", "Computer/Tower/Power", "Drives/Eject",
 			"Clutter/Stapler", "Clutter/Disc"]:
 		check(glow.shown.has(item(path)), path + " can be touched but is not marked")
-	for path: String in ["Layout/Door/Handle", "Equipment/Wipeboard", "Equipment/Keyboard",
-			"Electrics/Inkjet/OutputSheet"]:
+	for path: String in ["Layout/Door/Handle", "Equipment/Wipeboard", "Equipment/Keyboard"]:
 		check(not glow.shown.has(item(path)), path + " is marked but cannot be touched from here")
 	check(eyes == player.eyes.global_position, "The view moved")
 	await picture("touch")

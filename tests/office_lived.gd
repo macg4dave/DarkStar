@@ -103,7 +103,7 @@ func _printer() -> void:
 	check(printer.feed.available(&"").is_empty(), "Printer feeds while off")
 	_use("Electrics/PrinterPower")
 	_use("Electrics/Inkjet/PrinterCover")
-	check(printer.feed.available(&"").is_empty(), "Printer feeds with lid raised")
+	check(not printer.feed.available(&"").is_empty(), "Printer refuses to feed with lid raised")
 	_use("Electrics/Inkjet/PrinterCover")
 	_use("Electrics/Inkjet/PaperFeed")
 	_use("Furnishings/DeskDrawer0")
@@ -120,9 +120,7 @@ func _printer() -> void:
 	await ticks(115)
 	check(chair.position.x > before.x + 0.05, "Chair did not roll")
 	await _printed(printer)
-	check(printer.tray.collision_layer != 0, "Paper did not emerge")
-	_use("Electrics/Inkjet/OutputSheet")
-	check(printer.pages.size() == 1, "Output not movable")
+	check(printer.pages.size() == 1, "Output did not land in tray as a loose sheet")
 	var sound := room.get_node("Sound")
 	var voices := sound.get_child_count()
 	_use("Electrics/Inkjet/Sheet0")
@@ -132,16 +130,17 @@ func _printer() -> void:
 	var carried := printer.pages[1]
 	inventory.move(carried.get_node("Interactable") as Interactable, "inventory")
 	var held := printer.pages[0]
+	inventory.give(held.get_node("Interactable") as Interactable)
 	var lying := printer.pages[2]
 	printer.supply(true)
 	_use("Electrics/Inkjet/PaperFeed")
 	await _printed(printer)
-	_use("Electrics/Inkjet/OutputSheet")
 	await ticks(2)
 	check(printer.pages.size() == OfficePrinter.MOST and not is_instance_valid(lying),
 			"The printer ran out of paper")
 	check(carried in printer.pages and held in printer.pages,
 			"A sheet that the player has made way for a new one")
+	player.interactor.cancel("Checked")
 	printer.set_sheet_count(1)
 	printer.supply(true)
 
@@ -151,7 +150,8 @@ func _printed(printer: OfficePrinter) -> void:
 			"The printer never finished")
 
 
-## A page from the computer comes out strip by strip, waits while the lid is up, and can be taken.
+## A page from the computer comes out strip by strip, keeps moving its head with the lid open,
+## and emerges as a curved document sheet with paper physics.
 func _prints() -> void:
 	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
 	var picture := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
@@ -176,28 +176,42 @@ func _prints() -> void:
 	check(printer.working() and save.save_room().has("error"), "Saved half a page")
 	await ticks(100)
 	_use("Electrics/Inkjet/PrinterCover")
-	var held := printer.page.position.x
-	await ticks(60)
-	check(is_equal_approx(printer.page.position.x, held), "It prints with the lid up")
+	check(printer.head != null, "Printer has no moving printhead carriage")
+	var head_was := printer.head.position.x
+	var head_moved := false
+	for i in 80:
+		await physics_frame
+		if absf(printer.head.position.x - head_was) > 0.02:
+			head_moved = true
+			break
+	check(head_moved, "Printhead did not move with the lid open")
 	_use("Electrics/Inkjet/PrinterCover")
 	await _printed(printer)
 	var took := (Time.get_ticks_msec() - began) / 1000.0
 	check(took > made.inked.count(1) * OfficePrinter.CROSS + 4.0, "Printed in %.1f s" % took)
-	_use("Electrics/Inkjet/OutputSheet")
-	await ticks(10)
-	check(printer.pages.size() == before + 1, "The printed page cannot be taken")
-	printed = printer.pages[-1].get_node("Interactable")
-	check(printed.title == "Printed page" and printed.get_parent().has_node("Ink"),
-			"The page came out blank")
+	await ticks(4)
+	check(printer.pages.size() == before + 1, "The printed page did not land in the tray")
+	# Printing a second page right away stacks on top without waiting for the first to be taken.
+	var blank := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
+	blank.fill(Color.WHITE)
+	var second := PrintedPage.of(blank, "Page two")
+	machine.printed.emit(second)
+	await _printed(printer)
+	await ticks(4)
+	check(printer.pages.size() == before + 2, "Second page jammed waiting for first page")
+	printed = printer.pages[-2].get_node("Interactable")
+	var sheet_body := printed.get_parent() as LooseProp
+	var sheet_mesh := sheet_body.get_node_or_null("SheetMesh") as MeshInstance3D
+	check(printed.title == "Printed page" and sheet_body.sheet
+			and sheet_body.has_node("PaperSheet") and sheet_mesh != null
+			and sheet_mesh.get_surface_override_material(0) is StandardMaterial3D,
+			"The page came out blank or without the reworked paper system")
 	inventory.inspector.open(printed, false)
 	check((inventory.inspector.pivot.basis * Vector3.RIGHT).is_equal_approx(Vector3.UP),
 			"An inspected page is not upright")
 	inventory.inspector.close()
 	await ticks(2)
 	check(not paused, "Inspecting a page did not end")
-	check(player.interactor.in_hand() == printed or printed.state.location == "inventory",
-			"The page is not with the player")
-	player.interactor.cancel("Checked")
 	drives.inventory.move(printed, "inventory")
 
 
@@ -313,8 +327,9 @@ func _snapshot() -> void:
 	check(machine.media_number("floppy") == 1, "Restore did not reattach floppy")
 	check(loaded.has("generation"), "Load failed %s" % loaded)
 	check(casement.fraction() > 0.99, "The window was loaded at %s" % casement.fraction())
-	var ink := printed.get_parent().get_node_or_null("Ink") as MeshInstance3D
-	check(ink != null and printed.title == "Printed page", "The print was lost on load")
+	var sheet_mesh := printed.get_parent().get_node_or_null("SheetMesh") as MeshInstance3D
+	check(sheet_mesh != null and sheet_mesh.get_surface_override_material(0) is StandardMaterial3D
+			and printed.title == "Printed page", "The print was lost on load")
 	check(PrintedPage.valid(printed.state.print) and "TEST" in printed.state.words,
 			"The words of the page were lost on load")
 	await ticks(4)

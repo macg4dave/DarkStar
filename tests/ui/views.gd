@@ -78,8 +78,6 @@ func _run() -> void:
 	if _option("print", ""):
 		await _print_page(_option("print", ""))
 	if _option("inspect", ""):
-		if _option("print", ""):
-			act(item("Electrics/Inkjet/OutputSheet"))
 		act(item(_option("inspect", "")), &"inspect")
 	print("SIZE %d lines drawn at %.0f" % [height, height * screen.scaling_3d_scale])
 	if "--weigh" in OS.get_cmdline_user_args():

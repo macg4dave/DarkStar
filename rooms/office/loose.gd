@@ -57,6 +57,7 @@ func _ready() -> void:
 		var size := box.size.max(Vector3.ONE * thinnest)
 		if sheet:
 			size.y = 0.001
+			PaperSheet.attach(self, box.size.x * box.size.z, String(name).hash())
 		# Thicken upwards only, or paper would float above the desk.
 		ItemShape.add_box(self, size, box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0))
 	var item := Interactable.make("office_" + String(name).to_snake_case(), "office_loose", title)

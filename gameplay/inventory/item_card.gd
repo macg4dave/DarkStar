@@ -20,7 +20,6 @@ var item: Interactable
 var allow_drag := false
 var _badge := Label.new()
 var _badge_box := PanelContainer.new()
-var _number := Label.new()
 var _title := Label.new()
 var _icon: TextureRect
 
@@ -55,12 +54,13 @@ func setup(target: Interactable, texture: Texture2D, slot_num: int, status_tag: 
 	_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	col.add_child(_title)
 	if slot_num > 0:
-		_number.text = str(slot_num)
-		_number.position = Vector2(9, 6)
-		_number.add_theme_font_size_override("font_size", 12)
-		_number.add_theme_color_override("font_color", Color(0.58, 0.70, 0.78))
-		_number.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(_number)
+		var number := Label.new()
+		number.text = str(slot_num)
+		number.position = Vector2(9, 6)
+		number.add_theme_font_size_override("font_size", 12)
+		number.add_theme_color_override("font_color", Color(0.58, 0.70, 0.78))
+		number.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(number)
 	_build_badge(status_tag)
 	set_visual(false, status_tag)
 

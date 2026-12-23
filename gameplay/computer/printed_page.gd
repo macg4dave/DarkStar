@@ -82,21 +82,11 @@ static func _plain(text: String) -> String:
 	return "".join(text.to_lower().split(" ", false)).replace("\n", "").replace("\t", "")
 
 
-## The ink, lying just above a sheet whose top points along X.
-func ink(above: float) -> MeshInstance3D:
-	var face := QuadMesh.new()
-	face.size = Vector2(PAPER.y, PAPER.x)
+## Material for the printed face of a curved PaperSheet mesh.
+func material() -> StandardMaterial3D:
 	var surface := StandardMaterial3D.new()
 	surface.albedo_texture = ImageTexture.create_from_image(image)
-	surface.albedo_color = Color("efece2")
-	surface.roughness = 0.85
+	surface.albedo_color = Color("e8e4d8")
+	surface.roughness = 0.86
 	surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	face.material = surface
-	var shown := MeshInstance3D.new()
-	shown.name = "Ink"
-	shown.mesh = face
-	shown.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-	shown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shown.transform = Transform3D(Basis(Vector3.BACK, Vector3.RIGHT, Vector3.UP),
-			Vector3.UP * above)
-	return shown
+	return surface

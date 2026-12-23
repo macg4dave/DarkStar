@@ -208,6 +208,12 @@ def monitor():
     for side in (-1, 1):
         for i in range(9):
             box(f"Side{side}_{i}", (0.002, 0.07, 0.004), (side * 0.1663, 0.16, mid - 0.06 + i * 0.013), "void", 0, (0, 0, side * 14.5))
+    # Rear cable bay shroud, strain-relief collar and rubber foot pads under swivel base.
+    box("RearBay", (0.11, 0.014, 0.075), (0, 0.415, mid - 0.03), "beige_dark", 0.003)
+    lathe("PowerBoot", [(0.007, 0), (0.0055, 0.012)], "rubber", (0.03, 0.416, 0.2), (-90, 0, 0), 14)
+    for sx in (-0.085, 0.085):
+        for sy in (0.085, 0.255):
+            lathe("BasePad", [(0.012, 0), (0.011, 0.0025)], "rubber", (sx, sy, 0.0), (0, 0, 0), 14)
     tube("Lead", [(0.03, 0.4, 0.2), (0.03, 0.45, 0.17), (0.02, 0.455, 0.06), (0.04, 0.44, 0.004), (0.16, 0.42, 0.004), (0.3, 0.41, 0.004)], 0.0035, "cable")
 
 
@@ -252,6 +258,19 @@ def tower():
         box(f"Seam{side}", (0.0006, d - 0.07, 0.0012), (side * w / 2, 0.02, h - 0.013), "void", 0)
         for i in range(12):
             box(f"Air{side}{i}", (0.0008, 0.05, 0.0035), (side * w / 2, 0.12, 0.09 + i * 0.009), "void", 0)
+    # Rear ATX I/O detail: PSU fan grille, IEC mains socket, expansion slot brackets and thumbscrews.
+    ry = d / 2 - 0.015
+    box("PsuPlate", (0.15, 0.004, 0.086), (0, ry, h - 0.055), "metal", 0.001)
+    for r_ring in (0.016, 0.024, 0.032):
+        lathe("FanRing", [(r_ring, 0), (r_ring, 0.002), (r_ring - 0.0016, 0.002), (r_ring - 0.0016, 0)], "metal", (-0.026, ry + 0.001, h - 0.055), (-90, 0, 0), 24)
+    box("IecSocket", (0.028, 0.006, 0.02), (0.046, ry + 0.002, h - 0.068), "rubber", 0.001)
+    box("IecWell", (0.022, 0.003, 0.014), (0.046, ry + 0.004, h - 0.068), "void", 0)
+    box("IoShield", (0.044, 0.004, 0.158), (-0.052, ry + 0.001, 0.215), "metal", 0.001)
+    for i in range(6):
+        box(f"SlotBracket{i}", (0.092, 0.004, 0.014), (0.025, ry + 0.001, 0.048 + i * 0.02), "metal", 0.0006)
+    for sx in (-0.086, 0.086):
+        for sz in (0.05, 0.37):
+            lathe("ThumbScrew", [(0.0045, 0), (0.0045, 0.005)], "metal", (sx, ry + 0.001, sz), (-90, 0, 0), 12)
 
 
 # Level above the space bar, then labels with optional :width in key units. A leading space marks a gap.
@@ -318,6 +337,10 @@ def keyboard():
         obj.parent = base
     for x in (-0.19, 0.19):
         box(f"Riser{x}", (0.03, 0.012, 0.01), (x, 0.07, 0.004), "beige_dark", 0.001)
+        box(f"RiserTip{x}", (0.026, 0.008, 0.002), (x, 0.07, 0.0), "rubber", 0.0005)
+        pad(f"FrontFoot{x}", 0.024, 0.012, 0.0015, 0.003, "rubber", (x, -0.068, 0.0), 0.0003)
+    for i in range(3):
+        lathe("CordBoot", [(0.0048 - i * 0.0004, 0), (0.0048 - i * 0.0004, 0.003)], "cable_beige", (0.05, 0.078 + i * 0.0045, 0.0125), (-90, 0, 0), 14)
     tube("Lead", [(0.05, 0.08, 0.012), (0.05, 0.11, 0.006), (0.07, 0.15, 0.0025), (0.16, 0.19, 0.0025), (0.24, 0.25, 0.0025), (0.26, 0.36, 0.0025)], 0.0022, "cable_beige")
 
 
@@ -334,8 +357,24 @@ def mouse():
             loop.append((math.copysign(abs(c) ** 0.75, c) * w / 2, y, h * 0.35 + math.copysign(abs(s) ** 0.8, s) * rise))
         rings.append(loop)
     loft("Body", rings, "beige", smooth=70)
-    box("Split", (0.0009, 0.044, 0.002), (0, 0.032, 0.0297), "void", 0, (-16, 0, 0))
-    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, 0.034, 0.0222), (0, 90, 0), 24)
+    # Recessed left/right button seam and transverse palm-shell break line.
+    box("Split", (0.001, 0.046, 0.002), (0, 0.032, 0.0297), "void", 0, (-16, 0, 0))
+    box("HingeSeam", (0.056, 0.0009, 0.0018), (0, 0.008, 0.0368), "void", 0)
+    # Scroll wheel well, wheel and tactile rubber tread ribs.
+    box("WheelWell", (0.0088, 0.023, 0.003), (0, 0.034, 0.0278), "void", 0.0006, (-16, 0, 0))
+    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, 0.034, 0.0222), (0, 90, 0), 28)
+    for i in range(12):
+        a = TAU * i / 12
+        box("Tread", (0.0052, 0.0011, 0.0009), (0, 0.034 + math.cos(a) * 0.0105, 0.0222 + math.sin(a) * 0.0105), "rubber", 0.0002, (math.degrees(a), 0, 0))
+    # Underside ball-retainer ring and four PTFE glide skates (visible when inspected).
+    lathe("BallRing", [(0.014, 0), (0.014, 0.0008), (0.0105, 0.0008), (0.0105, 0)], "beige_dark", (0, 0.006, 0.0002), (0, 0, 0), 28)
+    lathe("TrackBall", [(0.009, 0), (0.0095, 0.0012), (0.001, 0.0012)], "rubber", (0, 0.006, 0.0001), (0, 0, 0), 20)
+    for sx in (-0.019, 0.019):
+        for sy in (-0.044, 0.044):
+            pad("Skate", 0.011, 0.007, 0.0008, 0.003, "gloss_dark", (sx, sy, 0.0), 0.0002)
+    # Ribbed front cord strain-relief boot.
+    for i in range(4):
+        lathe("Boot", [(0.0044 - i * 0.0004, 0), (0.0044 - i * 0.0004, 0.0024)], "cable_beige", (0, 0.056 + i * 0.0036, 0.0085 - i * 0.0005), (-90, 0, 0), 16)
     tube("Lead", [(0, 0.058, 0.008), (0, 0.08, 0.005), (0.01, 0.12, 0.0022), (-0.02, 0.17, 0.0022), (-0.09, 0.21, 0.0022), (-0.12, 0.28, 0.0022)], 0.0019, "cable_beige")
 
 
@@ -348,10 +387,24 @@ def speaker():
     shape = [(0.086, 0.192, 0.004, 0.055), (0.089, 0.195, 0.005, 0.053), (0.09, 0.196, 0.005, front + 0.0165), (0.0884, 0.1944, 0.0045, front + 0.016), (0.0884, 0.1944, 0.0045, front + 0.0148),
              (0.09, 0.196, 0.005, front + 0.0143), (0.09, 0.196, 0.006, front + 0.002), (0.0874, 0.1934, 0.0055, front)]
     loft("Case", [facing(w, h, r, y, 0.098) for w, h, r, y in shape], "beige")
+    # Recessed grille bezel frame and acoustic cloth.
+    pad("Bezel", 0.075, 0.133, 0.003, 0.013, "beige_dark", (0, front + 0.0005, 0.119), 0.0015, FRONT)
     pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0015, 0.119), 0.002, FRONT)
+    # Volume knob with knurled ridges, tone knob, 3.5 mm headphone jack and power LED.
     lathe("Knob", [(0.0095, 0), (0.0095, 0.007), (0.0082, 0.0085)], "beige_dark", (0.016, front, 0.03), FRONT, 28)
+    for i in range(14):
+        a = TAU * i / 14
+        box("Knurl", (0.0009, 0.0062, 0.0009), (0.016 + math.cos(a) * 0.0096, front - 0.0036, 0.03 + math.sin(a) * 0.0096), "beige_dark", 0.0002)
     box("Pointer", (0.0012, 0.001, 0.006), (0.016, front - 0.0087, 0.0335), "ink_grey", 0)
-    lathe("Light", [(0.002, 0), (0.002, 0.001), (0.0004, 0.0018)], "led_green", (-0.018, front, 0.03), FRONT, 14)
+    lathe("JackRing", [(0.0036, 0), (0.0036, 0.0012), (0.0022, 0.0012), (0.0022, 0)], "metal", (-0.004, front, 0.03), FRONT, 18)
+    lathe("JackHole", [(0.002, 0), (0.002, 0.0006)], "void", (-0.004, front + 0.0002, 0.03), FRONT, 14)
+    lathe("LightBezel", [(0.0032, 0), (0.0032, 0.0008), (0.002, 0.0008)], "beige_dark", (-0.022, front, 0.03), FRONT, 16)
+    lathe("Light", [(0.002, 0), (0.002, 0.001), (0.0004, 0.0018)], "led_green", (-0.022, front, 0.03), FRONT, 14)
+    # Four rubber isolation feet and rear cable strain-relief collar.
+    for sx in (-0.031, 0.031):
+        for sy in (-0.036, 0.04):
+            lathe("Foot", [(0.0065, 0), (0.006, 0.0025)], "rubber", (sx, sy, 0.0), (0, 0, 0), 16)
+    lathe("RearGrommet", [(0.0055, 0), (0.0048, 0.007)], "rubber", (0, 0.055, 0.025), (-90, 0, 0), 16)
 
 
 def phone():
@@ -412,15 +465,19 @@ def phone():
 
 
 def mug():
-    cup = [(0.036, 0.0), (0.039, 0.002), (0.0405, 0.006), (0.041, 0.05), (0.041, 0.091), (0.0403, 0.0942), (0.039, 0.095),
-           (0.0378, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.036, 0.01), (0.03, 0.006)]
-    lathe("Cup", cup, "glaze", steps=56, smooth=60)
-    tube("Handle", [(0.0385, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0385, 0, 0.022)], 0.0052, "glaze", 14)
-    lathe("Tea", [(0.0368, 0.047), (0.034, 0.0467), (0.001, 0.0467)], "tea", steps=48, caps=(False, True))
+    # Footed stoneware profile with recessed unglazed-style base ring and rolled lip.
+    cup = [(0.028, 0.0022), (0.0345, 0.0022), (0.0355, 0.0), (0.0378, 0.0), (0.0392, 0.0024), (0.0406, 0.007), (0.041, 0.05),
+           (0.041, 0.091), (0.0404, 0.0942), (0.039, 0.095), (0.0377, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.0358, 0.011), (0.029, 0.0065)]
+    lathe("Cup", cup, "glaze", steps=64, smooth=60)
+    tube("Handle", [(0.0382, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0382, 0, 0.022)], 0.0052, "glaze", 18)
+    # Flared ceramic handle-to-body fillets.
+    for hz in (0.078, 0.022):
+        lathe("Fillet", [(0.0074, 0), (0.0058, 0.0045)], "glaze", (0.0395, 0, hz), (0, 90, 0), 18)
+    lathe("Tea", [(0.0368, 0.047), (0.034, 0.0467), (0.001, 0.0467)], "tea", steps=56, caps=(False, True))
     for start, span in [(0, 2.5), (2.7, .8), (3.8, 2.2)]:
         tube("Tide", [(.0369*math.cos(a), .0369*math.sin(a), .064+.0005*math.sin(a*8))
                       for a in [start+span*i/24 for i in range(25)]], .00042, "tea", 5, False)
-    lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=56, caps=(False, False))
+    lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=64, caps=(False, False))
 
 
 def desk():
@@ -428,12 +485,23 @@ def desk():
     box("Top", (w, d, 0.025), (0, 0, top - 0.0125), "desktop", 0.003, segments=3)
     for name, x in (("Left", -w / 2 + 0.0125), ("Right", w / 2 - 0.0125)):
         box("Side" + name, (0.022, d - 0.05, top - 0.026), (x, 0.005, (top - 0.026) / 2), "desk_wood", 0.0015)
+        # Leveling glides under each side panel.
+        for gy in (-0.31, 0.32):
+            lathe("Glide", [(0.011, 0), (0.010, 0.005)], "rubber", (x, gy, 0.0), (0, 0, 0), 16)
     box("Back", (w - 0.05, 0.016, 0.36), (0, d / 2 - 0.07, top - 0.21), "desk_wood", 0.0015)
-    lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (0.05, d / 2 - 0.045, top))
+    # Slotted cable grommet ring and inner brush-flap cap.
+    gx, gy = 0.05, d / 2 - 0.045
+    lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (gx, gy, top), steps=36)
+    lathe("GrommetWell", [(0.022, -0.002), (0.022, 0.0005), (0.001, -0.002)], "void", (gx, gy, top), steps=24)
+    box("GrommetCap", (0.041, 0.022, 0.0018), (gx, gy - 0.009, top + 0.001), "rubber", 0.0006)
+    # Underside steel L-brackets connecting desktop to side panels.
+    for sx in (-1, 1):
+        for by in (-0.22, 0.22):
+            box("BracketV", (0.003, 0.028, 0.032), (sx * (w / 2 - 0.025), by, top - 0.042), "metal", 0.0005)
+            box("BracketH", (0.028, 0.028, 0.003), (sx * (w / 2 - 0.038), by, top - 0.027), "metal", 0.0005)
 
-
-    box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood")
-    box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood")
+    box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood", 0.0015)
+    box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood", 0.0015)
     for s in (-1,1):
         for y in (-.31,.31):
             for z in (.135,.663):
@@ -442,23 +510,29 @@ def desk():
 
 
 def drawer():
-    box("Front", (.401, .019, .193), (0, 0, 0), "desk_wood", .003)
-    box("Floor", (.362, .6, .012), (0, .31, -.082), "desk_wood")
-    box("Rear", (.338, .012, .153), (0, .604, .0005), "desk_wood")
+    box("Front", (.401, .019, .193), (0, 0, 0), "desk_wood", .0035, segments=3)
+    box("Floor", (.362, .6, .012), (0, .31, -.082), "desk_wood", .001)
+    box("Rear", (.338, .012, .153), (0, .604, .0005), "desk_wood", .001)
     for s in (-1, 1):
-        box("Side", (.012, .6, .153), (.175*s, .31, .0005), "desk_wood")
-        box("Rail", (.007, .55, .018), (.184*s, .32, -.055), "metal")
-        lathe("Mount", [(.009, 0), (.008, .004)], "metal", (.048*s, -.009, .04), FRONT)
+        box("Side", (.012, .6, .153), (.175*s, .31, .0005), "desk_wood", .001)
+        box("Rail", (.007, .55, .018), (.184*s, .32, -.055), "metal", .0008)
+        for ry in (.11, .32, .53):
+            lathe("RailScrew", [(.0026, 0), (.0022, .0012)], "metal", (.1875*s, ry, -.055), (0, s*90, 0), 10)
+        lathe("Mount", [(.009, 0), (.0085, .0035), (.0065, .0055)], "metal", (.048*s, -.009, .04), FRONT, 20)
     tube("Pull", [(-.048, -.009, .04), (-.048, -.035, .04), (.048, -.035, .04),
-                  (.048, -.009, .04)], .004, "metal", 16)
+                  (.048, -.009, .04)], .0042, "metal", 18)
 
 
 def filing():
     for s in (-1, 1):
-        box("Side", (.016, .44, .6), (.242*s, .01, .3), "desk_wood")
-    box("Rear", (.468, .016, .568), (0, .222, .3), "desk_wood")
+        box("Side", (.016, .44, .6), (.242*s, .01, .3), "desk_wood", .002, segments=2)
+        for fy in (-.16, .18):
+            lathe("Foot", [(.01, 0), (.009, .005)], "rubber", (.242*s, fy, 0.0), (0, 0, 0), 14)
+            for fz in (.07, .53):
+                lathe("Cam", [(.0045, 0), (.0038, .001)], "metal", (.2505*s, fy, fz), (0, s*90, 0), 12)
+    box("Rear", (.468, .016, .568), (0, .222, .3), "desk_wood", .0015)
     for z in (.008, .592):
-        box("Shelf", (.468, .44, .016), (0, .01, z), "desk_wood")
+        box("Shelf", (.468, .44, .016), (0, .01, z), "desk_wood", .002, segments=2)
 
 
 def swivel():
@@ -724,9 +798,15 @@ def plug():
     box("Grip", (.024, .012, .021), (0, -.025, -.002), "gloss", .005)
     for i in range(4):
         box("Ridge", (.017, .002, .001), (0, -.031, -.008+i*.004), "gloss_dark", .0004)
+    # Recessed back cover screw and red 13A fuse carrier on the pin face (BS 1363 detail).
+    lathe("CoverScrew", [(.0028, 0), (.0024, .0008)], "metal", (0, -.0245, .012), FRONT, 12)
+    box("FusePlate", (.012, .0012, .006), (0, .0005, -.009), "ink_red", .0003)
     box("Earth", (.004, .02, .007), (0, .01, .009), "metal", .0005)
     for x in (-.011, .011):
+        box("PinSleeve", (.0063, .009, .0043), (x, .0045, -.009), "rubber", .0003)
         box("Pin", (.006, .018, .004), (x, .009, -.009), "metal", .0005)
+    for i in range(3):
+        lathe("BootRib", [(.0055 - i*.0006, 0), (.0055 - i*.0006, .003)], "cable", (0, -.012, -.023 - i*.0045), (0, 0, 0), 14)
     lathe("Boot", [(.004, -.036), (.006, -.022)], "cable", (0, -.012, 0))
 
 
@@ -1259,8 +1339,18 @@ def calendar():
 
 def floppy():
     box("Shell", (.09,.094,.0035), (0,0,.00175), "rubber", .001)
+    # Recessed sliding metal shutter, read window and write-protect / HD notches.
     box("Shutter", (.047,.026,.004), (.005,.034,.002), "metal", .0007)
     box("Slit", (.012,.021,.0004), (.018,.034,.0042), "void", 0)
+    for nx in (-.037, .037):
+        box("SensorHole", (.0032,.0032,.0038), (nx,-.039,.0018), "void", 0)
+    box("WriteTab", (.0028,.0032,.0032), (-.037,-.037,.0018), "gloss_dark", .0002)
+    # Subtle side grip ridges and underside metallic spindle hub (visible when examined).
+    for sx in (-.0448, .0448):
+        for i in range(4):
+            box("Grip", (.0006,.0014,.0024), (sx,-.022-i*.004,.0018), "gloss_dark", .0001)
+    lathe("Spindle", [(.0125,0),(.0125,.0006),(.0045,.0006)], "metal", (0,-.002,.0001), (0,0,0), 28)
+    box("DrivePin", (.0036,.0036,.0005), (0,-.002,.0), "void", 0)
     box("Label", (.071,.043,.0004), (0,-.018,.0037), "paper", .0002)
     box("Stripe", (.071,.007,.0004), (0,-.001,.004), "ink_red", 0)
     for i in range(3):
@@ -1300,7 +1390,9 @@ def directory():
     box("Book", (.13,.184,.026), (0,0,.014), "paper")
     for z in (.001,.028):
         box("Cover", (.135,.19,.002), (0,0,z), "ochre", .001)
-    box("Spine", (.008,.19,.029), (-.065,0,.0145), "ochre")
+    box("Spine", (.008,.19,.029), (-.065,0,.0145), "ochre", .0015)
+    for z in (.007, .014, .021):
+        box("PageGroove", (.0008,.182,.0005), (.0652,0,z), "ink_grey", 0)
     text("Title", "Telephone\nDirectory", .0195, (-.056,.058,.0292), (0,0,0), "ink", "LEFT", 4, face="sans_bold")
     text("Area", "Local numbers A to Z", .007, (-.055,.026,.0292), (0,0,0), "ink", "LEFT", 3)
     text("Year", "2002", .03, (.056,-.07,.0292), (0,0,0), "ink", "RIGHT", 4, face="condensed")
@@ -1311,6 +1403,7 @@ def directory():
 
 def modem():
     pad("Shell",.178,.118,.037,.011,"beige",(0,0,.002),.005)
+    box("PanelRim",(.164,.005,.025),(0,-.0575,.019),"beige_dark",.0015)
     box("Panel",(.159,.006,.021),(0,-.058,.019),"ink")
     for i, label in enumerate(("PWR","CD","RX","TX","OH","AA")):
         x = -.023+i*.017
@@ -1319,14 +1412,33 @@ def modem():
     text("Speed", "56K", .011, (-.057,-.062,.019), FRONT, "paper")
     for i in range(24):
         box("Vent",(.002,.032,.0006),(-.058+.005*i,.024,.039),"ink_grey",.0002)
+    # Four rubber feet and rear RS-232 serial port, RJ-11 jacks and power barrel.
+    for sx in (-.068, .068):
+        for sy in (-.04, .04):
+            lathe("Foot", [(.007,0),(.0065,.0025)], "rubber", (sx, sy, 0.0), (0,0,0), 14)
+    box("SerialPort", (.048,.006,.012), (-.024,.059,.018), "metal", .001)
+    box("SerialPins", (.042,.003,.007), (-.024,.0615,.018), "void", 0)
+    for jx in (.024, .042):
+        box("Rj11", (.012,.005,.011), (jx,.059,.017), "rubber", .0006)
+        box("Rj11Hole", (.008,.003,.008), (jx,.061,.017), "void", 0)
+    lathe("DcJack", [(.0045,0),(.0045,.003),(.0025,.003)], "rubber", (.062,.059,.017), (-90,0,0), 14)
     for i in (-1,1):
         tube("Cord",[(i*.035,.056,.016),(i*.035,.09,.01),(i*.043,.105,.003)],.002,"cable")
 
 
 def calculator():
     pad("Case",.092,.148,.013,.008,"ink_grey",(0,0,0),.004)
-    box("Bezel",(.082,.029,.004),(0,.051,.014),"rubber")
+    box("Bezel",(.082,.029,.004),(0,.051,.014),"rubber",.001)
     box("LCD",(.075,.022,.002),(0,.051,.016),"lcd")
+    # Solar cell strip with photovoltaic divider bars and underside battery cover + feet.
+    box("Solar",(.028,.009,.0015),(.025,.031,.0135),"gloss_dark",.0003)
+    for i in range(3):
+        box("SolarBar",(.0006,.0085,.0005),(.018+i*.007,.031,.0144),"metal",0)
+    box("BattDoor",(.046,.034,.0006),(0,-.038,.0002),"rubber",.0003)
+    lathe("BattScrew",[(.002,0),(.0018,.0008)],"metal",(0,-.018,.0001),(0,0,0),10)
+    for sx in (-.034, .034):
+        for sy in (-.058, .058):
+            lathe("Foot",[(.0045,0),(.004,.0012)],"rubber",(sx,sy,0.0),(0,0,0),12)
     for i, label in enumerate("789/456*123-0C=+"):
         x,y = -.03+(i%4)*.02, .016-(i//4)*.022
         mat = "ink_red" if label == "C" else ("gloss_dark" if i%4 == 3 else "key")
@@ -1356,13 +1468,23 @@ def scrap():
 
 def strip():
     pad("Body", .293,.069,.03,.008,"gloss",(0,0,0))
+    # Moulded cord strain-relief collar, neon master indicator and rubber anti-slip pads.
+    for i in range(3):
+        lathe("CordCollar", [(.0062 - i*.0006, 0), (.0062 - i*.0006, .004)], "rubber", (-.148 - i*.005, 0, .014), (0, -90, 0), 16)
+    pad("Neon", .008, .004, .002, .001, "led_amber", (-.134, .022, .03), .0004)
+    for sx in (-.125, .125):
+        for sy in (-.022, .022):
+            lathe("Pad", [(.007, 0), (.0065, .0015)], "rubber", (sx, sy, 0.0), (0, 0, 0), 14)
     for i in range(4):
         x = -.099+i*.066
-        box("Socket",(.058,.054,.002),(x,-.002,.03),"gloss_dark")
-        box("Face",(.056,.052,.002),(x,-.002,.031),"gloss")
+        box("Socket",(.058,.054,.002),(x,-.002,.03),"gloss_dark",.0008)
+        box("Face",(.056,.052,.002),(x,-.002,.031),"gloss",.0006)
         box("Earth",(.004,.008,.001),(x,.007,.032),"void",0)
         for s in (-1,1):
             box("Live",(.007,.004,.001),(x+s*.011,-.011,.032),"void",0)
+        # Individual red power switch rocker beside earth pin.
+        box("SwitchWell",(.010,.014,.0015),(x+.02,.015,.0315),"gloss_dark",.0003)
+        box("SwitchRocker",(.008,.012,.0025),(x+.02,.015,.0328),"ink_red",.0004,(8,0,0))
 
 
 def folded_note():
@@ -1391,6 +1513,12 @@ def address_book():
     pad("Pages", .086,.128,.012,.004,"paper",(0,0,.002))
     for z in (0,.014):
         pad("Cover", .092,.132,.002,.005,"door_paint",(0,0,z))
+    box("Spine", (.005,.132,.0155), (-.044,0,.008), "door_paint", .0015)
+    # Stepped A-Z index tabs along the fore-edge and subtle gold foil border.
+    for i in range(6):
+        box("IndexTab", (.004,.016,.0015), (.0445,.046-i*.0185,.013-i*.0018), "paper", .0003)
+    box("BorderTop", (.072,.001,.0004), (0,.052,.0161), "ochre", 0)
+    box("BorderBot", (.072,.001,.0004), (0,-.052,.0161), "ochre", 0)
     text("Title","Addresses",.013,(0,.018,.0162),(0,0,0),"ochre",steps=4,face="serif")
     box("Elastic",(.006,.133,.017),(.033,0,.0086),"rubber",.0004)
     for i in range(12):
@@ -1852,21 +1980,27 @@ def wipeboard():
     # The tray is bent from one strip, deep enough for the wiper. Its lip stops the pens rolling off.
     section = [(0, .0005), (-.066, .0005), (-.066, .009), (-.0675, .009), (-.0675, -.001), (0, -.001)]
     loft("Tray", [[(x, y, z) for y, z in section] for x in (-.28, .28)], "metal", smooth=20)
+    for sx in (-.282, .282):
+        box("TrayCap", (.004, .069, .011), (sx, -.034, .0045), "casing_dark", .001)
 
 
 def marker():
     """A dry-wipe pen lying down, one for each colour, and a felt wiper standing on its felt."""
     for i, colour in enumerate(("ink", "cover_red", "sticker")):
         lathe("Barrel", [(.0062, -.058), (.0082, -.056), (.0082, .012)], "print_white", (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
+        lathe("Band", [(.00835, -.004), (.00835, .003)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         lathe("Cap", [(.0086, .012), (.0086, .05), (.0072, .058), (.0045, .0595)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         lathe("End", [(.0064, -.0615), (.0064, -.058)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         box("Clip", (.03, .003, .0016), (.034, .1 * i, .0178), colour, .0006)["group"] = f"Marker{i}"
         # The same pen in use, with its cap off.
         lathe("Barrel", [(.0062, -.058), (.0082, -.056), (.0082, .012), (.0056, .015), (.0046, .023)], "print_white", (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
+        lathe("Band", [(.00835, -.004), (.00835, .003)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
         lathe("End", [(.0064, -.0615), (.0064, -.058)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
         lathe("Nib", [(.0026, .023), (.0024, .028), (.0012, .0295)], colour, (0, .1 * i, .0086), (0, 90, 0), 20)["group"] = f"Open{i}"
     pad("Felt", .1, .042, .009, .003, "grille", (0, .3, 0), .001)["group"] = "Wiper"
     pad("Grip", .104, .046, .017, .006, "sticker", (0, .3, .009), .004)["group"] = "Wiper"
+    for sy in (-.0225, .0225):
+        box("FingerGroove", (.084, .002, .004), (0, .3 + sy, .018), "casing_dark", .0008)["group"] = "Wiper"
 
 
 def save(name):

@@ -112,6 +112,8 @@ func _print_page(path: String) -> void:
 		return
 	picture.convert(Image.FORMAT_RGB8)
 	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
+	printer.feed.state.paper = max(1, printer.paper_count())
+	printer.supply(printer.powered)
 	printer.machine.printed.emit(PrintedPage.of(picture, ""))
 	check(printer.page.visible, "The printer does not print. Is it switched on?")
 	while printer.page.visible and printer.working():

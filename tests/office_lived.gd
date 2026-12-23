@@ -102,6 +102,15 @@ func _printer() -> void:
 	var printer := room.get_node("Electrics/Inkjet") as OfficePrinter
 	check(printer.feed.available(&"").is_empty(), "Printer feeds while off")
 	_use("Electrics/PrinterPower")
+	check(printer.paper_count() == 0, "Printer should start empty")
+	check(printer.feed.available(&"").is_empty(), "Printer feeds with no paper loaded")
+	# Load the two blank sheets from the drawer under the printer into the rear feeder.
+	var drawer_p0 := item("Furnishings/DrawerPaper0")
+	var drawer_p1 := item("Furnishings/DrawerPaper1")
+	check(not printer.held_uses(drawer_p0).is_empty(), "Held blank paper cannot load into feeder")
+	printer.load_paper(drawer_p0)
+	printer.load_paper(drawer_p1)
+	check(printer.paper_count() == 2, "Loaded paper count mismatch")
 	_use("Electrics/Inkjet/PrinterCover")
 	check(not printer.feed.available(&"").is_empty(), "Printer refuses to feed with lid raised")
 	_use("Electrics/Inkjet/PrinterCover")
@@ -120,6 +129,7 @@ func _printer() -> void:
 	await ticks(115)
 	check(chair.position.x > before.x + 0.05, "Chair did not roll")
 	await _printed(printer)
+	check(printer.paper_count() == 1, "Printing did not consume a loaded sheet")
 	check(printer.pages.size() == 1, "Output did not land in tray as a loose sheet")
 	var sound := room.get_node("Sound")
 	var voices := sound.get_child_count()
@@ -171,12 +181,22 @@ func _prints() -> void:
 	check(PrintedPage.valid(busy.packed) and PrintedPage.unpack(busy.packed, "") != null,
 			"A page of noise cannot be saved")
 	var before := printer.pages.size()
-	var began := Time.get_ticks_msec()
+	# With 0 sheets loaded, the job queues without starting until paper is loaded.
+	check(printer.paper_count() == 0, "Expected empty feeder before print test")
 	machine.printed.emit(made)
+	await ticks(10)
+	check(not printer.page.visible, "Printer started printing without loaded paper")
+	# Load two blank sheets so both pages can print back-to-back.
+	printer.feed.state.paper = 2
+	var began := Time.get_ticks_msec()
+	printer.supply(true)
 	check(printer.working() and save.save_room().has("error"), "Saved half a page")
 	await ticks(100)
 	_use("Electrics/Inkjet/PrinterCover")
 	check(printer.head != null, "Printer has no moving printhead carriage")
+	var reveal := printer.page.get_surface_override_material(0) as ShaderMaterial
+	check(reveal != null and float(reveal.get_shader_parameter("progress")) < 1.0,
+			"Print was not progressively revealed past the printhead")
 	var head_was := printer.head.position.x
 	var head_moved := false
 	for i in 80:
@@ -190,7 +210,8 @@ func _prints() -> void:
 	var took := (Time.get_ticks_msec() - began) / 1000.0
 	check(took > made.inked.count(1) * OfficePrinter.CROSS + 4.0, "Printed in %.1f s" % took)
 	await ticks(4)
-	check(printer.pages.size() == before + 1, "The printed page did not land in the tray")
+	check(printer.pages.size() == before + 1 and printer.paper_count() == 1,
+			"The printed page did not land in the tray or consume loaded paper")
 	# Printing a second page right away stacks on top without waiting for the first to be taken.
 	var blank := Image.create_empty(1240, 1754, false, Image.FORMAT_RGB8)
 	blank.fill(Color.WHITE)
@@ -198,7 +219,8 @@ func _prints() -> void:
 	machine.printed.emit(second)
 	await _printed(printer)
 	await ticks(4)
-	check(printer.pages.size() == before + 2, "Second page jammed waiting for first page")
+	check(printer.pages.size() == before + 2 and printer.paper_count() == 0,
+			"Second page jammed waiting for first page")
 	printed = printer.pages[-2].get_node("Interactable")
 	var sheet_body := printed.get_parent() as LooseProp
 	var sheet_mesh := sheet_body.get_node_or_null("SheetMesh") as MeshInstance3D

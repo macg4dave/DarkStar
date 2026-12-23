@@ -137,6 +137,15 @@ func _drawers() -> void:
 	notes.add_child(OfficeProp.of(preload("res://assets/office/notepads.glb"),
 			"office_notepads_sticky_stack", true))
 	add_child(notes)
+	# Two blank A4 sheets in the cabinet drawer under the printer (FileDrawer1, clear of WeeklyPlanner).
+	for i in 2:
+		var sheet := LooseProp.make("DrawerPaper%d" % i, "Printer paper", 0.005,
+				Transform3D(Basis(Vector3.UP, 0.025 * (i - 0.5)),
+						Vector3(-1.23, 0.2292 + i * 0.0022, 0.05)))
+		sheet.sheet = true
+		sheet.add_child(PaperSheet.make_visual(Finish.named("paper"), null, 0.004, 100 + i))
+		add_child(sheet)
+		(sheet.get_node("Interactable") as Interactable).set_meta(&"blank_paper", true)
 
 
 ## Free places between what lies in the top drawer: one for a CD and two for floppies or less.

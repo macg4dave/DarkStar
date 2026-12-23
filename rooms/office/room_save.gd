@@ -104,7 +104,7 @@ static func _valid_state(value: Variant) -> bool:
 			"socket":
 				if not World.valid(value.socket):
 					return false
-			"height", "swivel", "lhs", "count", "place", "station", "page", "wound":
+			"height", "swivel", "lhs", "count", "place", "station", "page", "wound", "paper":
 				if not (value[key] is float or value[key] is int) or not is_finite(value[key]):
 					return false
 			_:
@@ -187,6 +187,8 @@ func _items_match(items: Array[Interactable], records: Dictionary) -> bool:
 			continue
 		var state: Dictionary = records[item.entity_id].parts.interaction.data
 		if state.location == ItemSlot.LOCATION:
+			if state.get("spot", "") == OfficePrinter.FEEDER_SPOT:
+				continue
 			var slot: ItemSlot = drives.inventory.slots.get(state.get("spot", ""))
 			if not slot or not slot.accepts.call(item) or slot.id in occupied:
 				return false

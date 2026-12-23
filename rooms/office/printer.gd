@@ -1,13 +1,16 @@
 class_name OfficePrinter
 extends Node3D
-## The colour inkjet in the room. It takes pages from the computer one at a time, when it has power
-## and an empty tray. Until then they wait in the computer. It prints slowly, strip by strip, with
-## a moving printhead carriage, spinning exit rollers and curved document sheets.
+## The colour inkjet in the room. It takes pages from the computer one at a time when powered and
+## loaded with paper in its rear feeder. Each sheet feeds down from the rear tray, reveals ink
+## progressively only after passing under the moving printhead, and stacks onto the output tray.
 
-## Most sheets in the room, because each is saved. The printer itself never runs out of paper.
+## Most sheets in the room, because each is saved.
 const MOST := 30
 const SHEET := Vector3(0.297, 0.001, 0.21)
-## Seconds for the head to print one strip, and for the rollers to pass a strip or a blank one.
+const REVEAL_SHADER := preload("res://rooms/office/print_reveal.gdshader")
+const FEEDER_SPOT := "printer_feeder"
+## Seconds for feeding a sheet in, printing one strip, and stepping the rollers.
+const FEED_TIME := 0.36
 const CROSS := 1.05
 const ROLL := 0.12
 ## The middle of the sheet when its edge is at the mouth, and when it lies in the tray.
@@ -22,12 +25,16 @@ const LID_HINGE := Vector3(0, 0.18, -0.094)
 const ROLLER_AXLE := Vector3(0, 0.094, 0.133)
 const ROLLER_STEP := 1.09
 const RIBBON_SEGMENTS := 12
+const FEED_TILT := deg_to_rad(-6.0)
+const FEED_TOP := Vector3(-0.123, 0.255, 0.0)
+const FEED_THROAT := Vector3(-0.112, 0.115, 0.0)
 
 var lid: MeshInstance3D
 var head: MeshInstance3D
 var rollers: MeshInstance3D
 var cover: Interactable
 var feed: Interactable
+var feeder: Interactable
 var page: MeshInstance3D
 var carriage: Tween
 var powered := false
@@ -46,9 +53,16 @@ var _roller_angle := 0.0
 var _ribbon_mesh: ImmediateMesh
 var _ribbon_node: MeshInstance3D
 var _last_head_x := INF
+## Loaded paper stack and animated feed-in sheet in the rear feeder.
+var _stack_mesh: MeshInstance3D
+var _feed_sheet: MeshInstance3D
+var _feeder_body: StaticBody3D
+var _reveal_mat: ShaderMaterial
+var _sweep_dir := 0.0
 
 
 func setup(printer: LayoutBlock, computer: VirtualMachine) -> void:
+	add_to_group(HeldUse.GROUP)
 	position = printer.position
 	machine = computer
 	machine.changed.connect(_connected)
@@ -72,24 +86,55 @@ func setup(printer: LayoutBlock, computer: VirtualMachine) -> void:
 	feed = OfficeControl.press(control, "Printer", "Feed a sheet")
 	feed.changed.connect(_feed)
 	feed.state.count = 0
+	feed.state.paper = 0
 	feed.restored.connect(_restore)
+	_setup_feeder()
 	page = PaperSheet.make_visual(Finish.named("paper"), null, 0.009, 1)
 	page.visible = false
 	add_child(page)
 	sound.position = Vector3(0, 0.12, 0)
 	add_child(sound)
 	_position_lid(true)
+	_refresh_stack()
+
+
+func _setup_feeder() -> void:
+	_feeder_body = OfficeControl.target(self, "PaperTray", Vector3(-0.132, 0.255, 0.0),
+			Vector3(0.045, 0.21, 0.23))
+	feeder = OfficeControl.press(_feeder_body, "Paper feeder", "Load paper")
+	feeder.changed.connect(_use_feeder)
+	# Stack of loaded sheets standing in the angled rear feeder.
+	_stack_mesh = Finish.block(Vector3(0.002, 0.232, 0.21), "paper")
+	_stack_mesh.name = "LoadedPaper"
+	_stack_mesh.position = FEED_TOP
+	_stack_mesh.rotation.z = FEED_TILT
+	_stack_mesh.visible = false
+	add_child(_stack_mesh)
+	# Single sheet animated sliding down from the rear feeder into the throat.
+	_feed_sheet = Finish.block(Vector3(0.0006, 0.232, 0.21), "paper")
+	_feed_sheet.name = "FeedingSheet"
+	_feed_sheet.position = FEED_TOP
+	_feed_sheet.rotation.z = FEED_TILT
+	_feed_sheet.visible = false
+	add_child(_feed_sheet)
 
 
 func _process(_delta: float) -> void:
 	if head and _ribbon_mesh and not is_equal_approx(head.position.x, _last_head_x):
 		_last_head_x = head.position.x
 		_draw_ribbon(head.position.x)
+	if _reveal_mat and head and _sweep_dir != 0.0:
+		var u := clampf(inverse_lerp(RIGHT_X, LEFT_X, head.position.x), 0.0, 1.0)
+		_reveal_mat.set_shader_parameter("head_u", u)
 
 
 func supply(live: bool) -> void:
 	powered = live
 	_refresh()
+
+
+func paper_count() -> int:
+	return int(feed.state.get("paper", 0))
 
 
 ## Whether a page is on its way through, which a save would lose.
@@ -98,11 +143,12 @@ func working() -> bool:
 
 
 func _ready_to_print() -> bool:
-	return powered and not page.visible
+	return powered and paper_count() > 0 and not page.visible and not _feed_sheet.visible
 
 
 func _refresh() -> void:
 	feed.state.disabled = not _ready_to_print()
+	_refresh_stack()
 	if carriage and carriage.is_valid():
 		if powered:
 			carriage.play()
@@ -116,6 +162,71 @@ func _refresh() -> void:
 	elif not _asked and machine.state == VirtualMachine.State.RUNNING:
 		_asked = true
 		machine.take_page()
+
+
+func _refresh_stack() -> void:
+	var loaded := paper_count()
+	if _stack_mesh:
+		_stack_mesh.visible = loaded > 0
+		if loaded > 0:
+			_stack_mesh.scale.x = clampf(float(loaded) * 0.6, 0.5, 5.5)
+	if feeder and feeder.actions.size() > 0:
+		feeder.actions[0].label = "Take paper" if loaded > 0 else "Load paper"
+
+
+func _is_blank_paper(item: Interactable) -> bool:
+	return item != null and bool(item.get_meta(&"blank_paper", false)) and not item.state.has("print")
+
+
+## Allow any held blank sheet of paper to be loaded directly into the rear paper feeder.
+func held_uses(held: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	if not _is_blank_paper(held) or not _feeder_body:
+		return found
+	var boxes := ItemShape.boxes(_feeder_body)
+	found.append(HeldUse.make("Load paper", _feeder_body.global_transform, boxes,
+			load_paper.bind(held)).named("Paper feeder", load_paper.bind(held)))
+	return found
+
+
+## Load a blank sheet into the rear feeder and start printing any waiting job.
+func load_paper(sheet_item: Interactable) -> void:
+	if not _is_blank_paper(sheet_item):
+		return
+	var inventory := _inventory()
+	if inventory:
+		sheet_item.state.spot = FEEDER_SPOT
+		inventory.move(sheet_item, ItemSlot.LOCATION)
+	feed.state.paper = paper_count() + 1
+	_refresh()
+
+
+func _use_feeder(_action: InteractionAction, _decision: Dictionary) -> void:
+	var inventory := _inventory()
+	if paper_count() > 0:
+		feed.state.paper = paper_count() - 1
+		var stored := _take_stored_paper()
+		if stored and inventory:
+			inventory.give(stored)
+		else:
+			var sheet := _spawn(_tray_pose())
+			_dress(sheet, null)
+			feed.state.count = pages.size()
+			if inventory:
+				inventory.give(sheet.get_node("Interactable") as Interactable)
+		_refresh()
+		return
+	if inventory:
+		inventory.ask("Paper feeder", _is_blank_paper, load_paper)
+
+
+func _take_stored_paper() -> Interactable:
+	for node in get_tree().get_nodes_in_group("interactable"):
+		var item := node as Interactable
+		if item and item.state.get("location", "") == ItemSlot.LOCATION \
+				and item.state.get("spot", "") == FEEDER_SPOT:
+			return item
+	return null
 
 
 func _connected() -> void:
@@ -167,12 +278,21 @@ func _feed(_action: InteractionAction, _decision: Dictionary) -> void:
 		_print(null)
 
 
-## Run one sheet through. The head crosses every strip with ink on it, and blank ones pass quickly.
+## Consume one sheet from the rear feeder, pull it down into the throat, then print strip by strip.
 func _print(printed: PrintedPage) -> void:
-	_show(printed)
-	page.position = Vector3(INSIDE, LEVEL, 0)
+	if paper_count() <= 0:
+		return
+	feed.state.paper = paper_count() - 1
+	_refresh_stack()
+	_shown = printed
 	feed.state.disabled = true
+	_feed_sheet.position = FEED_TOP
+	_feed_sheet.visible = true
 	carriage = create_tween()
+	carriage.tween_callback(sound.roll)
+	carriage.tween_property(_feed_sheet, "position", FEED_THROAT, FEED_TIME) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	carriage.tween_callback(_begin_sheet.bind(printed))
 	var strip := SHEET.x / PrintedPage.STRIPS
 	var side := -1
 	var started_head := false
@@ -183,6 +303,9 @@ func _print(printed: PrintedPage) -> void:
 				carriage.tween_property(head, "position:x", LEFT_X, 0.18) \
 						.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 				side = 1
+			# Moving LEFT_X -> RIGHT_X decreases UV.x (-1.0); RIGHT_X -> LEFT_X increases UV.x (+1.0).
+			var dir := -1.0 if side > 0 else 1.0
+			carriage.tween_callback(_start_strip.bind(i, dir))
 			carriage.tween_callback(sound.cross)
 			if head:
 				var goal_x := RIGHT_X if side > 0 else LEFT_X
@@ -191,6 +314,7 @@ func _print(printed: PrintedPage) -> void:
 						.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 			else:
 				carriage.tween_interval(CROSS)
+		carriage.tween_callback(_finish_strip.bind(i + 1))
 		carriage.tween_callback(sound.roll)
 		var place := minf(INSIDE + strip * (i + 1), OUT)
 		var roll_end := _roller_angle + ROLLER_STEP
@@ -206,12 +330,49 @@ func _print(printed: PrintedPage) -> void:
 	carriage.tween_callback(_finish)
 
 
+func _begin_sheet(printed: PrintedPage) -> void:
+	_feed_sheet.visible = false
+	page.position = Vector3(INSIDE, LEVEL, 0)
+	_sweep_dir = 0.0
+	if printed:
+		_reveal_mat = ShaderMaterial.new()
+		_reveal_mat.shader = REVEAL_SHADER
+		_reveal_mat.set_shader_parameter("albedo_texture", ImageTexture.create_from_image(printed.image))
+		_reveal_mat.set_shader_parameter("progress", 0.0)
+		_reveal_mat.set_shader_parameter("strip_height", 1.0 / float(PrintedPage.STRIPS))
+		_reveal_mat.set_shader_parameter("head_u", 1.0)
+		_reveal_mat.set_shader_parameter("sweep_dir", 0.0)
+		page.set_surface_override_material(0, _reveal_mat)
+		page.set_surface_override_material(1, Finish.named("paper"))
+	else:
+		_reveal_mat = null
+		PaperSheet.apply_surface(page, Finish.named("paper"), null)
+	page.visible = true
+
+
+func _start_strip(strip_index: int, dir: float) -> void:
+	_sweep_dir = dir
+	if _reveal_mat:
+		_reveal_mat.set_shader_parameter("progress", float(strip_index) / float(PrintedPage.STRIPS))
+		_reveal_mat.set_shader_parameter("sweep_dir", dir)
+		_reveal_mat.set_shader_parameter("head_u", 1.0 if dir < 0.0 else 0.0)
+
+
+func _finish_strip(done_strips: int) -> void:
+	_sweep_dir = 0.0
+	if _reveal_mat:
+		_reveal_mat.set_shader_parameter("progress", float(done_strips) / float(PrintedPage.STRIPS))
+		_reveal_mat.set_shader_parameter("sweep_dir", 0.0)
+
+
 func _finish() -> void:
 	# Deposit the finished sheet directly onto the output tray stack so the next page can print
-	# immediately without jamming.
+	# immediately when more paper is loaded.
 	var sheet := _spawn(_tray_pose())
 	_dress(sheet, _shown)
 	_shown = null
+	_reveal_mat = null
+	_sweep_dir = 0.0
 	feed.state.count = pages.size()
 	page.visible = false
 	# A finished tween still counts as valid here, so forget it.
@@ -238,20 +399,17 @@ func _tray_pose() -> Transform3D:
 	return global_transform * Transform3D(Basis(Vector3.UP, yaw), offset)
 
 
-func _show(printed: PrintedPage) -> void:
-	_shown = printed
-	PaperSheet.apply_surface(page, Finish.named("paper"), printed)
-	page.visible = true
-
-
 func _restore() -> void:
 	if carriage:
 		carriage.kill()
 		carriage = null
 	_queue.clear()
 	_shown = null
+	_reveal_mat = null
+	_sweep_dir = 0.0
 	if head:
 		head.position.x = PARK_X
+	_feed_sheet.visible = false
 	page.visible = false
 	page.position = Vector3(OUT, LEVEL, 0)
 	_refresh()
@@ -312,6 +470,7 @@ func _spawn(at := Transform3D.IDENTITY) -> LooseProp:
 	else:
 		pages[number] = loose
 	var item := loose.get_node("Interactable") as Interactable
+	item.set_meta(&"blank_paper", true)
 	item.restored.connect(func() -> void: _dress(loose, _saved(item.state)))
 	return loose
 
@@ -324,9 +483,11 @@ func _dress(sheet: LooseProp, printed: PrintedPage) -> void:
 	if printed:
 		item.state.print = printed.packed
 		item.state.words = printed.words
+		item.set_meta(&"blank_paper", false)
 	else:
 		item.state.erase("print")
 		item.state.erase("words")
+		item.set_meta(&"blank_paper", true)
 	PaperSheet.apply_surface(shown, Finish.named("paper"), printed)
 
 

@@ -617,12 +617,11 @@ def inkjet():
     for x in (-.127, .127):
         box("Guide", (.005, .108, .008), (x, -.177, .080), "casing_dark", .0015)
 
-    # Rear angled paper feeder with extension wing, sliding width guide and paper ream.
+    # Rear angled paper feeder with extension wing and sliding width guide (paper is loaded at runtime).
     box("Feed", (.254, .013, .185), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
     for i in range(5):
         box("FeedRib", (.003, .004, .155), (-.088 + i * .044, .131, .236), "casing_dark", .0008, (-6, 0, 0))
     box("Extension", (.156, .006, .074), (0, .124, .346), "casing_dark", .002, (-6, 0, 0))
-    box("Paper", (.21, .011, .232), (0, .123, .26), "paper", .0006, (-6, 0, 0))
     box("EdgeGuide", (.009, .024, .078), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
     box("EdgeGuideTab", (.012, .010, .022), (.115, .115, .248), "sticker", .0015, (-6, 0, 0))
 

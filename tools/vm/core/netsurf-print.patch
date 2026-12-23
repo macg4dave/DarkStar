@@ -84,7 +84,7 @@
  	free((void *)settings->output);
 --- a/netsurf/frontends/gtk/print.c
 +++ b/netsurf/frontends/gtk/print.c
-@@ -445,15 +445,16 @@
+@@ -445,25 +445,25 @@
  }
  
  
@@ -115,7 +115,7 @@
  	}
  
  	/* Get clip rectangle / image rectangle edge differences */
-@@ -498,12 +499,14 @@
+@@ -498,12 +498,14 @@
  		dheight -= y1;
  	}
  
@@ -132,7 +132,7 @@
  
  	/* Render the bitmap */
  	if ((bmwidth == width) && (bmheight == height)) {
-@@ -514,48 +517,22 @@
+@@ -514,48 +516,22 @@
  		cairo_fill(gtk_print_current_cr);
  
  	} else {
@@ -194,7 +194,7 @@
  }
  
  
-@@ -604,9 +581,9 @@
+@@ -604,9 +580,9 @@
  	height = nsgtk_bitmap_get_height(bitmap);
  
  	/* Bail early if we can */
@@ -206,7 +206,7 @@
  
  	if (y > cliprect.y) {
  		doneheight = (cliprect.y - height) + ((y - cliprect.y) % height);
-@@ -634,7 +611,7 @@
+@@ -634,8 +610,8 @@
  			break;
  	}
  

@@ -136,9 +136,11 @@ pub fn check_within(
     let log = Path::new(LOCAL).join(format!("{label}.log"));
     let (status, text) = logged(command, &log, limit).with_context(|| format!("{label} failed"))?;
     if !passed(status, &text, marker) {
-        for line in diagnostics(&text) {
+        let diag = diagnostics(&text);
+        for line in &diag {
             println!("{line}");
         }
+        emit_github_annotations(label, &diag);
         println!("Full output in .local/{label}.log");
         bail!("{label} failed ({status})");
     }
@@ -147,7 +149,40 @@ pub fn check_within(
 }
 
 fn passed(status: ExitStatus, text: &str, marker: &str) -> bool {
-    status.success() && !text.contains("ERROR:") && text.contains(marker)
+    status.success()
+        && !text.contains("ERROR:")
+        && !text.contains("SCRIPT ERROR:")
+        && !text.contains("Parse Error:")
+        && text.contains(marker)
+}
+
+fn emit_github_annotations(label: &str, lines: &[String]) {
+    if env::var_os("GITHUB_ACTIONS").is_none() {
+        return;
+    }
+    let mut emitted = 0;
+    for line in lines {
+        if is_error_line(line) {
+            println!("{}", format_github_error(label, line));
+            emitted += 1;
+            if emitted >= 10 {
+                break;
+            }
+        }
+    }
+    if emitted == 0 {
+        if let Some(last) = lines.last() {
+            println!("{}", format_github_error(label, last));
+        }
+    }
+}
+
+fn format_github_error(label: &str, line: &str) -> String {
+    let clean = line
+        .replace('%', "%25")
+        .replace('\r', "")
+        .replace('\n', "%0A");
+    format!("::error title={label}::{clean}")
 }
 
 fn is_error_line(line: &str) -> bool {
@@ -347,6 +382,12 @@ mod tests {
         assert!(passed(status, &text, "cargo"));
         assert!(!passed(status, &text, "MISSING"));
         assert!(!passed(status, "ERROR: engine", ""));
+        assert!(!passed(status, "SCRIPT ERROR: bad call", ""));
+        assert!(!passed(status, "Parse Error: unexpected token", ""));
+        assert_eq!(
+            format_github_error("physics_deep", "ERROR: 50% failed\nnext"),
+            "::error title=physics_deep::ERROR: 50%25 failed%0Anext"
+        );
         let (status, text) = run("no-such-command");
         assert!(!passed(status, &text, ""));
         assert!(logged(&mut Command::new("no-such-program"), &log, CHECK_LIMIT).is_err());

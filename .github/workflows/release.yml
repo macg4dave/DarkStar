@@ -9,6 +9,11 @@ on:
         description: X.Y.Z-beta.N for a beta, or X.Y.Z
         required: true
         type: string
+      skip_stability:
+        description: Skip the 10-minute stability soak (for fast beta iterations)
+        required: false
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -57,13 +62,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lane: [test, stability]
+        lane: ${{ fromJSON(inputs.skip_stability && '["test"]' || '["test", "stability"]') }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            tools/dev/target
+            tools/layout/target
+            tools/xpbd_sim/target
+          key: rust-linux-${{ hashFiles('tools/dev/Cargo.lock', 'tools/layout/Cargo.lock', 'tools/xpbd_sim/Cargo.lock') }}
+          restore-keys: |
+            rust-linux-
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .godot
+          key: godot-import-linux-${{ hashFiles('assets/**', 'rooms/**', 'project.godot', 'tools/pack_textures.gd') }}
+          restore-keys: |
+            godot-import-linux-
       - name: Install Godot standard
         working-directory: ${{ runner.temp }}
         run: |
@@ -80,6 +103,12 @@ jobs:
           cargo dev import
           cargo dev play random --count 50 --seed 100
           cargo dev play soak --count 300 --seconds 600
+      - name: Publish test summary
+        if: always() && matrix.lane == 'test'
+        run: |
+          if [ -f .local/test_summary.md ]; then
+            cat .local/test_summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -100,6 +129,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            tools/dev/target
+            tools/vm/target
+            tools/xpbd_sim/target
+          key: rust-windows-${{ hashFiles('tools/dev/Cargo.lock', 'tools/vm/Cargo.lock', 'tools/xpbd_sim/Cargo.lock') }}
+          restore-keys: |
+            rust-windows-
       - run: cargo dev lint
       - run: cargo test --locked --manifest-path tools/vm/Cargo.toml
       - run: cargo test --locked --manifest-path tools/xpbd_sim/Cargo.toml
@@ -149,6 +190,14 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-vm-images
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+          path: .local/*.log
   package:
     needs: [ready, vm-images]
     runs-on: windows-latest
@@ -162,6 +211,18 @@ jobs:
         with:
           name: vm-continuity
           path: .local/images/continuity
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            .local/package/project/.godot
+            .local/package/service
+            .local/package/xpbd
+          key: package-windows-${{ hashFiles('assets/**', 'rooms/**', 'project.godot', 'tools/vm/Cargo.lock', 'tools/xpbd_sim/Cargo.lock') }}
+          restore-keys: |
+            package-windows-
       - name: Install Godot 4.8 and export template
         shell: pwsh
         run: |
@@ -201,6 +262,14 @@ jobs:
           path: |
             .local/package/DarkStar-*-windows.zip
             .local/package/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: logs-package
+          include-hidden-files: true
+          if-no-files-found: ignore
+          retention-days: 7
+          path: .local/*.log
   draft:
     needs: [ready, game, windows, advisories, package]
     runs-on: ubuntu-24.04

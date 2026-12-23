@@ -386,43 +386,98 @@ fn fixture() -> Result<()> {
 }
 
 fn test() -> Result<()> {
-    docs_stage()?;
-    catalogue()?;
+    let mut results: Vec<(&str, Result<()>)> = Vec::new();
+    let mut record = |name: &'static str, outcome: Result<()>| {
+        if let Err(ref err) = outcome {
+            eprintln!("STAGE FAILED [{name}]: {err:#}");
+        }
+        results.push((name, outcome));
+    };
+
+    record("docs", docs_stage());
+    record("catalogue", catalogue());
     if cfg!(windows) {
-        service_tests()?;
+        record("service_tests", service_tests());
     }
-    check(
+    record(
         "placement",
-        &mut cargo("test", LAYOUT, &[]),
-        "test result: ok",
-    )?;
-    let args = ["--quiet", "--", "check", "source_assets/suite.json"];
-    check(
+        check(
+            "placement",
+            &mut cargo("test", LAYOUT, &[]),
+            "test result: ok",
+        ),
+    );
+    let layout_args = ["--quiet", "--", "check", "source_assets/suite.json"];
+    record(
         "layout",
-        &mut cargo("run", LAYOUT, &args),
-        "files in prefabs/demo",
-    )?;
-    import()?;
+        check(
+            "layout",
+            &mut cargo("run", LAYOUT, &layout_args),
+            "files in prefabs/demo",
+        ),
+    );
+
+    let imported = import();
+    let import_ok = imported.is_ok();
+    record("import", imported);
+    if import_ok {
+        record("measure", check_measurements());
+        record("units", all_units());
+        record("office", check::run_offices(&OFFICE, None, 4));
+        if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|p| !p.is_empty()) {
+            let guard = this(["release-guard"])
+                .and_then(|mut cmd| check("release_guard", cmd.arg(template), "RELEASE_DISABLED"));
+            record("release_guard", guard);
+        }
+        let session = ["--", "--ignored", "live_session"];
+        record(
+            "debug_checks",
+            check(
+                "debug_checks",
+                &mut cargo("test", DEV, &session),
+                "test result: ok. 1 passed",
+            ),
+        );
+        let scenarios =
+            this(["play", "run"]).and_then(|mut cmd| check("scenarios", &mut cmd, "\"ok\":true"));
+        record("scenarios", scenarios);
+        record("smoke", smoke());
+    }
+
+    write_test_summary(&results)?;
+    let failed: Vec<&str> = results
+        .iter()
+        .filter_map(|(name, res)| res.is_err().then_some(*name))
+        .collect();
+    if !failed.is_empty() {
+        bail!("test stages failed: {}", failed.join(", "));
+    }
+    Ok(())
+}
+
+fn check_measurements() -> Result<()> {
     measure()?;
     let read = |path: &str| -> Result<Value> { Ok(serde_json::from_slice(&fs::read(path)?)?) };
     if !debug::same(&read(".local/measured.json")?, &read(assets::CATALOGUE)?) {
         bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
     }
-    all_units()?;
-    // Every check runs in parallel, so that one look at the output shows all that is wrong.
-    check::run_offices(&OFFICE, None, 4)?;
-    if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
-        let mut command = this(["release-guard"])?;
-        check("release_guard", command.arg(template), "RELEASE_DISABLED")?;
+    Ok(())
+}
+
+fn write_test_summary(results: &[(&str, Result<()>)]) -> Result<()> {
+    let mut md = String::from(
+        "### DarkStar Test Summary\n\n| Stage | Result | Details |\n| --- | --- | --- |\n",
+    );
+    for (name, outcome) in results {
+        match outcome {
+            Ok(()) => md.push_str(&format!("| `{name}` | PASS | |\n")),
+            Err(err) => {
+                let first = format!("{err:#}").replace('\n', " ").replace('|', "\\|");
+                md.push_str(&format!("| `{name}` | **FAIL** | {first} |\n"));
+            }
+        }
     }
-    let session = ["--", "--ignored", "live_session"];
-    check(
-        "debug_checks",
-        &mut cargo("test", DEV, &session),
-        "test result: ok. 1 passed",
-    )?;
-    check("scenarios", &mut this(["play", "run"])?, "\"ok\":true")?;
-    smoke()
+    process::publish(Path::new(".local/test_summary.md"), md.as_bytes())
 }
 
 fn vm() -> Result<()> {

@@ -243,6 +243,9 @@ func fixture(key: String) -> Variant:
 		return DevCommands.fail("Load office first")
 	var targets := tree.current_scene.get_node_or_null("Targets") as Targets
 	if key == "setup" and not targets:
+		var player := tree.current_scene.get_node_or_null("Player") as Player
+		if player:
+			player.set_fov(75.0)
 		targets = Targets.new()
 		targets.name = "Targets"
 		tree.current_scene.add_child(targets)

@@ -79,8 +79,14 @@ func _ready() -> void:
 func take(at: Vector3) -> void:
 	taken.emit(at)
 	_wanted = body.global_basis.orthonormalized()
-	if upright:
+	var is_sheet := body is LooseProp and (body as LooseProp).sheet
+	if upright or is_sheet:
 		_wanted = Basis(Vector3.UP, _wanted.get_euler().y)
+	if is_sheet:
+		body.axis_lock_angular_x = true
+		body.axis_lock_angular_z = true
+		# Collide with desk/walls while held, but slide cleanly out from under resting props.
+		body.collision_mask = FIXED
 	body.gravity_scale = 0.0
 	body.can_sleep = false
 	body.sleeping = false
@@ -175,11 +181,14 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	if aside and _box.get_longest_axis_size() < SMALL:
 		goal = _beside(from, ahead, minf(reach, from.distance_to(hit.position) if hit else reach))
 		rising = false
+	var is_sheet := body is LooseProp and (body as LooseProp).sheet
 	var way := goal - middle
-	if rising:
-		# Up first, or it catches on what stands beside it.
+	if rising and not is_sheet:
+		# Up first, or it catches on what stands beside it; sheets slide horizontally out from under props.
 		way = Vector3(0, way.y, 0)
 	var max_accel := MAX_PUSH / maxf(1.0, sqrt(body.mass / 0.35))
+	if is_sheet:
+		max_accel = 25.0
 	if upright:
 		# Keep the contents seated during descent and braking.
 		max_accel = minf(max_accel, 7.0)
@@ -190,8 +199,14 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var desired := way.normalized() * pace if dist > 0.0001 else Vector3.ZERO
 	var tau := maxf(SERVO_TAU, delta)
 	var accel := ((desired - body.linear_velocity) / tau).limit_length(max_accel)
-	var grip_force := (accel * body.mass).limit_length(MAX_GRIP_FORCE)
-	body.apply_central_force(grip_force)
+	if is_sheet:
+		# A 5g sheet has too little mass for F=ma to beat static friction without overshooting;
+		# steering velocity smoothly keeps Jolt contacts intact with zero fling.
+		body.linear_velocity = body.linear_velocity.move_toward(
+				desired.limit_length(1.2), 16.0 * delta)
+	else:
+		var grip_force := (accel * body.mass).limit_length(MAX_GRIP_FORCE)
+		body.apply_central_force(grip_force)
 	_turn_to(_wanted, PULL, MAX_SPIN, delta)
 	return true
 
@@ -265,6 +280,9 @@ func _turn_to(wanted: Basis, pull: float, most: float, delta: float) -> void:
 	var desired := Vector3.ZERO
 	if angle > 0.001:
 		desired = turned.get_axis() * minf(angle * pull, minf(most, angle / delta))
+	if body is LooseProp and (body as LooseProp).sheet:
+		body.angular_velocity = body.angular_velocity.move_toward(desired, MAX_ANG_ACCEL * delta)
+		return
 	var tau := maxf(SERVO_TAU, delta * 2.0)
 	var ang_accel := ((desired - body.angular_velocity) / tau).limit_length(MAX_ANG_ACCEL)
 	var basis := body.global_basis.orthonormalized()
@@ -286,6 +304,10 @@ func let_go() -> void:
 	lifting = false
 	_height_locked = false
 	magnet = Vector3.INF
+	body.axis_lock_angular_x = false
+	body.axis_lock_angular_z = false
+	if body is LooseProp and (body as LooseProp).sheet:
+		body.collision_mask = FIXED | LOOSE
 	body.gravity_scale = 1
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)

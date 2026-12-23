@@ -10,20 +10,14 @@ struct DistanceConstraint {
     compliance: f32,
 }
 
-#[derive(Clone, Copy)]
-struct BendConstraint {
-    a: usize,
-    b: usize,
-    rest: f32,
-    compliance: f32,
-}
-
 /// Pure-Rust XPBD thin-shell solver state (testable via `cargo test` without Godot runtime).
 pub struct SheetCore {
     cols: usize,
     rows: usize,
     width: f32,
     length: f32,
+    origin: Transform3D,
+    rest_local: Vec<Vector3>,
     pos: Vec<Vector3>,
     prev: Vec<Vector3>,
     vel: Vec<Vector3>,
@@ -32,9 +26,10 @@ pub struct SheetCore {
     pinned: Vec<bool>,
     pin_targets: Vec<Vector3>,
     stretch: Vec<DistanceConstraint>,
-    bend: Vec<BendConstraint>,
+    bend: Vec<DistanceConstraint>,
     bend_compliance: f32,
-    crease_threshold: f32,
+    shape_stiffness: f32,
+    max_droop: f32,
     substeps: usize,
     drag_normal: f32,
     drag_edge: f32,
@@ -49,6 +44,8 @@ impl SheetCore {
             rows: 0,
             width: 0.21,
             length: 0.297,
+            origin: Transform3D::IDENTITY,
+            rest_local: Vec::new(),
             pos: Vec::new(),
             prev: Vec::new(),
             vel: Vec::new(),
@@ -58,11 +55,12 @@ impl SheetCore {
             pin_targets: Vec::new(),
             stretch: Vec::new(),
             bend: Vec::new(),
-            bend_compliance: 0.0008,
-            crease_threshold: 0.35,
-            substeps: 4,
-            drag_normal: 4.5,
-            drag_edge: 0.6,
+            bend_compliance: 0.00015,
+            shape_stiffness: 210.0,
+            max_droop: 0.048,
+            substeps: 3,
+            drag_normal: 12.0,
+            drag_edge: 22.0,
             sleeping: false,
             sleep_timer: 0.0,
         }
@@ -90,6 +88,8 @@ impl SheetCore {
     fn build_particles(&mut self, mass: f32, origin: Transform3D) {
         let count = (self.cols + 1) * (self.rows + 1);
         let inv_m = (count as f32) / mass.max(0.001);
+        self.origin = origin;
+        self.rest_local.clear();
         self.pos.clear();
         self.prev.clear();
         self.vel.clear();
@@ -102,7 +102,9 @@ impl SheetCore {
             let x = (0.5 - (row as f32) / (self.rows as f32)) * self.length;
             for col in 0..=self.cols {
                 let z = ((col as f32) / (self.cols as f32) - 0.5) * self.width;
-                let world_p = origin * Vector3::new(x, 0.0, z);
+                let local_p = Vector3::new(x, 0.0, z);
+                let world_p = origin * local_p;
+                self.rest_local.push(local_p);
                 self.pos.push(world_p);
                 self.prev.push(world_p);
                 self.vel.push(Vector3::ZERO);
@@ -154,7 +156,7 @@ impl SheetCore {
     }
 
     fn push_bend(&mut self, a: usize, b: usize) {
-        self.bend.push(BendConstraint {
+        self.bend.push(DistanceConstraint {
             a,
             b,
             rest: self.pos[a].distance_to(self.pos[b]),
@@ -170,23 +172,30 @@ impl SheetCore {
                 self.vel[i] = Vector3::ZERO;
                 continue;
             }
+            let target = self.origin * self.rest_local[i];
+            let restore = (target - self.pos[i]) * self.shape_stiffness;
             let v = self.vel[i];
             let drag = -v * (self.drag_edge + self.drag_normal * v.y.abs().min(2.0));
-            let next_v = v + (gravity + drag) * dt;
+            let next_v = v + (gravity + restore + drag) * dt;
             self.vel[i] = next_v;
             self.pos[i] += next_v * dt;
         }
     }
 
-    fn solve_stretch(&mut self, dt2: f32) {
-        for c in &self.stretch {
-            let w1 = self.inv_mass[c.a];
-            let w2 = self.inv_mass[c.b];
+    fn solve_distance_pass(
+        pos: &mut [Vector3],
+        inv_mass: &[f32],
+        constraints: &[DistanceConstraint],
+        dt2: f32,
+    ) {
+        for c in constraints {
+            let w1 = inv_mass[c.a];
+            let w2 = inv_mass[c.b];
             let w_sum = w1 + w2;
             if w_sum <= 0.0 {
                 continue;
             }
-            let diff = self.pos[c.a] - self.pos[c.b];
+            let diff = pos[c.a] - pos[c.b];
             let len = diff.length();
             if len < 1.0e-6 {
                 continue;
@@ -194,38 +203,25 @@ impl SheetCore {
             let corr = (len - c.rest) / (w_sum + c.compliance / dt2);
             let dir = diff / len;
             if w1 > 0.0 {
-                self.pos[c.a] -= dir * (corr * w1);
+                pos[c.a] -= dir * (corr * w1);
             }
             if w2 > 0.0 {
-                self.pos[c.b] += dir * (corr * w2);
+                pos[c.b] += dir * (corr * w2);
             }
         }
     }
 
-    fn solve_bend(&mut self, dt2: f32) {
-        for b in &mut self.bend {
-            let w1 = self.inv_mass[b.a];
-            let w2 = self.inv_mass[b.b];
-            let w_sum = w1 + w2;
-            if w_sum <= 0.0 {
+    /// Clamp extreme cloth-like droop relative to the sheet's crisp rest plane.
+    fn clamp_droop(&mut self) {
+        for i in 0..self.pos.len() {
+            if self.pinned[i] {
                 continue;
             }
-            let diff = self.pos[b.a] - self.pos[b.b];
-            let len = diff.length();
-            if len < 1.0e-6 {
-                continue;
-            }
-            let strain = (b.rest - len) / b.rest.max(1.0e-4);
-            if strain > self.crease_threshold {
-                b.rest = b.rest.lerp(len, 0.08);
-            }
-            let corr = (len - b.rest) / (w_sum + b.compliance / dt2);
-            let dir = diff / len;
-            if w1 > 0.0 {
-                self.pos[b.a] -= dir * (corr * w1);
-            }
-            if w2 > 0.0 {
-                self.pos[b.b] += dir * (corr * w2);
+            let target = self.origin * self.rest_local[i];
+            let off = self.pos[i] - target;
+            let dist = off.length();
+            if dist > self.max_droop {
+                self.pos[i] = target + off * (self.max_droop / dist);
             }
         }
     }
@@ -255,9 +251,9 @@ impl SheetCore {
         for v in &self.vel {
             max_speed_sq = max_speed_sq.max(v.length_squared());
         }
-        if max_speed_sq < 0.0004 {
+        if max_speed_sq < 0.001 {
             self.sleep_timer += delta;
-            if self.sleep_timer > 0.35 {
+            if self.sleep_timer > 0.20 {
                 self.sleeping = true;
             }
         } else {
@@ -273,17 +269,12 @@ impl SheetCore {
     }
 
     pub fn reset_pose(&mut self, origin: Transform3D) {
-        let stride = self.cols + 1;
-        for row in 0..=self.rows {
-            let x = (0.5 - (row as f32) / (self.rows as f32)) * self.length;
-            for col in 0..=self.cols {
-                let z = ((col as f32) / (self.cols as f32) - 0.5) * self.width;
-                let i = row * stride + col;
-                let world_p = origin * Vector3::new(x, 0.0, z);
-                self.pos[i] = world_p;
-                self.prev[i] = world_p;
-                self.vel[i] = Vector3::ZERO;
-            }
+        self.origin = origin;
+        for i in 0..self.pos.len() {
+            let world_p = origin * self.rest_local[i];
+            self.pos[i] = world_p;
+            self.prev[i] = world_p;
+            self.vel[i] = Vector3::ZERO;
         }
         self.sleeping = false;
         self.sleep_timer = 0.0;
@@ -301,6 +292,7 @@ impl SheetCore {
         let mut any = false;
         let mut nearest = 0usize;
         let mut best_sq = f32::MAX;
+        let mut changed = false;
         for (i, p) in self.pos.iter().enumerate() {
             let d_sq = p.distance_squared_to(world_point);
             if d_sq < best_sq {
@@ -308,6 +300,9 @@ impl SheetCore {
                 nearest = i;
             }
             if d_sq <= r_sq {
+                if !self.pinned[i] {
+                    changed = true;
+                }
                 self.pinned[i] = true;
                 self.pin_targets[i] = *p;
                 self.inv_mass[i] = 0.0;
@@ -315,15 +310,21 @@ impl SheetCore {
             }
         }
         if !any && !self.pos.is_empty() {
+            if !self.pinned[nearest] {
+                changed = true;
+            }
             self.pinned[nearest] = true;
             self.pin_targets[nearest] = self.pos[nearest];
             self.inv_mass[nearest] = 0.0;
         }
-        self.sleeping = false;
-        self.sleep_timer = 0.0;
+        if changed {
+            self.sleeping = false;
+            self.sleep_timer = 0.0;
+        }
     }
 
     pub fn move_pins(&mut self, delta_transform: Transform3D) {
+        self.origin = delta_transform * self.origin;
         let mut moved = false;
         for i in 0..self.pinned.len() {
             if self.pinned[i] {
@@ -346,8 +347,9 @@ impl SheetCore {
 
         for _ in 0..self.substeps {
             self.predict_particles(dt, gravity);
-            self.solve_stretch(dt2);
-            self.solve_bend(dt2);
+            Self::solve_distance_pass(&mut self.pos, &self.inv_mass, &self.stretch, dt2);
+            Self::solve_distance_pass(&mut self.pos, &self.inv_mass, &self.bend, dt2);
+            self.clamp_droop();
             self.solve_support(sup);
             for i in 0..self.pos.len() {
                 self.vel[i] = if self.pinned[i] {
@@ -519,17 +521,17 @@ mod tests {
     }
 
     #[test]
-    fn corner_pin_droops_free_end() {
+    fn corner_pin_droops_crisply_without_cloth_flop() {
         let mut s = SheetCore::new();
-        s.setup(0.297, 0.21, 6, 8, 0.005, Transform3D::IDENTITY);
-        s.pin_near(Vector3::new(0.148, 0.0, -0.105), 0.045);
-        for _ in 0..80 {
-            s.step_slice(1.0 / 120.0, Vector3::new(0.0, -9.81, 0.0), &[]);
+        s.setup(0.297, 0.21, 3, 4, 0.005, Transform3D::IDENTITY);
+        s.pin_near(Vector3::new(0.148, 0.0, -0.105), 0.07);
+        for _ in 0..90 {
+            s.step_slice(1.0 / 60.0, Vector3::new(0.0, -9.81, 0.0), &[]);
         }
+        let span = s.vertical_span();
         assert!(
-            s.vertical_span() > 0.05,
-            "corner-pinned sheet should droop in air: {}",
-            s.vertical_span()
+            span > 0.02 && span < 0.085,
+            "corner-pinned crisp paper should droop modestly (2-8.5 cm), not like a napkin: {span}"
         );
     }
 }

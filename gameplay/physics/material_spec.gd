@@ -29,7 +29,7 @@ func physics_material() -> PhysicsMaterial:
 
 static func preset(kind: StringName) -> MaterialSpec:
 	if _presets.is_empty():
-		_presets[&"paper"] = _make(&"paper", 800.0, 0.72, 0.0, 0.08, 0.25, &"paper")
+		_presets[&"paper"] = _make(&"paper", 800.0, 0.30, 0.0, 0.08, 0.25, &"paper")
 		_presets[&"cardboard"] = _make(&"cardboard", 520.0, 0.68, 0.02, 0.06, 0.18, &"cardboard")
 		_presets[&"wood"] = _make(&"wood", 700.0, 0.58, 0.06, 0.04, 0.12, &"wood")
 		_presets[&"plastic"] = _make(&"plastic", 1050.0, 0.52, 0.04, 0.08, 0.22, &"plastic")

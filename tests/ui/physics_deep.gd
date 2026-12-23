@@ -21,6 +21,7 @@ func _initialize() -> void:
 		check_xpbd_paper_drape,
 		check_held_paper_droop,
 		check_paper_weight_pin,
+		check_paper_desk_move_no_clip,
 		check_xpbd_cable_collision,
 		check_live_unplugged_cable,
 		check_contact_audio,
@@ -139,11 +140,13 @@ func check_xpbd_paper_drape() -> void:
 	paper.wake_sheet()
 	await ticks(60)
 	var overhang_droop := paper.vertical_droop()
-	check(overhang_droop > 0.025,
-			"Overhanging XPBD paper stayed stiff as a board: droop=%.4f m" % overhang_droop)
+	check(overhang_droop > 0.025 and overhang_droop < 0.085,
+			"Overhanging XPBD paper droop out of crisp range (2.5-8.5 cm): droop=%.4f m"
+			% overhang_droop)
 
 
-## Resting a heavy mug on a sheet of paper pins the underlying XPBD sheet vertices.
+## Resting a heavy mug on a sheet of paper pins the underlying XPBD sheet vertices without
+## flopping, clipping through the desk, or preventing the sheet from settling.
 func check_paper_weight_pin() -> void:
 	var bill := room.get_node("Clutter/Bill") as LooseProp
 	var mug := corner.get_node("Mug") as LooseProp
@@ -156,11 +159,16 @@ func check_paper_weight_pin() -> void:
 	bill.sleeping = true
 	_place_body(mug, Vector3(cx, top_y + 0.006 - mug_box.position.y, cz))
 	paper.wake_sheet()
-	await ticks(30)
+	await ticks(40)
 	check(paper.is_pinned_by_weight(), "Heavy mug resting on Bill did not pin the XPBD sheet")
+	check(paper.vertical_droop() < 0.02,
+			"Paper flopped under mug weight: droop=%.4f m" % paper.vertical_droop())
+	check(paper.lowest_world_y() >= top_y - 0.005,
+			"Paper clipped through desk under mug: min_y=%.4f desk=%.4f"
+			% [paper.lowest_world_y(), top_y])
 
 
-## Holding a sheet by one corner via PropHandle causes the free corners to droop dynamically.
+## Holding a sheet by one corner via PropHandle causes modest crisp droop (not napkin flop).
 func check_held_paper_droop() -> void:
 	var bill := room.get_node("Clutter/Bill") as LooseProp
 	var paper := bill.get_node("PaperSheet") as PaperSheet
@@ -173,8 +181,99 @@ func check_held_paper_droop() -> void:
 	await ticks(45)
 	var held_droop := paper.vertical_droop()
 	handle.let_go()
-	check(held_droop > 0.035,
-			"Held XPBD paper did not droop from its grabbed corner: droop=%.4f m" % held_droop)
+	check(held_droop > 0.02 and held_droop < 0.085,
+			"Held XPBD paper droop out of crisp range (2-8.5 cm): droop=%.4f m" % held_droop)
+
+
+## Dragging a paper sheet across the desk (including from under a light prop) must move it cleanly,
+## stay crisp, never clip through the tabletop, settle to sleep, and keep frame time fast.
+func check_paper_desk_move_no_clip() -> void:
+	var bill := room.get_node("Clutter/Bill") as LooseProp
+	var printout := room.get_node("Clutter/Printout") as LooseProp
+	var bill_paper := bill.get_node("PaperSheet") as PaperSheet
+	var printout_paper := printout.get_node("PaperSheet") as PaperSheet
+	var bill_box := ItemShape.join(ItemShape.boxes(bill))
+	var top_y := desk_box.end.y
+	# Clear unrelated loose clutter from the right-hand desk test patch so --only is deterministic.
+	for prop: Node in room.get_node("Clutter").get_children() + corner.get_children():
+		if prop is LooseProp and prop != bill and prop != printout:
+			var p := (prop as LooseProp).global_position
+			if p.y > top_y - 0.05 and p.x > -1.30 and p.z > -0.95 and p.z < -0.35:
+				_place_body(prop as LooseProp, Vector3(-1.35, top_y + 0.02, -1.55))
+	var start := Vector3(-0.94, top_y + 0.002, -0.72)
+	var dest := Vector3(-1.14, top_y + 0.002, -0.58)
+	_place_body(bill, start)
+	_place_body(printout, dest)
+	bill_paper.wake_sheet()
+	printout_paper.wake_sheet()
+	await ticks(15)
+	var eyes_from := Vector3(-0.35, top_y + 0.55, -0.65)
+	look(eyes_from, start)
+	await ticks(2)
+	var bill_item := item("Clutter/Bill")
+	actor.hold(bill_item)
+	var min_body_y := INF
+	var min_sheet_y := INF
+	var max_droop := 0.0
+	var min_up_y := 1.0
+	var began_ms := Time.get_ticks_msec()
+	for step: int in 60:
+		var t := float(step) / 59.0
+		look(eyes_from, start.lerp(dest, t))
+		await physics_frame
+		min_body_y = minf(min_body_y, (bill.global_transform * bill_box).position.y)
+		min_sheet_y = minf(min_sheet_y, bill_paper.lowest_world_y())
+		max_droop = maxf(max_droop, bill_paper.vertical_droop())
+		min_up_y = minf(min_up_y, bill.global_basis.y.y)
+	var drag_ms := Time.get_ticks_msec() - began_ms
+	actor.cancel("Dropped")
+	for _i: int in 60:
+		await physics_frame
+		min_body_y = minf(min_body_y, (bill.global_transform * bill_box).position.y)
+		min_sheet_y = minf(min_sheet_y, bill_paper.lowest_world_y())
+		max_droop = maxf(max_droop, bill_paper.vertical_droop())
+		min_up_y = minf(min_up_y, bill.global_basis.y.y)
+	var moved_dist := Vector2(bill.global_position.x - dest.x,
+			bill.global_position.z - dest.z).length()
+	check(moved_dist < 0.18,
+			"Bill did not reach desk destination: pos=%s dest=%s (dist=%.3f m)"
+			% [bill.global_position, dest, moved_dist])
+	check(min_body_y >= top_y - 0.005,
+			"Paper body clipped through desk while moving/settling: min_body_y=%.4f desk=%.4f"
+			% [min_body_y, top_y])
+	check(min_sheet_y >= top_y - 0.005,
+			"Paper XPBD mesh clipped through desk while moving/settling: min_sheet_y=%.4f desk=%.4f"
+			% [min_sheet_y, top_y])
+	check(max_droop < 0.085,
+			"Paper flopped like a napkin while moved: max_droop=%.4f m min_up_y=%.3f"
+			% [max_droop, min_up_y])
+	check(printout_paper.lowest_world_y() >= top_y - 0.005,
+			"Nearby paper clipped through desk after pass-over: min_y=%.4f desk=%.4f"
+			% [printout_paper.lowest_world_y(), top_y])
+	check(bill_paper.is_xpbd_sleeping(),
+			"Settled paper XPBD failed to sleep (would burn CPU every frame)")
+	check(drag_ms < 2500,
+			"60 physics ticks of paper drag took %d ms (FPS tank regression)" % drag_ms)
+	# Now place a light pen on top of Bill and confirm it can still slide out sideways cleanly.
+	var pen := corner.get_node("Pen1") as LooseProp
+	_place_body(bill, start)
+	_place_body(pen, start + Vector3(0.0, 0.012, 0.0))
+	await ticks(15)
+	look(eyes_from, start)
+	await ticks(2)
+	actor.hold(bill_item)
+	var held_part_b := actor.active != null
+	for step: int in 60:
+		var t := float(step) / 59.0
+		look(eyes_from, start.lerp(dest, t))
+		await physics_frame
+	actor.cancel("Dropped")
+	await ticks(15)
+	var slid := Vector2(bill.global_position.x - start.x,
+			bill.global_position.z - start.z).length()
+	check(slid > 0.12,
+			"Paper could not slide out from under a light pen: slid=%.3f m held=%s pos=%s pen=%s"
+			% [slid, held_part_b, bill.global_position, pen.global_position])
 
 
 ## Multi-hull -convcolonly proxies from CoACD are adopted onto the RigidBody3D and wrappers freed.

@@ -9,8 +9,8 @@ const A4_AREA := 0.297 * 0.21
 const THICKNESS := 0.00018
 const COLS := 10
 const ROWS := 24
-const XPBD_COLS := 6
-const XPBD_ROWS := 8
+const XPBD_COLS := 3
+const XPBD_ROWS := 4
 ## Aerodynamic drag perpendicular to the flat face (linear + quadratic) and along the edge.
 const NORMAL_LINEAR := 5.2
 const NORMAL_QUAD := 9.5
@@ -21,9 +21,12 @@ const RIGHTING := 0.00028
 const FLUTTER_TORQUE := 0.00011
 const FLUTTER_HZ := 2.7
 const AIR_SPIN_DAMP := 4.5
-const FALL_THRESHOLD := 0.12
-const SUPPORT_REFRESH := 4
+const SUPPORT_REFRESH := 8
+const MESH_REFRESH := 2
+const MOVE_WAKE_SQ := 4.0e-6
 const PIN_WEIGHT_MIN := 0.08
+
+const FALL_THRESHOLD := 0.45
 
 static var _physics_mat: PhysicsMaterial
 
@@ -35,14 +38,17 @@ var _xpbd: XpbdSheet
 var _mesh_node: MeshInstance3D
 var _rest_surfaces: Array[Array] = []
 var _surface_mats: Array[Material] = []
+var _interp_cache: Array[Dictionary] = []
 var _bounds := AABB()
 var _size := AABB().size
 var _held := false
 var _xpbd_active := false
 var _pinned_by_weight := false
+var _pin_ids: Array[int] = []
 var _last_xform := Transform3D.IDENTITY
 var _support_y := PackedFloat32Array()
 var _support_tick := 0
+var _mesh_tick := 0
 
 
 static func attach(body: RigidBody3D, area := A4_AREA, sheet_seed := 0) -> PaperSheet:
@@ -60,7 +66,7 @@ static func physics_material() -> PhysicsMaterial:
 	if not _physics_mat:
 		_physics_mat = PhysicsMaterial.new()
 		_physics_mat.bounce = 0.0
-		_physics_mat.friction = 0.72
+		_physics_mat.friction = 0.30
 	return _physics_mat
 
 
@@ -95,7 +101,8 @@ func _init_xpbd() -> void:
 func _mesh_origin() -> Transform3D:
 	if not _mesh_node:
 		return _body.global_transform
-	var center := Vector3(_bounds.get_center().x, _bounds.position.y, _bounds.get_center().z)
+	var center := Vector3(_bounds.get_center().x, maxf(0.0, _bounds.position.y),
+			_bounds.get_center().z)
 	return _mesh_node.global_transform * Transform3D(Basis.IDENTITY, center)
 
 
@@ -112,11 +119,50 @@ func _find_sheet_mesh() -> MeshInstance3D:
 func _cache_rest_mesh() -> void:
 	_rest_surfaces.clear()
 	_surface_mats.clear()
+	_interp_cache.clear()
 	var src := _mesh_node.mesh
 	var live := ArrayMesh.new()
+	var min_x := _bounds.position.x
+	var min_z := _bounds.position.z
+	var inv_sx := 1.0 / maxf(0.001, _size.x)
+	var inv_sz := 1.0 / maxf(0.001, _size.z)
+	var stride := XPBD_COLS + 1
 	for s in src.get_surface_count():
 		var arrays := src.surface_get_arrays(s)
 		_rest_surfaces.append(arrays)
+		var rest_verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx0 := PackedInt32Array()
+		var idx1 := PackedInt32Array()
+		var idx2 := PackedInt32Array()
+		var idx3 := PackedInt32Array()
+		var w_u := PackedFloat32Array()
+		var w_v := PackedFloat32Array()
+		var d_y := PackedFloat32Array()
+		var n := rest_verts.size()
+		idx0.resize(n)
+		idx1.resize(n)
+		idx2.resize(n)
+		idx3.resize(n)
+		w_u.resize(n)
+		w_v.resize(n)
+		d_y.resize(n)
+		for i: int in n:
+			var rv := rest_verts[i]
+			var v_frac := clampf(1.0 - (rv.x - min_x) * inv_sx, 0.0, 1.0) * float(XPBD_ROWS)
+			var u_frac := clampf((rv.z - min_z) * inv_sz, 0.0, 1.0) * float(XPBD_COLS)
+			var r0 := mini(int(v_frac), XPBD_ROWS - 1)
+			var c0 := mini(int(u_frac), XPBD_COLS - 1)
+			idx0[i] = r0 * stride + c0
+			idx1[i] = r0 * stride + c0 + 1
+			idx2[i] = (r0 + 1) * stride + c0
+			idx3[i] = (r0 + 1) * stride + c0 + 1
+			w_u[i] = u_frac - float(c0)
+			w_v[i] = v_frac - float(r0)
+			d_y[i] = rv.y - _bounds.position.y
+		_interp_cache.append({
+			"i0": idx0, "i1": idx1, "i2": idx2, "i3": idx3,
+			"u": w_u, "v": w_v, "dy": d_y,
+		})
 		var mat := _mesh_node.get_surface_override_material(s)
 		if not mat:
 			mat = src.surface_get_material(s)
@@ -135,10 +181,13 @@ func _on_taken(at: Vector3) -> void:
 		return
 	_held = true
 	_xpbd_active = true
+	_pinned_by_weight = false
+	_pin_ids.clear()
 	_last_xform = _body.global_transform
 	_xpbd.reset_pose(_mesh_origin())
 	_xpbd.clear_pins()
-	_xpbd.pin_near(at, 0.048)
+	_xpbd.pin_near(at, 0.07)
+	_refresh_support()
 
 
 func _on_dropped() -> void:
@@ -167,9 +216,24 @@ func vertical_droop() -> float:
 	return _xpbd.vertical_span() if _xpbd else 0.0
 
 
+## Lowest world-space Y coordinate across all simulated sheet vertices (or body Y if inactive).
+func lowest_world_y() -> float:
+	if not _xpbd:
+		return _body.global_position.y if _body else INF
+	var lowest := INF
+	for p: Vector3 in _xpbd.world_positions():
+		lowest = minf(lowest, p.y)
+	return lowest
+
+
 ## Whether a heavy loose object is currently resting on and pinning part of this sheet.
 func is_pinned_by_weight() -> bool:
 	return _pinned_by_weight
+
+
+## Whether the XPBD thin-shell solver is asleep (zero per-frame CPU/GPU work).
+func is_xpbd_sleeping() -> bool:
+	return not _xpbd_active or not _xpbd or _xpbd.is_sleeping()
 
 
 func _apply_weight_pins() -> void:
@@ -183,15 +247,24 @@ func _apply_weight_pins() -> void:
 	query.collision_mask = PropHandle.LOOSE
 	query.exclude = [_body.get_rid()]
 	var hits := _body.get_world_3d().direct_space_state.intersect_shape(query, 8)
-	_xpbd.clear_pins()
-	_pinned_by_weight = false
+	var heavy: Array[RigidBody3D] = []
+	var ids: Array[int] = []
 	for hit in hits:
 		var other := hit.get("collider") as RigidBody3D
 		if other and other.mass >= PIN_WEIGHT_MIN:
-			var other_box := ItemShape.join(ItemShape.boxes(other))
-			var rad := clampf(maxf(other_box.size.x, other_box.size.z) * 0.55, 0.03, 0.14)
-			_xpbd.pin_near(other.global_position, rad)
-			_pinned_by_weight = true
+			heavy.append(other)
+			ids.append(other.get_instance_id())
+	ids.sort()
+	if ids == _pin_ids:
+		return
+	_pin_ids = ids
+	_xpbd.clear_pins()
+	_pinned_by_weight = false
+	for other in heavy:
+		var other_box := ItemShape.join(ItemShape.boxes(other))
+		var rad := clampf(maxf(other_box.size.x, other_box.size.z) * 0.55, 0.03, 0.14)
+		_xpbd.pin_near(other.global_position, rad)
+		_pinned_by_weight = true
 
 
 func _physics_process(delta: float) -> void:
@@ -237,10 +310,14 @@ func _step_xpbd(delta: float) -> void:
 		var delta_xform := _body.global_transform * _last_xform.affine_inverse()
 		_xpbd.move_pins(delta_xform)
 		_last_xform = _body.global_transform
-		_xpbd.step(delta, grav, PackedFloat32Array())
-		_apply_xpbd_to_mesh()
+		_refresh_support()
+		_xpbd.step(delta, grav, _support_y)
+		_mesh_tick += 1
+		if _mesh_tick >= MESH_REFRESH:
+			_mesh_tick = 0
+			_apply_xpbd_to_mesh()
 		return
-	var moved := _body.global_position.distance_squared_to(_last_xform.origin) > 1.0e-7
+	var moved := _body.global_position.distance_squared_to(_last_xform.origin) > MOVE_WAKE_SQ
 	if moved:
 		_xpbd_active = true
 		_last_xform = _body.global_transform
@@ -250,12 +327,15 @@ func _step_xpbd(delta: float) -> void:
 	if not _xpbd_active or _xpbd.is_sleeping():
 		return
 	_support_tick += 1
-	if _support_tick >= SUPPORT_REFRESH:
+	if _support_tick >= SUPPORT_REFRESH or _support_y.is_empty():
 		_support_tick = 0
 		_refresh_support()
 		_apply_weight_pins()
 	_xpbd.step(delta, grav, _support_y)
-	_apply_xpbd_to_mesh()
+	_mesh_tick += 1
+	if _mesh_tick >= MESH_REFRESH or _xpbd.is_sleeping():
+		_mesh_tick = 0
+		_apply_xpbd_to_mesh()
 
 
 func _refresh_support() -> void:
@@ -271,7 +351,8 @@ func _refresh_support() -> void:
 	ray.exclude = [_body.get_rid()]
 	for i: int in count:
 		var p := world_pts[i]
-		ray.from = Vector3(p.x, p.y + 0.0015, p.z)
+		var top := maxf(p.y, _body.global_position.y) + 0.006
+		ray.from = Vector3(p.x, top, p.z)
 		ray.to = Vector3(p.x, p.y - 0.18, p.z)
 		var hit := space.intersect_ray(ray)
 		_support_y[i] = (hit.position as Vector3).y if hit else -1000.0
@@ -280,38 +361,29 @@ func _refresh_support() -> void:
 func _apply_xpbd_to_mesh() -> void:
 	var inv := _mesh_node.global_transform.affine_inverse()
 	var grid := _xpbd.local_positions(inv)
-	var stride := XPBD_COLS + 1
 	var live := _mesh_node.mesh as ArrayMesh
 	if not live:
 		return
-	var min_x := _bounds.position.x
-	var min_z := _bounds.position.z
-	var inv_sx := 1.0 / maxf(0.001, _size.x)
-	var inv_sz := 1.0 / maxf(0.001, _size.z)
 	live.clear_surfaces()
 	for s in _rest_surfaces.size():
 		var src_arr: Array = _rest_surfaces[s]
 		var out_arr := src_arr.duplicate()
-		var rest_verts: PackedVector3Array = src_arr[Mesh.ARRAY_VERTEX]
+		var cache: Dictionary = _interp_cache[s]
+		var idx0: PackedInt32Array = cache["i0"]
+		var idx1: PackedInt32Array = cache["i1"]
+		var idx2: PackedInt32Array = cache["i2"]
+		var idx3: PackedInt32Array = cache["i3"]
+		var w_u: PackedFloat32Array = cache["u"]
+		var w_v: PackedFloat32Array = cache["v"]
+		var d_y: PackedFloat32Array = cache["dy"]
+		var n := idx0.size()
 		var verts := PackedVector3Array()
-		verts.resize(rest_verts.size())
-		for i in rest_verts.size():
-			var rv := rest_verts[i]
-			# Map mesh local (x, z) to XPBD grid (row, col).
-			var v_frac := clampf(1.0 - (rv.x - min_x) * inv_sx, 0.0, 1.0) * float(XPBD_ROWS)
-			var u_frac := clampf((rv.z - min_z) * inv_sz, 0.0, 1.0) * float(XPBD_COLS)
-			var r0 := mini(int(v_frac), XPBD_ROWS - 1)
-			var c0 := mini(int(u_frac), XPBD_COLS - 1)
-			var fv := v_frac - float(r0)
-			var fu := u_frac - float(c0)
-			var p00 := grid[r0 * stride + c0]
-			var p01 := grid[r0 * stride + c0 + 1]
-			var p10 := grid[(r0 + 1) * stride + c0]
-			var p11 := grid[(r0 + 1) * stride + c0 + 1]
-			var top_row := p00.lerp(p01, fu)
-			var bot_row := p10.lerp(p11, fu)
-			var sim_p := top_row.lerp(bot_row, fv)
-			verts[i] = Vector3(sim_p.x, sim_p.y + (rv.y - _bounds.position.y), sim_p.z)
+		verts.resize(n)
+		for i: int in n:
+			var top_row := grid[idx0[i]].lerp(grid[idx1[i]], w_u[i])
+			var bot_row := grid[idx2[i]].lerp(grid[idx3[i]], w_u[i])
+			var sim_p := top_row.lerp(bot_row, w_v[i])
+			verts[i] = Vector3(sim_p.x, sim_p.y + d_y[i], sim_p.z)
 		out_arr[Mesh.ARRAY_VERTEX] = verts
 		live.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arr)
 		if s < _surface_mats.size() and _surface_mats[s]:

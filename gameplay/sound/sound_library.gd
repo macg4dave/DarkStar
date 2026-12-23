@@ -140,11 +140,12 @@ static var _specs: Dictionary[StringName, Dictionary] = {
 	},
 	&"plastic_impact_medium": {
 		"paths": [
-			FOLEY + "foley_impact_tin_medium_000.ogg",
-			FOLEY + "foley_impact_tin_medium_001.ogg",
-			FOLEY + "foley_impact_tin_medium_002.ogg",
+			FOLEY + "foley_impact_generic_light_000.ogg",
+			FOLEY + "foley_impact_generic_light_001.ogg",
+			FOLEY + "foley_impact_wood_light_000.ogg",
+			OFFICE + "office_impact_wood_light_001.ogg",
 		],
-		"pitch": 1.07, "vol": 1.5,
+		"pitch": 1.12, "vol": 2.2,
 	},
 	&"soft_impact_medium": {
 		"paths": [
@@ -242,38 +243,24 @@ static var _specs: Dictionary[StringName, Dictionary] = {
 	},
 	&"click": {
 		"paths": [
-			OFFICE + "office_click_001.ogg",
-			FOLEY + "foley_click_002.ogg",
-			FOLEY + "foley_click_003.ogg",
-			FOLEY + "foley_click_004.ogg",
-			FOLEY + "foley_click_005.ogg",
+			OFFICE + "office_metal_click.ogg",
+			FOLEY + "foley_tick_001.ogg",
+			FOLEY + "foley_tick_002.ogg",
+			FOLEY + "foley_tick_004.ogg",
 		],
-		"pitch": 1.07, "vol": 1.2,
+		"pitch": 1.12, "vol": 2.0,
 	},
 	&"switch_on": {
-		"paths": [
-			OFFICE + "office_switch_001.ogg",
-			FOLEY + "foley_switch_003.ogg",
-			FOLEY + "foley_switch_005.ogg",
-		],
-		"pitch": 1.05, "vol": 1.0,
+		"synth_switch": true,
+		"pitch": 1.08, "vol": 1.8,
 	},
 	&"switch_off": {
-		"paths": [
-			OFFICE + "office_switch_002.ogg",
-			FOLEY + "foley_switch_004.ogg",
-			FOLEY + "foley_switch_006.ogg",
-		],
-		"pitch": 1.05, "vol": 1.0,
+		"synth_switch": false,
+		"pitch": 1.08, "vol": 1.8,
 	},
 	&"toggle": {
-		"paths": [
-			FOLEY + "foley_toggle_001.ogg",
-			FOLEY + "foley_toggle_002.ogg",
-			FOLEY + "foley_toggle_003.ogg",
-			FOLEY + "foley_toggle_004.ogg",
-		],
-		"pitch": 1.06, "vol": 1.2,
+		"synth_switch": true,
+		"pitch": 1.12, "vol": 2.0,
 	},
 	&"tick": {
 		"paths": [
@@ -281,7 +268,7 @@ static var _specs: Dictionary[StringName, Dictionary] = {
 			FOLEY + "foley_tick_002.ogg",
 			FOLEY + "foley_tick_004.ogg",
 		],
-		"pitch": 1.03, "vol": 0.8,
+		"pitch": 1.06, "vol": 1.2,
 	},
 	&"scratch": {
 		"paths": [
@@ -290,15 +277,16 @@ static var _specs: Dictionary[StringName, Dictionary] = {
 			FOLEY + "foley_scratch_003.ogg",
 			FOLEY + "foley_scratch_004.ogg",
 		],
-		"pitch": 1.08, "vol": 1.5,
+		"pitch": 1.14, "vol": 2.4,
 	},
 	&"metal_click": {
-		"paths": [OFFICE + "office_metal_click.ogg", FOLEY + "foley_toggle_001.ogg"],
-		"pitch": 1.06, "vol": 1.2,
+		"paths": [OFFICE + "office_metal_click.ogg"],
+		"synth_switch": true,
+		"pitch": 1.10, "vol": 1.8,
 	},
 	&"metal_latch": {
-		"paths": [OFFICE + "office_metal_latch.ogg", FOLEY + "foley_toggle_003.ogg"],
-		"pitch": 1.06, "vol": 1.2,
+		"paths": [OFFICE + "office_metal_latch.ogg", OFFICE + "office_metal_click.ogg"],
+		"pitch": 1.10, "vol": 1.8,
 	},
 	# --- Footsteps ---
 	&"footstep_carpet": {
@@ -330,13 +318,17 @@ static func bank(id: StringName) -> AudioStreamRandomizer:
 	var spec: Dictionary = _specs.get(id, _specs[&"plastic_impact_light"])
 	var rand := AudioStreamRandomizer.new()
 	rand.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
-	rand.random_pitch = float(spec.get("pitch", 1.06))
-	rand.random_volume_offset_db = float(spec.get("vol", 1.5))
+	rand.random_pitch = maxf(float(spec.get("pitch", 1.12)), 1.10)
+	rand.random_volume_offset_db = maxf(float(spec.get("vol", 2.2)), 2.0)
 	for path: String in spec.get("paths", []):
 		if ResourceLoader.exists(path):
 			var stream := load(path) as AudioStream
 			if stream:
 				rand.add_stream(-1, stream, 1.0)
+	if spec.has("synth_switch"):
+		var turned_on := bool(spec["synth_switch"])
+		for v in 5:
+			rand.add_stream(-1, Synth.mechanical_switch(turned_on, v), 1.0)
 	_banks[id] = rand
 	return rand
 
@@ -344,11 +336,12 @@ static func bank(id: StringName) -> AudioStreamRandomizer:
 ## Resolve the best sound bank for a (material, state) pair.
 ## Supported states: impact_light, impact_medium, impact_heavy, pickup, place, rustle,
 ## scrape, roll.
-static func material_stream(acoustic_class: StringName, state: StringName) -> AudioStream:
+static func material_stream(acoustic_class: StringName, state: StringName,
+		variant := 0) -> AudioStream:
 	if state == &"scrape":
-		return Synth.scrape_loop(acoustic_class)
+		return Synth.scrape_loop(acoustic_class, variant % 3)
 	if state == &"roll":
-		return Synth.roll_loop(acoustic_class)
+		return Synth.roll_loop(acoustic_class, variant % 3)
 	return bank(_resolve_bank_id(acoustic_class, state))
 
 

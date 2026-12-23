@@ -368,6 +368,23 @@ func check_contact_audio() -> void:
 		check(rand.streams_count > 0, "SoundLibrary bank %s has 0 streams" % id)
 		check(rand.playback_mode == AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS,
 				"SoundLibrary bank %s missing RANDOM_NO_REPEATS" % id)
+		check(rand.random_pitch >= 1.10 and rand.random_volume_offset_db >= 2.0,
+				"SoundLibrary bank %s lacks organic variation" % id)
+	# Mechanical switches use 5 physical dry rocker variants (not sci-fi UI sounds).
+	check(SoundLibrary.bank(&"switch_on").streams_count == 5, "switch_on variant count mismatch")
+	check(SoundLibrary.bank(&"switch_off").streams_count == 5, "switch_off variant count mismatch")
+	# Weight-linked tier gating: light props (CD/notepad) never play heavy/medium slams.
+	check(ContactAudio.impact_tier_for(0.016, 3.0) == &"impact_light",
+			"16 g CD should stay impact_light")
+	check(ContactAudio.impact_tier_for(0.060, 2.5) == &"impact_light",
+			"60 g notepad should stay impact_light")
+	check(ContactAudio.impact_tier_for(0.350, 3.0) == &"impact_medium",
+			"350 g mug should cap at impact_medium")
+	check(ContactAudio.impact_tier_for(2.0, 2.5) == &"impact_heavy",
+			"2 kg object hard drop should reach impact_heavy")
+	# 3 distinct scrape variants per material so dragging never repeats identically.
+	check(Synth.scrape_loop(&"wood", 0) != Synth.scrape_loop(&"wood", 1),
+			"Scrape variants must be distinct")
 	# 2. Every material preset resolves every physical/handling state to a valid stream.
 	for mat_id: StringName in [&"paper", &"cardboard", &"wood", &"plastic", &"ceramic",
 			&"glass", &"metal", &"rubber", &"fabric", &"carpet"]:
@@ -406,6 +423,8 @@ func check_contact_audio() -> void:
 	await ticks(20)
 	check(audio.last_slide_speed >= ContactAudio.SLIDE_MIN,
 			"ContactAudio did not trigger continuous scrape: slide=%.3f" % audio.last_slide_speed)
+	check(audio.last_db <= -24.0,
+			"Scrape/drag audio is too loud: %.1f dB" % audio.last_db)
 	# 5. Spinning while in contact engages continuous roll loop.
 	mug.sleeping = false
 	mug.linear_velocity = Vector3(-0.20, 0.0, 0.0)

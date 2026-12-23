@@ -87,6 +87,8 @@ Check exit status and errors as well as the marker. For frame-dependent failures
 
 ## Measured
 
+On 2026-12-23 at 1920 x 1080 on the RTX 5060 with 60 Hz Jolt physics, `voxel_gi/quality=0`, 4096 shadow atlas, Soft Low positional shadows, and half-size Medium SSAO/SSIL (guest off, 60 frames each): Doorway, Seat, Window, Desk, Middle and LampSide took 6.71–8.09 ms (worst 8.33 ms) with the desk lamp and 7.99–9.93 ms (worst 9.98 ms) with every light on (>100 FPS across all views, down from 11.20–13.68 ms mean / 37.17 ms worst).
+
 Five fixed views on RTX 5060, 3840 × 2160 offscreen with 1080p internal render and guest off, 60 frames each. GPU time fell from 11.00–11.89 ms to 9.99–11.04 ms with rain and reduced SSIL resolution.
 
 The furnished room at 1920 x 1080 on the RTX 5060 took 6.5–8.3 ms GPU time across the five fixed cameras and the doorway with the ceiling light on. Guest off, 32 sampled frames per view. This does not measure total frame time with the guest running.

@@ -387,9 +387,9 @@ def speaker():
     shape = [(0.086, 0.192, 0.004, 0.055), (0.089, 0.195, 0.005, 0.053), (0.09, 0.196, 0.005, front + 0.0165), (0.0884, 0.1944, 0.0045, front + 0.016), (0.0884, 0.1944, 0.0045, front + 0.0148),
              (0.09, 0.196, 0.005, front + 0.0143), (0.09, 0.196, 0.006, front + 0.002), (0.0874, 0.1934, 0.0055, front)]
     loft("Case", [facing(w, h, r, y, 0.098) for w, h, r, y in shape], "beige")
-    # Recessed grille bezel frame and acoustic cloth.
+    # Recessed grille bezel frame and acoustic cloth (proud of bezel to avoid z-fighting).
     pad("Bezel", 0.075, 0.133, 0.003, 0.013, "beige_dark", (0, front + 0.0005, 0.119), 0.0015, FRONT)
-    pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0015, 0.119), 0.002, FRONT)
+    pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0008, 0.119), 0.002, FRONT)
     # Volume knob with knurled ridges, tone knob, 3.5 mm headphone jack and power LED.
     lathe("Knob", [(0.0095, 0), (0.0095, 0.007), (0.0082, 0.0085)], "beige_dark", (0.016, front, 0.03), FRONT, 28)
     for i in range(14):

@@ -6,7 +6,7 @@
 | Shared names for interactions, UI, props and processes | [Glossary](glossary.md) | docs/glossary.md | cargo dev docs |
 | Definitions, components, identity and lookup | [Content](content.md) | core/content_registry.gd | cargo dev unit content |
 | First-person actions, targeting, key map and settings menu | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | cargo dev unit interaction, cargo dev play run interaction |
-| Physical object simulation, Jolt tuning, CoACD, XPBD paper/cables | [Physics](physics.md) | gameplay/physics/material_spec.gd | godot_console --headless --fixed-fps 120 --script tests/ui/physics_deep.gd |
+| Physical object simulation, Jolt tuning, CoACD, XPBD paper/cables | [Physics](physics.md) | gameplay/physics/material_spec.gd | godot_console --headless --fixed-fps 60 --script tests/ui/physics_deep.gd |
 | Scripted conversations in text pop-ups | [Dialogue](dialogue.md) | gameplay/dialogue/dialogue_popup.gd | cargo dev unit dialogue |
 | Simulation owners, signals, traces and scheduling | [Simulation](simulation.md) | core/sim_scope.gd | cargo dev unit simulation |
 | World state, saves, migrations and checkpoints | [Persistence](persistence.md) | core/save_store.gd | cargo dev unit persistence |

@@ -109,7 +109,8 @@ func settle() -> void:
 	for i in 240:
 		var moving := inventory.kinds.keys().any(func(thing: Interactable) -> bool:
 			var body := thing.get_parent() as RigidBody3D
-			return body.visible and not body.freeze and body.linear_velocity.length() > 0.02)
+			return (body.visible and not body.freeze and not body.sleeping
+					and body.linear_velocity.length() > 0.02))
 		if not moving:
 			return
 		await physics_frame
@@ -142,10 +143,14 @@ func take(thing: Interactable) -> bool:
 	if best == 0:
 		why[thing] = blockers
 		return false
+	player.crouched = eyes.y < 1.2
+	player.height = player.CROUCH if player.crouched else player.STAND
 	player.eyes.global_position = eyes
 	player.eyes.look_at(target)
 	await point(true)
 	var pos := player.eyes.unproject_position(target)
+	move_to(pos)
+	await ticks(2)
 	mouse(pos, true)
 	await ticks(2)
 	move_to(pos + Vector2(10.0, 0.0))

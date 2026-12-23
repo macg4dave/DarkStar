@@ -188,7 +188,7 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var top_speed := MAX_SPEED if upright else MAX_FREE_SPEED
 	var pace := minf(minf(dist * pull, sqrt(max_accel * dist)), top_speed)
 	var desired := way.normalized() * pace if dist > 0.0001 else Vector3.ZERO
-	var tau := maxf(SERVO_TAU, delta * 2.0)
+	var tau := maxf(SERVO_TAU, delta)
 	var accel := ((desired - body.linear_velocity) / tau).limit_length(max_accel)
 	var grip_force := (accel * body.mass).limit_length(MAX_GRIP_FORCE)
 	body.apply_central_force(grip_force)
@@ -267,9 +267,15 @@ func _turn_to(wanted: Basis, pull: float, most: float, delta: float) -> void:
 		desired = turned.get_axis() * minf(angle * pull, minf(most, angle / delta))
 	var tau := maxf(SERVO_TAU, delta * 2.0)
 	var ang_accel := ((desired - body.angular_velocity) / tau).limit_length(MAX_ANG_ACCEL)
-	var radius := maxf(0.04, _box.size.length() * 0.5)
-	var inertia_est := maxf(0.00001, body.mass * radius * radius * 0.25)
-	body.apply_torque((ang_accel * inertia_est).limit_length(MAX_GRIP_TORQUE))
+	var basis := body.global_basis.orthonormalized()
+	var local_accel := basis.inverse() * ang_accel
+	var s := _box.size.max(Vector3.ONE * 0.006)
+	var inv12 := body.mass / 12.0
+	var local_torque := Vector3(
+			local_accel.x * inv12 * (s.y * s.y + s.z * s.z),
+			local_accel.y * inv12 * (s.x * s.x + s.z * s.z),
+			local_accel.z * inv12 * (s.x * s.x + s.y * s.y))
+	body.apply_torque((basis * local_torque).limit_length(MAX_GRIP_TORQUE))
 
 
 func turn(angle: float) -> void:
@@ -283,6 +289,7 @@ func let_go() -> void:
 	body.gravity_scale = 1
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)
+	body.angular_velocity = body.angular_velocity.limit_length(3.0)
 	dropped.emit()
 
 

@@ -90,10 +90,9 @@ func draw(eyes: Vector3, ahead: Vector3, use: bool, pressing: bool) -> void:
 func move(eyes: Vector3, ahead: Vector3, turning: bool, delta: float) -> bool:
 	if turning:
 		handle.turn(delta * 2)
-	# Magnetically guide into compatible insertion/attachment slots; step aside only for keeps.
-	handle.magnet = fit.middle() if (fit != null and not on_paper() and not fit.keeps) \
-			else Vector3.INF
-	handle.aside = fit != null and not on_paper() and fit.keeps
+	# Keep the place it goes to in sight; step aside so slots stay unobstructed.
+	handle.aside = fit != null and not on_paper()
+	handle.magnet = Vector3.INF
 	return handle.follow(eyes, ahead, _reach, delta)
 
 

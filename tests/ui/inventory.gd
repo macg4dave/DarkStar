@@ -225,7 +225,7 @@ func check_deck() -> void:
 	await picture("playing")
 	var outlet := item("Electrics/SpareRightOutlet")
 	act(outlet)
-	await ticks(5)
+	await frames(2)
 	check(not works.audio.playing, "The deck plays without power")
 	act(outlet)
 	await ticks(5)

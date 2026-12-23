@@ -759,7 +759,7 @@ func _modem_lamps() -> void:
 	modem.machine.reported.emit(PackedStringArray(["modem", "dial"]))
 	modem.machine.reported.emit(PackedStringArray(["modem", "connected"]))
 	modem.machine.received += 3
-	await ticks(2)
+	await frames(2)
 	check(lit.call() == [true, true, true, false, true, false],
 			"A call that receives does not light CD, RX and OH: %s" % [lit.call()])
 	modem.hang_up()
@@ -773,7 +773,7 @@ func _modem_lamps() -> void:
 	modem.machine.reported.emit(PackedStringArray(["modem", "dial"]))
 	check(not modem.playing, "The modem dials without power")
 	modem.machine.sent += 3
-	await ticks(2)
+	await frames(2)
 	check(not lit.call().has(true), "A modem without power lights up")
 	_use("Electrics/Accessories/ModemSwitch")
 	await create_timer(0.8).timeout

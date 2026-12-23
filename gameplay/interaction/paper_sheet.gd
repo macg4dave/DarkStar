@@ -38,6 +38,7 @@ var _surface_mats: Array[Material] = []
 var _bounds := AABB()
 var _size := AABB().size
 var _held := false
+var _xpbd_active := false
 var _pinned_by_weight := false
 var _last_xform := Transform3D.IDENTITY
 var _support_y := PackedFloat32Array()
@@ -82,14 +83,20 @@ func _init_xpbd() -> void:
 	_size = _bounds.size.max(Vector3(0.04, 0.0005, 0.04))
 	_cache_rest_mesh()
 	_xpbd = XpbdSheet.new()
-	_xpbd.setup(_size.x, _size.z, XPBD_COLS, XPBD_ROWS, maxf(0.002, _body.mass),
-			_body.global_transform)
+	_xpbd.setup(_size.x, _size.z, XPBD_COLS, XPBD_ROWS, maxf(0.002, _body.mass), _mesh_origin())
 	_last_xform = _body.global_transform
+	_xpbd_active = false
 	var handle := _body.get_node_or_null("Handle") as PropHandle
 	if handle:
 		handle.taken.connect(_on_taken)
 		handle.dropped.connect(_on_dropped)
-	_refresh_support()
+
+
+func _mesh_origin() -> Transform3D:
+	if not _mesh_node:
+		return _body.global_transform
+	var center := Vector3(_bounds.get_center().x, _bounds.position.y, _bounds.get_center().z)
+	return _mesh_node.global_transform * Transform3D(Basis.IDENTITY, center)
 
 
 func _find_sheet_mesh() -> MeshInstance3D:
@@ -127,8 +134,9 @@ func _on_taken(at: Vector3) -> void:
 	if not _xpbd:
 		return
 	_held = true
+	_xpbd_active = true
 	_last_xform = _body.global_transform
-	_xpbd.reset_pose(_body.global_transform)
+	_xpbd.reset_pose(_mesh_origin())
 	_xpbd.clear_pins()
 	_xpbd.pin_near(at, 0.048)
 
@@ -137,6 +145,7 @@ func _on_dropped() -> void:
 	if not _xpbd:
 		return
 	_held = false
+	_xpbd_active = true
 	_xpbd.clear_pins()
 	_xpbd.wake()
 	_refresh_support()
@@ -146,8 +155,9 @@ func _on_dropped() -> void:
 func wake_sheet() -> void:
 	if not _xpbd or not _body:
 		return
+	_xpbd_active = true
 	_last_xform = _body.global_transform
-	_xpbd.reset_pose(_body.global_transform)
+	_xpbd.reset_pose(_mesh_origin())
 	_refresh_support()
 	_xpbd.wake()
 
@@ -232,11 +242,12 @@ func _step_xpbd(delta: float) -> void:
 		return
 	var moved := _body.global_position.distance_squared_to(_last_xform.origin) > 1.0e-7
 	if moved:
+		_xpbd_active = true
 		_last_xform = _body.global_transform
-		_xpbd.reset_pose(_body.global_transform)
+		_xpbd.reset_pose(_mesh_origin())
 		_refresh_support()
 		_xpbd.wake()
-	if _xpbd.is_sleeping():
+	if not _xpbd_active or _xpbd.is_sleeping():
 		return
 	_support_tick += 1
 	if _support_tick >= SUPPORT_REFRESH:
@@ -261,7 +272,7 @@ func _refresh_support() -> void:
 	ray.exclude = [_body.get_rid()]
 	for i in count:
 		var p := world_pts[i]
-		ray.from = Vector3(p.x, p.y + 0.012, p.z)
+		ray.from = Vector3(p.x, p.y + 0.0015, p.z)
 		ray.to = Vector3(p.x, p.y - 0.18, p.z)
 		var hit := space.intersect_ray(ray)
 		_support_y[i] = (hit.position as Vector3).y if hit else -1000.0

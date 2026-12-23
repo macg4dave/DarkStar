@@ -32,7 +32,7 @@ static func preset(kind: StringName) -> MaterialSpec:
 		_presets[&"paper"] = _make(&"paper", 800.0, 0.72, 0.0, 0.08, 0.25, &"paper")
 		_presets[&"cardboard"] = _make(&"cardboard", 520.0, 0.68, 0.02, 0.06, 0.18, &"cardboard")
 		_presets[&"wood"] = _make(&"wood", 700.0, 0.58, 0.06, 0.04, 0.12, &"wood")
-		_presets[&"plastic"] = _make(&"plastic", 1050.0, 0.50, 0.08, 0.04, 0.12, &"plastic")
+		_presets[&"plastic"] = _make(&"plastic", 1050.0, 0.52, 0.04, 0.08, 0.22, &"plastic")
 		_presets[&"ceramic"] = _make(&"ceramic", 2400.0, 0.62, 0.04, 0.04, 0.10, &"ceramic")
 		_presets[&"metal"] = _make(&"metal", 7850.0, 0.42, 0.10, 0.03, 0.10, &"metal")
 		_presets[&"rubber"] = _make(&"rubber", 1150.0, 0.95, 0.18, 0.06, 0.20, &"rubber")

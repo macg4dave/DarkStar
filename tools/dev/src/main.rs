@@ -393,7 +393,7 @@ fn test() -> Result<()> {
         let label = script.rsplit('/').next().unwrap_or(script);
         // These measure movement or physics, which must not depend on how fast this PC is.
         let steady: &[&str] = match label {
-            "handling" | "reach" | "physics_deep" => &["--fixed-fps", "120"],
+            "handling" | "reach" | "physics_deep" => &["--fixed-fps", "60"],
             _ => &[],
         };
         let mut command = godot(["--headless", "--path", "."]);

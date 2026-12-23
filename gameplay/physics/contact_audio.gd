@@ -7,16 +7,21 @@ extends Node
 const MIN_SPEED := 0.28
 const MAX_SPEED := 3.5
 const COOLDOWN := 0.09
+const SLIDE_MIN := 0.08
+const SLIDE_COOLDOWN := 0.22
 
 static var _clips: Dictionary[StringName, AudioStreamWAV] = {}
+static var _scrapes: Dictionary[StringName, AudioStreamWAV] = {}
 
 var _body: RigidBody3D
 var _acoustic: StringName = &"plastic"
 var _cooldown := 0.0
+var _slide_cooldown := 0.0
 var _prev_vel := Vector3.ZERO
 ## Last acoustic class played and its impact speed (for verification).
 var last_class: StringName = &""
 var last_speed := 0.0
+var last_slide_speed := 0.0
 
 
 static func attach(body: RigidBody3D, acoustic: StringName) -> ContactAudio:
@@ -40,8 +45,20 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if _cooldown > 0.0:
 		_cooldown -= delta
-	if _body and not _body.sleeping:
-		_prev_vel = _body.linear_velocity
+	if _slide_cooldown > 0.0:
+		_slide_cooldown -= delta
+	if not _body or _body.sleeping:
+		return
+	_prev_vel = _body.linear_velocity
+	if _slide_cooldown <= 0.0 and _body.get_contact_count() > 0:
+		var horiz := Vector2(_prev_vel.x, _prev_vel.z).length()
+		if horiz >= SLIDE_MIN and absf(_prev_vel.y) < 0.15:
+			_slide_cooldown = SLIDE_COOLDOWN
+			last_slide_speed = horiz
+			var intensity := clampf((horiz - SLIDE_MIN) / 1.2, 0.05, 1.0)
+			var db := lerpf(-32.0, -16.0, sqrt(intensity))
+			Synth.once(_body.get_parent_node_3d(), _scrape_clip(_acoustic), _body.global_position,
+					db, 0.9 + 0.2 * intensity, 2.5)
 
 
 func _on_hit(other: Node) -> void:
@@ -98,6 +115,17 @@ static func _tone_hit(seconds: float, f1: float, f2: float, decay: float, noise_
 		samples[i] = clampf(env * ((1.0 - noise_mix) * body_tone + noise_mix * lp) + click * lp * 0.4,
 				-1.0, 1.0)
 	return Synth.wave(samples)
+
+
+static func _scrape_clip(kind: StringName) -> AudioStreamWAV:
+	if _scrapes.has(kind):
+		return _scrapes[kind]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = (String(kind) + "_scrape").hash()
+	var cutoff := 0.18 if kind in [&"paper", &"cardboard", &"fabric"] else 0.32
+	var wave := _noise_hit(0.14, 18.0, cutoff, rng)
+	_scrapes[kind] = wave
+	return wave
 
 
 static func _noise_hit(seconds: float, decay: float, cutoff: float,

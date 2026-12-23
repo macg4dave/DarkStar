@@ -17,6 +17,8 @@ func _initialize() -> void:
 	await check_no_table_clip()
 	await check_notepad_overhang_flip()
 	await check_xpbd_paper_drape()
+	await check_paper_weight_pin()
+	await check_xpbd_cable_collision()
 	await check_contact_audio()
 	await close()
 
@@ -131,13 +133,46 @@ func check_xpbd_paper_drape() -> void:
 			"Overhanging XPBD paper stayed stiff as a board: droop=%.4f m" % overhang_droop)
 
 
-## Dropping the ceramic mug onto the desk triggers ContactAudio with ceramic acoustic class.
+## Resting a heavy mug on a sheet of paper pins the underlying XPBD sheet vertices.
+func check_paper_weight_pin() -> void:
+	var bill := room.get_node("Clutter/Bill") as LooseProp
+	var mug := corner.get_node("Mug") as LooseProp
+	var paper := bill.get_node("PaperSheet") as PaperSheet
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var top_y := desk_box.end.y
+	var cx := -0.96
+	var cz := -0.82
+	_place_body(bill, Vector3(cx, top_y + 0.002, cz))
+	bill.sleeping = true
+	_place_body(mug, Vector3(cx, top_y + 0.006 - mug_box.position.y, cz))
+	paper.wake_sheet()
+	await ticks(30)
+	check(paper.is_pinned_by_weight(), "Heavy mug resting on Bill did not pin the XPBD sheet")
+
+
+## Rust XpbdCable draped across the desk collides with the tabletop instead of sagging through it.
+func check_xpbd_cable_collision() -> void:
+	var top_y := desk_box.end.y
+	var start := Vector3(-1.15, top_y + 0.04, -0.82)
+	var end := Vector3(-0.75, top_y + 0.04, -0.82)
+	var pts := OfficeLead.flex_colliding(desk_top.get_world_3d().direct_space_state, start, end,
+			0.55)
+	check(pts.size() >= 10, "XpbdCable returned too few points: %d" % pts.size())
+	var min_y := INF
+	for p in pts:
+		min_y = minf(min_y, p.y)
+	check(min_y >= top_y - 0.002,
+			"XpbdCable sagged through the desk: min_y=%.4f desk=%.4f" % [min_y, top_y])
+
+
+## Dropping and sliding the ceramic mug triggers ContactAudio impact and scrape audio.
 func check_contact_audio() -> void:
 	var mug := corner.get_node("Mug") as LooseProp
 	var audio := mug.get_node("ContactAudio") as ContactAudio
 	check(audio != null, "Mug missing ContactAudio")
 	audio.last_class = &""
 	audio.last_speed = 0.0
+	audio.last_slide_speed = 0.0
 	var mug_box := ItemShape.join(ItemShape.boxes(mug))
 	var top_y := desk_box.end.y
 	_place_body(mug, Vector3(-0.84, top_y - mug_box.position.y + 0.14, -0.55))
@@ -145,6 +180,12 @@ func check_contact_audio() -> void:
 	check(audio.last_class == &"ceramic" and audio.last_speed > ContactAudio.MIN_SPEED,
 			"ContactAudio did not trigger on mug drop: class=%s speed=%.3f"
 			% [audio.last_class, audio.last_speed])
+	# Slide the mug horizontally across the desk to verify continuous scrape/slide audio.
+	mug.sleeping = false
+	mug.linear_velocity = Vector3(-0.35, 0.0, 0.0)
+	await ticks(25)
+	check(audio.last_slide_speed >= ContactAudio.SLIDE_MIN,
+			"ContactAudio did not trigger slide/scrape sound: slide=%.3f" % audio.last_slide_speed)
 
 
 func _place_body(body: RigidBody3D, pos: Vector3, rot := Basis.IDENTITY) -> void:

@@ -23,6 +23,7 @@ const FLUTTER_HZ := 2.7
 const AIR_SPIN_DAMP := 4.5
 const FALL_THRESHOLD := 0.12
 const SUPPORT_REFRESH := 4
+const PIN_WEIGHT_MIN := 0.08
 
 static var _physics_mat: PhysicsMaterial
 
@@ -37,6 +38,7 @@ var _surface_mats: Array[Material] = []
 var _bounds := AABB()
 var _size := AABB().size
 var _held := false
+var _pinned_by_weight := false
 var _last_xform := Transform3D.IDENTITY
 var _support_y := PackedFloat32Array()
 var _support_tick := 0
@@ -155,6 +157,33 @@ func vertical_droop() -> float:
 	return _xpbd.vertical_span() if _xpbd else 0.0
 
 
+## Whether a heavy loose object is currently resting on and pinning part of this sheet.
+func is_pinned_by_weight() -> bool:
+	return _pinned_by_weight
+
+
+func _apply_weight_pins() -> void:
+	if not _xpbd or not _body or not _body.is_inside_tree():
+		return
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(_size.x * 0.95, 0.024, _size.z * 0.95)
+	query.shape = box
+	query.transform = _body.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, 0.014, 0))
+	query.collision_mask = PropHandle.LOOSE
+	query.exclude = [_body.get_rid()]
+	var hits := _body.get_world_3d().direct_space_state.intersect_shape(query, 8)
+	_xpbd.clear_pins()
+	_pinned_by_weight = false
+	for hit in hits:
+		var other := hit.get("collider") as RigidBody3D
+		if other and other.mass >= PIN_WEIGHT_MIN:
+			var other_box := ItemShape.join(ItemShape.boxes(other))
+			var rad := clampf(maxf(other_box.size.x, other_box.size.z) * 0.55, 0.03, 0.14)
+			_xpbd.pin_near(other.global_position, rad)
+			_pinned_by_weight = true
+
+
 func _physics_process(delta: float) -> void:
 	if not _body:
 		return
@@ -213,6 +242,7 @@ func _step_xpbd(delta: float) -> void:
 	if _support_tick >= SUPPORT_REFRESH:
 		_support_tick = 0
 		_refresh_support()
+		_apply_weight_pins()
 	var grav := Vector3.DOWN * float(ProjectSettings.get_setting("physics/3d/default_gravity"))
 	_xpbd.step(delta, grav, _support_y)
 	_apply_xpbd_to_mesh()

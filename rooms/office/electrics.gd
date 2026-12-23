@@ -189,6 +189,9 @@ func _wire(device: String) -> void:
 		var lip := Vector3(guide.x, OfficeLead.CABINET, 0.32)
 		points = OfficeLead.hang(start, lip, OfficePlug.SLACK)
 		points.append(guide)
+	elif not plug.seated() and plug.is_inside_tree():
+		points = OfficeLead.flex_colliding(plug.get_world_3d().direct_space_state, start, guide,
+				plug.shown_length())
 	else:
 		points = OfficeLead.flex(start, guide, plug.shown_length(), rest)
 	match device:

@@ -3,6 +3,7 @@
 | Task | Read | Entry | Focused check |
 | --- | --- | --- | --- |
 | Game vision, scope limits and brief status | [Overview](overview.md) | rooms/office/brief.md | cargo dev docs |
+| Shared names for interactions, UI, props and processes | [Glossary](glossary.md) | docs/glossary.md | cargo dev docs |
 | Definitions, components, identity and lookup | [Content](content.md) | core/content_registry.gd | cargo dev unit content |
 | First-person actions, targeting, key map and settings menu | [Interaction](interaction.md) | gameplay/interaction/interactor.gd | cargo dev unit interaction, cargo dev play run interaction |
 | Scripted conversations in text pop-ups | [Dialogue](dialogue.md) | gameplay/dialogue/dialogue_popup.gd | cargo dev unit dialogue |

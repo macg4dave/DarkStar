@@ -246,9 +246,9 @@ func check_room_book() -> void:
 	await ticks(5)
 	check(actor.pointer.on and actor.target == book and actor.key, "The book is not orange: %s"
 			% actor.describe())
-	check(offered()[0] == "Read", "A click on the orange book would %s" % [offered()])
-	await click()
-	check(reader.visible, "A click with the free pointer did not open the book")
+	check(offered()[0] == "Read", "Right-click on the orange book would %s" % [offered()])
+	await right_click()
+	check(reader.visible, "Right-click with the free pointer did not open the book")
 	reader.close()
 	actor.cancel("Checked")
 	await ticks(3)

@@ -52,6 +52,10 @@ var _lit: Dictionary[MeshInstance3D, Style] = {}
 var _frames: Array[MeshInstance3D] = []
 var _overlays: Dictionary[Style, ShaderMaterial] = {}
 var _edges: Dictionary[Style, ShaderMaterial] = {}
+var _drop_ring: MeshInstance3D
+var _drop_line: MeshInstance3D
+var _drop_mat: StandardMaterial3D
+var _line_mat: StandardMaterial3D
 var _wait := 0.0
 var _seen := []
 
@@ -68,6 +72,7 @@ func _ready() -> void:
 		_edges[style] = _material(preload("frame.gdshader"), style)
 		_edges[style].set_shader_parameter("fill", FILLS[style])
 		_edges[style].set_shader_parameter("pixels", 3.0 if strong else 1.5)
+	_make_drop_guide()
 
 
 func _exit_tree() -> void:
@@ -87,6 +92,10 @@ func clear() -> void:
 	shown.clear()
 	for frame in _frames:
 		frame.hide()
+	if _drop_ring:
+		_drop_ring.hide()
+	if _drop_line:
+		_drop_line.hide()
 	_seen = []
 
 
@@ -106,6 +115,76 @@ func _process(delta: float) -> void:
 		_choose()
 		_light()
 	_place_frames()
+	_place_drop_guide()
+
+
+## Subtle landing ring and vertical plumb line beneath a held PropHandle for 3D depth clarity.
+func _make_drop_guide() -> void:
+	_drop_mat = StandardMaterial3D.new()
+	_drop_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_drop_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_drop_mat.no_depth_test = false
+	_drop_mat.albedo_color = Color(0.75, 0.9, 1.0, 0.55)
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.86
+	ring.outer_radius = 1.0
+	ring.rings = 24
+	ring.ring_segments = 8
+	_drop_ring = MeshInstance3D.new()
+	_drop_ring.mesh = ring
+	_drop_ring.material_override = _drop_mat
+	_drop_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drop_ring.visible = false
+	add_child(_drop_ring)
+	_line_mat = StandardMaterial3D.new()
+	_line_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_line_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_line_mat.albedo_color = Color(0.75, 0.9, 1.0, 0.32)
+	var line := CylinderMesh.new()
+	line.top_radius = 0.0015
+	line.bottom_radius = 0.0015
+	line.height = 1.0
+	line.radial_segments = 6
+	_drop_line = MeshInstance3D.new()
+	_drop_line.mesh = line
+	_drop_line.material_override = _line_mat
+	_drop_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_drop_line.visible = false
+	add_child(_drop_line)
+
+
+func _place_drop_guide() -> void:
+	var prop := actor.hand.handle as PropHandle
+	if not prop or not actor.active or actor.hand.fit != null or actor.hand.on_paper():
+		_drop_ring.hide()
+		_drop_line.hide()
+		return
+	var spot := prop.drop_spot()
+	if spot.is_empty():
+		_drop_ring.hide()
+		_drop_line.hide()
+		return
+	var tint := Color(1.0, 0.65, 0.2, 0.65) if prop.lifting else Color(0.75, 0.9, 1.0, 0.55)
+	_drop_mat.albedo_color = tint
+	_line_mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.35)
+	var normal: Vector3 = (spot.normal as Vector3).normalized()
+	var to: Vector3 = spot.to
+	var radius: float = spot.radius
+	var up := Vector3.FORWARD if absf(normal.y) > 0.98 else Vector3.UP
+	var x := up.cross(normal).normalized()
+	var z := normal.cross(x).normalized()
+	_drop_ring.global_transform = Transform3D(
+			Basis(x * radius, normal * 0.002, z * radius), to + normal * GAP)
+	_drop_ring.show()
+	var from: Vector3 = spot.from
+	var drop_h := from.y - to.y
+	if drop_h > 0.015:
+		_drop_line.global_transform = Transform3D(
+				Basis.from_scale(Vector3(1.0, drop_h, 1.0)),
+				Vector3(to.x, (from.y + to.y) * 0.5, to.z))
+		_drop_line.show()
+	else:
+		_drop_line.hide()
 
 
 func _choose() -> void:

@@ -62,7 +62,7 @@ func _draw() -> void:
 	if not (player.captured or player.active):
 		var key := "Press %s to " % binding("interaction_pointer")
 		if player.pointer.on:
-			lines.append(key + "look around")
+			lines.append("Right-drag look   Wheel zoom   %slook around" % key)
 		elif is_instance_valid(item) and player.movable:
 			lines.append("%s   %s examine   %spick up" % [item.title, binding("examine"), key])
 		elif not player.choices:
@@ -126,8 +126,8 @@ func _name_places() -> void:
 
 
 func _describe_active(lines: Array[String]) -> void:
-	var use := "Click" if player.pointer.on else binding("interact") + " or click"
-	var leave := "Right click" if player.pointer.on else binding("interaction_cancel")
+	var use := "Right-click" if player.pointer.on else binding("interact") + " or click"
+	var leave := binding("interaction_cancel")
 	var mode := player.active.mode
 	lines.append("%s   %s cancel" % [player.active.label, leave])
 	if mode == InteractionAction.Mode.MODAL:
@@ -138,33 +138,52 @@ func _describe_active(lines: Array[String]) -> void:
 		lines.append("%d%%" % (100 * player.elapsed / player.duration))
 	if mode == InteractionAction.Mode.MOVE:
 		var turn := binding("interaction_rotate") + " rotate   " if player.hand.turns() else ""
+		var place := "Left-click" if player.pointer.on else binding("interact") + " or click"
 		var result := "place" if player.hand.turns() else "let go"
-		if player.hand.fit:
-			result = player.hand.fit.label.left(1).to_lower() + player.hand.fit.label.substr(1)
+		var action_hint := "%s %s" % [place, result]
 		if player.hand.dragging:
-			use = "Release to"
-		if player.hand.on_paper():
-			use = "Hold %s or click to" % binding("interact")
-			if player.hand.dragging:
-				use = "Release, then " + use.to_lower()
+			if player.hand.fit and not player.hand.on_paper():
+				var deed := player.hand.fit.label.left(1).to_lower() + player.hand.fit.label.substr(1)
+				action_hint = "Release to " + deed
+			else:
+				action_hint = "Release to " + result
+		elif player.hand.on_paper():
+			var deed := player.hand.fit.label.left(1).to_lower() + player.hand.fit.label.substr(1)
+			action_hint = "Hold %s to %s" % [place, deed]
+		elif player.hand.fit:
+			var deed := player.hand.fit.label.left(1).to_lower() + player.hand.fit.label.substr(1)
+			action_hint = "%s %s   %s %s" % [use, deed, place, result]
+		if player.hand.handle is PropHandle and not player.hand.on_paper():
+			turn = "Shift lift   " + turn
 		if player.can_store():
 			turn += binding("interaction_next") + " add to inventory   "
 		turn += binding("examine") + " examine   "
-		lines.append("%s%s %s" % [turn, use, result])
+		lines.append(turn + action_hint)
 
 
 func _describe_choice(lines: Array[String], item: Interactable) -> void:
-	var use := binding("interact") + " or click"
 	var action := player.choices[player.selected]
-	var extra := "" if player.pointer.on else "   %s examine" % binding("examine")
-	lines.append("%s   %s %s%s" % [item.title, use, action.label, extra])
-	var long := player.long_choice()
-	if long and player.selected == 0:
-		lines.append(long.label)
-	if player.pointer.on and item.drag_action and player.selected == 0:
-		lines.append("Drag to move   Wheel for more")
-	elif player.pointer.on and player.choices.size() > 1:
-		lines.append("Wheel for more")
+	if player.pointer.on:
+		if player.left_operates(item):
+			lines.append("%s   Click %s" % [item.title, action.label])
+			var long := player.long_choice()
+			if long and player.selected == 0:
+				lines.append(long.label)
+			if item.drag_action:
+				lines.append("Drag to move")
+		elif player.can_examine(item):
+			lines.append("%s   Left-click examine   Drag to move" % item.title)
+			if player.key:
+				lines.append("Right-click %s" % action.label)
+		else:
+			lines.append("%s   Drag %s" % [item.title, action.label])
+	else:
+		var use := binding("interact") + " or click"
+		var extra := "   %s examine" % binding("examine")
+		lines.append("%s   %s %s%s" % [item.title, use, action.label, extra])
+		var long := player.long_choice()
+		if long and player.selected == 0:
+			lines.append(long.label)
 	var reason: String = player.evaluate(item, action).get("reason", "")
 	if reason:
 		lines.append(reason)

@@ -75,17 +75,35 @@ func move_to(at: Vector2) -> void:
 	root.push_input(event, true)
 
 
-## The left button at a place in the room.
-func button(at: Vector3, down: bool) -> void:
-	mouse(player.eyes.unproject_position(at), down)
+## The left or right button at a place in the room.
+func button(at: Vector3, down: bool, index := MOUSE_BUTTON_LEFT) -> void:
+	mouse(player.eyes.unproject_position(at), down, index)
 
 
-func mouse(at: Vector2, down: bool) -> void:
+func mouse(at: Vector2, down: bool, index := MOUSE_BUTTON_LEFT) -> void:
 	var event := InputEventMouseButton.new()
-	event.button_index = MOUSE_BUTTON_LEFT
+	event.button_index = index
 	event.pressed = down
 	event.position = at
 	root.push_input(event, true)
+
+
+## Scroll the mouse wheel at `at` (negative steps zoom in / wheel up, positive zoom out / wheel down).
+func wheel(steps: int, at := Vector2(-1, -1)) -> void:
+	var pos := root.get_visible_rect().size / 2 if at.x < 0 else at
+	var index := MOUSE_BUTTON_WHEEL_UP if steps < 0 else MOUSE_BUTTON_WHEEL_DOWN
+	for i in absi(steps):
+		mouse(pos, true, index)
+		mouse(pos, false, index)
+
+
+## A right click in the middle of the view.
+func right_click(held := 2) -> void:
+	var middle := root.get_visible_rect().size / 2
+	mouse(middle, true, MOUSE_BUTTON_RIGHT)
+	await ticks(held)
+	mouse(middle, false, MOUSE_BUTTON_RIGHT)
+	await ticks(3)
 
 
 ## A left click in the middle of the view, held for some ticks and pulled aside if asked.

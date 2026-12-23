@@ -41,6 +41,10 @@ func _ready() -> void:
 	reader.closed.connect(_put_book_down)
 	add_child(inspector)
 	inspector.inventory = self
+	player.interactor.examined.connect(func(item: Interactable) -> void:
+		if is_instance_valid(item) and not get_tree().paused:
+			inspector.open(item, false)
+	)
 	bar.inventory = self
 	bar.picker = picker
 	bar.actor = player.interactor

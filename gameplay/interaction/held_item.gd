@@ -4,8 +4,6 @@ extends RefCounted
 
 ## A click held this long drags, and letting go of the button puts the item down.
 const DRAG_SECONDS := 0.25
-## Metres that one step of the wheel moves a held item away.
-const WHEEL_STEP := 0.05
 ## Seconds between looks for places that take the item.
 const SEEK := 0.1
 
@@ -47,11 +45,6 @@ func drag() -> void:
 	_pulled = true
 
 
-## The wheel brings the item nearer or moves it away.
-func shift(steps: int, furthest: float) -> void:
-	_reach = clampf(_reach - steps * WHEEL_STEP, 0.3, furthest)
-
-
 ## Whether the turn key does anything to the item.
 func turns() -> bool:
 	return not handle or handle.turns
@@ -73,6 +66,9 @@ func find(item: Interactable, actor: Interactor, ahead: Vector3, delta: float) -
 		var ignored := actor.probe.exclude.duplicate()
 		ignored.append((item.get_parent() as CollisionObject3D).get_rid())
 		fit = HeldUse.aimed(fits, actor.camera, ahead, actor.mask, ignored)
+		if not fit:
+			fit = HeldUse.nearby(fits, item.global_position, actor.camera, ahead, actor.mask,
+					ignored)
 
 
 ## Look again at once, after something was done that keeps the item in the hand.
@@ -94,8 +90,10 @@ func draw(eyes: Vector3, ahead: Vector3, use: bool, pressing: bool) -> void:
 func move(eyes: Vector3, ahead: Vector3, turning: bool, delta: float) -> bool:
 	if turning:
 		handle.turn(delta * 2)
-	# Keep the place it goes to in sight.
-	handle.aside = fit != null and not on_paper()
+	# Magnetically guide into compatible insertion/attachment slots; step aside only for keeps.
+	handle.magnet = fit.middle() if (fit != null and not on_paper() and not fit.keeps) \
+			else Vector3.INF
+	handle.aside = fit != null and not on_paper() and fit.keeps
 	return handle.follow(eyes, ahead, _reach, delta)
 
 

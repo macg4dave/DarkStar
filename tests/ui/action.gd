@@ -14,6 +14,7 @@ func _initialize() -> void:
 	await ticks(5)
 	await check_look()
 	await check_pointer()
+	await check_pointer_controls()
 	await check_carry()
 	await check_media()
 	await check_drawer()
@@ -90,6 +91,76 @@ func check_pointer() -> void:
 	await ticks(4)
 
 
+## Free pointer: context-aware left-click (buttons operate, pick-up-ables examine/drag),
+## right-click operates or drags camera, wheel zooms, and screen edges slowly pan the camera.
+func check_pointer_controls() -> void:
+	var lamp := item("Electrics/CeilingSwitch")
+	look(lamp.global_position + lamp.global_basis.z * 1.2, lamp.global_position)
+	await point(true)
+	await ticks(4)
+	var was: bool = lamp.state.on
+	await click()
+	check(lamp.state.on != was, "Left-click did not operate the switch in Free pointer mode")
+	await right_click()
+	check(lamp.state.on == was, "Right-click did not toggle the switch back in Free pointer mode")
+	# Right-click and drag rotates the camera without triggering the switch.
+	var view := root.get_visible_rect().size
+	var middle := view / 2.0
+	var yaw_drag := player.rotation.y
+	mouse(middle, true, MOUSE_BUTTON_RIGHT)
+	await ticks(2)
+	var motion := InputEventMouseMotion.new()
+	motion.position = middle + Vector2(36.0, 0.0)
+	motion.relative = Vector2(36.0, 0.0)
+	motion.screen_relative = Vector2(36.0, 0.0)
+	root.push_input(motion, true)
+	await frames(3)
+	mouse(middle + Vector2(36.0, 0.0), false, MOUSE_BUTTON_RIGHT)
+	await ticks(3)
+	check(player.rotation.y < yaw_drag - 0.03,
+			"Right-click drag did not rotate camera: %.3f -> %.3f" % [yaw_drag, player.rotation.y])
+	check(lamp.state.on == was, "Right-click drag also toggled the switch")
+	var base_fov := player.eyes.fov
+	wheel(-3)
+	await frames(25)
+	check(player.eyes.fov < base_fov - 5.0, "Scroll wheel up did not zoom in: %.2f vs %.2f"
+			% [player.eyes.fov, base_fov])
+	var zoomed := player.eyes.fov
+	wheel(2)
+	await frames(25)
+	check(player.eyes.fov > zoomed + 2.0, "Scroll wheel down did not zoom out: %.2f vs %.2f"
+			% [player.eyes.fov, zoomed])
+	var yaw_before := player.rotation.y
+	var pitch_before := player.eyes.rotation.x
+	move_to(Vector2(view.x - 4.0, view.y / 2.0))
+	await frames(15)
+	check(player.rotation.y < yaw_before - 0.02, "Right edge did not pan camera right: %.3f -> %.3f"
+			% [yaw_before, player.rotation.y])
+	move_to(Vector2(view.x / 2.0, 4.0))
+	await frames(15)
+	check(player.eyes.rotation.x > pitch_before + 0.02, "Top edge did not pan camera up: %.3f -> %.3f"
+			% [pitch_before, player.eyes.rotation.x])
+	await point(false)
+	await frames(35)
+	check(absf(player.eyes.fov - base_fov) < 0.5, "Exiting Free pointer did not reset zoom: %.2f vs %.2f"
+			% [player.eyes.fov, base_fov])
+	# Left-click tap on a pick-up-able object in Free pointer mode opens Examine mode.
+	var mug := item("Corner/Mug")
+	look(mug.global_position + Vector3(0.2, 0.5, 0.5), mug.global_position)
+	await point(true)
+	await ticks(4)
+	await click()
+	await process_frame
+	check(paused and inventory.inspector.visible and inventory.inspector.item == mug,
+			"Left-click tap on pick-up-able mug did not open Examine mode")
+	if paused:
+		await press(KEY_ESCAPE)
+		await ticks(3)
+	check(not paused and actor.pointer.on, "Closing Examine mode did not return to Free pointer")
+	await point(false)
+	await ticks(3)
+
+
 func check_carry() -> void:
 	var mug := item("Corner/Mug")
 	var disc := item("Clutter/Disc")
@@ -158,6 +229,11 @@ func check_media() -> void:
 	check(drives.eject.state.open and actor.active != null, "The tray must open, CD in hand")
 	await ticks(50)
 	check(labels() == ["Insert CD 1"], "The open tray takes the CD: %s" % [labels()])
+	# Aim slightly beside the open tray: magnetic snap should still capture Insert CD 1.
+	look(Vector3(-0.22, 1.4, -1.05), slot.global_position + Vector3(0.08, 0.05, 0.0))
+	await ticks(15)
+	check(actor.hand.fit != null and actor.hand.fit.label == "Insert CD 1",
+			"Open CD tray did not magnetically capture nearby CD")
 	await tap(KEY_SPACE)
 	check(disc.state.location == "drive", "Space did not insert the CD: %s" % disc.state)
 	await ticks(50)

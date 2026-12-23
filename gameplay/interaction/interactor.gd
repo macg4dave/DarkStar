@@ -7,6 +7,8 @@ signal lifecycle(entity: String, action: StringName, phase: String, reason: Stri
 signal acquired(item: Interactable)
 ## The use key was pressed with the free pointer over the action bar.
 signal bar_used(at: Vector2)
+## A pick-up-able item was left-clicked in Free pointer mode to open Examine mode.
+signal examined(item: Interactable)
 
 ## Metres from the eyes to a carried item without a handle.
 const CARRY_DISTANCE := 1.2
@@ -48,8 +50,11 @@ var gripped := false
 var _grip := Vector3.ZERO
 ## The player clicked this in the action bar.
 var _bar_item: Interactable
-## The button went down on this draggable thing. Pulling drags it and letting go uses it.
-var _pending: Interactable
+## Left button went down on a pick-up-able item in Free pointer mode: tap examines, drag moves.
+var _left_pending: Interactable
+var _left_held := 0.0
+## Right button went down on an orange target in Free pointer mode: tap operates, drag looks.
+var _right_pending: Interactable
 ## Seconds the use key has been down on something that can be tapped or held, or less than zero.
 var _tapping := -1.0
 ## The action lasts only while the key is down.
@@ -139,11 +144,13 @@ func _edge(name_id: String) -> bool:
 func _set_pointing(up: bool) -> void:
 	if pointer.on == up:
 		return
-	var gripping := pointer.pressed
+	var gripping := pointer.using
 	pointer.show(up, get_viewport())
 	selected = 0
 	_bar_item = null
-	_pending = null
+	_left_pending = null
+	_left_held = 0.0
+	_right_pending = null
 	hand.dragging = false
 	if up:
 		if active and not gripped:
@@ -174,13 +181,14 @@ func _direction() -> Vector3:
 
 
 func _tick(delta: float) -> void:
-	var clicked := pointer.clicked
+	var left_click := pointer.clicked
+	var right_down := pointer.used
+	var right_tap := pointer.use_released
 	var pressed := _edge("interact")
-	var use := clicked or pressed
+	var operate := (right_tap if pointer.on else left_click) or pressed
 	var next := _edge("interaction_next")
 	var switch := _edge("interaction_pointer")
-	var leave := _edge("interaction_cancel") or pointer.dismissed
-	var scroll := pointer.scrolled
+	var leave := _edge("interaction_cancel")
 	pointer.settle()
 	if (
 			suspended or not camera.current or get_viewport().gui_get_focus_owner()
@@ -193,29 +201,34 @@ func _tick(delta: float) -> void:
 		pointer.wanted = not pointer.wanted
 	# A fast click and the key that ends pointing may arrive before the same physics tick.
 	var finishing := pointer.on and not pointer.pressed and (
-			clicked or _pending != null or hand.dragging)
+			left_click or _left_pending != null or hand.dragging)
 	_set_pointing(not captured and (pointer.wanted or finishing))
 	if pressed and not active and pointer.over_bar():
 		bar_used.emit(pointer.at)
 		return
 	var requested := _bar_item
 	_bar_item = null
-	if not _aim(requested, clicked, use):
+	if not _aim(requested, left_click, right_down, right_tap, operate):
 		return
 	_list_choices()
 	selected = clampi(selected, 0, maxi(0, choices.size() - 1))
 	if active:
-		_go_on(delta, use, next, leave, scroll)
+		if pointer.looking and active.mode == InteractionAction.Mode.HOLD:
+			cancel("Camera moved")
+		else:
+			_go_on(delta, left_click, right_down, operate, next, leave)
 	elif leave:
-		_pending = null
+		_left_pending = null
+		_right_pending = null
 	elif requested and choices:
 		_store()
 	else:
-		_begin(delta, clicked, use, scroll)
+		_begin(delta, left_click, right_down, right_tap, pressed)
 
 
 ## Find the target. Returns false when what was clicked in the action bar cannot be reached.
-func _aim(requested: Interactable, clicked: bool, use: bool) -> bool:
+func _aim(requested: Interactable, left_click: bool, right_down: bool, right_tap: bool,
+		operate: bool) -> bool:
 	var found: Interactable
 	if is_instance_valid(hand.handle) and is_instance_valid(target):
 		found = target
@@ -225,10 +238,14 @@ func _aim(requested: Interactable, clicked: bool, use: bool) -> bool:
 		if found != requested:
 			tell("Item out of reach or blocked")
 			return false
-	elif not pointer.over_bar() or _pending or use:
+	elif not pointer.over_bar() or left_click or right_down or right_tap or operate \
+			or is_instance_valid(_left_pending) or is_instance_valid(_right_pending):
 		var direction := _direction()
-		if pointer.on and not active and (clicked or is_instance_valid(_pending)):
-			direction = camera.project_ray_normal(pointer.click_at)
+		if pointer.on and not active:
+			if right_down or right_tap or is_instance_valid(_right_pending):
+				direction = camera.project_ray_normal(pointer.use_at)
+			elif left_click or is_instance_valid(_left_pending):
+				direction = camera.project_ray_normal(pointer.click_at)
 		found = probe.scan(camera, direction, target, distance, mask)
 	if found != target or (not gripped and point != probe.point) or (entity != "" and not found):
 		cancel("Target lost")
@@ -239,7 +256,8 @@ func _aim(requested: Interactable, clicked: bool, use: bool) -> bool:
 
 
 ## Keep up with the action under way.
-func _go_on(delta: float, use: bool, next: bool, leave: bool, scroll: int) -> void:
+func _go_on(delta: float, left_click: bool, right_down: bool, operate: bool, next: bool,
+		leave: bool) -> void:
 	if leave:
 		cancel("Cancelled")
 	elif not active in choices:
@@ -247,50 +265,125 @@ func _go_on(delta: float, use: bool, next: bool, leave: bool, scroll: int) -> vo
 	elif _long and not _pressing():
 		cancel("Let go too soon")
 	else:
-		hand.shift(scroll, distance)
-		_update(delta, use)
+		_update(delta, left_click, right_down, operate)
 		if next:
 			store_held()
 
 
+## Whether Left-click operates the current orange action directly in Free pointer mode
+## (buttons, switches, TouchParts, plugs and non-pick-up-able controls).
+func left_operates(item: Interactable = target) -> bool:
+	return key and is_instance_valid(item) and (point != &"" or not can_examine(item))
+
+
 ## Start what the player asks of the target.
-func _begin(delta: float, clicked: bool, use: bool, scroll: int) -> void:
+func _begin(delta: float, left_click: bool, right_down: bool, right_tap: bool,
+		pressed: bool) -> void:
+	if pointer.looking:
+		_right_pending = null
+		_tapping = -1
+		return
 	if choices.is_empty():
-		if clicked and not pointer.on:
+		_left_pending = null
+		_right_pending = null
+		if left_click and not pointer.on:
 			# Looking around, a click only does what the orange ring promises.
 			return
-		_pending = null
-		if use and not movable:
+		if (right_tap or pressed) and not movable:
 			tell(probe.reason if not target else "Unavailable")
 		return
-	selected = posmod(selected + scroll, choices.size())
 	if _tapping >= 0:
 		_tap(delta)
 		return
-	if clicked and pointer.on and target.drag_action and selected == 0:
-		_pending = target
-	if is_instance_valid(_pending):
-		_pull()
-	elif use and selected == 0 and long_choice():
+	if pointer.on:
+		if left_click:
+			var move := _move_choice()
+			if left_operates(target):
+				if move:
+					# Action + movable (e.g. unplugged plug): tap operates, drag moves.
+					_left_pending = target
+					_left_held = 0.0
+				elif long_choice():
+					_tapping = 0
+				else:
+					_request(choices[0])
+				return
+			if move and can_examine(target):
+				_left_pending = target
+				_left_held = 0.0
+			elif move:
+				_request(move)
+		if is_instance_valid(_left_pending):
+			_resolve_left(delta)
+			return
+		if right_down and key:
+			if choices[0].mode == InteractionAction.Mode.HOLD:
+				_request(choices[0])
+				return
+			if long_choice():
+				_tapping = 0
+				return
+			_right_pending = target
+		if is_instance_valid(_right_pending):
+			if right_tap or not pointer.using:
+				var ready := right_tap
+				_right_pending = null
+				if ready and key:
+					_request(choices[0])
+			return
+		if pressed:
+			if key and selected == 0 and long_choice():
+				_tapping = 0
+			else:
+				_request(choices[selected])
+		return
+	var use := left_click or pressed
+	if use and selected == 0 and long_choice():
 		_tapping = 0
 	elif use:
 		_request(choices[selected])
 
 
-## The button went down on something draggable. See whether it is pulled or let go.
-func _pull() -> void:
-	if pointer.pulled():
-		_pending = null
-		if target.drag_action in choices:
-			_request(target.drag_action)
+## Whether a pick-up-able item opens Examine mode on a left-click tap in Free pointer mode.
+func can_examine(item: Interactable) -> bool:
+	return is_instance_valid(item) and item.is_in_group(&"storable")
+
+
+## Resolve left button down on a draggable item: drag moves it, quick tap operates or examines.
+func _resolve_left(delta: float) -> void:
+	_left_held += delta
+	if pointer.pulled() or (pointer.pressed and _left_held >= HeldItem.DRAG_SECONDS):
+		_left_pending = null
+		var move := _move_choice()
+		if move:
+			_request(move)
 			if active:
 				hand.drag()
 	elif not pointer.pressed:
-		_pending = null
-		_request(choices[0])
+		var item := _left_pending
+		_left_pending = null
+		if not is_instance_valid(item):
+			return
+		if left_operates(item):
+			_request(choices[0])
+		elif can_examine(item):
+			examined.emit(item)
+
+
+## The grab/drag action of the current target, if any.
+func _move_choice() -> InteractionAction:
+	if is_instance_valid(target) and target.drag_action and target.drag_action in choices:
+		return target.drag_action
+	for choice in choices:
+		if choice.mode == InteractionAction.Mode.MOVE:
+			return choice
+	return null
 
 
 func _pressing() -> bool:
+	if pointer.on:
+		return pointer.pressed or (pointer.using and not pointer.looking) \
+				or Input.is_action_pressed("interact")
 	return pointer.pressed or Input.is_action_pressed("interact")
 
 
@@ -401,6 +494,7 @@ func _request(action: InteractionAction) -> void:
 func _capture(zooms: bool) -> void:
 	_set_pointing(false)
 	pointer.pressed = false
+	pointer.using = false
 	captured = true
 	previous_mouse = Input.mouse_mode
 	saved_fov = camera.fov
@@ -413,13 +507,14 @@ func _capture(zooms: bool) -> void:
 	used_mouse = Input.mouse_mode
 
 
-func _update(delta: float, use: bool) -> void:
+func _update(delta: float, left_click: bool, right_down: bool, operate: bool) -> void:
 	var decision := evaluate(target, active)
 	if decision.get("reason", ""):
 		cancel(decision.reason)
 		return
 	elapsed += delta
-	var done := use
+	var done := operate
+	var use_fit := false
 	match active.mode:
 		InteractionAction.Mode.TIMED:
 			done = elapsed >= duration
@@ -428,21 +523,34 @@ func _update(delta: float, use: bool) -> void:
 		InteractionAction.Mode.FOCUS:
 			done = decision.get("complete", false)
 		InteractionAction.Mode.MODAL:
-			done = use or decision.get("complete", false)
+			done = operate or decision.get("complete", false)
 		InteractionAction.Mode.MOVE:
 			if hand.handle:
 				var eyes := camera.global_position
 				hand.find(target, self, _ahead(), delta)
-				hand.draw(eyes, _ahead(), use, _pressing())
+				var draw_start := left_click or right_down or operate
+				var draw_hold := (pointer.pressed or (pointer.using and not pointer.looking)
+						if pointer.on else pointer.pressed) \
+						or Input.is_action_pressed("interact")
+				hand.draw(eyes, _ahead(), draw_start, draw_hold)
 				if not hand.move(eyes, _ahead(), _rotating(), delta):
 					cancel("Out of reach")
 					return
-				done = hand.dropped(pointer, elapsed) or use
+				var dropped := hand.dropped(pointer, elapsed)
+				if hand.on_paper():
+					use_fit = false
+					done = dropped
+				else:
+					var place := (left_click or (operate and not hand.fit)) \
+							if pointer.on else operate
+					use_fit = hand.fit != null and (operate or dropped)
+					done = use_fit or dropped or place
 			else:
 				_carry(target.get_parent() as CharacterBody3D, delta)
+				done = left_click if pointer.on else operate
 	target.activity.emit(active, "updated", elapsed)
 	if done and active:
-		var chosen := hand.fit
+		var chosen := hand.fit if use_fit else null
 		if chosen and chosen.keeps:
 			if chosen.act.is_valid():
 				chosen.act.call()
@@ -468,7 +576,8 @@ func _rotating() -> bool:
 
 
 func cancel(reason := "Interrupted") -> void:
-	_pending = null
+	_left_pending = null
+	_right_pending = null
 	if active:
 		_finish(false, reason, {})
 
@@ -504,7 +613,7 @@ func _report(id: StringName, stage: String, reason: String) -> void:
 func _input(event: InputEvent) -> void:
 	if pointer.on and event is InputEventMouse:
 		pointer.at = event.position
-		if pointer.over_bar() and not (active or pointer.pressed or _pending):
+		if pointer.over_bar() and not (active or pointer.pressed or pointer.using):
 			return
 		get_viewport().set_input_as_handled()
 		pointer.use(event)
@@ -538,6 +647,7 @@ func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_PAUSED]:
 		_set_pointing(false)
 		pointer.pressed = false
+		pointer.using = false
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		cancel("Focus lost")
 

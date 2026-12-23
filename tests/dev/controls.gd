@@ -36,7 +36,7 @@ func _init(bus: DevCommands, source: DevWorld) -> void:
 	bus.register("aim", "Face entity in room", [["entity", "text"]], "entity", "interaction", true,
 			aim)
 	bus.register("pointer", "Use the free pointer on an entity. Press interaction_pointer first",
-			[["entity", "text"], ["mode", "move|press|release|cancel|next"]], "position",
+			[["entity", "text"], ["mode", "move|press|release|use|use_release|zoom_in|zoom_out"]], "position",
 			"interaction", true, pointer)
 	bus.register("item", "Inspect interaction entity", [["entity", "text"]], "state", "interaction",
 			false, item)
@@ -224,11 +224,13 @@ func pointer(id: String, mode: String) -> Variant:
 	var event: InputEventMouse = InputEventMouseMotion.new()
 	if mode != "move":
 		var button := InputEventMouseButton.new()
-		button.pressed = mode != "release"
+		button.pressed = mode not in ["release", "use_release"]
 		button.button_index = MOUSE_BUTTON_LEFT
-		if mode == "cancel":
+		if mode in ["use", "use_release"]:
 			button.button_index = MOUSE_BUTTON_RIGHT
-		elif mode == "next":
+		elif mode == "zoom_in":
+			button.button_index = MOUSE_BUTTON_WHEEL_UP
+		elif mode == "zoom_out":
 			button.button_index = MOUSE_BUTTON_WHEEL_DOWN
 		event = button
 	event.position = actor.camera.unproject_position(component.global_position)

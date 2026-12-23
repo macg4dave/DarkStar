@@ -8,6 +8,8 @@ extends Node
 ## The player is aiming at a place this fits. Hold it beside the line of sight, so that the place
 ## stays in view.
 var aside := false
+## World point of a compatible target slot magnetically pulling this item, or Vector3.INF.
+var magnet := Vector3.INF
 
 
 ## Begin at the world point that was grabbed.

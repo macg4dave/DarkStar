@@ -9,6 +9,10 @@ const GROUP := &"held_uses"
 const REACH := 2.5
 ## How far behind the first surface in the way a place may lie and still be seen.
 const VEIL := 0.01
+## Magnetic capture radius (metres) around a compatible insertion/attachment spot.
+const MAGNET_RADIUS := 0.22
+## Maximum distance (metres) from the pointer ray before the magnet releases cleanly.
+const MAGNET_RAY := 0.24
 
 ## What the prompt says.
 var label: String
@@ -98,4 +102,38 @@ static func aimed(uses: Array[HeldUse], camera: Camera3D, ahead: Vector3, mask: 
 	var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
 	if hit and from.distance_to(hit.position) < nearest - VEIL:
 		return null
+	return best
+
+
+## Nearest compatible insertion/attachment place within magnetic capture range of the held item
+## or pointer ray, ignoring writing surfaces and keep-in-hand actions (such as opening a shut tray).
+static func nearby(uses: Array[HeldUse], item_pos: Vector3, camera: Camera3D, ahead: Vector3,
+		mask: int, ignored: Array[RID]) -> HeldUse:
+	var from := camera.global_position
+	var best: HeldUse
+	var best_score := INF
+	for use in uses:
+		if use.keeps or use.draw.is_valid():
+			continue
+		var center := use.middle()
+		var eye_dist := from.distance_to(center)
+		if eye_dist > REACH:
+			continue
+		var along := (center - from).dot(ahead)
+		if along <= 0.0:
+			continue
+		var ray_dist := center.distance_to(from + ahead * along)
+		if ray_dist > MAGNET_RAY:
+			continue
+		var item_dist := item_pos.distance_to(center)
+		if item_dist > MAGNET_RADIUS and ray_dist > MAGNET_RADIUS * 0.65:
+			continue
+		var score := ray_dist + item_dist * 0.5
+		if score < best_score:
+			var ray := PhysicsRayQueryParameters3D.create(from, center, mask, ignored)
+			var hit := camera.get_world_3d().direct_space_state.intersect_ray(ray)
+			if hit and from.distance_to(hit.position) < eye_dist - VEIL:
+				continue
+			best_score = score
+			best = use
 	return best

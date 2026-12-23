@@ -112,11 +112,11 @@ func check_lean() -> void:
 	item.state.lit = true
 	await point(true)
 	await ticks(2)
-	button(glass, true)
-	button(glass, false)
+	button(glass, true, MOUSE_BUTTON_RIGHT)
+	button(glass, false, MOUSE_BUTTON_RIGHT)
 	var before := -player.eyes.global_basis.z
 	await ticks(2)
-	check(actor.captured, "The click did not open the screen: %s" % actor.describe())
+	check(actor.captured, "Right-click did not open the screen: %s" % actor.describe())
 	await process_frame
 	var turned := before.angle_to(-player.eyes.global_basis.z)
 	check(turned < 0.15, "The view jumped by %.2f" % turned)

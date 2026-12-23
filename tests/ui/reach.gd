@@ -145,25 +145,14 @@ func take(thing: Interactable) -> bool:
 	player.eyes.global_position = eyes
 	player.eyes.look_at(target)
 	await point(true)
-	var click := InputEventMouseButton.new()
-	click.button_index = MOUSE_BUTTON_LEFT
-	click.position = player.eyes.unproject_position(target)
-	# Where a click would read or operate it, the wheel reaches Pick up.
-	for turn in actor.choices.size():
-		if actor.choices[actor.selected].mode == InteractionAction.Mode.MOVE:
-			break
-		var wheel := InputEventMouseButton.new()
-		wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-		wheel.position = click.position
-		wheel.pressed = true
-		root.push_input(wheel, true)
-		await ticks(2)
-	for down: bool in [true, false]:
-		click.pressed = down
-		root.push_input(click, true)
-		await ticks(2)
+	var pos := player.eyes.unproject_position(target)
+	mouse(pos, true)
+	await ticks(2)
+	move_to(pos + Vector2(10.0, 0.0))
+	await ticks(3)
 	if actor.in_hand() != thing:
 		check(false, "%s cannot be picked up: %s" % [thing.title, actor.describe()])
+		mouse(pos + Vector2(10.0, 0.0), false)
 		actor.cancel("Checked")
 		paused = false
 		await point(false)
@@ -175,6 +164,7 @@ func take(thing: Interactable) -> bool:
 	var off := body.global_position.distance_to(player.eyes.global_position)
 	check(actor.in_hand() == thing, "%s slipped out of the hand, %.1f m away: %s"
 			% [thing.title, off, actor.message])
+	mouse(pos + Vector2(10.0, 0.0), false)
 	actor.cancel("Checked")
 	await point(false)
 	inventory.move(thing, "inventory")

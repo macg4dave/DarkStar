@@ -26,7 +26,12 @@ const PULL := 14.0
 const MAX_SPEED := 1.5
 ## Gentle enough that things inside a cup stay there.
 const MAX_PUSH := 12.0
+const MAX_FREE_SPEED := 2.2
+const PULL_FREE := 18.0
 const MAX_SPIN := 8.0
+## Vertical lift clamp offsets (metres) when holding Shift while dragging.
+const LIFT_MIN_Y := 0.05
+const LIFT_MAX_ABOVE_EYES := 0.75
 ## Pull and top speed of an item shown in use, which has to keep up with the pointer.
 const QUICK := 40.0
 const MAX_SHOW := 4.0
@@ -46,6 +51,14 @@ var _wanted: Basis
 var _clear_height := -INF
 ## Height of the middle when picked up, until it has been lifted once.
 var _rest_height := INF
+## Current horizontal drag plane height so crossing a table edge does not lurch in depth.
+var _plane_y := 0.0
+## Set once the player adjusts height with Shift so the object stays at that height while dragging.
+var _height_locked := false
+## Local offset from bounding-box center to where the object was grabbed.
+var _grab_offset := Vector3.ZERO
+## Whether Shift vertical-lift mode is currently active.
+var lifting := false
 ## Where the item is wanted on this tick, when something shows it in use.
 var _shown: Transform3D
 var _showing := false
@@ -67,10 +80,17 @@ func take(at: Vector3) -> void:
 	body.can_sleep = false
 	body.sleeping = false
 	_own = _contents()
-	_rest_height = (body.global_transform * _box.get_center()).y
+	var middle := body.global_transform * _box.get_center()
+	_rest_height = middle.y
+	_plane_y = middle.y
+	_height_locked = false
+	lifting = false
+	magnet = Vector3.INF
+	var local := body.global_basis.orthonormalized().inverse() * (at - middle)
+	var half := _box.size * 0.5
+	_grab_offset = local.clamp(-half, half)
 	_clear_height = -INF
 	if draw_up and absf(_wanted.x.y) > 0.5:
-		var middle := body.global_transform * _box.get_center()
 		_clear_height = middle.y + _box.get_longest_axis_size()
 
 
@@ -94,33 +114,55 @@ func _follow_shown(delta: float) -> void:
 
 func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	if _showing:
+		lifting = false
 		_follow_shown(delta)
 		return true
 	var middle := body.global_transform * _box.get_center()
 	if middle.distance_to(from) > ARM + 1.0:
 		return false
+	var world_offset := body.global_basis.orthonormalized() * _grab_offset
 	var ray := PhysicsRayQueryParameters3D.create(from, from + ahead * ARM,
 			FIXED | LOOSE if draw_up else FIXED)
 	ray.exclude = [body.get_rid()]
 	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
 	var goal := from + ahead * reach
 	var rising := false
-	if hit:
+	lifting = Input.is_key_pressed(KEY_SHIFT)
+	if magnet.is_finite() and not lifting:
+		goal = magnet
+		_plane_y = goal.y
+		_rest_height = INF
+	elif lifting:
+		goal = _vertical_goal(from, ahead, middle, world_offset)
+		_plane_y = goal.y
+		_height_locked = true
+		_rest_height = INF
+	elif _height_locked:
+		goal = _plane_goal(from, ahead, reach, hit, world_offset, _plane_y)
+		if hit and (hit.normal as Vector3).y > 0.7:
+			var floor_y := (hit.position as Vector3).y + _extent(hit.normal as Vector3) + REST
+			if floor_y > goal.y:
+				goal.y = floor_y
+		_grab_offset = _grab_offset.move_toward(Vector3.ZERO, delta * 0.18)
+	elif hit and (hit.normal as Vector3).y > 0.7:
 		var normal: Vector3 = hit.normal
 		var spot: Vector3 = hit.position
 		var gap := _extent(normal)
-		if normal.y > 0.7:
-			goal = spot + normal * (gap + REST)
-			if not draw_up:
-				goal.y += _step(goal)
-			var aside := Vector2(goal.x - middle.x, goal.z - middle.z).length()
-			if middle.y > _rest_height + LIFT * 0.6:
-				_rest_height = INF
-			if aside > (NEAR if _rest_height == INF else SLIDE):
-				goal.y += LIFT
-				rising = middle.y < goal.y - 0.01
-		else:
-			goal = from + ahead * minf(reach, maxf(0.2, from.distance_to(spot) - gap))
+		var surface_y := spot.y + gap + REST
+		goal = Vector3(spot.x - world_offset.x, surface_y, spot.z - world_offset.z)
+		if not draw_up:
+			goal.y += _step(goal)
+		_plane_y = lerpf(_plane_y, goal.y, minf(1.0, delta * 14.0))
+		var aside_dist := Vector2(goal.x - middle.x, goal.z - middle.z).length()
+		if middle.y > _rest_height + LIFT * 0.6:
+			_rest_height = INF
+		if aside_dist > (NEAR if _rest_height == INF else SLIDE):
+			goal.y += LIFT
+			rising = middle.y < goal.y - 0.01
+		_grab_offset = _grab_offset.move_toward(Vector3.ZERO, delta * 0.18)
+	else:
+		goal = _plane_goal(from, ahead, reach, hit, world_offset, _plane_y + LIFT)
+		_grab_offset = _grab_offset.move_toward(Vector3.ZERO, delta * 0.18)
 	if middle.y < _clear_height - REST:
 		goal = Vector3(middle.x, _clear_height, middle.z)
 	else:
@@ -132,17 +174,70 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	if rising:
 		# Up first, or it catches on what stands beside it.
 		way = Vector3(0, way.y, 0)
-	# Never faster than it can stop from in the distance left.
-	# Limit hand force on heavier objects without making small stationery twitchy.
-	var acceleration := MAX_PUSH / maxf(1.0, sqrt(body.mass / 0.35))
+	var max_accel := MAX_PUSH / maxf(1.0, sqrt(body.mass / 0.35))
 	if upright:
 		# Keep the contents seated during descent and braking.
-		acceleration = minf(acceleration, 7.0)
-	var pace := minf(minf(way.length() * PULL, sqrt(acceleration * way.length())), MAX_SPEED)
-	body.linear_velocity = body.linear_velocity.move_toward(
-		way.normalized() * pace, acceleration * delta)
+		max_accel = minf(max_accel, 7.0)
+	var dist := way.length()
+	var pull := PULL if upright else PULL_FREE
+	var top_speed := MAX_SPEED if upright else MAX_FREE_SPEED
+	var pace := minf(minf(dist * pull, sqrt(max_accel * dist)), top_speed)
+	var desired := way.normalized() * pace if dist > 0.0001 else Vector3.ZERO
+	body.linear_velocity = body.linear_velocity.move_toward(desired, max_accel * delta)
 	_turn_to(_wanted, PULL, MAX_SPIN, delta)
 	return true
+
+
+## Project the pointer ray onto a vertical plane facing the camera for Shift vertical lifting.
+func _vertical_goal(from: Vector3, ahead: Vector3, middle: Vector3,
+		world_offset: Vector3) -> Vector3:
+	var face := Vector3(from.x - middle.x, 0.0, from.z - middle.z)
+	if face.length_squared() < 0.0001:
+		face = Vector3(-ahead.x, 0.0, -ahead.z)
+	if face.length_squared() < 0.0001:
+		face = Vector3.FORWARD
+	var plane := Plane(face.normalized(), middle)
+	var hit_pt: Variant = plane.intersects_ray(from, ahead)
+	if hit_pt == null:
+		return middle
+	var target_y := clampf((hit_pt as Vector3).y - world_offset.y, LIFT_MIN_Y,
+			from.y + LIFT_MAX_ABOVE_EYES)
+	return Vector3(middle.x, target_y, middle.z)
+
+
+## Glide on a horizontal plane at `plane_y` so height stays locked or crossing gaps never lurches.
+func _plane_goal(from: Vector3, ahead: Vector3, reach: float, hit: Dictionary,
+		world_offset: Vector3, plane_y: float) -> Vector3:
+	var plane := Plane(Vector3.UP, plane_y)
+	var hit_pt: Variant = plane.intersects_ray(from, ahead)
+	var max_dist := ARM
+	if hit:
+		var gap := _extent(hit.normal as Vector3)
+		max_dist = minf(max_dist, maxf(0.2, from.distance_to(hit.position as Vector3) - gap))
+	if hit_pt != null:
+		var pt: Vector3 = hit_pt
+		var dist := from.distance_to(pt)
+		if dist <= max_dist and ahead.dot(pt - from) > 0.0:
+			return Vector3(pt.x - world_offset.x, pt.y, pt.z - world_offset.z)
+	return from + ahead * minf(reach, max_dist)
+
+
+## Surface landing point directly beneath the held item for the 3D drop indicator.
+func drop_spot() -> Dictionary:
+	var middle := body.global_transform * _box.get_center()
+	var bottom := middle.y - _extent(Vector3.UP)
+	var ray := PhysicsRayQueryParameters3D.create(
+			middle, middle + Vector3.DOWN * 3.0, FIXED | LOOSE)
+	ray.exclude = _own
+	var hit := body.get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit:
+		return {}
+	return {
+		"from": Vector3(middle.x, bottom, middle.z),
+		"to": hit.position as Vector3,
+		"normal": hit.normal as Vector3,
+		"radius": clampf(maxf(_box.size.x, _box.size.z) * 0.5, 0.025, 0.25),
+	}
 
 
 ## Low and to the right of the line of sight, in front of what is aimed at.
@@ -170,6 +265,9 @@ func turn(angle: float) -> void:
 
 
 func let_go() -> void:
+	lifting = false
+	_height_locked = false
+	magnet = Vector3.INF
 	body.gravity_scale = 1
 	body.can_sleep = true
 	body.linear_velocity = body.linear_velocity.limit_length(TOSS)

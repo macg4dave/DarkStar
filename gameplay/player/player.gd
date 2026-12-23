@@ -8,6 +8,17 @@ const CROUCH := 1.0
 const BROW := 0.13
 ## Seconds to lean in to something, or back.
 const LEAN := 0.45
+## Minimum field of view when zoomed in during Free pointer mode.
+const ZOOM_MIN := 24.0
+## Degrees per scroll-wheel notch when zooming in Free pointer mode.
+const ZOOM_STEP := 6.0
+## Smoothing rate for Free pointer camera zoom.
+const ZOOM_SPEED := 12.0
+## Fraction of viewport width/height along each border that pans the camera in Free pointer mode.
+const EDGE_MARGIN := 0.08
+## Maximum angular speed (rad/s) for Free pointer edge panning.
+const EDGE_YAW := 0.85
+const EDGE_PITCH := 0.6
 
 @export var speed := 1.6
 @export var crouch_speed := 0.8
@@ -24,6 +35,7 @@ var crouched := false
 var _place: Camera3D
 var _rest: Transform3D
 var _rest_fov := 0.0
+var _zoom_fov := 0.0
 var _aim: Vector3
 var _leaning := 0.0
 var _seated := false
@@ -31,6 +43,7 @@ var _standing_view: Transform3D
 
 
 func _ready() -> void:
+	_rest_fov = eyes.fov
 	interactor.probe.exclude = [get_rid()]
 	var prompt := preload("res://ui/interaction_prompt.gd").new()
 	prompt.player = interactor
@@ -54,16 +67,20 @@ func _unhandled_input(event: InputEvent) -> void:
 	):
 		# Window pixels, so the size of the window does not change the speed.
 		var turn: Vector2 = event.screen_relative * sensitivity
-		if _seated:
-			eyes.rotation.y -= turn.x
-		else:
-			rotation.y -= turn.x
-		var tilt := -turn.y if invert else turn.y
-		eyes.rotation.x = clampf(eyes.rotation.x - tilt, -1.5, 1.5)
+		_turn(turn.x, -turn.y if invert else turn.y)
+
+
+func _turn(yaw: float, pitch: float) -> void:
+	if _seated:
+		eyes.rotation.y -= yaw
+	else:
+		rotation.y -= yaw
+	eyes.rotation.x = clampf(eyes.rotation.x - pitch, -1.5, 1.5)
 
 
 func _process(delta: float) -> void:
 	if not _place:
+		_pointer_camera(delta)
 		return
 	var wanted := float(interactor.captured)
 	_leaning = move_toward(_leaning, wanted, delta / LEAN)
@@ -80,11 +97,60 @@ func _process(delta: float) -> void:
 		_place = null
 
 
+## Zoom with the scroll wheel, rotate on right-click drag, and slowly pan at the viewport edges
+## while in Free pointer mode.
+func _pointer_camera(delta: float) -> void:
+	var pointer := interactor.pointer
+	var steps := pointer.consume_zoom()
+	var drag := pointer.consume_look()
+	if pointer.on and not interactor.captured:
+		if steps != 0:
+			var base := _zoom_fov if _zoom_fov > 0.0 else _rest_fov
+			_zoom_fov = clampf(base + steps * ZOOM_STEP, ZOOM_MIN, _rest_fov)
+		if drag != Vector2.ZERO:
+			var turn := drag * sensitivity
+			_turn(turn.x, -turn.y if invert else turn.y)
+		elif get_viewport().gui_get_focus_owner() == null and not pointer.looking and (
+				not pointer.over_bar() or interactor.active != null
+		):
+			var pan := _edge_pan(pointer.at, get_viewport().get_visible_rect().size)
+			if pan != Vector2.ZERO:
+				_turn(pan.x * EDGE_YAW * delta, pan.y * EDGE_PITCH * delta)
+	else:
+		_zoom_fov = 0.0
+	var goal_fov := _zoom_fov if _zoom_fov > 0.0 else _rest_fov
+	if goal_fov > 0.0 and not is_equal_approx(eyes.fov, goal_fov):
+		eyes.fov = lerpf(eyes.fov, goal_fov, minf(1.0, delta * ZOOM_SPEED))
+
+
+## Normalized [-1, 1] edge-pan vector when the pointer enters the outer viewport margin.
+func _edge_pan(at: Vector2, view: Vector2) -> Vector2:
+	if view.x <= 0.0 or view.y <= 0.0:
+		return Vector2.ZERO
+	var mx := view.x * EDGE_MARGIN
+	var my := view.y * EDGE_MARGIN
+	var px := 0.0
+	if at.x < mx:
+		px = -(mx - at.x) / mx
+	elif at.x > view.x - mx:
+		px = (at.x - (view.x - mx)) / mx
+	var py := 0.0
+	if at.y < my:
+		py = -(my - at.y) / my
+	elif at.y > view.y - my:
+		py = (at.y - (view.y - my)) / my
+	px = clampf(px, -1.0, 1.0)
+	py = clampf(py, -1.0, 1.0)
+	return Vector2(px * (0.35 + 0.65 * absf(px)), py * (0.35 + 0.65 * absf(py)))
+
+
 ## Lean in to a place while an item is in use. The player leans back when the use ends.
 func lean(place: Camera3D) -> void:
+	_zoom_fov = 0.0
 	if not _place:
 		_rest = eyes.transform
-		_rest_fov = eyes.fov
+		if _rest_fov <= 0.0:
+			_rest_fov = eyes.fov
 		_aim = interactor.probe.hit_position
 		if interactor.gripped:
 			# Picked with the pointer, perhaps off to one side, so start from the present view.
@@ -112,7 +178,9 @@ func stand() -> void:
 ## Change the normal field of view, also while leaning in.
 func set_fov(degrees: float) -> void:
 	_rest_fov = degrees
-	if not _place:
+	if _zoom_fov > 0.0:
+		_zoom_fov = clampf(_zoom_fov, ZOOM_MIN, _rest_fov)
+	elif not _place:
 		eyes.fov = degrees
 
 

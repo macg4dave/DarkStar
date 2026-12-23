@@ -4,7 +4,7 @@ First-person 3D espionage RPG in Godot 4.8 with real virtual computers and a per
 
 ## Context
 
-- Use [the index](docs/index.md) to select only the subsystem notes the task needs. Read the AGENTS.md in each directory you change, since not every agent loads it automatically.
+- Use [the index](docs/index.md) to select only the subsystem notes the task needs, and [the glossary](docs/glossary.md) for the shared names of interactions, UI modes, props and processes. Read the AGENTS.md in each directory you change, since not every agent loads it automatically.
 - Search definitions and references with rg, then read narrow ranges. Do not reread unchanged files or notes.
 - Filter logs and command output to the failure. Avoid complete scene trees and whole log files.
 - Keep replies and notes short and factual. Omit routine narration, session histories and anything Git already records.

@@ -16,6 +16,7 @@ func _initialize() -> void:
 	await point(true)
 	await check_mug()
 	await check_inspection()
+	await check_lift_and_guide()
 	await check_cup(Vector3(-1.03, 0.73, -0.86))
 	await check_cup(Vector3(-1.36, 0.73, -0.72), true)
 	await check_pen()
@@ -48,7 +49,7 @@ func check_rest() -> void:
 func check_mug() -> void:
 	var mug: LooseProp = corner.get_node("Mug")
 	var goal := Vector3(-0.965, 0.73, -1.2)
-	await click_at(mug.global_position + Vector3(0, 0.05, 0))
+	await hold_at(mug.global_position + Vector3(0, 0.05, 0))
 	check(player.interactor.target == mug.get_node("Interactable"),
 			"The mug was not picked: %s" % player.interactor.describe())
 	aim(goal)
@@ -62,6 +63,36 @@ func check_mug() -> void:
 	check(off < 0.07, "The mug is %.2f m from its place, at %s" % [off, mug.position])
 	check(mug.global_basis.y.y > 0.99 and absf(mug.position.y - 0.73) < 0.02,
 			"The mug does not stand: %s" % mug.position)
+
+
+## Holding Shift while dragging lifts vertically, and the drop ring + plumb line show depth.
+func check_lift_and_guide() -> void:
+	var mug: LooseProp = corner.get_node("Mug")
+	var glow := player.find_children("*", "InteractionHighlight", true, false)[0] \
+			as InteractionHighlight
+	var base_y := mug.global_position.y
+	await hold_at(mug.global_position + Vector3(0, 0.05, 0))
+	await frames(2)
+	check(glow._drop_ring.visible, "Landing ring did not appear under held mug")
+	send(KEY_SHIFT, true)
+	aim(mug.global_position + Vector3(0, 0.35, 0))
+	await ticks(30)
+	await frames(2)
+	check(mug.global_position.y > base_y + 0.12,
+			"Shift vertical lift did not raise mug: %.3f -> %.3f" % [base_y, mug.global_position.y])
+	check(glow._drop_line.visible, "Plumb line did not appear while mug is lifted")
+	var lifted_y := mug.global_position.y
+	send(KEY_SHIFT, false)
+	# Dragging horizontally over the desk must keep the lifted height instead of pulling down.
+	aim(Vector3(-1.05, 0.73, -1.05))
+	await ticks(30)
+	check(mug.global_position.y > lifted_y - 0.05,
+			"Lifted mug pulled back down to desk: %.3f -> %.3f" % [lifted_y, mug.global_position.y])
+	await click_at(mug.global_position)
+	await ticks(90)
+	await frames(2)
+	check(not glow._drop_ring.visible and not glow._drop_line.visible,
+			"Drop guide stayed visible after releasing mug")
 
 
 func check_inspection() -> void:
@@ -165,7 +196,7 @@ func check_pen() -> void:
 	var spot := Vector3(-0.76, 0.73, -0.93)
 	var top := pen.global_transform * ItemShape.seen(pen).get_center()
 	var far := pen.global_basis.x.normalized() * 0.065
-	await click_at(top + (far if far.y > 0 else -far))
+	await hold_at(top + (far if far.y > 0 else -far))
 	var actor := player.interactor
 	check(actor.active != null, "No pen was picked")
 	var held := actor.target.get_parent() as LooseProp if actor.target else null
@@ -236,6 +267,12 @@ func place(at: Vector3, look: Vector3) -> void:
 	var way := look - (at + Vector3(0, 1.62, 0))
 	player.rotation.y = atan2(-way.x, -way.z)
 	player.eyes.rotation.x = atan2(way.y, Vector2(way.x, way.z).length())
+
+
+func hold_at(at: Vector3) -> void:
+	aim(at)
+	await ticks(3)
+	await tap(KEY_SPACE)
 
 
 func click_at(at: Vector3) -> void:

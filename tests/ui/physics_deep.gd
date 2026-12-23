@@ -205,7 +205,7 @@ func check_live_unplugged_cable() -> void:
 	var electrics := room.get_node("Electrics") as OfficeElectrics
 	var plug := electrics.controls["MonitorPlug"].get_parent() as OfficePlug
 	var lead_mesh_node := electrics.leads["Monitor"] as MeshInstance3D
-	plug.connect_power(null)
+	plug.connect_power(false)
 	plug.global_position = Vector3(-1.15, desk_box.end.y + 0.04, -1.05)
 	plug.sleeping = true
 	await ticks(4)

@@ -321,7 +321,13 @@ examine={
 
 [physics]
 
+common/physics_ticks_per_second=120
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/velocity_steps=16
+jolt_physics_3d/simulation/position_steps=6
+jolt_physics_3d/simulation/penetration_slop=0.0005
+jolt_physics_3d/simulation/speculative_contact_distance=0.002
+jolt_physics_3d/simulation/continuous_cd_max_penetration=0.15
 
 [rendering]
 

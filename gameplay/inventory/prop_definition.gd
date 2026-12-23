@@ -11,6 +11,14 @@ extends ContentDefinition
 @export var tool: WritingTool
 ## What a cassette plays.
 @export var recording: TapeRecording
+## Physical material preset name (paper, cardboard, wood, plastic, ceramic, metal, rubber, fabric)
+## or an explicit MaterialSpec override.
+@export var material_id: StringName = &"plastic"
+@export var material: MaterialSpec
+
+
+func physical_material() -> MaterialSpec:
+	return material if material else MaterialSpec.preset(material_id)
 
 
 func validate() -> PackedStringArray:

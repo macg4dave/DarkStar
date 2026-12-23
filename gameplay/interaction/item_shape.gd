@@ -20,6 +20,30 @@ static func add_box(to: Node, size: Vector3, at := Vector3.ZERO,
 	return add(to, form, Transform3D(turned, at))
 
 
+## Adopt baked multi-hull CollisionShape3D children (e.g. CoACD -convcolonly exports) from a model
+## subtree directly onto a PhysicsBody3D and remove their static wrapper bodies.
+static func adopt_hulls(body: PhysicsBody3D, root: Node3D) -> int:
+	var adopted := 0
+	var wrappers: Array[Node] = []
+	for hit: CollisionShape3D in root.find_children("*", "CollisionShape3D", true, false):
+		if not hit.shape or hit.disabled:
+			continue
+		var pose := Transform3D.IDENTITY
+		var cur: Node = hit
+		while cur and cur != body:
+			if cur is Node3D:
+				pose = (cur as Node3D).transform * pose
+			cur = cur.get_parent()
+		var parent := hit.get_parent()
+		if parent is StaticBody3D and not wrappers.has(parent):
+			wrappers.append(parent)
+		add(body, hit.shape, pose)
+		adopted += 1
+	for wrapper in wrappers:
+		wrapper.queue_free()
+	return adopted
+
+
 ## The collision boxes of a body that are in use now.
 static func boxes(body: CollisionObject3D) -> Array[AABB]:
 	var found: Array[AABB] = []

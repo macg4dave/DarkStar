@@ -152,14 +152,17 @@ func choice(text: String) -> Button:
 	return null
 
 
+## Wait for `count` 60 Hz-equivalent physics ticks (scaled automatically to physics_ticks_per_second).
 func ticks(count: int) -> void:
-	for i in count:
+	var steps := maxi(1, roundi(float(count) * Engine.physics_ticks_per_second / 60.0))
+	for i in steps:
 		await physics_frame
 
 
-## Wait up to `limit` physics ticks for `done` to return true.
+## Wait up to `limit` 60 Hz-equivalent physics ticks for `done` to return true.
 func wait_until(done: Callable, limit := 120) -> bool:
-	for i in limit:
+	var steps := maxi(1, roundi(float(limit) * Engine.physics_ticks_per_second / 60.0))
+	for i in steps:
 		if done.call():
 			return true
 		await physics_frame

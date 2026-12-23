@@ -29,6 +29,11 @@ const MAX_PUSH := 12.0
 const MAX_FREE_SPEED := 2.2
 const PULL_FREE := 18.0
 const MAX_SPIN := 8.0
+## Force-limited PD servo constants so contacts push back instead of clipping into tables.
+const SERVO_TAU := 0.025
+const MAX_GRIP_FORCE := 38.0
+const MAX_ANG_ACCEL := 110.0
+const MAX_GRIP_TORQUE := 6.0
 ## Vertical lift clamp offsets (metres) when holding Shift while dragging.
 const LIFT_MIN_Y := 0.05
 const LIFT_MAX_ABOVE_EYES := 0.75
@@ -76,7 +81,7 @@ func take(at: Vector3) -> void:
 	_wanted = body.global_basis.orthonormalized()
 	if upright:
 		_wanted = Basis(Vector3.UP, _wanted.get_euler().y)
-	body.gravity_scale = 0
+	body.gravity_scale = 0.0
 	body.can_sleep = false
 	body.sleeping = false
 	_own = _contents()
@@ -183,7 +188,10 @@ func follow(from: Vector3, ahead: Vector3, reach: float, delta: float) -> bool:
 	var top_speed := MAX_SPEED if upright else MAX_FREE_SPEED
 	var pace := minf(minf(dist * pull, sqrt(max_accel * dist)), top_speed)
 	var desired := way.normalized() * pace if dist > 0.0001 else Vector3.ZERO
-	body.linear_velocity = body.linear_velocity.move_toward(desired, max_accel * delta)
+	var tau := maxf(SERVO_TAU, delta * 2.0)
+	var accel := ((desired - body.linear_velocity) / tau).limit_length(max_accel)
+	var grip_force := (accel * body.mass).limit_length(MAX_GRIP_FORCE)
+	body.apply_central_force(grip_force)
 	_turn_to(_wanted, PULL, MAX_SPIN, delta)
 	return true
 
@@ -254,10 +262,14 @@ func _turn_to(wanted: Basis, pull: float, most: float, delta: float) -> void:
 	if turned.w < 0:
 		turned = -turned
 	var angle := turned.get_angle()
-	body.angular_velocity = Vector3.ZERO
+	var desired := Vector3.ZERO
 	if angle > 0.001:
-		body.angular_velocity = turned.get_axis() * minf(angle * pull,
-				minf(most, angle / delta))
+		desired = turned.get_axis() * minf(angle * pull, minf(most, angle / delta))
+	var tau := maxf(SERVO_TAU, delta * 2.0)
+	var ang_accel := ((desired - body.angular_velocity) / tau).limit_length(MAX_ANG_ACCEL)
+	var radius := maxf(0.04, _box.size.length() * 0.5)
+	var inertia_est := maxf(0.00001, body.mass * radius * radius * 0.25)
+	body.apply_torque((ang_accel * inertia_est).limit_length(MAX_GRIP_TORQUE))
 
 
 func turn(angle: float) -> void:

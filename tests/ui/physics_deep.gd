@@ -1,0 +1,111 @@
+extends "office_check.gd"
+## Verifies tabletop physics fidelity: Jolt 120 Hz settings, zero desk clipping under force,
+## overhanging notepad tipping/flipping under a heavy mug, and stable centered stacking.
+
+var corner: Node3D
+var desk_top: StaticBody3D
+var desk_box: AABB
+
+
+func _initialize() -> void:
+	await open(false)
+	corner = room.get_node("Corner") as Node3D
+	desk_top = room.get_node("Layout/Desk/Top") as StaticBody3D
+	desk_box = desk_top.global_transform * ItemShape.join(ItemShape.boxes(desk_top))
+	check_jolt_settings()
+	await check_centered_stack()
+	await check_no_table_clip()
+	await check_notepad_overhang_flip()
+	await close()
+
+
+func check_jolt_settings() -> void:
+	check(str(ProjectSettings.get_setting("physics/3d/physics_engine")) == "Jolt Physics",
+			"Jolt Physics is not active")
+	check(Engine.physics_ticks_per_second == 120,
+			"Expected 120 Hz physics, got %d" % Engine.physics_ticks_per_second)
+	var mug := corner.get_node("Mug") as LooseProp
+	check(mug.angular_damp < 0.5,
+			"Blanket high angular_damp still present on Mug: %.2f" % mug.angular_damp)
+	check(mug.has_meta(&"material_spec"), "Mug missing MaterialSpec metadata")
+
+
+## Mug resting squarely on the centered notepad stays upright and never sinks into the desk.
+func check_centered_stack() -> void:
+	var pad := corner.get_node("Pad") as LooseProp
+	var mug := corner.get_node("Mug") as LooseProp
+	var pad_box := ItemShape.join(ItemShape.boxes(pad))
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var top_y := desk_box.end.y
+	# Clear right side of the desk (free of keyboard, monitor and mouse).
+	var cx := -0.84
+	var cz := -0.68
+	_place_body(pad, Vector3(cx, top_y - pad_box.position.y + 0.001, cz))
+	var pad_top := top_y + pad_box.size.y
+	_place_body(mug, Vector3(cx, pad_top - mug_box.position.y + 0.002, cz))
+	await ticks(90)
+	var pad_bottom := (pad.global_transform * pad_box).position.y
+	var mug_bottom := (mug.global_transform * mug_box).position.y
+	check(pad_bottom >= top_y - 0.0025,
+			"Pad clipped into desk: bottom=%.4f desk=%.4f" % [pad_bottom, top_y])
+	check(mug_bottom >= top_y + pad_box.size.y - 0.004,
+			"Mug clipped through pad/desk: bottom=%.4f pad_top=%.4f" % [mug_bottom, pad_top])
+	check(mug.global_basis.y.y > 0.98,
+			"Centered mug tilted unexpectedly: up.y=%.3f" % mug.global_basis.y.y)
+
+
+## Applying downward hand force onto the desk must not drive the mug through the tabletop.
+func check_no_table_clip() -> void:
+	var mug := corner.get_node("Mug") as LooseProp
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var top_y := desk_box.end.y
+	var cx := -0.84
+	var cz := -0.52
+	_place_body(mug, Vector3(cx, top_y - mug_box.position.y + 0.002, cz))
+	await ticks(20)
+	var min_bottom := (mug.global_transform * mug_box).position.y
+	for _i in 60:
+		mug.apply_central_force(Vector3.DOWN * PropHandle.MAX_GRIP_FORCE)
+		await physics_frame
+		min_bottom = minf(min_bottom, (mug.global_transform * mug_box).position.y)
+	check(min_bottom >= top_y - 0.0025,
+			"Mug clipped into desk under full grip force: min_bottom=%.4f desk=%.4f"
+			% [min_bottom, top_y])
+
+
+## Placing a heavy mug on the overhanging end of a notepad must flip the notepad off the edge.
+func check_notepad_overhang_flip() -> void:
+	var pad := corner.get_node("Pad") as LooseProp
+	var mug := corner.get_node("Mug") as LooseProp
+	var pad_box := ItemShape.join(ItemShape.boxes(pad))
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var pad_len := maxf(pad_box.size.x, pad_box.size.z)
+	var top_y := desk_box.end.y
+	# Desk front edge is at desk_box.end.x (facing the chair in +X).
+	var edge_x := desk_box.end.x
+	var cz := -0.68
+	# Align longest axis of the pad perpendicular to the edge (+X) with ~42% overhanging.
+	var rot := Basis.IDENTITY if pad_box.size.x >= pad_box.size.z else Basis(Vector3.UP, PI * 0.5)
+	var overhang := pad_len * 0.42
+	var pad_x := edge_x - (pad_len * 0.5 - overhang)
+	_place_body(pad, Vector3(pad_x, top_y - pad_box.position.y + 0.001, cz), rot)
+	await ticks(45)
+	var pad_bottom := (pad.global_transform * pad_box).position.y
+	check(pad.global_basis.y.y > 0.98 and pad_bottom >= top_y - 0.003,
+			"Overhanging pad failed to rest flat before loading: up.y=%.3f bottom=%.4f desk=%.4f"
+			% [pad.global_basis.y.y, pad_bottom, top_y])
+	# Drop the heavy mug onto the overhanging end past the desk edge.
+	var mug_x := edge_x + overhang * 0.55
+	_place_body(mug, Vector3(mug_x, top_y + pad_box.size.y - mug_box.position.y + 0.015, cz))
+	await ticks(120)
+	var flipped := pad.global_basis.y.y < 0.7 or pad.global_position.y < top_y - 0.05
+	check(flipped,
+			"Overhanging pad did not tip/flip under mug weight: up.y=%.3f pad=%s mug=%s edge_x=%.3f"
+			% [pad.global_basis.y.y, pad.global_position, mug.global_position, edge_x])
+
+
+func _place_body(body: RigidBody3D, pos: Vector3, rot := Basis.IDENTITY) -> void:
+	body.sleeping = false
+	body.linear_velocity = Vector3.ZERO
+	body.angular_velocity = Vector3.ZERO
+	body.global_transform = Transform3D(rot, pos)

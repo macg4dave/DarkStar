@@ -23,6 +23,8 @@ const STAVES := 12
 ## Flat paper supports things on its face, below the curled corners of its mesh.
 @export var sheet := false
 @export var draw_up := false
+## Physical material override; falls back to definition.physical_material() or plastic.
+@export var material: MaterialSpec
 ## What it says, for a book that can be opened and read.
 @export var text: BookText
 
@@ -43,16 +45,23 @@ func _ready() -> void:
 	if definition:
 		title = definition.title
 		mass = definition.mass
+	var spec := _resolve_material()
 	collision_layer = PropHandle.LOOSE
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 	continuous_cd = true
-	angular_damp = 1.5
+	linear_damp = spec.linear_damp
+	angular_damp = spec.angular_damp
+	physics_material_override = spec.physics_material()
+	set_meta(&"material_spec", spec)
 	Finish.unbaked(self)
 	var box := ItemShape.seen(self)
 	if hollow:
 		_cup(box)
 	elif tray:
 		_tray(box)
+	elif ItemShape.adopt_hulls(self, self) > 0:
+		contact_monitor = true
+		max_contacts_reported = 8
 	else:
 		var size := box.size.max(Vector3.ONE * thinnest)
 		if sheet:
@@ -60,6 +69,10 @@ func _ready() -> void:
 			PaperSheet.attach(self, box.size.x * box.size.z, String(name).hash())
 		# Thicken upwards only, or paper would float above the desk.
 		ItemShape.add_box(self, size, box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0))
+	if balance_height > 0.0 and center_of_mass_mode != RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM:
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = Vector3(box.get_center().x, box.position.y + box.size.y * balance_height,
+				box.get_center().z)
 	var item := Interactable.make("office_" + String(name).to_snake_case(), "office_loose", title)
 	item.reach = 2.0
 	item.actions = [
@@ -88,6 +101,18 @@ func _ready() -> void:
 	Inventory.offer(item)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
 	get_tree().physics_frame.connect(set_sleeping.bind(true), CONNECT_ONE_SHOT)
+
+
+func _resolve_material() -> MaterialSpec:
+	if material:
+		return material
+	if definition:
+		return definition.physical_material()
+	if sheet:
+		return MaterialSpec.preset(&"paper")
+	if hollow > 0.0:
+		return MaterialSpec.preset(&"ceramic")
+	return MaterialSpec.preset(&"plastic")
 
 
 func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:

@@ -16,6 +16,18 @@ pub enum Action {
         commit: String,
         folder: std::path::PathBuf,
     },
+    /// Mirror GitHub Actions locally using Docker (Ubuntu 24.04) and Windows packaging
+    Local {
+        /// Run only specific stages: advisories, linux-test, vm-images, windows-test, package
+        #[arg(long, value_delimiter = ',')]
+        only: Vec<String>,
+        /// Also run the 10-minute stability soak (off by default to keep local runs fast)
+        #[arg(long)]
+        stability: bool,
+        /// Rebuild the Docker image without cache
+        #[arg(long)]
+        rebuild_image: bool,
+    },
 }
 
 /// A version is X.Y.Z, or X.Y.Z-beta.N for a test of what becomes X.Y.Z.
@@ -91,6 +103,13 @@ pub fn main(action: &Action) -> Result<()> {
         } => {
             verify(&Version::parse(version)?, commit, folder)?;
             println!("RELEASE_OK");
+        }
+        Action::Local {
+            only,
+            stability,
+            rebuild_image,
+        } => {
+            crate::docker::run_local(only, *stability, *rebuild_image)?;
         }
     }
     Ok(())

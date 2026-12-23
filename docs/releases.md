@@ -27,6 +27,10 @@ Never change the files of a published version. Make the next one.
 
 If the draft turns out bad, delete it, fix the fault and go back to step 1 with the same version. Once published, use the next beta number.
 
+## Local GitHub-mirror release build
+
+Run `cargo dev release local` to mirror GitHub Actions locally using Docker ([tools/ci/Dockerfile](../tools/ci/Dockerfile), Ubuntu 24.04 with Rust, `cargo-deny`, VM image tools and Godot 4.8 Linux) plus native Windows lint, tests and packaging. Named Docker volumes cache Cargo, Linux targets and `.godot` so Windows builds stay untouched and fast. Use `--only advisories,linux-test,vm-images,windows-test,package` to run individual stages, or `--stability` to include the 10-minute soak. Routine day-to-day testing stays native (`cargo dev fast`, `cargo dev check --changed`, `cargo dev unit NAME`).
+
 ## When GitHub is used
 
 - **CI (`ci.yml`)** runs Rust lint/tests and Godot headless tests on every push and pull request. On pushes to `main`, `v*` tags and manual runs, Ubuntu also builds and caches the VM images (`core`, `yellowwire`, `continuity`) and Windows runs `cargo dev package` to upload the playable zip as a workflow artifact.

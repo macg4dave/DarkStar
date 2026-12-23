@@ -3,6 +3,7 @@ mod assets;
 mod check;
 mod debug;
 mod discover;
+mod docker;
 mod docs;
 mod functions;
 mod guard;

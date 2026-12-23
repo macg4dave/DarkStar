@@ -1,5 +1,5 @@
 class_name SettingsMenu
-extends CanvasLayer
+extends PauseScreen
 ## Pause and settings menu. Escape opens it, and closes it again. Every change is saved at once.
 
 const IDLE := "Changes are saved as you make them."
@@ -27,9 +27,6 @@ func _ready() -> void:
 	settings = GameSettings.new(GameSettings.writable(path))
 	settings.load_file()
 	for action in GameSettings.ACTIONS:
-		if player.interactor.pointer_only and action in [
-				&"interact", &"interaction_next", &"interaction_rotate"]:
-			continue
 		var title := Label.new()
 		title.text = GameSettings.ACTIONS[action]
 		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -49,11 +46,6 @@ func _ready() -> void:
 	get_window().size_changed.connect(_apply_scale)
 	_apply_scale()
 	_apply()
-
-
-func _exit_tree() -> void:
-	if visible:
-		get_tree().paused = false
 
 
 ## Runs before the buttons, so a key being chosen does not also press one.
@@ -79,9 +71,7 @@ func open() -> void:
 		return
 	note.text = IDLE
 	_refresh()
-	show()
-	get_tree().paused = true
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	pause()
 	(%Resume as Button).grab_focus()
 
 
@@ -89,9 +79,7 @@ func close() -> void:
 	if not visible:
 		return
 	_waiting = &""
-	hide()
-	get_viewport().gui_release_focus()
-	get_tree().paused = false
+	resume()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 

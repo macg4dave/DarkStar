@@ -1,11 +1,21 @@
 [gd_resource type="Resource" script_class="PropDefinition" format=3]
 
-[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1_2f5hu"]
+[ext_resource type="Script" path="res://gameplay/inventory/prop_definition.gd" id="1"]
+[ext_resource type="Script" path="res://gameplay/writing/writing_tool.gd" id="2"]
+
+[sub_resource type="Resource" id="tool"]
+script = ExtResource("2")
+kind = &"pen"
+colour = Color(0.2, 0.2, 0.22, 0.7)
+width = 0.0011
+tip = Vector3(-0.047, 0.0039, 0)
+wipes = Vector2(0, 0)
 
 [resource]
-script = ExtResource("1_2f5hu")
+script = ExtResource("1")
 title = "Pencil stub"
 mass = 0.009
 kind = &"small"
+tool = SubResource("tool")
 id = &"prop_pencil_stub"
 category = &"prop"

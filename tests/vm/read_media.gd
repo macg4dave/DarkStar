@@ -10,14 +10,8 @@ var shots := 0
 
 
 func _initialize() -> void:
-	machine = VirtualMachine.new()
-	machine.reported.connect(func(words: PackedStringArray) -> void:
-		heard[words[0]] = words[1] if words.size() > 1 else ""
-		print("GUEST ", " ".join(words)))
-	root.add_child(machine)
-	await process_frame
-	machine.start()
-	if not await reach(func() -> bool: return heard.has("desktop"), DESKTOP_TIME, "desktop"):
+	await boot()
+	if not heard.has("desktop"):
 		return
 	# The start-up notice takes the focus when it opens, so typing must wait for it.
 	if not await reach_notice():
@@ -65,14 +59,8 @@ func open_files(id: String) -> bool:
 
 
 func shot(label: String) -> void:
-	if not pictures:
-		return
-	machine.texture = null
-	# Only a pointer in a new place makes the guest draw.
-	shots += 1
-	machine.point(Vector2i(850 + shots % 10 * 10, 720))
-	if await reach(func() -> bool: return machine.texture != null, 3, "frame"):
-		machine.texture.get_image().save_png("res://.local/media_" + label + ".png")
+	if pictures:
+		await keep_picture("res://.local/media_" + label + ".png")
 
 
 ## Wait until the guest has drawn and read nothing new for two seconds.

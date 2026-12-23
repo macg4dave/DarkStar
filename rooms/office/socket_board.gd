@@ -3,9 +3,6 @@ extends RefCounted
 ## Every outlet in the room and the plugs that can use it. A plug remembers its outlet in its own
 ## interaction state, so occupancy is always derived and saves need nothing more.
 
-## A plug was pulled out because its outlet moved beyond its lead.
-signal pulled
-
 var frames: Dictionary[String, Transform3D] = {}
 ## Says whether an outlet is switched on and fed.
 var feeds: Dictionary[String, Callable] = {}
@@ -40,16 +37,3 @@ func nearest(plug: OfficePlug, at: Vector3, within := INF) -> String:
 			within = gap
 			found = id
 	return found
-
-
-## Carry the plug along with an outlet that moves, such as one in the extension lead.
-func shift(id: String, frame: Transform3D) -> void:
-	frames[id] = frame
-	for plug in plugs:
-		if not plug.seated() or plug.outlet() != id:
-			continue
-		if plug.reaches(frame.origin):
-			plug.connect_power(true)
-		else:
-			plug.pull_out()
-			pulled.emit()

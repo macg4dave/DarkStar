@@ -9,7 +9,9 @@ mkdir -p /dev/pts /dev/shm
 mount -t devpts devpts /dev/pts
 mount -t tmpfs tmpfs /dev/shm
 mount -t tmpfs tmpfs /run
-mount -o remount,rw /
+# Its files are newer than the clock of 2002, so without noatime every read would also be a write, and
+# the hard disk would never be quiet.
+mount -o remount,rw,noatime /
 hostname -F /etc/hostname
 cat /etc/issue
 mkfifo /run/power
@@ -22,9 +24,22 @@ modprobe -a bochs virtio_input button evdev
 udevd --daemon
 udevadm trigger
 udevadm settle
+# Pages go out on a line of their own. Nothing comes back on it.
+for line in /sys/class/virtio-ports/*; do
+  [ "$(cat "$line/name" 2>/dev/null)" = printer ] || continue
+  ln -s "/dev/${line##*/}" /dev/printer
+  chown operator "/dev/${line##*/}"
+done
 # COM2 carries fixed drive changes. No paths or shell commands come from the line.
 # The file manager shows mounts below /media as drives, and reloads a folder that is mounted over.
-mkdir -p /media/CD-ROM /media/Floppy
+mkdir -p /media/CD-ROM /media/Floppy /run/shown
+# As in autorun, a disk opens its own window, once for each time it goes in.
+show_disk() {
+  # The file manager may be starting again, see .session.
+  for try in 1 2 3 4 5 6; do pidof pcmanfm >/dev/null && break; sleep 0.5; done
+  mountpoint -q "/media/$1" && mkdir "/run/shown/$1" 2>/dev/null || return 0
+  su operator -c "DISPLAY=:0 pcmanfm /media/$1" >/dev/null 2>&1 &
+}
 stty -F /dev/ttyS1 -echo
 (
   say media_ready
@@ -54,6 +69,7 @@ stty -F /dev/ttyS1 -echo
     esac
     dir=/media/$drive
     umount -l "$dir" 2>/dev/null
+    rmdir "/run/shown/$drive" 2>/dev/null
     case "$change" in no_*) say removed "$change"; continue ;; esac
     # On a quick swap the floppy driver can reject the first open on disk change.
     # Only remount if a fresh read confirms that sector zero is accessible.
@@ -67,8 +83,7 @@ stty -F /dev/ttyS1 -echo
     fi
     if [ -r "$dir/.id" ]; then
       say mounted "$(head -c 16 "$dir/.id" | head -n 1)"
-      # As in autorun, a disk opens its own window. One left in a drive at power-on does not.
-      if pidof pcmanfm >/dev/null; then su operator -c "DISPLAY=:0 pcmanfm $dir" >/dev/null 2>&1 & fi
+      [ -e /run/desktop ] && show_disk "$drive"
     else
       umount -l "$dir"
       say mount_failed "$change"
@@ -94,6 +109,10 @@ while true; do
     ready=1
     if ! ip route get 192.0.2.1 2>/dev/null && ! ip -6 route get 2001:db8::1 2>/dev/null && [ "$(ip -o link show up | wc -l)" = 1 ]; then say isolated; fi
     say desktop
+    # A disk left in a drive at power-on has waited for the desktop.
+    touch /run/desktop
+    show_disk CD-ROM
+    show_disk Floppy
   fi
   read -r -t 2 word <&3 || { sync; continue; }
   [ "$word" = eject_cd ] && say eject cd

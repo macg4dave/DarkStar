@@ -8,6 +8,7 @@
 [node name="WeeklyPlanner" type="RigidBody3D" unique_id=1463618529]
 script = ExtResource("1_e72ki")
 definition = ExtResource("2_fmxj4")
+sheet = true
 
 [node name="Model" type="Node3D" parent="." unique_id=1997156431]
 script = ExtResource("3_murft")

@@ -6,7 +6,11 @@ use std::{
     collections::VecDeque,
     io::{ErrorKind, Read, Write},
     net::TcpStream,
-    sync::mpsc::{self, Sender, TryRecvError},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc::{self, Sender, TryRecvError},
+        Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -72,13 +76,15 @@ impl Lane {
         self.queued -= length;
         self.queue.pop_front()
     }
-    fn send(&mut self, to: &mut TcpStream) -> Result<()> {
+    /// Pass on what the line has carried, and add it to the count of packets.
+    fn send(&mut self, to: &mut TcpStream, count: &AtomicU64) -> Result<()> {
         while let Some(packet) = self.pop(Instant::now()) {
             // A packet must not be cut short, so wait for a slow reader.
             to.set_nonblocking(false)?;
             to.set_write_timeout(Some(Duration::from_secs(5)))?;
             to.write_all(&packet)?;
             to.set_nonblocking(true)?;
+            count.fetch_add(1, Ordering::Relaxed);
         }
         Ok(())
     }
@@ -89,12 +95,19 @@ impl Lane {
 }
 
 /// The player's end of the line. It stays open between calls, so a packet is never cut in two.
-pub struct Line(Sender<Option<TcpStream>>);
+pub struct Line {
+    calls: Sender<Option<TcpStream>>,
+    /// Packets that crossed from the player and to the player, for the lamps of the modem.
+    carried: Arc<[AtomicU64; 2]>,
+}
 impl Line {
     pub fn new(player: TcpStream, kb: u32) -> Result<Self> {
         player.set_nonblocking(true)?;
         let (calls, changes) = mpsc::channel::<Option<TcpStream>>();
+        let carried = Arc::new([AtomicU64::new(0), AtomicU64::new(0)]);
+        let count = carried.clone();
         thread::spawn(move || {
+            let [sent, received] = &*count;
             let mut player = End::new(player, kb);
             let mut server: Option<End> = None;
             loop {
@@ -113,9 +126,11 @@ impl Line {
                     None => player.lane.clear(),
                     Some(end) => {
                         // The server can go away at any time. The player's computer runs on.
-                        if end.receive().is_err() || player.lane.send(&mut end.stream).is_err() {
+                        if end.receive().is_err()
+                            || player.lane.send(&mut end.stream, sent).is_err()
+                        {
                             server = None;
-                        } else if end.lane.send(&mut player.stream).is_err() {
+                        } else if end.lane.send(&mut player.stream, received).is_err() {
                             return;
                         }
                     }
@@ -123,16 +138,24 @@ impl Line {
                 thread::sleep(Duration::from_millis(5));
             }
         });
-        Ok(Self(calls))
+        Ok(Self { calls, carried })
     }
     pub fn connect(&self, server: TcpStream) -> Result<()> {
         server.set_nonblocking(true)?;
-        self.0.send(Some(server))?;
+        self.calls.send(Some(server))?;
         Ok(())
     }
     pub fn hang_up(&self) {
         // Without the thread there is no call to end.
-        let _ = self.0.send(None);
+        let _ = self.calls.send(None);
+    }
+    /// Packets sent and received so far.
+    pub fn carried(&self) -> (u64, u64) {
+        let [sent, received] = &*self.carried;
+        (
+            sent.load(Ordering::Relaxed),
+            received.load(Ordering::Relaxed),
+        )
     }
 }
 
@@ -209,6 +232,22 @@ mod tests {
         }
         // Five packets of 1 KB a second.
         assert!((4..=5).contains(&sent), "{sent} packets");
+    }
+
+    #[test]
+    fn carried_packets_are_counted() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let mut to = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+        let (mut from, _) = listener.accept().unwrap();
+        let mut lane = Lane::new(1000, Instant::now());
+        lane.push(packet(60), Instant::now());
+        lane.push(packet(60), Instant::now());
+        let count = AtomicU64::new(0);
+        thread::sleep(Duration::from_millis(5));
+        lane.send(&mut to, &count).unwrap();
+        assert_eq!(count.load(Ordering::Relaxed), 2);
+        let mut got = [0; 128];
+        from.read_exact(&mut got).unwrap();
     }
 
     #[test]

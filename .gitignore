@@ -10,4 +10,6 @@ export_credentials.cfg
 tests/generated/
 /tools/layout/target/
 /tools/vm/target/
+/tools/vm/yellowwire/target/
 /tools/dev/target/
+/tools/xpbd_sim/target/

@@ -1,0 +1,198 @@
+extends "office_check.gd"
+## Stands where a person could stand and tries to take everything loose with the real pointer.
+## Finds things that can be seen but not picked up. Run by cargo dev test.
+
+const STANDING := 1.62
+const CROUCHED := 0.87
+## Standing places tried for each thing, nearest first.
+const PLACES := 8
+var spots: Array[Vector3] = []
+## What was in the way of each thing that could not be reached.
+var why: Dictionary[Interactable, Dictionary] = {}
+var taken := 0
+
+
+func _initialize() -> void:
+	await open()
+	await ticks(30)
+	_find_spots()
+	check(spots.size() > 10, "Only %d places to stand" % spots.size())
+	for id: String in ["Marker0", "Marker1", "Marker2", "BoardWiper", "Disc", "SpareDisc",
+			"FloppyDisk", "SpareFloppy", "CassettePlayer", "Cassette"]:
+		var thing := item("Clutter/" + id)
+		check(thing != null, "Missing Clutter/" + id)
+		if thing:
+			check_easy(thing)
+	var left: Array[Interactable] = []
+	for thing: Interactable in inventory.kinds.keys():
+		if thing.state.get("location", "world") == "world":
+			left.append(thing)
+	left = await clear(left)
+	# The drawers are opened one at a time, because an open one covers those below it.
+	for drawer: Interactable in get_nodes_in_group("interactable"):
+		if left and drawer.get_parent() is OfficeDrawer:
+			await slide(drawer)
+			left = await clear(left)
+			await slide(drawer)
+	for thing in left:
+		check(false, "%s can never be taken: %s" % [thing.title, why[thing]])
+	check(taken > 100, "Only %d things were taken" % taken)
+	await close()
+
+
+## Free floor, as wide as the player.
+func _find_spots() -> void:
+	var space := player.get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = player.capsule
+	query.collision_mask = player.collision_mask
+	query.exclude = [player.get_rid()]
+	for x in range(-14, 15, 2):
+		for z in range(-20, 21, 2):
+			var at := Vector3(x * 0.1, 0.02, z * 0.1)
+			query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * player.STAND / 2)
+			if space.intersect_shape(query, 1).is_empty():
+				spots.append(at)
+
+
+## Take what can be taken, over and over, since what lies under or behind something is free once
+## that has gone. Returns what is left.
+func clear(left: Array[Interactable]) -> Array[Interactable]:
+	while left:
+		var rest: Array[Interactable] = []
+		for thing in left:
+			if not await take(thing):
+				rest.append(thing)
+		if rest.size() == left.size():
+			break
+		left = rest
+	return left
+
+
+func slide(drawer: Interactable) -> void:
+	for action in drawer.available(&""):
+		if action.mode == InteractionAction.Mode.INSTANT:
+			drawer.commit(action, {})
+			break
+	await ticks(90)
+
+
+## Things the player needs must be what a click on their middle takes, from most places around.
+func check_easy(thing: Interactable) -> void:
+	var middle := samples(thing.get_parent_node_3d())[0]
+	var good := 0
+	var blockers := {}
+	for spot in nearest(middle):
+		player.eyes.global_position = Vector3(spot.x, STANDING, spot.z)
+		var found := aimed(middle)
+		good += int(found == thing)
+		if found != thing:
+			blockers[found.title if found else actor.probe.reason] = true
+	check(good >= PLACES * 0.75, "%s is hard to click, from %d of %d places, because of %s"
+			% [thing.title, good, PLACES, blockers.keys()])
+
+
+func nearest(middle: Vector3) -> Array[Vector3]:
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool:
+		return a.distance_squared_to(middle) < b.distance_squared_to(middle))
+	return spots.slice(0, PLACES)
+
+
+func aimed(mark: Vector3) -> Interactable:
+	player.eyes.look_at(mark)
+	return actor.probe.scan(player.eyes, -player.eyes.global_basis.z, null, actor.distance,
+			actor.mask)
+
+
+## Taking the cup drops its pens. Wait until things lie still, as a person would.
+func settle() -> void:
+	for i in 240:
+		var moving := inventory.kinds.keys().any(func(thing: Interactable) -> bool:
+			var body := thing.get_parent() as RigidBody3D
+			return (body.visible and not body.freeze and not body.sleeping
+					and body.linear_velocity.length() > 0.02))
+		if not moving:
+			return
+		await physics_frame
+
+
+## Click it and turn away with it in hand, as someone does. False when nothing but it is in the way.
+func take(thing: Interactable) -> bool:
+	await settle()
+	var body := thing.get_parent_node_3d()
+	var marks := samples(body)
+	var best := 0
+	var eyes := Vector3.ZERO
+	var target := Vector3.ZERO
+	var blockers := {}
+	for spot in nearest(marks[0]):
+		for height: float in [STANDING, CROUCHED]:
+			player.eyes.global_position = Vector3(spot.x, height, spot.z)
+			var hits: Array[Vector3] = []
+			for mark in marks:
+				var found := aimed(mark)
+				if found == thing:
+					hits.append(mark)
+				else:
+					var name := found.title if found else actor.probe.reason
+					blockers[name] = blockers.get(name, 0) + 1
+			if hits.size() > best:
+				best = hits.size()
+				eyes = player.eyes.global_position
+				target = hits[0]
+	if best == 0:
+		why[thing] = blockers
+		return false
+	player.crouched = eyes.y < 1.2
+	player.height = player.CROUCH if player.crouched else player.STAND
+	player.eyes.global_position = eyes
+	player.eyes.look_at(target)
+	await point(true)
+	var pos := player.eyes.unproject_position(target)
+	move_to(pos)
+	await ticks(2)
+	mouse(pos, true)
+	await ticks(2)
+	move_to(pos + Vector2(10.0, 0.0))
+	await ticks(3)
+	if actor.in_hand() != thing:
+		check(false, "%s cannot be picked up: %s" % [thing.title, actor.describe()])
+		mouse(pos + Vector2(10.0, 0.0), false)
+		actor.cancel("Checked")
+		paused = false
+		await point(false)
+		inventory.move(thing, "inventory")
+		return true
+	for i in 30:
+		player.eyes.rotate_y(0.02)
+		await physics_frame
+	var off := body.global_position.distance_to(player.eyes.global_position)
+	check(actor.in_hand() == thing, "%s slipped out of the hand, %.1f m away: %s"
+			% [thing.title, off, actor.message])
+	mouse(pos + Vector2(10.0, 0.0), false)
+	actor.cancel("Checked")
+	await point(false)
+	inventory.move(thing, "inventory")
+	await ticks(2)
+	taken += 1
+	return true
+
+
+## The middle of what is drawn, places along its longest side and places near its corners.
+func samples(body: Node3D) -> Array[Vector3]:
+	var box := AABB()
+	for mesh: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		if mesh.is_visible_in_tree():
+			var part := (body.global_transform.affine_inverse() * mesh.global_transform
+					* mesh.get_aabb())
+			box = box.merge(part) if box.has_volume() else part
+	var along := Vector3.ZERO
+	along[box.get_longest_axis_index()] = box.get_longest_axis_size()
+	var marks: Array[Vector3] = []
+	for part: float in [0.0, -0.3, 0.3, -0.15, 0.15]:
+		marks.append(body.global_transform * (box.get_center() + along * part))
+	for x: float in [-0.42, 0.42]:
+		for z: float in [-0.42, 0.42]:
+			marks.append(body.global_transform * (box.get_center()
+					+ box.size * Vector3(x, 0.45, z)))
+	return marks

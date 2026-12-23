@@ -4,6 +4,8 @@ extends RefCounted
 ## Every material in the office, by name. Models carry only the names.
 
 const ART := "res://assets/office/%s_%s.jpg"
+## Glow of the ceiling bulb's middle while it is on. Its rim glows about a quarter of this.
+const BULB_GLOW := 9.0
 ## Plain surfaces: tint, roughness, metal, grime, dust, and optionally bump and grain.
 const PLAIN := {
 	"ochre": [Color("d09b31"), 0.72, 0.0, 0.4, 0.15],
@@ -118,7 +120,7 @@ const GROUND := {
 ## Surfaces drawn by wear.gdshader. The order gives surface_kind. Veneer is wood for plain
 ## boxes, which have no useful UVs.
 const WORN := ["desktop", "carpet", "wallpaper", "desk_wood", "veneer", "ceiling"]
-static var made := {}
+static var made: Dictionary = {}
 
 
 static func named(id: String) -> Material:
@@ -260,6 +262,21 @@ static func photo(id: String) -> Material:
 	return surface
 
 
+## A photographed cloth for curtain.gd, whose shader folds it.
+static func hanging(id: String) -> ShaderMaterial:
+	var row: Array = PHOTO[id]
+	var cloth := ShaderMaterial.new()
+	cloth.shader = preload("res://rooms/office/curtain.gdshader")
+	cloth.set_shader_parameter("picture", load(ART % [row[0], "color"]))
+	cloth.set_shader_parameter("bumps", load(ART % [row[0], "normal"]))
+	cloth.set_shader_parameter("roughness", load(ART % [row[0], "rough"]))
+	cloth.set_shader_parameter("tint", row[1])
+	cloth.set_shader_parameter("repeats", row[2])
+	cloth.set_shader_parameter("bumpiness", row[3])
+	cloth.set_shader_parameter("glow_through", Color(0.12, 0.13, 0.12))
+	return cloth
+
+
 ## One soft tiling noise shared by every plain surface.
 static func grain() -> Texture2D:
 	if not made.has("noise"):
@@ -286,21 +303,44 @@ static func dress(root: Node) -> void:
 				part.set_surface_override_material(index, named(source.resource_name))
 
 
+## A plain block of one material, such as a sticker or a sheet of paper.
+static func block(size: Vector3, id: String) -> MeshInstance3D:
+	var box := BoxMesh.new()
+	box.size = size
+	var made_block := MeshInstance3D.new()
+	made_block.mesh = box
+	made_block.material_override = named(id)
+	return made_block
+
+
+## Baked bounce would stay behind when a thing is moved. It still receives bounced light.
+static func unbaked(root: Node) -> void:
+	for part: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		part.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+
 ## Let the bulb and the fabric shade of a lamp glow while its light is on.
 static func lit_by(mesh: MeshInstance3D, light: Light3D) -> void:
 	for i in mesh.mesh.get_surface_count():
 		var finish := mesh.mesh.surface_get_material(i).resource_name
-		if finish not in ["glaze", "curtain"]:
+		if finish == "glaze":
+			var glass := ShaderMaterial.new()
+			glass.shader = preload("res://rooms/office/bulb.gdshader")
+			var shine := func() -> void:
+				glass.set_shader_parameter("energy", BULB_GLOW if light.visible else 0.0)
+			shine.call()
+			light.visibility_changed.connect(shine)
+			mesh.set_surface_override_material(i, glass)
 			continue
-		var local := StandardMaterial3D.new()
-		if finish == "curtain":
-			local = mesh.get_active_material(i).duplicate() as StandardMaterial3D
-			local.emission_texture = local.albedo_texture
-			# The turned shade has no UVs.
-			local.uv1_triplanar = true
-			local.uv1_scale = Vector3.ONE * 5.0
+		if finish != "curtain":
+			continue
+		var local := mesh.get_active_material(i).duplicate() as StandardMaterial3D
+		local.emission_texture = local.albedo_texture
+		# The turned shade has no UVs.
+		local.uv1_triplanar = true
+		local.uv1_scale = Vector3.ONE * 5.0
 		local.emission = Color(1, 0.8, 0.55)
-		local.emission_energy_multiplier = 5.0 if finish == "glaze" else 0.5
+		local.emission_energy_multiplier = 0.5
 		local.emission_enabled = light.visible
 		mesh.set_surface_override_material(i, local)
 		light.visibility_changed.connect(func() -> void:

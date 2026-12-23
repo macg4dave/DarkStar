@@ -173,7 +173,6 @@ fn place(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<Bo
     if p.room.is_none() && (!p.walls.is_empty() || p.ceiling) {
         return Err("walls and ceilings require room dimensions".into());
     }
-    let mut placed = BTreeMap::<String, Bounds>::new();
     let mut reserved = if p.room.is_some() {
         shell(scene, p, plan.clearance.max(1.1))?
     } else {
@@ -185,26 +184,14 @@ fn place(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<Bo
         }
         reserved.push(Bounds::centered([x, 1., z], [w, 2., d]));
     }
-    if p.walls.values().any(|d| !d.is_empty()) {
-        let door = lib
-            .get(&plan.doorway)
-            .ok_or("set doorway to a compatible functional prefab")?;
-        for (side, list) in &p.walls {
-            let (a, sign, yaw) = wall(side)?;
-            for (i, c) in list.iter().enumerate() {
-                let mut v = [0.; 3];
-                v[a] = sign * p.room.unwrap()[a] / 2.;
-                v[2 - a] = *c;
-                scene.instance(&format!("Door{}{i}", pascal(side)), &door.path, v, yaw, 1.);
-            }
-        }
-    }
+    doors(p, plan, lib, scene)?;
+    let mut placed = BTreeMap::<String, Bounds>::new();
     let mut total = p.room.map(|s| Bounds::centered([0., s[1] / 2., 0.], s));
     for slot in &p.slots {
         let item = lib
             .get(&slot.prefab)
             .ok_or_else(|| format!("unresolved prefab {}", slot.prefab))?;
-        let (n, step) = slot.repeat.unwrap_or((1, [0.; 3]));
+        let n = slot.repeat.map_or(1, |(n, _)| n);
         if !(1..=10000).contains(&n) || !valid(&slot.name) || slot.yaw % 90 != 0 || slot.gap < 0. {
             return Err("invalid slot".into());
         }
@@ -214,57 +201,11 @@ fn place(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<Bo
             } else {
                 format!("{}{}", slot.name, k + 1)
             };
-            let mut pos: V = std::array::from_fn(|i| slot.at[i] + step[i] * k as f64);
-            if plan.grid > 0. && p.room.is_some() {
-                for i in [0, 2] {
-                    pos[i] = (pos[i] / plan.grid).round() * plan.grid
-                }
-            }
-            let mut yaw = slot.yaw;
-            if let Some(side) = &slot.wall {
-                let (a, sign, r) = wall(side)?;
-                yaw += r;
-                let b = item.bounds.turn(yaw);
-                let edge = if sign > 0. { b.max[a] } else { b.min[a] };
-                pos[a] =
-                    sign * (p.room.ok_or("wall outside room")?[a] / 2. - 0.075 - slot.gap) - edge;
-            }
-            let b = item.bounds.turn(yaw);
-            if slot.ceiling {
-                pos[1] = p.room.ok_or("ceiling outside room")?[1] - b.max[1] - slot.gap
-            }
-            if let Some(parent) = &slot.on {
-                let surface = placed.get(parent).ok_or("unknown support")?;
-                pos[1] += surface.max[1] - b.min[1];
-                for i in [0, 2] {
-                    pos[i] += (surface.min[i] + surface.max[i]) / 2.;
-                    if b.min[i] + pos[i] < surface.min[i] - 0.001
-                        || b.max[i] + pos[i] > surface.max[i] + 0.001
-                    {
-                        return Err(format!("{name} overhangs {parent}").into());
-                    }
-                }
-            }
-            let bounds = b.moved(pos);
-            if let Some([w, h, d]) = p.room {
-                if bounds.min[0] < -w / 2. + 0.07
-                    || bounds.max[0] > w / 2. - 0.07
-                    || bounds.min[2] < -d / 2. + 0.07
-                    || bounds.max[2] > d / 2. - 0.07
-                    || bounds.max[1] > h + 0.001
-                    || bounds.min[1] < -0.001
-                {
-                    return Err(format!("{name} outside {}", p.id).into());
-                }
-            }
-            if reserved.iter().any(|r| r.overlaps(bounds)) {
-                return Err(format!("{name} obstructs a door or route").into());
-            }
-            for (other, area) in &placed {
-                if area.overlaps(bounds) {
-                    return Err(format!("{}: {name} intersects {other}", p.id).into());
-                }
-            }
+            let (pos, yaw) = position(slot, k, item.bounds, p.room, plan.grid, &placed)
+                .map_err(|error| format!("{name} {error}"))?;
+            let bounds = item.bounds.turn(yaw).moved(pos);
+            free(bounds, p.room, &reserved, &placed)
+                .map_err(|error| format!("{}: {name} {error}", p.id))?;
             if placed.insert(name.clone(), bounds).is_some() || scene.names.contains(&name) {
                 return Err("duplicate slot".into());
             }
@@ -274,124 +215,229 @@ fn place(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<Bo
     }
     total.ok_or_else(|| "empty prefab".into())
 }
+/// Put the plan's door in every opening.
+fn doors(p: &Prefab, plan: &Plan, lib: &Library, scene: &mut Scene) -> Result<()> {
+    if p.walls.values().all(Vec::is_empty) {
+        return Ok(());
+    }
+    let door = lib
+        .get(&plan.doorway)
+        .ok_or("set doorway to a compatible functional prefab")?;
+    let room = p.room.ok_or("walls need room dimensions")?;
+    for (side, list) in &p.walls {
+        let (a, sign, yaw) = wall(side)?;
+        for (i, c) in list.iter().enumerate() {
+            let mut v = [0.; 3];
+            v[a] = sign * room[a] / 2.;
+            v[2 - a] = *c;
+            scene.instance(&format!("Door{}{i}", pascal(side)), &door.path, v, yaw, 1.);
+        }
+    }
+    Ok(())
+}
+/// Where one copy of a slot stands and how it is turned: on the grid, against a wall, under the
+/// ceiling or on another thing.
+fn position(
+    slot: &Slot,
+    copy: usize,
+    size: Bounds,
+    room: Option<V>,
+    grid: f64,
+    placed: &BTreeMap<String, Bounds>,
+) -> Result<(V, i32)> {
+    let step = slot.repeat.map_or([0.; 3], |(_, step)| step);
+    let mut pos: V = std::array::from_fn(|i| slot.at[i] + step[i] * copy as f64);
+    if grid > 0. && room.is_some() {
+        for i in [0, 2] {
+            pos[i] = (pos[i] / grid).round() * grid
+        }
+    }
+    let against = slot.wall.as_deref().map(wall).transpose()?;
+    let yaw = slot.yaw + against.map_or(0, |(_, _, yaw)| yaw);
+    let b = size.turn(yaw);
+    if let Some((a, sign, _)) = against {
+        let edge = if sign > 0. { b.max[a] } else { b.min[a] };
+        pos[a] = sign * (room.ok_or("wall outside room")?[a] / 2. - 0.075 - slot.gap) - edge;
+    }
+    if slot.ceiling {
+        pos[1] = room.ok_or("ceiling outside room")?[1] - b.max[1] - slot.gap
+    }
+    if let Some(parent) = &slot.on {
+        let surface = placed.get(parent).ok_or("unknown support")?;
+        pos[1] += surface.max[1] - b.min[1];
+        for i in [0, 2] {
+            pos[i] += (surface.min[i] + surface.max[i]) / 2.;
+            if b.min[i] + pos[i] < surface.min[i] - 0.001
+                || b.max[i] + pos[i] > surface.max[i] + 0.001
+            {
+                return Err(format!("overhangs {parent}").into());
+            }
+        }
+    }
+    Ok((pos, yaw))
+}
+/// Check that a thing is inside the room and clear of doors, routes and what stands there.
+fn free(
+    bounds: Bounds,
+    room: Option<V>,
+    reserved: &[Bounds],
+    placed: &BTreeMap<String, Bounds>,
+) -> Result<()> {
+    if let Some([w, h, d]) = room {
+        if bounds.min[0] < -w / 2. + 0.07
+            || bounds.max[0] > w / 2. - 0.07
+            || bounds.min[2] < -d / 2. + 0.07
+            || bounds.max[2] > d / 2. - 0.07
+            || bounds.max[1] > h + 0.001
+            || bounds.min[1] < -0.001
+        {
+            return Err("is outside the room".into());
+        }
+    }
+    if reserved.iter().any(|area| area.overlaps(bounds)) {
+        return Err("obstructs a door or route".into());
+    }
+    if let Some((other, _)) = placed.iter().find(|(_, area)| area.overlaps(bounds)) {
+        return Err(format!("intersects {other}").into());
+    }
+    Ok(())
+}
+/// Adds a catalogue asset as an object scene.
+fn object(id: &str, plan: &Plan, rows: &[Value], made: &mut Made) -> Result<()> {
+    let row = rows
+        .iter()
+        .find(|r| r["id"] == *id)
+        .ok_or_else(|| format!("asset missing: {id}"))?;
+    let size: V = serde_json::from_value(row["dimensions"].clone())?;
+    let offset: V = serde_json::from_value(row["offset"].clone())?;
+    let tags: Vec<String> = serde_json::from_value(row["tags"].clone())?;
+    let scale = row["scale"].as_f64().ok_or("invalid scale")?;
+    let src = row["path"].as_str().ok_or("invalid asset path")?;
+    if !valid(id)
+        || !Path::new(src).is_file()
+        || row["status"] != "imported"
+        || scale <= 0.
+        || made.lib.contains_key(id)
+    {
+        return Err(format!("bad asset {id}").into());
+    }
+    let mut scene = Scene::default();
+    scene.instance("Model", src, offset, 0, scale);
+    if plan.solid.iter().any(|solid| solid == id) {
+        scene.block("Body", [0., size[1] / 2., 0.], size, false);
+    }
+    let path = format!("{}/objects/{id}.tscn", plan.output);
+    made.files.insert(path.clone(), scene.finish(id));
+    made.index.push(json!({"id":format!("object_{id}"),"category":"objects","path":path,"tags":tags,"dimensions":size,"dependencies":[id]}));
+    made.keep(id, size, &path, &tags);
+    Ok(())
+}
+/// Adds a scene that was made by hand.
+fn existing(id: &str, ext: &Existing, made: &mut Made) -> Result<()> {
+    if ext.dependencies.iter().any(|d| !made.lib.contains_key(d)) {
+        return Err(format!("unknown dependency for {id}").into());
+    }
+    if !valid(id)
+        || made.lib.contains_key(id)
+        || !ext.path.starts_with("prefabs/")
+        || !ext.path.ends_with(".tscn")
+        || ext.path.contains("..")
+        || !Path::new(&ext.path).is_file()
+        || ext.size.iter().any(|n| *n <= 0.)
+    {
+        return Err(format!("invalid existing scene {id}").into());
+    }
+    made.index.push(json!({"id":id,"category":ext.category,"path":ext.path,"tags":ext.tags,"dimensions":ext.size,"dependencies":ext.dependencies}));
+    made.keep(id, ext.size, &ext.path, &ext.tags);
+    Ok(())
+}
+fn prefab(p: &Prefab, plan: &Plan, made: &mut Made) -> Result<()> {
+    if !valid(&p.id)
+        || made.lib.contains_key(&p.id)
+        || !matches!(
+            p.category.as_str(),
+            "functional" | "assemblies" | "modules" | "environments"
+        )
+    {
+        return Err(format!("invalid prefab {}", p.id).into());
+    }
+    let mut scene = Scene::default();
+    let bounds = place(p, plan, &made.lib, &mut scene)?;
+    fittings(p, &mut scene)?;
+    let path = format!("{}/{}/{}.tscn", plan.output, p.category, p.id);
+    let mut deps: Vec<_> = p.slots.iter().map(|s| s.prefab.clone()).collect();
+    if p.walls.values().any(|d| !d.is_empty()) {
+        deps.push(plan.doorway.clone())
+    }
+    deps.sort();
+    deps.dedup();
+    let mut tags = p.tags.clone();
+    for key in &deps {
+        tags.extend_from_slice(&made.lib[key].tags)
+    }
+    tags.sort();
+    tags.dedup();
+    made.index.push(json!({"id":p.id,"path":path,"category":p.category,"dimensions":bounds.size().map(|x|(x*1000.).round()/1000.),"tags":p.tags,"dependencies":deps,"capabilities":p.markers.keys().collect::<Vec<_>>()}));
+    made.files.insert(path.clone(), scene.finish(&p.id));
+    made.lib.insert(p.id.clone(), Item { bounds, path, tags });
+    Ok(())
+}
+/// The markers, lights and camera of a prefab.
+fn fittings(p: &Prefab, scene: &mut Scene) -> Result<()> {
+    for (name, point) in &p.markers {
+        if !valid(name) {
+            return Err("bad marker".into());
+        }
+        scene.body += &format!(
+            "\n[node name=\"{name}\" type=\"Marker3D\" parent=\".\"]\nposition = {}\n",
+            vec3(*point)
+        );
+    }
+    for (i, &[x, y, z, energy]) in p.lights.iter().enumerate() {
+        scene.body+=&format!("\n[node name=\"Light{i}\" type=\"OmniLight3D\" parent=\".\"]\nposition = {}\nlight_color = Color(1,0.95,0.88,1)\nlight_energy = {energy}\nomni_range = 5.2\nomni_attenuation = 0.65\n",vec3([x,y,z]));
+    }
+    if let Some([x, y, z, width]) = p.camera {
+        scene.resources+="\n[sub_resource type=\"Environment\" id=\"sky\"]\nbackground_mode = 1\nbackground_color = Color(0.065,0.092,0.14,1)\nambient_light_source = 2\nambient_light_color = Color(0.83,0.9,1,1)\nambient_light_energy = 0.36\nssao_enabled = true\nssao_radius = 0.65\nssao_intensity = 3.0\ntonemap_mode = 2\n";
+        scene.body+=&format!("\n[node name=\"Ambient\" type=\"WorldEnvironment\" parent=\".\"]\nenvironment = SubResource(\"sky\")\n\n[node name=\"Sun\" type=\"DirectionalLight3D\" parent=\".\"]\nrotation = Vector3(-1.15,-0.52,0)\nlight_energy = 0.48\nshadow_enabled = true\n\n[node name=\"Overview\" type=\"Camera3D\" parent=\".\"]\ncull_mask = 1048573\nprojection = 1\nposition = {}\nrotation = Vector3({},0,0)\nsize = {width}\ncurrent = true\n",vec3([x,y,z]),-y.atan2(z));
+    }
+    Ok(())
+}
+/// What a plan has made so far. Later prefabs use earlier ones.
+#[derive(Default)]
+struct Made {
+    files: BTreeMap<String, String>,
+    lib: Library,
+    index: Vec<Value>,
+}
+impl Made {
+    /// Offer a thing that stands on the floor to later prefabs.
+    fn keep(&mut self, id: &str, size: V, path: &str, tags: &[String]) {
+        let item = Item {
+            bounds: Bounds::centered([0., size[1] / 2., 0.], size),
+            path: path.to_owned(),
+            tags: tags.to_vec(),
+        };
+        self.lib.insert(id.to_owned(), item);
+    }
+}
 pub(super) fn compile(plan: &Plan, rows: &[Value]) -> Result<BTreeMap<String, String>> {
-    let mut files = BTreeMap::new();
-    let mut lib = Library::new();
-    let mut index = vec![];
     let out = &plan.output;
     if !out.starts_with("prefabs/") || !valid(&out[8..]) {
         return Err("expected prefabs/group".into());
     }
+    let mut made = Made::default();
     for id in &plan.assets {
-        let row = rows
-            .iter()
-            .find(|r| r["id"] == *id)
-            .ok_or_else(|| format!("asset missing: {id}"))?;
-        let size: V = serde_json::from_value(row["dimensions"].clone())?;
-        let offset: V = serde_json::from_value(row["offset"].clone())?;
-        let scale = row["scale"].as_f64().ok_or("invalid scale")?;
-        let src = row["path"].as_str().ok_or("invalid asset path")?;
-        if !valid(id)
-            || !Path::new(src).is_file()
-            || row["status"] != "imported"
-            || scale <= 0.
-            || lib.contains_key(id)
-        {
-            return Err(format!("bad asset {id}").into());
-        }
-        let mut scene = Scene::default();
-        scene.instance("Model", src, offset, 0, scale);
-        let tags: Vec<String> = serde_json::from_value(row["tags"].clone())?;
-        if plan.solid.contains(id) {
-            scene.block("Body", [0., size[1] / 2., 0.], size, false);
-        }
-        let path = format!("{out}/objects/{id}.tscn");
-        files.insert(path.clone(), scene.finish(id));
-        lib.insert(
-            id.clone(),
-            Item {
-                bounds: Bounds::centered([0., size[1] / 2., 0.], size),
-                path: path.clone(),
-                tags: tags.clone(),
-            },
-        );
-        index.push(json!({"id":format!("object_{id}"),"category":"objects","path":path,"tags":tags,"dimensions":size,"dependencies":[id]}));
+        object(id, plan, rows, &mut made)?;
     }
     for (id, ext) in &plan.existing {
-        if ext.dependencies.iter().any(|d| !lib.contains_key(d)) {
-            return Err(format!("unknown dependency for {id}").into());
-        }
-        if !valid(id)
-            || lib.contains_key(id)
-            || !ext.path.starts_with("prefabs/")
-            || !ext.path.ends_with(".tscn")
-            || ext.path.contains("..")
-            || !Path::new(&ext.path).is_file()
-            || ext.size.iter().any(|n| *n <= 0.)
-        {
-            return Err(format!("invalid existing scene {id}").into());
-        }
-        let bounds = Bounds::centered([0., ext.size[1] / 2., 0.], ext.size);
-        lib.insert(
-            id.clone(),
-            Item {
-                bounds,
-                path: ext.path.clone(),
-                tags: ext.tags.clone(),
-            },
-        );
-        index.push(json!({"id":id,"category":ext.category,"path":ext.path,"tags":ext.tags,"dimensions":ext.size,"dependencies":ext.dependencies}));
+        existing(id, ext, &mut made)?;
     }
     for p in &plan.prefabs {
-        if !valid(&p.id)
-            || lib.contains_key(&p.id)
-            || !matches!(
-                p.category.as_str(),
-                "functional" | "assemblies" | "modules" | "environments"
-            )
-        {
-            return Err(format!("invalid prefab {}", p.id).into());
-        }
-        let mut scene = Scene::default();
-        let bounds = place(p, plan, &lib, &mut scene)?;
-        for (name, point) in &p.markers {
-            if !valid(name) {
-                return Err("bad marker".into());
-            }
-            scene.body += &format!(
-                "\n[node name=\"{name}\" type=\"Marker3D\" parent=\".\"]\nposition = {}\n",
-                vec3(*point)
-            );
-        }
-        for (i, &[x, y, z, energy]) in p.lights.iter().enumerate() {
-            scene.body+=&format!("\n[node name=\"Light{i}\" type=\"OmniLight3D\" parent=\".\"]\nposition = {}\nlight_color = Color(1,0.95,0.88,1)\nlight_energy = {energy}\nomni_range = 5.2\nomni_attenuation = 0.65\n",vec3([x,y,z]));
-        }
-        if let Some([x, y, z, width]) = p.camera {
-            scene.resources+="\n[sub_resource type=\"Environment\" id=\"sky\"]\nbackground_mode = 1\nbackground_color = Color(0.065,0.092,0.14,1)\nambient_light_source = 2\nambient_light_color = Color(0.83,0.9,1,1)\nambient_light_energy = 0.36\nssao_enabled = true\nssao_radius = 0.65\nssao_intensity = 3.0\ntonemap_mode = 2\n";
-            scene.body+=&format!("\n[node name=\"Ambient\" type=\"WorldEnvironment\" parent=\".\"]\nenvironment = SubResource(\"sky\")\n\n[node name=\"Sun\" type=\"DirectionalLight3D\" parent=\".\"]\nrotation = Vector3(-1.15,-0.52,0)\nlight_energy = 0.48\nshadow_enabled = true\n\n[node name=\"Overview\" type=\"Camera3D\" parent=\".\"]\ncull_mask = 1048573\nprojection = 1\nposition = {}\nrotation = Vector3({},0,0)\nsize = {width}\ncurrent = true\n",vec3([x,y,z]),-y.atan2(z));
-        }
-        let path = format!("{out}/{}/{}.tscn", p.category, p.id);
-        let mut deps: Vec<_> = p.slots.iter().map(|s| s.prefab.clone()).collect();
-        if p.walls.values().any(|d| !d.is_empty()) {
-            deps.push(plan.doorway.clone())
-        }
-        deps.sort();
-        deps.dedup();
-        let mut tags = p.tags.clone();
-        for key in &deps {
-            tags.extend_from_slice(&lib[key].tags)
-        }
-        tags.sort();
-        tags.dedup();
-        index.push(json!({"id":p.id,"path":path,"category":p.category,"dimensions":bounds.size().map(|x|(x*1000.).round()/1000.),"tags":p.tags,"dependencies":deps,"capabilities":p.markers.keys().collect::<Vec<_>>()}));
-        files.insert(path.clone(), scene.finish(&p.id));
-        lib.insert(p.id.clone(), Item { bounds, path, tags });
+        prefab(p, plan, &mut made)?;
     }
-    files.insert(
-        format!("{out}/index.json"),
-        serde_json::to_string_pretty(&index)? + "\n",
-    );
-    Ok(files)
+    let index = serde_json::to_string_pretty(&made.index)? + "\n";
+    made.files.insert(format!("{out}/index.json"), index);
+    Ok(made.files)
 }
 
 #[cfg(test)]

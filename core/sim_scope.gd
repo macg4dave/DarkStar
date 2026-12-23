@@ -40,10 +40,6 @@ func reset_metrics() -> void:
 	_started = Time.get_ticks_usec()
 
 
-func unregister(id: String) -> bool:
-	return not _active.has(id) and _owners.erase(id)
-
-
 func register(id: String, query: Callable, commands: Array, events: Array[Signal]) -> bool:
 	if not World.valid(id) or _owners.has(id) or not query.is_valid():
 		return false

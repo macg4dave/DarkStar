@@ -4,10 +4,11 @@ const SCENE := "res://prefabs/demo/environments/suite.tscn"
 const STEP := 0.1
 
 
-func world(node: Node3D) -> Transform3D:
+## Where a node stands, without a scene tree. Within stops at that node.
+static func world(node: Node3D, within: Node = null) -> Transform3D:
 	var frame := node.transform
 	var parent := node.get_parent()
-	while parent is Node3D:
+	while parent is Node3D and parent != within:
 		frame = parent.transform * frame
 		parent = parent.get_parent()
 	return frame

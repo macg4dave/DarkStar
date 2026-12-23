@@ -4,11 +4,28 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
 };
-pub const BIN: &str = r"C:\Program Files\qemu";
+const INSTALLED: &str = r"C:\Program Files\qemu";
 const CORE: &str = "core.qcow2";
+/// Windows may lack its hypervisor feature, which needs an administrator to turn on. QEMU then takes
+/// the next one, which emulates the processor in software.
+pub const ACCELERATORS: [&str; 4] = ["-accel", "whpx", "-accel", "tcg"];
+
+/// A QEMU program. A packaged game brings its own beside this service.
+pub fn qemu(program: &str) -> Result<PathBuf> {
+    let service = std::env::current_exe()?;
+    Ok(tools(service.parent().unwrap_or(Path::new("."))).join(program))
+}
+fn tools(service: &Path) -> PathBuf {
+    let bundled = service.join("qemu");
+    if bundled.is_dir() {
+        bundled
+    } else {
+        INSTALLED.into()
+    }
+}
 
 /// What differs between sets of computers. Read from machine.json in the image folder,
 /// which only the host can write.
@@ -121,8 +138,12 @@ impl Profile {
         Ok(profile)
     }
     /// Claim one computer. Two processes must never write to the same disk.
-    pub fn lock(&self, id: &str) -> Result<File> {
+    /// A frozen disk is never written, so it needs no lock and its folder can be read-only.
+    pub fn lock(&self, id: &str) -> Result<Option<File>> {
         ensure!(self.stations.iter().any(|n| n == id), "unknown station");
+        if !self.keep_changes {
+            return Ok(None);
+        }
         let file = File::options()
             .read(true)
             .write(true)
@@ -130,38 +151,39 @@ impl Profile {
             .truncate(false)
             .open(format!("{id}.lock"))?;
         file.try_lock().map_err(|_| anyhow::anyhow!("{id} busy"))?;
-        Ok(file)
+        Ok(Some(file))
+    }
+    /// This is the computer with removable drives.
+    pub fn home(&self) -> bool {
+        self.stations == ["home"]
+    }
+    /// Check the frozen files it starts from. The digest of the list names the image.
+    pub fn verify(&self) -> Result<String> {
+        let mut names = vec!["base.qcow2"];
+        if !self.disk_boot {
+            names.extend(["kernel", "initrd"]);
+        }
+        // Layered images rest on a shared core, which must be just as frozen.
+        if Path::new(CORE).try_exists()? {
+            names.push(CORE);
+        }
+        Ok(format!("{:x}", Sha256::digest(verify(&names)?)))
     }
 }
-pub fn verify(profile: &Profile) -> Result<String> {
+/// Check that files are still exactly as the image was built, and return the list of sums.
+pub fn verify(names: &[&str]) -> Result<String> {
     let manifest = fs::read_to_string("images.sha256")?;
-    let mut names = vec!["base.qcow2"];
-    if !profile.disk_boot {
-        names.extend(["kernel", "initrd"]);
-    }
-    // Layered images rest on a shared core, which must be just as frozen.
-    if Path::new(CORE).try_exists()? {
-        names.push(CORE);
-    }
     for name in names {
-        verify_file(name, &manifest)?;
+        regular(name)?;
+        let mut hash = Sha256::new();
+        io::copy(&mut File::open(name)?, &mut hash)?;
+        let expected = format!("{:x}  {name}", hash.finalize());
+        ensure!(
+            manifest.lines().any(|line| line == expected),
+            "bad dependency {name}"
+        );
     }
-    Ok(format!("{:x}", Sha256::digest(manifest)))
-}
-pub fn verify_file(name: &str, manifest: &str) -> Result<()> {
-    let path = Path::new(name);
-    ensure!(
-        path.symlink_metadata()?.is_file(),
-        "not a regular image {name}"
-    );
-    let mut hash = Sha256::new();
-    io::copy(&mut File::open(path)?, &mut hash)?;
-    let expected = format!("{:x}  {name}", hash.finalize());
-    ensure!(
-        manifest.lines().any(|line| line == expected),
-        "bad dependency {name}"
-    );
-    Ok(())
+    Ok(manifest)
 }
 fn valid(s: &str) -> bool {
     s.len() == 32 && s.bytes().all(|c| c.is_ascii_hexdigit())
@@ -180,16 +202,23 @@ fn name(id: &str, dep: &str, key: &str) -> String {
 }
 fn create(file: &str, parent: &str) -> Result<()> {
     ensure!(!Path::new(file).try_exists()?, "overlay already exists");
-    let status = Command::new(Path::new(BIN).join("qemu-img.exe"))
+    let output = Command::new(qemu("qemu-img.exe")?)
         .args([
             "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", parent, file,
         ])
-        .status()?;
-    ensure!(status.success(), "overlay creation failed");
+        .output()?;
+    ensure!(
+        output.status.success(),
+        "overlay creation failed: {}",
+        String::from_utf8_lossy(&output.stderr).trim()
+    );
     Ok(())
 }
 fn regular(file: &str) -> Result<()> {
-    ensure!(fs::symlink_metadata(file)?.is_file(), "unsafe overlay");
+    ensure!(
+        fs::symlink_metadata(file)?.is_file(),
+        "not a regular file {file}"
+    );
     Ok(())
 }
 /// The disk to start a computer from.
@@ -241,13 +270,24 @@ pub fn branch(profile: &Profile, dep: &str, restore: Option<&str>) -> Result<Str
         create(&name(id, dep, &next), &source)?;
     }
     if restore.is_none() {
-        fs::write(format!("{parent}.sealed"), dep)?
+        write_atomic(&format!("{parent}.sealed"), dep)?;
     }
-    let temp = format!("{next}.pending");
-    fs::write(&temp, &next)?;
-    File::options().write(true).open(&temp)?.sync_all()?;
-    fs::rename(temp, format!("{dep}.head"))?;
+    write_atomic(&format!("{dep}.head"), &next)?;
     Ok(parent.to_string())
+}
+
+fn write_atomic(target: &str, contents: &str) -> Result<()> {
+    let temp = format!("{target}.pending");
+    let result = (|| -> Result<()> {
+        fs::write(&temp, contents)?;
+        File::options().write(true).open(&temp)?.sync_all()?;
+        fs::rename(&temp, target)?;
+        Ok(())
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 #[cfg(test)]
@@ -261,11 +301,22 @@ mod tests {
         assert!(!valid(&"g".repeat(32)));
     }
     #[test]
+    fn a_bundled_qemu_is_used_before_the_installed_one() {
+        let folder = std::env::temp_dir().join(format!("darkvm_qemu_{}", std::process::id()));
+        assert_eq!(tools(&folder), Path::new(INSTALLED));
+        let bundled = folder.join("qemu");
+        fs::create_dir_all(&bundled).unwrap();
+        let found = tools(&folder);
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(found, bundled);
+    }
+    #[test]
     fn unknown_station_has_no_lock() {
         let profile = Profile::parse(
             r#"{"stations":["home"],"clock":null,"keyboard":null,"boot_text":true}"#,
         )
         .unwrap();
+        assert!(profile.lock("home").unwrap().is_none());
         assert!(profile.lock("../home").is_err());
         assert!(profile.lock("east").is_err());
     }

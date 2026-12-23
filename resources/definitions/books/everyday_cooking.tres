@@ -1,0 +1,101 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Everyday Cooking"
+subtitle = "300 plain recipes"
+sections = Array[Dictionary]([{
+"title": "About the recipes",
+"text": "All spoonfuls are level. A teaspoon is 5 ml and a tablespoon 15 ml. Use either the metric or the imperial weights, but do not mix the two.
+
+Heat the oven for a quarter of an hour before you need it. Ovens differ, so trust your eyes and nose more than the clock.
+
+Moderate oven, 180 C, 350 F, gas mark 4
+Fairly hot, 200 C, 400 F, gas mark 6
+Hot, 220 C, 425 F, gas mark 7"
+}, {
+"title": "Leek and potato soup",
+"text": "For four people.
+
+3 large leeks
+2 large potatoes
+1 onion
+50 g (2 oz) butter
+850 ml (1 1/2 pints) vegetable stock
+275 ml (1/2 pint) milk
+
+Wash the leeks well and slice them. Peel and dice the potatoes and onion.
+
+Melt the butter in a large pan, add the vegetables and a little salt, and cook gently with the lid on for fifteen minutes. They should soften and not brown.
+
+Add the stock and milk and simmer for twenty minutes. Mash or blend, and season with pepper."
+}, {
+"title": "Plain white loaf",
+"text": "500 g (1 lb 2 oz) strong white flour
+2 teaspoons salt
+7 g sachet of easy-blend yeast
+320 ml (11 fl oz) hand-hot water
+1 tablespoon oil
+
+Mix the flour, salt and yeast. Add the water and oil and bring together into a soft dough. Knead on a floured table for ten minutes, until it is smooth and springs back.
+
+Cover and leave in a warm place for an hour, or until doubled. Knock out the air, shape it and put it in a greased 900 g (2 lb) tin. Leave for another forty minutes.
+
+Bake in a hot oven for about thirty-five minutes. The loaf is done when it sounds hollow if tapped underneath."
+}, {
+"title": "Shepherd's pie",
+"text": "For four people.
+
+500 g (1 lb) minced lamb
+1 onion and 2 carrots, chopped small
+1 tablespoon plain flour
+300 ml (1/2 pint) stock
+900 g (2 lb) potatoes
+Butter and milk for mashing
+
+Brown the mince in its own fat. Add the onion and carrots and cook for five minutes. Stir in the flour, then the stock. Simmer gently for thirty minutes.
+
+Boil the potatoes until tender and mash them with butter and milk.
+
+Put the meat in a dish, spread the potato on top and rough it with a fork. Bake in a fairly hot oven for thirty minutes, until brown."
+}, {
+"title": "Macaroni cheese",
+"text": "For four people.
+
+350 g (12 oz) macaroni
+50 g (2 oz) butter
+50 g (2 oz) plain flour
+600 ml (1 pint) milk
+175 g (6 oz) strong Cheddar, grated
+1 teaspoon made mustard
+
+Boil the macaroni until just tender, and drain.
+
+Melt the butter, stir in the flour and cook for one minute. Take the pan off the heat and add the milk a little at a time, stirring. Return to the heat and stir until it thickens. Add the mustard and most of the cheese.
+
+Mix with the macaroni, put in a dish and scatter over the rest of the cheese. Brown under the grill."
+}, {
+"title": "Apple crumble",
+"text": "For four to six people.
+
+900 g (2 lb) cooking apples
+75 g (3 oz) sugar, for the apples
+175 g (6 oz) plain flour
+75 g (3 oz) butter
+75 g (3 oz) brown sugar
+
+Peel, core and slice the apples. Put them in a deep dish with the sugar and a spoonful of water.
+
+Rub the butter into the flour until it looks like breadcrumbs, then stir in the brown sugar. Spread it over the fruit without pressing it down.
+
+Bake in a moderate oven for forty-five minutes. Serve with custard."
+}, {
+"title": "Boiled eggs and tea",
+"text": "Eggs: lower them into water that is just simmering. Six minutes gives a soft egg and ten a hard one. Cool hard-boiled eggs under the cold tap, or a dark ring forms round the yolk.
+
+Tea: warm the pot. Allow one teaspoon of leaves for each person. Pour on the water the moment it boils, and wait four minutes."
+}])
+id = &"book_everyday_cooking"
+category = &"book"

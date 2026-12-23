@@ -1,0 +1,218 @@
+--- a/netsurf/desktop/print.c
++++ b/netsurf/desktop/print.c
+@@ -33,6 +33,7 @@
+ #include "netsurf/content.h"
+ #include "netsurf/plotters.h"
+ #include "content/hlcache.h"
++#include "content/content_protected.h"
+ #include "css/utils.h"
+ #include "html/box.h"
+ 
+@@ -47,6 +48,8 @@
+ static float page_content_width, page_content_height;
+ static struct hlcache_handle *printed_content;
+ static float done_height;
++/* The layout on the screen, which returns after printing. */
++static int screen_width, screen_height;
+ 
+ bool html_redraw_printing = false;
+ int html_redraw_printing_border = 0;
+@@ -83,25 +86,6 @@
+ 
+ 
+ /**
+- * The content passed to the function is duplicated with its boxes, font
+- * measuring functions are being set.
+- *
+- * \param content The content to be printed
+- * \param settings The settings for printing to use
+- * \return true if successful, false otherwise
+- */
+-static struct hlcache_handle *
+-print_init(struct hlcache_handle *content, struct print_settings *settings)
+-{
+-	struct hlcache_handle* printed_content;
+-
+-	hlcache_handle_clone(content, &printed_content);
+-
+-	return printed_content;
+-}
+-
+-
+-/**
+  * The content is resized to fit page width.
+  *
+  * \param content The content to be printed
+@@ -137,7 +121,7 @@
+ 
+ /**
+  * This function prepares the content to be printed. The current browser content
+- * is duplicated and resized, printer initialization is called.
++ * is resized, printer initialization is called.
+  *
+  * \param content The content to be printed
+  * \param printer The printer interface for the printer to be used
+@@ -149,11 +133,16 @@
+ 		const struct printer *printer, struct print_settings *settings,
+ 		double *height)
+ {
+-	printed_content = print_init(content, settings);
++	struct content *page = hlcache_handle_get_content(content);
++
++	/* Contents cannot be duplicated, so print the one on the screen. */
++	printed_content = content;
+ 
+-	if (printed_content == NULL)
++	if (page == NULL)
+ 		return false;
+ 
++	screen_width = page->available_width;
++	screen_height = page->available_height;
+ 	print_apply_settings(printed_content, settings);
+ 
+ 	if (height)
+@@ -233,7 +222,9 @@
+ 	html_redraw_printing = false;
+ 
+ 	if (printed_content) {
+-		hlcache_handle_release(printed_content);
++		content_reformat(printed_content, false,
++				 screen_width, screen_height);
++		printed_content = NULL;
+ 	}
+ 
+ 	free((void *)settings->output);
+--- a/netsurf/frontends/gtk/print.c
++++ b/netsurf/frontends/gtk/print.c
+@@ -445,25 +445,25 @@
+ }
+ 
+ 
+-static bool nsgtk_print_plot_pixbuf(int x, int y, int width, int height,
+-			      struct bitmap *bitmap, colour bg)
++static nserror nsgtk_print_plot_pixbuf(int x, int y, int width, int height,
++				       struct bitmap *bitmap, colour bg)
+ {
+ 	int x0, y0, x1, y1;
+ 	int dsrcx, dsrcy, dwidth, dheight;
+ 	int bmwidth, bmheight;
+ 
+ 	cairo_surface_t *bmsurface = bitmap->surface;
+ 
+ 	/* Bail early if we can */
+-	if (width == 0 || height == 0)
++	if (bmsurface == NULL || width <= 0 || height <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 	if ((x > (cliprect.x + cliprect.width)) ||
+ 			((x + width) < cliprect.x) ||
+ 			(y > (cliprect.y + cliprect.height)) ||
+ 			((y + height) < cliprect.y)) {
+ 		/* Image completely outside clip region */
+-		return true;	
++		return NSERROR_OK;
+ 	}
+ 
+ 	/* Get clip rectangle / image rectangle edge differences */
+@@ -498,12 +498,14 @@
+ 		dheight -= y1;
+ 	}
+ 
+-	if (dwidth == 0 || dheight == 0)
++	if (dwidth <= 0 || dheight <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 
+ 	bmwidth = cairo_image_surface_get_width(bmsurface);
+ 	bmheight = cairo_image_surface_get_height(bmsurface);
++	if (bmwidth <= 0 || bmheight <= 0)
++		return NSERROR_OK;
+ 
+ 	/* Render the bitmap */
+ 	if ((bmwidth == width) && (bmheight == height)) {
+@@ -514,48 +516,22 @@
+ 		cairo_fill(gtk_print_current_cr);
+ 
+ 	} else {
+-		/* Bitmap is scaled */
+-		if ((bitmap->scsurface != NULL) && 
+-		    ((cairo_image_surface_get_width(bitmap->scsurface) != width) || 
+-		     (cairo_image_surface_get_height(bitmap->scsurface) != height))){
+-			cairo_surface_destroy(bitmap->scsurface);
+-			bitmap->scsurface = NULL;
+-		} 
+-
+-		if (bitmap->scsurface == NULL) {
+-			bitmap->scsurface = cairo_surface_create_similar(bmsurface,CAIRO_CONTENT_COLOR_ALPHA, width, height);
+-			cairo_t *cr = cairo_create(bitmap->scsurface);
+-
+-			/* Scale *before* setting the source surface (1) */
+-			cairo_scale(cr, (double)width / bmwidth, (double)height / bmheight);
+-			cairo_set_source_surface(cr, bmsurface, 0, 0);
+-
+-			/* To avoid getting the edge pixels blended with 0
+-			 * alpha, which would occur with the default
+-			 * EXTEND_NONE. Use EXTEND_PAD for 1.2 or newer (2)
+-			 */
+-			cairo_pattern_set_extend(cairo_get_source(cr), 
+-						 CAIRO_EXTEND_REFLECT); 
+-
+-			/* Replace the destination with the source instead of
+-			 * overlaying 
+-			 */
+-			cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+-
+-			/* Do the actual drawing */
+-			cairo_paint(cr);
+-   
+-			cairo_destroy(cr);
+-
+-		}
+-		/* Plot the scaled bitmap */
+-		cairo_set_source_surface(gtk_print_current_cr, bitmap->scsurface, x, y);
+-		cairo_rectangle(gtk_print_current_cr, dsrcx, dsrcy, dwidth, dheight);
++		/* Scale directly into the print cairo context. */
++		double scale_x = (double)width / bmwidth;
++		double scale_y = (double)height / bmheight;
++
++		cairo_save(gtk_print_current_cr);
++		cairo_scale(gtk_print_current_cr, scale_x, scale_y);
++		cairo_set_source_surface(gtk_print_current_cr, bmsurface,
++				x / scale_x, y / scale_y);
++		cairo_rectangle(gtk_print_current_cr,
++				dsrcx / scale_x, dsrcy / scale_y,
++				dwidth / scale_x, dheight / scale_y);
+ 		cairo_fill(gtk_print_current_cr);
+-   
++		cairo_restore(gtk_print_current_cr);
+ 	}
+ 
+-	return true;
++	return NSERROR_OK;
+ }
+ 
+ 
+@@ -604,9 +580,9 @@
+ 	height = nsgtk_bitmap_get_height(bitmap);
+ 
+ 	/* Bail early if we can */
+-	if (width == 0 || height == 0)
++	if (width <= 0 || height <= 0)
+ 		/* Nothing to plot */
+-		return true;
++		return NSERROR_OK;
+ 
+ 	if (y > cliprect.y) {
+ 		doneheight = (cliprect.y - height) + ((y - cliprect.y) % height);
+@@ -634,8 +610,8 @@
+ 			break;
+ 	}
+ 
+-	return true;
++	return NSERROR_OK;
+ }
+ 
+ 
+

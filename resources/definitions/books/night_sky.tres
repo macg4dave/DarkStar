@@ -1,0 +1,64 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "The Night Sky"
+subtitle = "Month by month"
+sections = Array[Dictionary]([{
+"title": "Before you start",
+"text": "You need no telescope to enjoy the stars. Wrap up warmly, find a place away from street lamps, and give your eyes twenty minutes to grow used to the dark. A torch covered with red plastic lets you read without spoiling your sight.
+
+Binoculars are the best first purchase. A pair marked 7 x 50 or 10 x 50 gathers plenty of light.
+
+The notes in this book are for the middle of the evening in Britain. The stars rise about four minutes earlier each night, so the same view comes round two hours earlier a month later."
+}, {
+"title": "Finding north",
+"text": "Look for the Plough, seven bright stars in the shape of a saucepan. From Britain it never sets.
+
+Take the two stars at the end of the pan, away from the handle. Follow the line through them, out of the open top of the pan, for about five times the distance between them. You come to a star of middling brightness standing alone. That is Polaris, the Pole Star, and below it on the horizon is north.
+
+Polaris is not the brightest star in the sky, as many people believe. It is useful because it hardly moves while all the others turn about it."
+}, {
+"title": "January to March",
+"text": "January belongs to Orion. Look south for three stars in a short straight line, his belt. Above them is orange Betelgeuse and below them blue-white Rigel.
+
+Follow the belt down to the left and you reach Sirius, the brightest star in the night sky. Follow it up to the right and you pass Aldebaran in Taurus, then a small misty cluster, the Pleiades. Most people count six or seven stars there. Binoculars show dozens.
+
+In February the twins Castor and Pollux stand high in the south.
+
+By March, Leo is well placed. His head is a pattern like a back-to-front question mark, with Regulus as the dot."
+}, {
+"title": "April to June",
+"text": "In April and May the Plough is almost overhead. Follow the curve of its handle to orange Arcturus, and carry on to Spica in Virgo.
+
+Between Arcturus and the bright star Vega, find the small half circle of Corona Borealis, the Northern Crown.
+
+June nights are short, and in the north of the country the sky never becomes fully dark. Look low in the south for red Antares in Scorpius. On some nights thin silvery blue clouds shine in the north long after sunset. They are noctilucent clouds, far higher than any others."
+}, {
+"title": "July to September",
+"text": "Three bright stars make the Summer Triangle: Vega, almost overhead, Deneb to its east, and Altair lower in the south.
+
+On a clear moonless night the Milky Way runs down through the triangle. Sweep along it slowly with binoculars.
+
+The Perseid meteors come in August and are at their best about the 12th. Lie back in a garden chair and look at any dark part of the sky. After midnight is best.
+
+In September the Great Square of Pegasus climbs in the east."
+}, {
+"title": "October to December",
+"text": "The Great Square is high in the south. Use it to find the most distant thing that most eyes can see without help. From its top left corner count two stars along the line of Andromeda, then turn up past two fainter ones. The dim patch there is the Andromeda Galaxy. Its light has been on the way for more than two million years.
+
+Cassiopeia, a large letter W, is overhead in November.
+
+The Geminid meteors arrive in the middle of December. They are often the best of the year and, unlike the Perseids, put on a good show before midnight. By Christmas Orion is back in the east."
+}, {
+"title": "The Moon and the planets",
+"text": "The Moon is at its best when it is not full. Along the line between day and night the shadows are long, and craters stand out even in binoculars.
+
+A planet looks like a bright star that does not twinkle much. It moves among the stars, so it cannot be put on a monthly chart.
+
+Venus is the brightest of them and is seen only in the west after sunset or in the east before sunrise. Jupiter can shine all night, and steady binoculars show up to four of its moons. Mars is reddish. Saturn looks like a yellowish star, and its rings need a small telescope."
+}])
+id = &"book_night_sky"
+category = &"book"

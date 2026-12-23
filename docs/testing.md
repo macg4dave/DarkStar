@@ -8,6 +8,9 @@ Run from the root after cargo dev import on a clean checkout. See [verification]
 | --- | --- |
 | cargo dev play list | Discover suites, scenario scenes and graphical requirements |
 | cargo dev fast | Docs, command and resource checks without game startup |
+| cargo dev syntax [PATHS] | Fast GDScript parse and static-type check without booting scenes |
+| cargo dev check --changed | Auto-select only checks affected by git status (skips unchanged Rust crates) |
+| cargo dev check NAME --only STAGE | Run one office check (with automatic `--fixed-fps 60`) or unit/play target, optionally filtered to one stage |
 | cargo dev unit suite | Collider clearance, connected rooms and a blocked doorway. Accepts multiple suite names |
 | cargo dev play run interaction | [Room actions](interaction.md). Use interaction_limits for occlusion, screen input and scaling |
 | cargo dev play run input | Isolated input transitions. Other names include spatial and placement |
@@ -36,7 +39,7 @@ Copy tests/dev/scenarios/input.json or spatial.json. Give the plan an allowliste
 
 Timing is in seconds except fields ending in ms. Load round trips include console transport and scene readiness. Performance compares five median samples after two warmups. See regressions() for noise floors and growth limits. Soak compares early and late five-cycle medians after cleanup and writes .local/progress.json every 25 cycles. Investigate sustained changes with Godot's profiler.
 
-Push and PR jobs run fast, full and Windows computer service checks in parallel. Weekly lanes run seeded exploration, stability and a same-build performance repeatability check. Use a retained local baseline for cross-revision comparisons. Manual graphics runs use Xvfb. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
+GitHub runs the full checks, seeded exploration, soak and Windows service checks only when a [release](releases.md) is started. A first import can take more than ten minutes there. Use a retained local baseline for cross-revision comparisons. Read the lane's uploaded JSON and logs on failure. No screenshots are automatic. For a future pinned renderer and reference image, Godot Image.compute_image_metrics can flag pixel changes for review. Neither pixel differences nor draw counts establish subjective quality.
 
 See [Persistence](persistence.md#choices-and-checks) for disposable save commands and SAVE_PROFILE measurements.
 

@@ -3,12 +3,18 @@
   "steps":[
     {"run":["aim","office_ceiling_switch"]},
     {"run":["input","interaction_pointer","press"]},
+    {"run":["input","interaction_pointer","release"]},
+    {"run":["interaction"],"field":"pointing","expect":true,"timeout":2},
     {"run":["interaction"],"field":"target","expect":"office_ceiling_switch","timeout":2},
     {"run":["pointer","office_ceiling_switch","press"]},
     {"run":["pointer","office_ceiling_switch","release"]},
+    {"run":["input","interaction_pointer","press"]},
     {"run":["input","interaction_pointer","release"]},
     {"run":["interaction"],"field":"pointing","expect":false,"timeout":2},
-    {"run":["interaction"],"field":"target","expect":"","timeout":2},
-    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"field":"visible","expect":true,"timeout":2}
+    {"run":["interaction"],"field":"target","expect":"office_ceiling_switch","timeout":2},
+    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"field":"visible","expect":true,"timeout":2},
+    {"run":["input","interact","press"]},
+    {"run":["input","interact","release"]},
+    {"run":["inspect","/root/HomeOffice/Lighting/Ceiling","visible"],"field":"visible","expect":false,"timeout":2}
   ]
 }

@@ -1,6 +1,6 @@
 class_name DeskCalculator
 extends RefCounted
-## Keys occupy the top face of the handheld model. Q still selects Pick up.
+## Keys occupy the top face of the handheld model. Dragging it moves it.
 
 const KEYS := "789/456*123-0C=+"
 var screen := Label3D.new()
@@ -15,18 +15,12 @@ func fit(body: LooseProp) -> void:
 	screen.pixel_size = 0.00026
 	screen.modulate = Color("1b211c")
 	body.add_child(screen)
+	var key_size := Vector3(0.016, 0.008, 0.018)
 	for i in KEYS.length():
-		var point := Marker3D.new()
-		point.name = "Button%d" % i
-		point.position = Vector3(-0.03 + (i % 4) * 0.02, 0.018, -0.016 + floorf(i / 4.0) * 0.022)
-		item.add_child(point)
-		item.points.append(point)
-		var key := InteractionAction.new()
-		key.id = StringName("calc_%d" % i)
-		key.category = &"interaction"
-		key.label = "Press " + KEYS[i]
-		key.point = point.name
-		item.actions.push_front(key)
+		var at := Vector3(-0.03 + (i % 4) * 0.02, 0.018, -0.016 + floorf(i / 4.0) * 0.022)
+		var part := TouchPart.add(item, &"Button%d" % i, AABB(at - key_size / 2, key_size))
+		item.actions.push_front(InteractionAction.make("calc_%d" % i, "Press " + KEYS[i], {},
+				part.name))
 	item.state = {"display": "0", "lhs": 0.0, "op": "", "fresh": true}
 	item.changed.connect(_press)
 	item.restored.connect(_show)

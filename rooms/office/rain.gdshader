@@ -1,9 +1,20 @@
 shader_type spatial;
+// Lamps have a size, so their direct highlight on glass this smooth is a hard white disc that hangs
+// over the street. window_mirror.gd draws what the panes reflect instead.
+render_mode specular_disabled;
 // Millimetre-scale beads on the two panes. No screen copy or full-screen pass.
 varying vec2 pane;
+uniform sampler2D mirror : filter_linear, repeat_disable, hint_default_black;
+// 1 for a pane that swings. It shows the reflection probe, which serves every angle.
+uniform float shine = 0.0;
+// Upper right corner of the picture on the window, and its size, in metres.
+uniform vec2 mirror_corner;
+uniform vec2 mirror_size = vec2(1.0);
+// Both faces of the glass reflect, about 4% each when seen straight on.
+const float FACING = 0.08;
 
 void vertex() {
-	pane = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xy;
+	pane = VERTEX.xy;
 }
 
 vec3 seed(vec2 id) {
@@ -33,9 +44,13 @@ void fragment() {
 	float water = max(wet, max(flow, wake * 0.38)) * fade;
 	vec2 slope = mix(bead / radius, drop, flow);
 	NORMAL_MAP = vec3(0.5 + 0.35 * clamp(slope, vec2(-1.0), vec2(1.0)) * water, 1.0);
-	ALBEDO = vec3(0.12, 0.18, 0.23);
+	ALBEDO = mix(vec3(0.12, 0.18, 0.23), vec3(1.0), shine * (1.0 - water));
 	EMISSION = vec3(0.32, 0.39, 0.46) * water * smoothstep(0.1, 0.68, -slope.y);
 	ROUGHNESS = 0.06;
-	SPECULAR = 0.6;
-	ALPHA = 0.05 + water * 0.55;
+	SPECULAR = 0.0;
+	METALLIC = shine * (1.0 - water);
+	float share = FACING + (1.0 - FACING) * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
+	ALPHA = mix(0.05, share, shine) + water * 0.55;
+	// Blending scales what the glass gives off, and a reflection must not fade with it.
+	EMISSION += texture(mirror, (mirror_corner - pane) / mirror_size).rgb * share / ALPHA;
 }

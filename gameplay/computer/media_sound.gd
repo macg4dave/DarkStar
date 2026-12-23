@@ -13,7 +13,7 @@ const ACCESS: Array[AudioStream] = [
 	preload("res://assets/office/office_floppy_access5.ogg"),
 	preload("res://assets/office/office_floppy_access6.ogg"),
 ]
-const RATE := DiskSound.RATE
+
 const SPIN_UP := 1.8
 const SPIN_DOWN := 1.6
 ## An idle disc stops after this many seconds.
@@ -52,22 +52,14 @@ func _ready() -> void:
 	_random.seed = 1440
 	_up = _whirl(SPIN_UP, 0.0, 1.0)
 	_run = _whirl(2.0, 1.0, 1.0)
-	_run.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	_run.loop_end = int(2.0 * RATE)
+
 	_down = _whirl(SPIN_DOWN, 1.0, 0.0)
 	_opening = _tray(1.0)
 	_closing = _tray(0.9)
 	for length: float in [0.03, 0.05, 0.09]:
 		_sled.append(_slide(length))
-	var voices := AudioStreamPolyphonic.new()
-	voices.polyphony = 12
-	stream = voices
-	volume_db = -12
-	max_db = -8
-	unit_size = 1.5
 	global_position = drives.eject.global_position
-	play()
-	_voices = get_stream_playback()
+	_voices = Synth.voices(self, 12, -12)
 	drives.tray_moved.connect(_tray_moved)
 	drives.floppy_moved.connect(_floppy_moved)
 
@@ -129,32 +121,21 @@ func _floppy_moved(inserting: bool) -> void:
 
 ## The disc at 8000 turns a minute is mostly moving air, with a little motor whine.
 func _whirl(seconds: float, from: float, to: float) -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int(seconds * RATE))
-	var turn := 0.0
-	var air := 0.0
-	for i in samples.size():
-		var part := float(i) / samples.size()
-		var speed := lerpf(from, to, 1.0 - (1.0 - part) ** 2)
-		turn += 133.0 * speed / RATE
-		air = lerpf(air, _random.randf_range(-1, 1), 0.08 + 0.25 * speed)
-		var edge := minf(1.0, minf(i, samples.size() - i) / 200.0) if from == to else 1.0
-		samples[i] = speed * edge * (0.7 * air * speed + 0.16 * sin(TAU * turn)
-				+ 0.05 * sin(TAU * turn * 6))
-	return DiskSound.wave(samples)
+	return Synth.spin(seconds, from, to, 133.0, Vector2(0.08, 0.25), _random,
+			func(turn: float, air: float, speed: float) -> float:
+		return 0.7 * air * speed + 0.16 * sin(TAU * turn) + 0.05 * sin(TAU * turn * 6))
 
 
 ## A small geared motor for as long as the tray travels, then the stop.
 func _tray(pitch: float) -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int((MediaDrives.TRAY_TIME + 0.12) * RATE))
+	var samples := Synth.silence(MediaDrives.TRAY_TIME + 0.12)
 	var turn := 0.0
 	var air := 0.0
 	for i in samples.size():
-		var t := float(i) / RATE
+		var t := float(i) / Synth.RATE
 		var part := minf(1.0, t / MediaDrives.TRAY_TIME)
 		var speed := 0.45 + 0.55 * sin(PI * part)
-		turn += 310.0 * pitch * speed / RATE
+		turn += 310.0 * pitch * speed / Synth.RATE
 		air = lerpf(air, _random.randf_range(-1, 1), 0.4)
 		var motor := 0.22 * sin(TAU * turn) + 0.14 * sin(TAU * turn * 3) \
 				+ 0.08 * sin(TAU * turn * 7) + 0.2 * air
@@ -164,16 +145,15 @@ func _tray(pitch: float) -> AudioStreamWAV:
 			sound += 0.8 * sin(TAU * 240 * after) * exp(-after * 60)
 			sound += 0.4 * _random.randf_range(-1, 1) * exp(-after * 250)
 		samples[i] = sound
-	return DiskSound.wave(samples)
+	return Synth.wave(samples)
 
 
 ## The laser sled stepping along its rail.
 func _slide(seconds: float) -> AudioStreamWAV:
-	var samples := PackedFloat32Array()
-	samples.resize(int((seconds + 0.03) * RATE))
+	var samples := Synth.silence(seconds + 0.03)
 	for i in samples.size():
-		var t := float(i) / RATE
+		var t := float(i) / Synth.RATE
 		var fade := minf(1.0, t / 0.004) * (1.0 if t < seconds else exp((seconds - t) * 200))
 		samples[i] = fade * (0.3 * sin(TAU * 620 * t) + 0.15 * sin(TAU * 1900 * t)
 				+ 0.15 * _random.randf_range(-1, 1))
-	return DiskSound.wave(samples)
+	return Synth.wave(samples)

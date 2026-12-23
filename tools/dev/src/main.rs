@@ -1,13 +1,17 @@
 //! DarkStar development tools. Run from the repository root with cargo dev.
 mod assets;
+mod check;
 mod debug;
 mod discover;
 mod docs;
+mod functions;
 mod guard;
 mod image;
+mod package;
 mod play;
 mod probe;
 mod process;
+mod release;
 mod replace;
 mod script;
 mod trim;
@@ -26,6 +30,24 @@ use std::{
 const DEV: &str = "tools/dev/Cargo.toml";
 const LAYOUT: &str = "tools/layout/Cargo.toml";
 const VM: &str = "tools/vm/Cargo.toml";
+const YELLOWWIRE: &str = "tools/vm/yellowwire/Cargo.toml";
+const XPBD: &str = "tools/xpbd_sim/Cargo.toml";
+
+/// Checks that play the office. Each extends tests/ui/office_check.gd, which prints NAME_READY.
+const OFFICE: [&str; 12] = [
+    "ui/menu",
+    "ui/dialogue",
+    "ui/handling",
+    "ui/physics_deep",
+    "ui/reach",
+    "ui/action",
+    "ui/writing",
+    "ui/media",
+    "ui/inventory",
+    "office_fittings",
+    "office_lived",
+    "office_storage",
+];
 
 /// DarkStar development tools. See docs/verification.md
 #[derive(Parser)]
@@ -47,6 +69,13 @@ enum Mode {
     Unit {
         #[arg(required = true)]
         names: Vec<String>,
+    },
+    /// Focused checks: unit suites, office checks, scenarios, or --changed
+    Check(check::Args),
+    /// Fast GDScript parse and type check without booting scenes
+    Syntax {
+        /// Optional .gd paths; checks every .gd file when omitted
+        paths: Vec<String>,
     },
     /// Query and check definitions
     Content {
@@ -103,6 +132,11 @@ enum Mode {
         #[command(subcommand)]
         action: assets::Action,
     },
+    /// List the functions that exist in files or folders, before writing one
+    Functions {
+        #[arg(required = true)]
+        paths: Vec<String>,
+    },
     /// Run a one-off Rust file
     Script(script::Args),
     /// Apply a list of exact text replacements, or none of them
@@ -113,6 +147,13 @@ enum Mode {
     Probe {
         #[arg(long)]
         visual: bool,
+    },
+    /// Build the game as a folder and a zip for any Windows PC
+    Package,
+    /// Check a version and its package before publishing
+    Release {
+        #[command(subcommand)]
+        action: release::Action,
     },
     /// Check that a release export refuses the developer console
     ReleaseGuard { template: PathBuf },
@@ -139,6 +180,8 @@ fn run(mode: Mode) -> Result<()> {
             unit(&["commands".into(), "content".into()])
         }
         Mode::Unit { names } => unit(&names),
+        Mode::Check(args) => check::main(&args),
+        Mode::Syntax { paths } => check::syntax(&paths),
         Mode::Content { args } => content(&args),
         Mode::Layout { args } => interactive(cargo("run", LAYOUT, &["--quiet", "--"]).args(args)),
         Mode::Import => {
@@ -187,21 +230,31 @@ fn run(mode: Mode) -> Result<()> {
         Mode::Debug { words } => debug::main(&words),
         Mode::Play(args) => play::main(&args),
         Mode::Assets { action } => assets::main(action),
+        Mode::Functions { paths } => functions::list(&paths),
         Mode::Script(args) => script::main(&args),
         Mode::Replace(args) => replace::main(&args),
         Mode::Trim(args) => trim::main(&args),
         Mode::Probe { visual } => probe::main(visual),
+        Mode::Package => package::main(),
+        Mode::Release { action } => release::main(&action),
         Mode::ReleaseGuard { template } => guard::main(&template),
     }
 }
 
 fn lint() -> Result<()> {
-    for (name, manifest) in [("dev", DEV), ("layout", LAYOUT), ("vm", VM)] {
+    let crates = [
+        ("dev", DEV),
+        ("layout", LAYOUT),
+        ("vm", VM),
+        ("yellowwire", YELLOWWIRE),
+        ("xpbd", XPBD),
+    ];
+    for (name, manifest) in crates {
         let mut format = Command::new("cargo");
         format.args(["fmt", "--check", "--manifest-path", manifest]);
         check(&format!("format_{name}"), &mut format, "")?;
-        // The service builds only on Windows.
-        if name != "vm" || cfg!(windows) {
+        // The service builds only on Windows, and YellowWire needs CMake and the libraries of X.
+        if !matches!(name, "vm" | "yellowwire") || cfg!(windows) {
             let args = ["--quiet", "--all-targets", "--", "-D", "warnings"];
             let mut clippy = cargo("clippy", manifest, &args);
             check(&format!("clippy_{name}"), &mut clippy, "")?;
@@ -217,7 +270,15 @@ fn docs_stage() -> Result<()> {
         &mut cargo("test", DEV, &[]),
         "test result: ok",
     )?;
-    println!("docs OK ({} notes)", docs::main()?);
+    check(
+        "xpbd_tests",
+        &mut cargo("test", XPBD, &[]),
+        "test result: ok",
+    )?;
+    // Both run, so that one look at the output shows all that is wrong.
+    let (notes, files) = (docs::main(), functions::check());
+    println!("docs OK ({} notes)", notes?);
+    println!("functions OK ({} files)", files?);
     Ok(())
 }
 
@@ -228,7 +289,7 @@ fn catalogue() -> Result<()> {
 
 fn import() -> Result<()> {
     // A fresh checkout compresses the pictures of every model, which is slow on a small machine.
-    let limit = Duration::from_secs(600);
+    let limit = Duration::from_secs(1800);
     check_within(limit, "import", &mut godot(["--headless", "--import"]), "")
 }
 
@@ -269,7 +330,9 @@ fn measure() -> Result<()> {
 }
 
 fn service_tests() -> Result<()> {
-    check("vm_unit", &mut cargo("test", VM, &[]), "test result: ok")
+    check("vm_unit", &mut cargo("test", VM, &[]), "test result: ok")?;
+    let mut program = cargo("test", YELLOWWIRE, &[]);
+    check("yellowwire_unit", &mut program, "test result: ok")
 }
 
 fn content(args: &[String]) -> Result<()> {
@@ -334,51 +397,8 @@ fn test() -> Result<()> {
         bail!("Asset measurements changed. Review .local/measured.json then run cargo dev sync");
     }
     all_units()?;
-    check(
-        "menu",
-        &mut godot(["--headless", "--path", ".", "--script", "tests/ui/menu.gd"]),
-        "MENU_READY",
-    )?;
-    check(
-        "dialogue",
-        &mut godot([
-            "--headless",
-            "--path",
-            ".",
-            "--script",
-            "tests/ui/dialogue.gd",
-        ]),
-        "DIALOGUE_READY",
-    )?;
-    check(
-        "handling",
-        &mut godot([
-            "--headless",
-            "--fixed-fps",
-            "60",
-            "--path",
-            ".",
-            "--script",
-            "tests/ui/handling.gd",
-        ]),
-        "HANDLING_READY",
-    )?;
-    for (label, script, marker) in [
-        (
-            "office_fittings",
-            "tests/office_fittings.gd",
-            "OFFICE FITTINGS OK",
-        ),
-        ("office_lived", "tests/office_lived.gd", "LIVED OFFICE OK"),
-        (
-            "office_storage",
-            "tests/office_storage.gd",
-            "OFFICE STORAGE OK",
-        ),
-    ] {
-        let args = ["--headless", "--path", ".", "--script", script];
-        check(label, &mut godot(args), marker)?;
-    }
+    // Every check runs in parallel, so that one look at the output shows all that is wrong.
+    check::run_offices(&OFFICE, None, 4)?;
     if let Some(template) = env::var_os("GODOT_RELEASE_TEMPLATE").filter(|path| !path.is_empty()) {
         let mut command = this(["release-guard"])?;
         check("release_guard", command.arg(template), "RELEASE_DISABLED")?;
@@ -449,6 +469,20 @@ fn vm() -> Result<()> {
         &home,
         &script("tests/vm/web.gd"),
         "WEB_READY",
+    )?;
+    boot(
+        "vm_print",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/print.gd"),
+        "PRINT_READY",
+    )?;
+    boot(
+        "vm_yellowwire",
+        ".local/images/continuity",
+        &home,
+        &script("tests/vm/yellowwire.gd"),
+        "YELLOWWIRE_READY",
     )?;
     boot(
         "vm_disks",

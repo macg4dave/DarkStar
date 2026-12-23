@@ -5,9 +5,10 @@
 
 ## Before writing
 
-1. Search our code with rg, then the Godot 4.8 class reference. Confirm that a method or property exists in 4.8 instead of recalling it. Many online examples are for Godot 3.
-2. Search online as set out in [find before making](assets.md#find-before-making).
-3. Write only what is left, in the folder that owns the feature.
+1. Run `cargo dev functions PATHS` on the target files and folder, `rg` for existing owners and follow [work with what exists](assets.md#work-with-what-exists). Reuse or widen an existing script, component or shared owner before writing anything new, and delete superseded code in the same change.
+2. Search the Godot 4.8 class reference. Confirm that a method or property exists in 4.8 instead of recalling it. Many online examples are for Godot 3.
+3. Search online as set out in [find before making](assets.md#find-before-making).
+4. Write only what is left, in the folder that owns the feature. Use snake_case paths and functions, PascalCase types and nodes, CONSTANT_CASE constants.
 
 ## Types
 
@@ -17,10 +18,11 @@
 - as returns null when an object has the wrong type. Check the result before use, or assign to a typed variable so that a mistake fails at once.
 - Call methods and connect signals directly, as in door.opened.connect(on_opened). Do not use call("name"), get("name") or has_method where a class, typed reference or Callable can express it.
 
-## Structure
+## Structure and modular architecture
 
 - Order a file as annotations, class_name, extends, description, signals, enums, constants, static variables, exports, variables, onready variables, engine callbacks, public methods, then private methods.
-- Give each script one responsibility. Split one that gains a second reason to change. Use composition and small scenes before inheritance.
+- Give each script one responsibility. Split one that gains a second reason to change. Compose small reusable scenes and child components instead of deep inheritance hierarchies or monolithic god-scripts.
+- Never build a second script or helper for a responsibility an existing owner already handles (for example `TouchPart`, `ItemSlot`, `HeldUse`, `ItemShape`, `OfficeProp`, `PauseScreen`). Widen the owner and delete any replaced code in the same change.
 - Parents call down to children. Children signal up. Name signals in the past tense. Do not reach across the tree with long or absolute paths. Use exports, groups or an injected reference.
 - Use a Resource for definitions and settings, RefCounted for logic without a place in the world, and Node only for tree, physics or frame behaviour.
 - Avoid autoloads. Keep state with its [owner](simulation.md).

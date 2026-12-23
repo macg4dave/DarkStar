@@ -14,26 +14,25 @@ var board: OfficeSockets
 var previous := false
 var startup: Tween
 var wires: Array[MeshInstance3D] = []
-## Where each outlet is on the strip.
-var outlets: Array[Transform3D] = []
+## The computer's modem, whose lamps these are. Without it only the power lamp lights.
+var modem: Modem
+var _shown: Array[bool] = []
 
 
 ## Fed says whether the strip itself has power.
 func setup(corner: Node3D, sockets: OfficeSockets, fed: Callable) -> void:
 	board = sockets
-	var strip := OfficeProp.new()
+	var strip := OfficeProp.of(preload("models/strip.glb"))
 	strip.name = "StripModel"
-	strip.model = preload("models/strip.glb")
 	strip.position = AT
 	add_child(strip)
-	_body("Strip", AT + Vector3.UP * 0.015, Vector3(0.293, 0.03, 0.069))
+	OfficeControl.target(self, "Strip", AT + Vector3.UP * 0.015, Vector3(0.293, 0.03, 0.069))
 	for i in 4:
 		var position_on_strip := AT + Vector3(-0.099 + i * 0.066, 0.033, 0)
 		var id: String = NAMES[i]
-		var button := _body(id + "Switch", position_on_strip + Vector3(0.021, 0.003, 0),
+		var button := OfficeControl.target(self, id + "Switch", position_on_strip + Vector3(0.021, 0.003, 0),
 				Vector3(0.014, 0.012, 0.026))
-		var rocker := OfficeProp.new()
-		rocker.model = preload("models/rocker.glb")
+		var rocker := OfficeProp.of(preload("models/rocker.glb"))
 		rocker.scale.x = 0.72
 		button.add_child(rocker)
 		var control := OfficeControl.make(button, OfficeControl.words(id),
@@ -41,19 +40,23 @@ func setup(corner: Node3D, sockets: OfficeSockets, fed: Callable) -> void:
 		switches.append(control)
 		_listen(control)
 		var frame := Transform3D(Basis(Vector3.RIGHT, -PI / 2), position_on_strip)
-		outlets.append(frame.translated(-AT))
 		board.add(id, frame, func() -> bool: return control.state.on and fed.call())
 		if i < 2:
 			_plug(i, position_on_strip)
-	var modem := OfficeProp.new()
-	modem.name = "ModemModel"
-	modem.model = preload("models/modem.glb")
-	modem.position = Vector3(-1.2, 1.152, -1.6)
-	modem.rotation.y = PI / 2
-	add_child(modem)
-	_body("Modem", modem.position + Vector3.UP * 0.02, Vector3(0.118, 0.04, 0.178))
-	for part: MeshInstance3D in modem.find_children("LED*", "MeshInstance3D", true, false):
+	var box := OfficeProp.of(preload("models/modem.glb"))
+	box.name = "ModemModel"
+	box.position = Vector3(-1.2, 1.152, -1.6)
+	box.rotation.y = PI / 2
+	add_child(box)
+	OfficeControl.target(self, "Modem", box.position + Vector3.UP * 0.02, Vector3(0.118, 0.04, 0.178))
+	for part: MeshInstance3D in box.find_children("LED*", "MeshInstance3D", true, false):
 		lamps.append(part)
+	# In the order of Modem.LAMPS, from left to right as seen from the front.
+	var across := func(part: MeshInstance3D) -> float:
+		return (box.global_transform.affine_inverse() * part.global_transform
+				* part.get_aabb().get_center()).x
+	lamps.sort_custom(func(a: MeshInstance3D, b: MeshInstance3D) -> bool:
+		return across.call(a) < across.call(b))
 	for id: String in ["SpeakerNear", "SpeakerFar"]:
 		var part := corner.get_node(id).find_child("Body", true, false) as MeshInstance3D
 		speakers.append(part)
@@ -61,33 +64,13 @@ func setup(corner: Node3D, sockets: OfficeSockets, fed: Callable) -> void:
 	refresh()
 
 
-func _body(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = id
-	body.position = at
-	var hit := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	hit.shape = box
-	body.add_child(hit)
-	add_child(body)
-	return body
-
-
 func _plug(i: int, at: Vector3) -> void:
 	var plug := OfficePlug.new()
 	plug.name = NAMES[i] + "Plug"
 	plug.position = at
 	plug.rotation.x = -PI / 2
-	var hit := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(0.045, 0.045, 0.026)
-	hit.position.z = 0.014
-	hit.shape = box
-	plug.add_child(hit)
-	var prop := OfficeProp.new()
-	prop.model = preload("models/plug.glb")
-	plug.add_child(prop)
+	ItemShape.add_box(plug, Vector3(0.045, 0.045, 0.026), Vector3(0, 0, 0.014))
+	plug.add_child(OfficeProp.of(preload("models/plug.glb")))
 	add_child(plug)
 	var item := OfficeControl.make(plug, NAMES[i] + " plug", "Plug in", "Unplug", true)
 	plugs.append(item)
@@ -99,12 +82,6 @@ func _plug(i: int, at: Vector3) -> void:
 	wire.material_override = Finish.named("cable")
 	add_child(wire)
 	plug.moved.connect(_wire.bind(plug, wire, i))
-
-
-func move_sockets() -> void:
-	var strip := get_node("StripModel") as Node3D
-	for i in outlets.size():
-		board.shift(NAMES[i], strip.global_transform * outlets[i])
 
 
 func update_leads() -> void:
@@ -128,12 +105,8 @@ func _wire(plug: OfficePlug, wire: MeshInstance3D, i: int) -> void:
 
 
 func _listen(item: Interactable) -> void:
-	item.changed.connect(_changed)
+	item.changed.connect(switched.emit.unbind(2))
 	item.restored.connect(switched.emit)
-
-
-func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
-	switched.emit()
 
 
 ## Show which of these have power. The owner calls it after every change in the circuits.
@@ -150,6 +123,8 @@ func refresh() -> void:
 				speaker.set_surface_override_material(i,
 						Finish.named("led_green" if live else "led_off"))
 	var modem_on := board.is_live(plugs[0].get_parent() as OfficePlug)
+	if modem:
+		modem.powered = modem_on
 	if previous == modem_on:
 		return
 	previous = modem_on
@@ -162,7 +137,22 @@ func refresh() -> void:
 		startup.tween_callback(_indicators.bind(true, false))
 
 
+## The lamps follow the modem once it has power and has tested them.
+func _process(_delta: float) -> void:
+	if modem and previous and not (startup and startup.is_running()):
+		_light(modem.lamps())
+
+
 func _indicators(on: bool, test: bool) -> void:
+	var lit: Array[bool] = []
 	for i in lamps.size():
-		var lit := on and (i == 0 or test)
-		lamps[i].material_override = Finish.named("led_green" if lit else "led_off")
+		lit.append(on and (i == 0 or test))
+	_light(lit)
+
+
+func _light(lit: Array[bool]) -> void:
+	if lit == _shown:
+		return
+	_shown = lit
+	for i in lamps.size():
+		lamps[i].material_override = Finish.named("led_green" if lit[i] else "led_off")

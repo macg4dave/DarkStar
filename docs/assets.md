@@ -4,16 +4,45 @@
 
 ## Find before making
 
-Applies to objects, textures, sounds, shaders, tools and any game system larger than a small piece of glue code. Search before designing or writing it.
+Applies to objects, textures, sounds, shaders, tools, game systems and code of any size. Search before designing or writing it.
 
-1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits.
+1. **Ours** — cargo dev layout find TERM, local assets and rg. Reuse or extend what fits. For code, [work with what exists](#work-with-what-exists).
 2. **Godot 4.8** — check whether the engine already does it.
 3. **Online** — use the [repository shortlist](#repository-shortlist) and search at least two suitable sources with several terms, including synonyms and the period or style. Use cargo dev assets search, then web search where a site has no supported search.
 4. **Compare** — inspect the best candidates themselves, not only their listings. For code read the source and check version support, last release, licence, tests and dependencies. For art check [the criteria below](#decide-before-building).
-5. **Choose** — use it as it is, adapt part of it, or make our own. Make our own only when nothing fits, and say why.
+5. **Choose** — if something better than we would make exists, use it and improve it for us, as the user asked on 2026-12-20. Take the whole, or adapt the part we need. Make our own only when nothing fits, and say why after opening the candidates.
 6. **Record** — put the sources searched, the choice and the reason in one or two lines in the owning note. Pin the version and keep the licence of anything adopted.
 
-Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. Ask the user before adding an add-on, a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
+Treat downloads as untrusted. Read code before running it, and keep it out of the project until reviewed. Send only generic search terms, never project or personal details. An add-on with an accepted licence may be added once its source is reviewed. Ask the user before adding a paid item, anything that needs an account or a licence outside the accepted list. Skip a repeat search when the owning note already records a recent one.
+
+## Work with what exists
+
+Code changes by evolving existing modular systems and deleting obsolete code—never by inventing a second or third parallel implementation of the same responsibility. Twelve checks each had their own copy of one wait, so the same fault came back in one file after another. Follow this sequence on every code change:
+
+1. **List** — run `cargo dev functions PATHS` on every file and folder you will change, which prints every function with its length and purpose. Then `rg` across the repository for anything that does a similar job, and check the shared owners table below. Read the existing owner and its callers before designing a solution.
+2. **Choose in strict order** — (1) use an existing owner/function as-is, (2) widen or parameterise an existing one cleanly, (3) merge two overlapping implementations into one shared owner, (4) move a cohesive responsibility to its own shared module or child scene, and (5) write a new one only as a last resort. When you write a new function or module, state in your reply which existing ones you inspected and why they could not be reused or widened.
+3. **One canonical path per job** — never create a parallel helper, alternate pipeline, wrapper layer or per-caller workaround beside an existing system. A fault in copied or scattered code is a reason to merge the copies into the single owner, not to patch one copy. Search for the same fault everywhere before finishing.
+4. **Delete before or alongside adding** — when replacing how something works, port every caller, scene and test to the canonical owner and delete the old code, unused parameters, dead branches and compatibility shims in the same change. Never leave an old way beside a new one.
+5. **Keep modules small and cohesive** — a function does one job and a file owns one concept. When part of a file accumulates its own state and several functions, extract it into a dedicated script or module, as `HeldItem` left `Interactor`. A long check becomes one small function per stage.
+6. **Audit your own diff** — inspect `git diff` before finishing. For every added function, file or branch, verify that no existing owner could have done the job and no dead or parallel path remains. A fix that only adds lines needs a clear reason.
+
+Merge only what does the same job for the same reason. Two things that merely look alike stay apart.
+
+cargo dev docs fails on copies, on functions over 100 lines and on GDScript functions that nobody calls. It cannot see two functions that do one job in different ways, so the steps above still matter. Shared owners:
+
+| Job | Owner |
+| --- | --- |
+| Solid shapes, sizes and free space | ItemShape |
+| Actions and items made by code | InteractionAction.make, Interactable.make, OfficeControl |
+| Parts to aim at | TouchPart.add, OfficeControl.target |
+| The free pointer, and the item in the hand | InteractionPointer, HeldItem |
+| Windows that pause play, their backgrounds and margins | PauseScreen |
+| Generated sound, pooled 3D voices and foley banks | Synth, SoundLibrary |
+| Models, plain blocks and materials | OfficeProp.of, Finish |
+| A model or loose thing in place of a layout block | LayoutBlock.fit and loosen |
+| Checks that play the office | tests/ui/office_check.gd |
+| Starting QEMU and opening local ports | emulator and listen in tools/vm/src/machine.rs |
+| Sums of released and built files | sum in tools/dev/src/package.rs |
 
 ## Decide before building
 

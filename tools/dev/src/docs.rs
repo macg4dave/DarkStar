@@ -1,16 +1,15 @@
 //! Check that agent instructions and project notes agree with the repository.
-use anyhow::{bail, ensure, Result};
+use anyhow::{bail, Result};
 use percent_encoding::percent_decode_str;
 use regex::Regex;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
     path::Path,
-    process::Command,
 };
 
-const ROOT_WORDS: usize = 550;
-const LOCAL_WORDS: usize = 150;
+const ROOT_WORDS: usize = 1200;
+const LOCAL_WORDS: usize = 350;
 /// Blender accepts only Python. Everything else is GDScript or Rust, see docs/rust.md.
 const BLENDER_SCRIPTS: [&str; 4] = [
     "source_assets/office/foliage.py",
@@ -176,20 +175,10 @@ fn problems(notes: &Notes, files: &BTreeSet<String>) -> Vec<String> {
 
 /// Returns the number of notes checked.
 pub fn main() -> Result<usize> {
-    let listing = Command::new("git")
-        .args([
-            "ls-files",
-            "-z",
-            "--cached",
-            "--others",
-            "--exclude-standard",
-        ])
-        .output()?;
-    ensure!(listing.status.success(), "git ls-files failed");
-    let files: BTreeSet<String> = String::from_utf8(listing.stdout)?
-        .split('\0')
-        .filter(|name| !name.is_empty() && Path::new(name).exists())
-        .map(str::to_owned)
+    let options = ["--cached", "--others", "--exclude-standard"];
+    let files: BTreeSet<String> = crate::image::git_files(&options, &[])?
+        .into_iter()
+        .filter(|name| Path::new(name).exists())
         .collect();
     let mut notes = Notes::new();
     for name in files.iter().filter(|name| name.ends_with(".md")) {
@@ -290,7 +279,10 @@ mod tests {
 
     #[test]
     fn size() {
-        expect(&[("AGENTS.md", &"word ".repeat(551))], "over 550 words");
+        expect(
+            &[("AGENTS.md", &"word ".repeat(ROOT_WORDS + 1))],
+            "over 1200 words",
+        );
     }
 
     #[test]

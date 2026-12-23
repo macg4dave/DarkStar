@@ -1,0 +1,22 @@
+name: Big issue
+description: A large problem or piece of work that needs a plan. Not for small bugs, tweaks or questions.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is the problem or goal?
+      description: Why it matters, and to whom.
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: When is it finished?
+      description: What someone could check in the game.
+    validations:
+      required: true
+  - type: textarea
+    id: facts
+    attributes:
+      label: What is known so far?
+      description: The version, what was tried, and any logs or pictures. Remove anything personal first.

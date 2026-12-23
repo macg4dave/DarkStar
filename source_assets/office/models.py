@@ -208,6 +208,12 @@ def monitor():
     for side in (-1, 1):
         for i in range(9):
             box(f"Side{side}_{i}", (0.002, 0.07, 0.004), (side * 0.1663, 0.16, mid - 0.06 + i * 0.013), "void", 0, (0, 0, side * 14.5))
+    # Rear cable bay shroud, strain-relief collar and rubber foot pads under swivel base.
+    box("RearBay", (0.11, 0.014, 0.075), (0, 0.415, mid - 0.03), "beige_dark", 0.003)
+    lathe("PowerBoot", [(0.007, 0), (0.0055, 0.012)], "rubber", (0.03, 0.416, 0.2), (-90, 0, 0), 14)
+    for sx in (-0.085, 0.085):
+        for sy in (0.085, 0.255):
+            lathe("BasePad", [(0.012, 0), (0.011, 0.0025)], "rubber", (sx, sy, 0.0), (0, 0, 0), 14)
     tube("Lead", [(0.03, 0.4, 0.2), (0.03, 0.45, 0.17), (0.02, 0.455, 0.06), (0.04, 0.44, 0.004), (0.16, 0.42, 0.004), (0.3, 0.41, 0.004)], 0.0035, "cable")
 
 
@@ -252,6 +258,19 @@ def tower():
         box(f"Seam{side}", (0.0006, d - 0.07, 0.0012), (side * w / 2, 0.02, h - 0.013), "void", 0)
         for i in range(12):
             box(f"Air{side}{i}", (0.0008, 0.05, 0.0035), (side * w / 2, 0.12, 0.09 + i * 0.009), "void", 0)
+    # Rear ATX I/O detail: PSU fan grille, IEC mains socket, expansion slot brackets and thumbscrews.
+    ry = d / 2 - 0.015
+    box("PsuPlate", (0.15, 0.004, 0.086), (0, ry, h - 0.055), "metal", 0.001)
+    for r_ring in (0.016, 0.024, 0.032):
+        lathe("FanRing", [(r_ring, 0), (r_ring, 0.002), (r_ring - 0.0016, 0.002), (r_ring - 0.0016, 0)], "metal", (-0.026, ry + 0.001, h - 0.055), (-90, 0, 0), 24)
+    box("IecSocket", (0.028, 0.006, 0.02), (0.046, ry + 0.002, h - 0.068), "rubber", 0.001)
+    box("IecWell", (0.022, 0.003, 0.014), (0.046, ry + 0.004, h - 0.068), "void", 0)
+    box("IoShield", (0.044, 0.004, 0.158), (-0.052, ry + 0.001, 0.215), "metal", 0.001)
+    for i in range(6):
+        box(f"SlotBracket{i}", (0.092, 0.004, 0.014), (0.025, ry + 0.001, 0.048 + i * 0.02), "metal", 0.0006)
+    for sx in (-0.086, 0.086):
+        for sz in (0.05, 0.37):
+            lathe("ThumbScrew", [(0.0045, 0), (0.0045, 0.005)], "metal", (sx, ry + 0.001, sz), (-90, 0, 0), 12)
 
 
 # Level above the space bar, then labels with optional :width in key units. A leading space marks a gap.
@@ -318,6 +337,10 @@ def keyboard():
         obj.parent = base
     for x in (-0.19, 0.19):
         box(f"Riser{x}", (0.03, 0.012, 0.01), (x, 0.07, 0.004), "beige_dark", 0.001)
+        box(f"RiserTip{x}", (0.026, 0.008, 0.002), (x, 0.07, 0.0), "rubber", 0.0005)
+        pad(f"FrontFoot{x}", 0.024, 0.012, 0.0015, 0.003, "rubber", (x, -0.068, 0.0), 0.0003)
+    for i in range(3):
+        lathe("CordBoot", [(0.0048 - i * 0.0004, 0), (0.0048 - i * 0.0004, 0.003)], "cable_beige", (0.05, 0.078 + i * 0.0045, 0.0125), (-90, 0, 0), 14)
     tube("Lead", [(0.05, 0.08, 0.012), (0.05, 0.11, 0.006), (0.07, 0.15, 0.0025), (0.16, 0.19, 0.0025), (0.24, 0.25, 0.0025), (0.26, 0.36, 0.0025)], 0.0022, "cable_beige")
 
 
@@ -334,8 +357,24 @@ def mouse():
             loop.append((math.copysign(abs(c) ** 0.75, c) * w / 2, y, h * 0.35 + math.copysign(abs(s) ** 0.8, s) * rise))
         rings.append(loop)
     loft("Body", rings, "beige", smooth=70)
-    box("Split", (0.0009, 0.044, 0.002), (0, 0.032, 0.0297), "void", 0, (-16, 0, 0))
-    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, 0.034, 0.0222), (0, 90, 0), 24)
+    # Recessed left/right button seam and transverse palm-shell break line.
+    box("Split", (0.001, 0.046, 0.002), (0, 0.032, 0.0297), "void", 0, (-16, 0, 0))
+    box("HingeSeam", (0.056, 0.0009, 0.0018), (0, 0.008, 0.0368), "void", 0)
+    # Scroll wheel well, wheel and tactile rubber tread ribs.
+    box("WheelWell", (0.0088, 0.023, 0.003), (0, 0.034, 0.0278), "void", 0.0006, (-16, 0, 0))
+    lathe("Wheel", [(0.0085, -0.0035), (0.0105, -0.0025), (0.0105, 0.0025), (0.0085, 0.0035)], "rubber", (0, 0.034, 0.0222), (0, 90, 0), 28)
+    for i in range(12):
+        a = TAU * i / 12
+        box("Tread", (0.0052, 0.0011, 0.0009), (0, 0.034 + math.cos(a) * 0.0105, 0.0222 + math.sin(a) * 0.0105), "rubber", 0.0002, (math.degrees(a), 0, 0))
+    # Underside ball-retainer ring and four PTFE glide skates (visible when inspected).
+    lathe("BallRing", [(0.014, 0), (0.014, 0.0008), (0.0105, 0.0008), (0.0105, 0)], "beige_dark", (0, 0.006, 0.0002), (0, 0, 0), 28)
+    lathe("TrackBall", [(0.009, 0), (0.0095, 0.0012), (0.001, 0.0012)], "rubber", (0, 0.006, 0.0001), (0, 0, 0), 20)
+    for sx in (-0.019, 0.019):
+        for sy in (-0.044, 0.044):
+            pad("Skate", 0.011, 0.007, 0.0008, 0.003, "gloss_dark", (sx, sy, 0.0), 0.0002)
+    # Ribbed front cord strain-relief boot.
+    for i in range(4):
+        lathe("Boot", [(0.0044 - i * 0.0004, 0), (0.0044 - i * 0.0004, 0.0024)], "cable_beige", (0, 0.056 + i * 0.0036, 0.0085 - i * 0.0005), (-90, 0, 0), 16)
     tube("Lead", [(0, 0.058, 0.008), (0, 0.08, 0.005), (0.01, 0.12, 0.0022), (-0.02, 0.17, 0.0022), (-0.09, 0.21, 0.0022), (-0.12, 0.28, 0.0022)], 0.0019, "cable_beige")
 
 
@@ -348,10 +387,24 @@ def speaker():
     shape = [(0.086, 0.192, 0.004, 0.055), (0.089, 0.195, 0.005, 0.053), (0.09, 0.196, 0.005, front + 0.0165), (0.0884, 0.1944, 0.0045, front + 0.016), (0.0884, 0.1944, 0.0045, front + 0.0148),
              (0.09, 0.196, 0.005, front + 0.0143), (0.09, 0.196, 0.006, front + 0.002), (0.0874, 0.1934, 0.0055, front)]
     loft("Case", [facing(w, h, r, y, 0.098) for w, h, r, y in shape], "beige")
-    pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0015, 0.119), 0.002, FRONT)
+    # Recessed grille bezel frame and acoustic cloth (proud of bezel to avoid z-fighting).
+    pad("Bezel", 0.075, 0.133, 0.003, 0.013, "beige_dark", (0, front + 0.0005, 0.119), 0.0015, FRONT)
+    pad("Cloth", 0.07, 0.128, 0.004, 0.012, "grille", (0, front + 0.0008, 0.119), 0.002, FRONT)
+    # Volume knob with knurled ridges, tone knob, 3.5 mm headphone jack and power LED.
     lathe("Knob", [(0.0095, 0), (0.0095, 0.007), (0.0082, 0.0085)], "beige_dark", (0.016, front, 0.03), FRONT, 28)
+    for i in range(14):
+        a = TAU * i / 14
+        box("Knurl", (0.0009, 0.0062, 0.0009), (0.016 + math.cos(a) * 0.0096, front - 0.0036, 0.03 + math.sin(a) * 0.0096), "beige_dark", 0.0002)
     box("Pointer", (0.0012, 0.001, 0.006), (0.016, front - 0.0087, 0.0335), "ink_grey", 0)
-    lathe("Light", [(0.002, 0), (0.002, 0.001), (0.0004, 0.0018)], "led_green", (-0.018, front, 0.03), FRONT, 14)
+    lathe("JackRing", [(0.0036, 0), (0.0036, 0.0012), (0.0022, 0.0012), (0.0022, 0)], "metal", (-0.004, front, 0.03), FRONT, 18)
+    lathe("JackHole", [(0.002, 0), (0.002, 0.0006)], "void", (-0.004, front + 0.0002, 0.03), FRONT, 14)
+    lathe("LightBezel", [(0.0032, 0), (0.0032, 0.0008), (0.002, 0.0008)], "beige_dark", (-0.022, front, 0.03), FRONT, 16)
+    lathe("Light", [(0.002, 0), (0.002, 0.001), (0.0004, 0.0018)], "led_green", (-0.022, front, 0.03), FRONT, 14)
+    # Four rubber isolation feet and rear cable strain-relief collar.
+    for sx in (-0.031, 0.031):
+        for sy in (-0.036, 0.04):
+            lathe("Foot", [(0.0065, 0), (0.006, 0.0025)], "rubber", (sx, sy, 0.0), (0, 0, 0), 16)
+    lathe("RearGrommet", [(0.0055, 0), (0.0048, 0.007)], "rubber", (0, 0.055, 0.025), (-90, 0, 0), 16)
 
 
 def phone():
@@ -412,15 +465,19 @@ def phone():
 
 
 def mug():
-    cup = [(0.036, 0.0), (0.039, 0.002), (0.0405, 0.006), (0.041, 0.05), (0.041, 0.091), (0.0403, 0.0942), (0.039, 0.095),
-           (0.0378, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.036, 0.01), (0.03, 0.006)]
-    lathe("Cup", cup, "glaze", steps=56, smooth=60)
-    tube("Handle", [(0.0385, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0385, 0, 0.022)], 0.0052, "glaze", 14)
-    lathe("Tea", [(0.0368, 0.047), (0.034, 0.0467), (0.001, 0.0467)], "tea", steps=48, caps=(False, True))
+    # Footed stoneware profile with recessed unglazed-style base ring and rolled lip.
+    cup = [(0.028, 0.0022), (0.0345, 0.0022), (0.0355, 0.0), (0.0378, 0.0), (0.0392, 0.0024), (0.0406, 0.007), (0.041, 0.05),
+           (0.041, 0.091), (0.0404, 0.0942), (0.039, 0.095), (0.0377, 0.0942), (0.0372, 0.091), (0.037, 0.05), (0.0358, 0.011), (0.029, 0.0065)]
+    lathe("Cup", cup, "glaze", steps=64, smooth=60)
+    tube("Handle", [(0.0382, 0, 0.078), (0.055, 0, 0.081), (0.069, 0, 0.066), (0.068, 0, 0.044), (0.055, 0, 0.026), (0.0382, 0, 0.022)], 0.0052, "glaze", 18)
+    # Flared ceramic handle-to-body fillets.
+    for hz in (0.078, 0.022):
+        lathe("Fillet", [(0.0074, 0), (0.0058, 0.0045)], "glaze", (0.0395, 0, hz), (0, 90, 0), 18)
+    lathe("Tea", [(0.0368, 0.047), (0.034, 0.0467), (0.001, 0.0467)], "tea", steps=56, caps=(False, True))
     for start, span in [(0, 2.5), (2.7, .8), (3.8, 2.2)]:
         tube("Tide", [(.0369*math.cos(a), .0369*math.sin(a), .064+.0005*math.sin(a*8))
                       for a in [start+span*i/24 for i in range(25)]], .00042, "tea", 5, False)
-    lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=56, caps=(False, False))
+    lathe("Band", [(0.04112, 0.07), (0.04112, 0.079)], "glaze_band", steps=64, caps=(False, False))
 
 
 def desk():
@@ -428,12 +485,23 @@ def desk():
     box("Top", (w, d, 0.025), (0, 0, top - 0.0125), "desktop", 0.003, segments=3)
     for name, x in (("Left", -w / 2 + 0.0125), ("Right", w / 2 - 0.0125)):
         box("Side" + name, (0.022, d - 0.05, top - 0.026), (x, 0.005, (top - 0.026) / 2), "desk_wood", 0.0015)
+        # Leveling glides under each side panel.
+        for gy in (-0.31, 0.32):
+            lathe("Glide", [(0.011, 0), (0.010, 0.005)], "rubber", (x, gy, 0.0), (0, 0, 0), 16)
     box("Back", (w - 0.05, 0.016, 0.36), (0, d / 2 - 0.07, top - 0.21), "desk_wood", 0.0015)
-    lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (0.05, d / 2 - 0.045, top))
+    # Slotted cable grommet ring and inner brush-flap cap.
+    gx, gy = 0.05, d / 2 - 0.045
+    lathe("Grommet", [(0.032, 0), (0.032, 0.0015), (0.03, 0.0022), (0.024, 0.0015), (0.022, 0.0006)], "rubber", (gx, gy, top), steps=36)
+    lathe("GrommetWell", [(0.022, -0.002), (0.022, 0.0005), (0.001, -0.002)], "void", (gx, gy, top), steps=24)
+    box("GrommetCap", (0.041, 0.022, 0.0018), (gx, gy - 0.009, top + 0.001), "rubber", 0.0006)
+    # Underside steel L-brackets connecting desktop to side panels.
+    for sx in (-1, 1):
+        for by in (-0.22, 0.22):
+            box("BracketV", (0.003, 0.028, 0.032), (sx * (w / 2 - 0.025), by, top - 0.042), "metal", 0.0005)
+            box("BracketH", (0.028, 0.028, 0.003), (sx * (w / 2 - 0.038), by, top - 0.027), "metal", 0.0005)
 
-
-    box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood")
-    box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood")
+    box("Divider", (.018, .66, .605), (-.256, .02, .4025), "desk_wood", 0.0015)
+    box("Plinth", (.41, .66, .02), (-.47, .02, .09), "desk_wood", 0.0015)
     for s in (-1,1):
         for y in (-.31,.31):
             for z in (.135,.663):
@@ -442,23 +510,29 @@ def desk():
 
 
 def drawer():
-    box("Front", (.401, .019, .193), (0, 0, 0), "desk_wood", .003)
-    box("Floor", (.362, .6, .012), (0, .31, -.082), "desk_wood")
-    box("Rear", (.338, .012, .153), (0, .604, .0005), "desk_wood")
+    box("Front", (.401, .019, .193), (0, 0, 0), "desk_wood", .0035, segments=3)
+    box("Floor", (.362, .6, .012), (0, .31, -.082), "desk_wood", .001)
+    box("Rear", (.338, .012, .153), (0, .604, .0005), "desk_wood", .001)
     for s in (-1, 1):
-        box("Side", (.012, .6, .153), (.175*s, .31, .0005), "desk_wood")
-        box("Rail", (.007, .55, .018), (.184*s, .32, -.055), "metal")
-        lathe("Mount", [(.009, 0), (.008, .004)], "metal", (.048*s, -.009, .04), FRONT)
+        box("Side", (.012, .6, .153), (.175*s, .31, .0005), "desk_wood", .001)
+        box("Rail", (.007, .55, .018), (.184*s, .32, -.055), "metal", .0008)
+        for ry in (.11, .32, .53):
+            lathe("RailScrew", [(.0026, 0), (.0022, .0012)], "metal", (.1875*s, ry, -.055), (0, s*90, 0), 10)
+        lathe("Mount", [(.009, 0), (.0085, .0035), (.0065, .0055)], "metal", (.048*s, -.009, .04), FRONT, 20)
     tube("Pull", [(-.048, -.009, .04), (-.048, -.035, .04), (.048, -.035, .04),
-                  (.048, -.009, .04)], .004, "metal", 16)
+                  (.048, -.009, .04)], .0042, "metal", 18)
 
 
 def filing():
     for s in (-1, 1):
-        box("Side", (.016, .44, .6), (.242*s, .01, .3), "desk_wood")
-    box("Rear", (.468, .016, .568), (0, .222, .3), "desk_wood")
+        box("Side", (.016, .44, .6), (.242*s, .01, .3), "desk_wood", .002, segments=2)
+        for fy in (-.16, .18):
+            lathe("Foot", [(.01, 0), (.009, .005)], "rubber", (.242*s, fy, 0.0), (0, 0, 0), 14)
+            for fz in (.07, .53):
+                lathe("Cam", [(.0045, 0), (.0038, .001)], "metal", (.2505*s, fy, fz), (0, s*90, 0), 12)
+    box("Rear", (.468, .016, .568), (0, .222, .3), "desk_wood", .0015)
     for z in (.008, .592):
-        box("Shelf", (.468, .44, .016), (0, .01, z), "desk_wood")
+        box("Shelf", (.468, .44, .016), (0, .01, z), "desk_wood", .002, segments=2)
 
 
 def swivel():
@@ -482,61 +556,164 @@ def swivel():
     for side in (-1,1):
         for i in range(34):
             y = -.158+i*.0095
-            box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"gloss_dark",.0002)
-            box("BackStitch",(.0014,.001,.006),(.182*side,.1685+y*.105,.825+y),"gloss_dark",.0002)
+            # Dark matte thread. The pale gloss paint shone as white lines on the cloth.
+            box("Stitch",(.0014,.006,.0008),(.193*side,y,.5151),"ink",.0002)
+            box("BackStitch",(.0014,.001,.006),(.182*side,.1685+y*.105,.825+y),"ink",.0002)
     for obj in bpy.context.scene.objects:
         if obj.name.startswith(("Seat","Lumbar","Shell","Stitch","BackStitch","Tray","Lever","Spine","Grip")):
             obj["group"] = "Swivel"
 
 
 def inkjet():
-    pad("Base", .43, .32, .058, .022, "casing_dark", (0, 0, .002), .005)
-    pad("Groove", .416, .28, .006, .018, "void", (0, .014, .058), .0005)
-    pad("Housing", .424, .288, .116, .024, "casing", (0, .014, .063), .008)
+    """A 2002 desktop colour inkjet with a recessed print bay, moving carriage and exit rollers."""
+    # Lower dark plinth, rubber feet and waist parting groove.
+    pad("Base", .43, .32, .058, .022, "casing_dark", (0, 0, .003), .005)
+    pad("Groove", .416, .282, .006, .018, "void", (0, .014, .059), .0005)
     for x in (-.17, .17):
         for y in (-.12, .12):
-            lathe("Foot", [(.012, 0), (.012, .004)], "rubber", (x, y, 0), steps=20)
-    lid = [pad("Lid", .31, .22, .026, .012, "casing", (0, -.016, .17), .004),
-           box("LidWindow", (.23, .062, .0016), (0, -.066, .1962), "smoke", .0006),
-           box("LidSeam", (.262, .0012, .0008), (0, -.012, .1961), "void", 0),
-           text("Badge", "COLOUR INKJET", .0115, (-.128, .052, .1964), (0, 0, 0), "ink_grey", "LEFT")]
+            lathe("Foot", [(.013, 0), (.013, .005)], "rubber", (x, y, 0), steps=20)
+
+    # Hollow upper housing framing the open print bay (X -0.145..0.145, Y -0.118..0.088).
+    box("LeftCheek", (.067, .288, .116), (-.1785, .014, .121), "casing", .007)
+    box("RightCheek", (.067, .288, .116), (.1785, .014, .121), "casing", .007)
+    box("BackShell", (.424, .070, .116), (0, .123, .121), "casing", .007)
+    box("FrontLower", (.31, .022, .014), (0, -.122, .068), "casing", .003)
+    box("FrontBrow", (.306, .024, .048), (0, -.121, .151), "casing", .005)
+    # Recessed dark rim around the bay opening so the closed lid seats cleanly.
+    box("BayRimLeft", (.006, .212, .008), (-.146, -.015, .175), "casing_dark", .001)
+    box("BayRimRight", (.006, .212, .008), (.146, -.015, .175), "casing_dark", .001)
+    box("BayRimBack", (.296, .008, .008), (0, .090, .175), "casing_dark", .001)
+    box("BayRimFront", (.296, .008, .008), (0, -.114, .172), "casing_dark", .001)
+
+    # Interior chassis deck, platen ribs, ink absorber pad and paper-feed mechanics.
+    box("ChassisDeck", (.292, .208, .006), (0, -.015, .079), "lamp_metal", .001)
+    box("LeftBulkhead", (.005, .206, .094), (-.144, -.015, .126), "lamp_metal", .0005)
+    box("RightBulkhead", (.005, .206, .094), (.144, -.015, .126), "lamp_metal", .0005)
+    box("BackBulkhead", (.290, .005, .094), (0, .086, .126), "lamp_metal", .0005)
+    box("PlatenTrough", (.230, .026, .003), (0, -.018, .0825), "grille", .0005)
+    for i in range(11):
+        box("PlatenRib", (.004, .148, .003), (-.105 + i * .021, -.018, .083), "rubber", .0008)
+    # Rear paper-entry shaft and pinch rollers.
+    tube("RearShaft", [(-.142, .054, .096), (.142, .054, .096)], .0032, "metal", 12, False)
+    for x in (-.092, -.032, .032, .092):
+        lathe("PinchRoller", [(.0085, -.010), (.0085, .010)], "rubber", (x, .054, .096), (0, 90, 0), 20)
+        box("PinchArm", (.018, .026, .009), (x, .062, .106), "casing_dark", .0015)
+    # Front star-wheel exit bar inside the bay.
+    tube("StarBar", [(-.138, -.088, .097), (.138, -.088, .097)], .0018, "metal", 10, False)
+    for i in range(7):
+        lathe("StarWheel", [(.0055, -.0012), (.0055, .0012)], "metal", (-.096 + i * .032, -.088, .097), (0, 90, 0), 16)
+    # Main polished steel carriage rail, secondary guide bar, timing belt and optical encoder strip.
+    tube("Rail", [(-.143, .020, .124), (.143, .020, .124)], .0045, "metal", 16, False)
+    tube("UpperBar", [(-.143, .044, .148), (.143, .044, .148)], .0024, "metal", 12, False)
+    for sx in (-1, 1):
+        box("RailBracket", (.008, .036, .048), (sx * .140, .030, .134), "metal", .001)
+    # Left idler pulley, right stepper motor & drive pulley, and toothed timing belt.
+    lathe("IdlerPulley", [(.008, -.004), (.008, .004)], "metal", (-.133, .036, .134), steps=20)
+    lathe("DrivePulley", [(.009, -.005), (.009, .005)], "metal", (.132, .036, .134), steps=20)
+    lathe("StepperMotor", [(.016, 0), (.016, .034)], "lamp_metal", (.130, .056, .102), steps=24)
+    for y in (.030, .041):
+        box("TimingBelt", (.265, .0016, .005), (0, y, .134), "rubber", .0002)
+    box("EncoderStrip", (.268, .0005, .0055), (0, .030, .145), "glass", 0)
+    # Left-side nylon gear train and right-side capping/parking station.
+    for y, z, r in ((.054, .096, .014), (.030, .102, .011), (.010, .094, .013)):
+        lathe("FeedGear", [(r, -.003), (r, .003)], "paper", (-.139, y, z), (0, 90, 0), 20)
+    box("CapStation", (.034, .062, .013), (.124, -.016, .088), "casing_dark", .002)
+    for dx in (-.008, .008):
+        box("CapPad", (.011, .022, .004), (.124 + dx, -.016, .0955), "rubber", .0006)
+    box("WiperBlade", (.002, .018, .009), (.106, -.016, .093), "rubber", .0003)
+    box("InterlockSwitch", (.007, .007, .008), (.137, -.106, .169), "ink_red", .001)
+
+    # Moving printhead carriage assembly (centred at X=0 so X moves it along the rail).
+    carriage = [
+        box("CarriageBody", (.084, .062, .052), (0, -.012, .124), "casing_dark", .003),
+        box("CarriageBack", (.076, .022, .038), (0, .022, .132), "casing_dark", .002),
+        lathe("RailBushingL", [(.008, -.010), (.008, .010)], "metal", (-.026, .020, .124), (0, 90, 0), 18),
+        lathe("RailBushingR", [(.008, -.010), (.008, .010)], "metal", (.026, .020, .124), (0, 90, 0), 18),
+        box("UpperShoe", (.044, .012, .010), (0, .044, .148), "lamp_metal", .0015),
+        box("BeltClamp", (.014, .010, .012), (0, .033, .134), "metal", .001),
+        box("NozzleShroud", (.064, .038, .010), (0, -.016, .096), "rubber", .0015),
+        box("NozzlePlate", (.052, .026, .002), (0, -.016, .0905), "print_gold", .0004),
+        # Black cartridge (left) and tri-colour cartridge (right).
+        box("CartBlack", (.034, .048, .044), (-.019, -.014, .134), "ink", .002),
+        box("CartBlackCap", (.031, .042, .004), (-.019, -.014, .157), "gloss_dark", .0008),
+        box("CartColour", (.034, .048, .044), (.019, -.014, .134), "ink", .002),
+        box("StripeCyan", (.009, .036, .0035), (.009, -.014, .157), "cover_teal", .0005),
+        box("StripeMagenta", (.009, .036, .0035), (.019, -.014, .157), "ink_red", .0005),
+        box("StripeYellow", (.009, .036, .0035), (.029, -.014, .157), "cover_yellow", .0005),
+        # Pivoting cartridge retaining latches.
+        box("LatchL", (.032, .046, .005), (-.019, -.016, .161), "sticker", .0012),
+        box("LatchR", (.032, .046, .005), (.019, -.016, .161), "sticker", .0012),
+        box("LatchTabL", (.016, .009, .007), (-.019, -.040, .159), "casing", .001),
+        box("LatchTabR", (.016, .009, .007), (.019, -.040, .159), "casing", .001),
+    ]
+    for obj in carriage:
+        obj["group"] = "Carriage"
+
+    # Hinged top access lid with real window opening, tinted acrylic pane, side skirts and hinge arms.
+    # Window cutout spans X -0.114..0.114, Y -0.092..-0.024.
+    lid = [
+        box("LidBack", (.312, .118, .022), (0, .035, .186), "casing", .004),
+        box("LidFront", (.312, .034, .022), (0, -.109, .186), "casing", .004),
+        box("LidSideL", (.042, .072, .022), (-.135, -.058, .186), "casing", .003),
+        box("LidSideR", (.042, .072, .022), (.135, -.058, .186), "casing", .003),
+        box("LidSkirtL", (.006, .196, .012), (-.149, -.016, .174), "casing", .001),
+        box("LidSkirtR", (.006, .196, .012), (.149, -.016, .174), "casing", .001),
+        box("WindowBezelT", (.236, .006, .006), (0, -.023, .195), "casing_dark", .001),
+        box("WindowBezelB", (.236, .006, .006), (0, -.093, .195), "casing_dark", .001),
+        box("WindowBezelL", (.006, .076, .006), (-.115, -.058, .195), "casing_dark", .001),
+        box("WindowBezelR", (.006, .076, .006), (.115, -.058, .195), "casing_dark", .001),
+        box("LidWindow", (.226, .068, .002), (0, -.058, .194), "glass", .0004),
+        box("LidSeam", (.268, .0012, .0008), (0, -.004, .1971), "void", 0),
+        text("Badge", "COLOUR INKJET", .0115, (-.130, .054, .1975), (0, 0, 0), "ink_grey", "LEFT"),
+    ]
+    for sx in (-1, 1):
+        lid.append(box("HingeArm", (.012, .024, .014), (sx * .128, .090, .178), "casing_dark", .002))
     for i in range(5):
-        lid.append(box("Grip", (.06, .0014, .0012), (0, -.102 + i * .003, .1962), "casing_dark", .0004))
+        lid.append(box("Grip", (.064, .0014, .0012), (0, -.116 + i * .003, .1972), "casing_dark", .0004))
     for obj in lid:
         if obj:
             obj["group"] = "Lid"
-    box("Bay", (.28, .134, .004), (0, -.016, .178), "rubber")
-    tube("Rail", [(-.135, .02, .185), (.135, .02, .185)], .003, "metal", 12, False)
-    for i in range(2):
-        box("Cartridge", (.052, .073, .012), (-.083+i*.056, -.025, .184), "ink")
-        box("Seal", (.04, .042, .002), (-.083+i*.056, -.025, .191), "sticker" if i else "gloss_dark")
-    # The mouth, with the rollers that push the sheet out.
-    box("Opening", (.267, .009, .054), (0, -.1285, .099), "void")
-    for x, z, w, h in ((0, .1275, .275, .003), (0, .0705, .275, .003), (-.136, .099, .003, .06), (.136, .099, .003, .06)):
-        box("Lip", (w, .006, h), (x, -.131, z), "casing_dark", .001)
+
+    # Front output mouth, spinning exit rollers and extendable output tray.
+    box("Opening", (.267, .014, .054), (0, -.126, .099), "void")
+    for x, z, w, h in ((0, .1275, .276, .004), (0, .0705, .276, .004), (-.137, .099, .004, .061), (.137, .099, .004, .061)):
+        box("Lip", (w, .008, h), (x, -.131, z), "casing_dark", .0012)
+    rollers = [tube("Axle", [(-.132, -.133, .094), (.132, -.133, .094)], .0022, "metal", 10, False)]
     for x in (-.09, -.03, .03, .09):
-        lathe("Roller", [(.0075, -.011), (.0075, .011)], "rubber", (x, -.133, .094), (0, 90, 0), 20)
-    tube("Axle", [(-.132, -.133, .094), (.132, -.133, .094)], .002, "metal", 8, False)
-    box("Tray", (.261, .103, .009), (0, -.173, .073), "casing_dark", .002)
+        rollers.append(lathe("Roller", [(.0078, -.011), (.0078, .011)], "rubber", (x, -.133, .094), (0, 90, 0), 20))
+    for obj in rollers:
+        obj["group"] = "Rollers"
+    box("Tray", (.262, .112, .009), (0, -.177, .073), "casing_dark", .002)
+    box("TrayExt", (.180, .054, .005), (0, -.249, .0735), "casing", .0015)
+    box("PaperStop", (.072, .008, .005), (0, -.274, .076), "casing_dark", .0012)
     for i in range(7):
-        box("Rib", (.0025, .094, .002), (-.105 + i * .035, -.174, .0782), "casing_dark", .0006)
+        box("Rib", (.0025, .100, .002), (-.105 + i * .035, -.178, .0782), "casing_dark", .0006)
     for x in (-.127, .127):
-        box("Guide", (.005, .1, .007), (x, -.173, .0795), "casing_dark", .0015)
-    box("Pull", (.06, .006, .005), (0, -.2235, .0735), "casing", .0015)
-    # Paper support at the back, with a sliding edge guide.
-    box("Feed", (.25, .012, .18), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
-    box("Extension", (.15, .006, .07), (0, .124, .345), "casing_dark", .002, (-6, 0, 0))
-    box("Paper", (.21, .01, .232), (0, .1235, .26), "paper", .0006, (-6, 0, 0))
-    box("EdgeGuide", (.008, .022, .075), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
-    pad("Panel", .036, .112, .0016, .006, "casing_dark", (.176, -.045, .1785), .0005)
+        box("Guide", (.005, .108, .008), (x, -.177, .080), "casing_dark", .0015)
+
+    # Rear angled paper feeder with extension wing and sliding width guide (paper is loaded at runtime).
+    box("Feed", (.254, .013, .185), (0, .138, .235), "casing_dark", .004, (-6, 0, 0))
+    for i in range(5):
+        box("FeedRib", (.003, .004, .155), (-.088 + i * .044, .131, .236), "casing_dark", .0008, (-6, 0, 0))
+    box("Extension", (.156, .006, .074), (0, .124, .346), "casing_dark", .002, (-6, 0, 0))
+    box("EdgeGuide", (.009, .024, .078), (.1105, .124, .222), "casing", .002, (-6, 0, 0))
+    box("EdgeGuideTab", (.012, .010, .022), (.115, .115, .248), "sticker", .0015, (-6, 0, 0))
+
+    # Right-side control panel with tactile keys, labels and LED bezels.
+    pad("Panel", .038, .116, .0022, .006, "casing_dark", (.176, -.045, .1785), .0006)
     for i in range(3):
-        lathe("Key", [(.0082, 0), (.0082, .0035), (.0074, .0045)], "key_dark" if i == 0 else "casing", (.175, -.08+i*.031, .179))
+        lathe("Key", [(.0084, 0), (.0084, .0036), (.0074, .0048)], "key_dark" if i == 0 else "casing", (.175, -.08 + i * .031, .1792))
     for i, name in enumerate(("POWER", "FEED", "INK")):
-        text("Label", name, .0046, (.175, -.0925+i*.031, .1803), (0, 0, 0), "paper")
+        text("Label", name, .0046, (.175, -.0925 + i * .031, .1808), (0, 0, 0), "paper")
+
+    # Side cooling louvers, parting seam and rear connectors / rating plate.
     for side in (-1, 1):
         for i in range(14):
-            box("Vent", (.0012, .05, .0018), (side*.2118, .05, .09+i*.0048), "ink_grey", 0)
-    box("SideSeam", (.4248, .0008, .1), (0, -.06, .118), "ink_grey", 0)
+            box("Vent", (.0014, .054, .0018), (side * .212, .05, .09 + i * .0048), "ink_grey", 0)
+    box("SideSeam", (.425, .0008, .102), (0, -.06, .118), "ink_grey", 0)
+    box("PowerRecess", (.034, .006, .024), (-.138, .157, .042), "void", .001)
+    box("ParallelRecess", (.064, .006, .020), (.072, .157, .042), "metal", .001)
+    box("RatingPlate", (.086, .0012, .042), (-.02, .1585, .102), "paper", .0004)
 
 
 def waste():
@@ -561,8 +738,21 @@ def pendant():
     for low, r in ((-.002, .1675), (.192, .1025)):
         lathe("Trim", [(r, low), (r+.0035, low+.001), (r+.002, low+.01), (r-.001, low+.01)], "paper", steps=80, caps=(False, False))
     lathe("Socket", [(.016, .13), (.02, .19), (.014, .21)], "gloss")
-    lathe("Bulb", [(.004, .045), (.028, .062), (.031, .087), (.014, .132)], "glaze")
-    lathe("Cord", [(.003, .21), (.003, .38), (.042, .39), (.043, .4)], "gloss")
+    # A 60 mm pearl bulb: a round glass end that narrows into the neck, under a screw cap.
+    glass = [(.03 * math.cos(math.radians(a)), .055 + .03 * math.sin(math.radians(a)))
+             for a in range(-90, 46, 5)]
+    glass += [(.0135 + (.0212 - .0135) * (1 - t) ** 2, .0762 + (.105 - .0762) * t)
+              for t in (i / 10 for i in range(1, 11))]
+    glass[0] = (.0005, glass[0][1])
+    lathe("Bulb", glass, "glaze", steps=48, smooth=60)
+    thread = [(.0136 if i % 2 else .0128, .105 + i * .0021) for i in range(12)]
+    lathe("Cap", [(.0128, .1045), *thread, (.0128, .1305)], "metal", steps=36, smooth=60)
+    lathe("Cord", [(.003, .21), (.003, .386)], "gloss")
+    # Everything below the ceiling rose swings from the top of the cord. See rooms/office/pendant.gd.
+    # The glass is apart so that the light inside it can shine through: the rest casts shadows.
+    for obj in bpy.context.scene.objects:
+        obj["group"] = "Glass" if obj.name.startswith("Bulb") else "Hanging"
+    lathe("Rose", [(.003, .384), (.042, .39), (.043, .4)], "gloss")
 
 
 def panel_door():
@@ -608,9 +798,15 @@ def plug():
     box("Grip", (.024, .012, .021), (0, -.025, -.002), "gloss", .005)
     for i in range(4):
         box("Ridge", (.017, .002, .001), (0, -.031, -.008+i*.004), "gloss_dark", .0004)
+    # Recessed back cover screw and red 13A fuse carrier on the pin face (BS 1363 detail).
+    lathe("CoverScrew", [(.0028, 0), (.0024, .0008)], "metal", (0, -.0245, .012), FRONT, 12)
+    box("FusePlate", (.012, .0012, .006), (0, .0005, -.009), "ink_red", .0003)
     box("Earth", (.004, .02, .007), (0, .01, .009), "metal", .0005)
     for x in (-.011, .011):
+        box("PinSleeve", (.0063, .009, .0043), (x, .0045, -.009), "rubber", .0003)
         box("Pin", (.006, .018, .004), (x, .009, -.009), "metal", .0005)
+    for i in range(3):
+        lathe("BootRib", [(.0055 - i*.0006, 0), (.0055 - i*.0006, .003)], "cable", (0, -.012, -.023 - i*.0045), (0, 0, 0), 14)
     lathe("Boot", [(.004, -.036), (.006, -.022)], "cable", (0, -.012, 0))
 
 
@@ -956,38 +1152,54 @@ def window():
     y, low, high = 0.17, 0.95, 2.05
     for name, size, x, z in (("Left", (0.055, 0.07, 1.1), -0.5725, 1.5), ("Right", (0.055, 0.07, 1.1), 0.5725, 1.5),
                              ("Bottom", (1.2, 0.07, 0.055), 0, low + 0.0275), ("Top", (1.2, 0.07, 0.055), 0, high - 0.0275),
-                             ("Mullion", (0.06, 0.07, 1.0), 0, 1.5)):
+                             ("Mullion", (0.06, 0.07, 1.0), 0, 1.5), ("Transom", (0.53, 0.07, 0.055), -0.2875, 1.6875)):
         box("Frame" + name, size, (x, y, z), "gloss", 0.004, segments=3)
-    for side in (-1, 1):
-        cx = side * 0.2875
-        for name, size, dx, dz in (("A", (0.042, 0.045, 0.98), -0.234, 0), ("B", (0.042, 0.045, 0.98), 0.234, 0),
-                                   ("C", (0.43, 0.045, 0.042), 0, -0.469), ("D", (0.43, 0.045, 0.042), 0, 0.469)):
-            box(f"Sash{name}{side}", size, (cx + dx, y - 0.018, 1.5 + dz), "gloss", 0.005, segments=3)
-        box(f"Glass{side}", (0.43, 0.004, 0.9), (cx, y - 0.01, 1.5), "glass", 0)
-        box(f"Stay{side}", (0.2, 0.008, 0.012), (cx, y - 0.05, low + 0.072), "metal", 0.003)
-        box(f"Catch{side}", (0.018, 0.016, 0.09), (cx + side * 0.234, y - 0.049, 1.45), "metal", 0.005, segments=3)
+
+    def light(name, left, right, bottom, top, at, rail, depth=0.04):
+        """A glazed sash of four rails, its glass held by beads on the room side."""
+        middle, centre = (left + right) / 2, (bottom + top) / 2
+        wide, tall = right - left, top - bottom
+        made = [box(name + "Glass", (wide - rail, 0.004, tall - rail), (middle, at, centre), "glass", 0)]
+        for side in (-1, 1):
+            made.append(box(f"{name}Stile{side}", (rail, depth, tall), (middle + side * (wide - rail) / 2, at, centre), "gloss", 0.005, segments=3))
+            made.append(box(f"{name}Rail{side}", (wide - 2 * rail, depth, rail), (middle, at, centre + side * (tall - rail) / 2), "gloss", 0.005, segments=3))
+            made.append(box(f"{name}BeadV{side}", (0.008, 0.01, tall - 2 * rail), (middle + side * (wide / 2 - rail - 0.003), at - 0.007, centre), "gloss", 0.003))
+            made.append(box(f"{name}BeadH{side}", (wide - 2 * rail, 0.01, 0.008), (middle, at - 0.007, centre + side * (tall / 2 - rail - 0.003)), "gloss", 0.003))
+        return made
+
+    # The left half never opens: one large light with a small one above, neither with a handle.
+    light("Fixed", -0.545, -0.03, low + 0.055, 1.66, y - 0.01, 0.03)
+    light("Top", -0.545, -0.03, 1.715, high - 0.055, y - 0.01, 0.034)
+    # The right half laps the outside of the frame and turns on hinges at its outer corner.
+    casement = light("Casement", 0.022, 0.553, low + 0.047, high - 0.047, 0.227, 0.046)
+    casement += [box("HandlePlate", (0.018, 0.004, 0.07), (0.046, 0.205, 1.47), "metal", 0.0015),
+                 lathe("HandlePost", [(0.008, 0), (0.007, 0.004), (0.006, 0.02)], "metal", (0.046, 0.204, 1.47), FRONT, 20),
+                 tube("Handle", [(0.046, 0.182, 1.472), (0.047, 0.18, 1.45), (0.05, 0.177, 1.41), (0.052, 0.172, 1.375)], 0.0055, "metal", 12),
+                 box("StayFoot", (0.03, 0.008, 0.02), (0.383, 0.204, 1.02), "metal", 0.002)]
+    for z in (1.15, 1.85):
+        casement.append(lathe(f"HingeSash{z}", [(0.006, 0), (0.006, 0.034)], "metal", (0.553, 0.247, z), steps=16))
+        lathe(f"HingeFrame{z}", [(0.006, 0), (0.006, 0.034)], "metal", (0.553, 0.247, z + 0.035), steps=16)
+        box(f"HingeLeaf{z}", (0.04, 0.003, 0.034), (0.574, 0.2455, z + 0.052), "metal", 0.001)
+    for obj in casement:
+        obj["group"] = "Casement"
+    # The stay lies from the sash to a pin on the frame, and slides over the pin.
+    stay = [box("StayArm", (0.3, 0.012, 0.003), (0.383 - 0.14, 0.2, 1.016), "metal", 0.001),
+            lathe("StayKnob", [(0.004, 0), (0.0075, 0.004), (0.0075, 0.009), (0.003, 0.013)], "metal", (0.383 - 0.285, 0.2, 1.017), steps=20)]
+    for obj in stay:
+        obj["group"] = "Stay"
+    lathe("StayPin", [(0.009, 0), (0.009, 0.004), (0.0035, 0.005), (0.0035, 0.018), (0.005, 0.02), (0.002, 0.022)], "metal", (0.3, 0.165, 1.004), steps=20)
     box("Sill", (1.28, 0.2, 0.03), (0, 0.082, low + 0.003), "gloss", 0.01, segments=4)
-    tube("Rail", [(-0.98, -0.07, 2.17), (0, -0.07, 2.17), (0.98, -0.07, 2.17)], 0.011, "metal", 16)
+    # Outside: a deep painted concrete sill with a drip lip, and boards that line the opening.
+    box("Ledge", (1.3, 0.36, 0.05), (0, 0.38, low + 0.01), "gloss_dark", 0.008, segments=3)
+    box("LedgeLip", (1.3, 0.03, 0.03), (0, 0.545, low - 0.025), "gloss_dark", 0.006, segments=3)
     for side in (-1, 1):
-        lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.07, 2.17), (0, side * 90, 0), 24)
-        box(f"Bracket{side}", (0.018, 0.075, 0.03), (side * 0.95, -0.035, 2.17), "metal", 0.004)
-        random.seed(side + 5)
-        across, down = 110, 44
-        shift = [random.uniform(-0.5, 0.5) for _ in range(5)]
-        grid = []
-        for j in range(down + 1):
-            t = j / down
-            row = []
-            for i in range(across + 1):
-                s = i / across
-                fold = 0.034 * (0.55 + 0.45 * t) * math.sin(TAU * 6.5 * s + shift[0] + 0.5 * math.sin(3 * t + shift[1]) + 0.8 * math.sin(TAU * s * 1.3 + shift[2]))
-                fold += 0.009 * math.sin(TAU * 15 * s + shift[3] + 2 * t) * t
-                hem = 0.006 * math.sin(TAU * 2.2 * s + shift[4]) * t
-                row.append((side * (0.93 - s * (0.36 + 0.035 * t * t)), -0.08 + fold * 0.75, 2.165 - t * 1.43 + hem))
-            grid.append(row)
-        curtain = sheet(f"Curtain{side}", grid, "curtain", lambda i, j: (i / across * 0.85, -j / down * 1.43))
-        curtain.modifiers.new("Thick", "SOLIDIFY").thickness = 0.002
-        curtain["part"] = True
+        box(f"Reveal{side}", (0.012, 0.05, 1.1), (side * 0.606, 0.23, 1.5), "gloss", 0.002)
+    box("RevealTop", (1.2, 0.05, 0.012), (0, 0.23, high + 0.002), "gloss", 0.002)
+    # The curtains are cloth, made and hung on this rail by curtains.gd.
+    tube("Rail", [(-0.98, -0.09, 2.17), (0, -0.09, 2.17), (0.98, -0.09, 2.17)], 0.011, "metal", 16)
+    for side in (-1, 1):
+        lathe(f"Finial{side}", [(0.006, 0), (0.014, 0.006), (0.019, 0.02), (0.014, 0.034), (0.003, 0.04)], "metal", (side * 0.975, -0.09, 2.17), (0, side * 90, 0), 24)
+        box(f"Bracket{side}", (0.018, 0.095, 0.03), (side * 0.95, -0.045, 2.17), "metal", 0.004)
     # Panel radiator with pressed flutes.
     count, steps = 30, 12
     def press(i):
@@ -1127,8 +1339,18 @@ def calendar():
 
 def floppy():
     box("Shell", (.09,.094,.0035), (0,0,.00175), "rubber", .001)
+    # Recessed sliding metal shutter, read window and write-protect / HD notches.
     box("Shutter", (.047,.026,.004), (.005,.034,.002), "metal", .0007)
     box("Slit", (.012,.021,.0004), (.018,.034,.0042), "void", 0)
+    for nx in (-.037, .037):
+        box("SensorHole", (.0032,.0032,.0038), (nx,-.039,.0018), "void", 0)
+    box("WriteTab", (.0028,.0032,.0032), (-.037,-.037,.0018), "gloss_dark", .0002)
+    # Subtle side grip ridges and underside metallic spindle hub (visible when examined).
+    for sx in (-.0448, .0448):
+        for i in range(4):
+            box("Grip", (.0006,.0014,.0024), (sx,-.022-i*.004,.0018), "gloss_dark", .0001)
+    lathe("Spindle", [(.0125,0),(.0125,.0006),(.0045,.0006)], "metal", (0,-.002,.0001), (0,0,0), 28)
+    box("DrivePin", (.0036,.0036,.0005), (0,-.002,.0), "void", 0)
     box("Label", (.071,.043,.0004), (0,-.018,.0037), "paper", .0002)
     box("Stripe", (.071,.007,.0004), (0,-.001,.004), "ink_red", 0)
     for i in range(3):
@@ -1168,7 +1390,9 @@ def directory():
     box("Book", (.13,.184,.026), (0,0,.014), "paper")
     for z in (.001,.028):
         box("Cover", (.135,.19,.002), (0,0,z), "ochre", .001)
-    box("Spine", (.008,.19,.029), (-.065,0,.0145), "ochre")
+    box("Spine", (.008,.19,.029), (-.065,0,.0145), "ochre", .0015)
+    for z in (.007, .014, .021):
+        box("PageGroove", (.0008,.182,.0005), (.0652,0,z), "ink_grey", 0)
     text("Title", "Telephone\nDirectory", .0195, (-.056,.058,.0292), (0,0,0), "ink", "LEFT", 4, face="sans_bold")
     text("Area", "Local numbers A to Z", .007, (-.055,.026,.0292), (0,0,0), "ink", "LEFT", 3)
     text("Year", "2002", .03, (.056,-.07,.0292), (0,0,0), "ink", "RIGHT", 4, face="condensed")
@@ -1179,6 +1403,7 @@ def directory():
 
 def modem():
     pad("Shell",.178,.118,.037,.011,"beige",(0,0,.002),.005)
+    box("PanelRim",(.164,.005,.025),(0,-.0575,.019),"beige_dark",.0015)
     box("Panel",(.159,.006,.021),(0,-.058,.019),"ink")
     for i, label in enumerate(("PWR","CD","RX","TX","OH","AA")):
         x = -.023+i*.017
@@ -1187,14 +1412,33 @@ def modem():
     text("Speed", "56K", .011, (-.057,-.062,.019), FRONT, "paper")
     for i in range(24):
         box("Vent",(.002,.032,.0006),(-.058+.005*i,.024,.039),"ink_grey",.0002)
+    # Four rubber feet and rear RS-232 serial port, RJ-11 jacks and power barrel.
+    for sx in (-.068, .068):
+        for sy in (-.04, .04):
+            lathe("Foot", [(.007,0),(.0065,.0025)], "rubber", (sx, sy, 0.0), (0,0,0), 14)
+    box("SerialPort", (.048,.006,.012), (-.024,.059,.018), "metal", .001)
+    box("SerialPins", (.042,.003,.007), (-.024,.0615,.018), "void", 0)
+    for jx in (.024, .042):
+        box("Rj11", (.012,.005,.011), (jx,.059,.017), "rubber", .0006)
+        box("Rj11Hole", (.008,.003,.008), (jx,.061,.017), "void", 0)
+    lathe("DcJack", [(.0045,0),(.0045,.003),(.0025,.003)], "rubber", (.062,.059,.017), (-90,0,0), 14)
     for i in (-1,1):
         tube("Cord",[(i*.035,.056,.016),(i*.035,.09,.01),(i*.043,.105,.003)],.002,"cable")
 
 
 def calculator():
     pad("Case",.092,.148,.013,.008,"ink_grey",(0,0,0),.004)
-    box("Bezel",(.082,.029,.004),(0,.051,.014),"rubber")
+    box("Bezel",(.082,.029,.004),(0,.051,.014),"rubber",.001)
     box("LCD",(.075,.022,.002),(0,.051,.016),"lcd")
+    # Solar cell strip with photovoltaic divider bars and underside battery cover + feet.
+    box("Solar",(.028,.009,.0015),(.025,.031,.0135),"gloss_dark",.0003)
+    for i in range(3):
+        box("SolarBar",(.0006,.0085,.0005),(.018+i*.007,.031,.0144),"metal",0)
+    box("BattDoor",(.046,.034,.0006),(0,-.038,.0002),"rubber",.0003)
+    lathe("BattScrew",[(.002,0),(.0018,.0008)],"metal",(0,-.018,.0001),(0,0,0),10)
+    for sx in (-.034, .034):
+        for sy in (-.058, .058):
+            lathe("Foot",[(.0045,0),(.004,.0012)],"rubber",(sx,sy,0.0),(0,0,0),12)
     for i, label in enumerate("789/456*123-0C=+"):
         x,y = -.03+(i%4)*.02, .016-(i//4)*.022
         mat = "ink_red" if label == "C" else ("gloss_dark" if i%4 == 3 else "key")
@@ -1224,13 +1468,23 @@ def scrap():
 
 def strip():
     pad("Body", .293,.069,.03,.008,"gloss",(0,0,0))
+    # Moulded cord strain-relief collar, neon master indicator and rubber anti-slip pads.
+    for i in range(3):
+        lathe("CordCollar", [(.0062 - i*.0006, 0), (.0062 - i*.0006, .004)], "rubber", (-.148 - i*.005, 0, .014), (0, -90, 0), 16)
+    pad("Neon", .008, .004, .0015, .0008, "led_amber", (-.134, .022, .0298), .0003)
+    for sx in (-.125, .125):
+        for sy in (-.022, .022):
+            lathe("Pad", [(.007, 0), (.0065, .0015)], "rubber", (sx, sy, 0.0), (0, 0, 0), 14)
     for i in range(4):
         x = -.099+i*.066
-        box("Socket",(.058,.054,.002),(x,-.002,.03),"gloss_dark")
-        box("Face",(.056,.052,.002),(x,-.002,.031),"gloss")
+        box("Socket",(.058,.054,.002),(x,-.002,.03),"gloss_dark",.0008)
+        box("Face",(.056,.052,.002),(x,-.002,.031),"gloss",.0006)
         box("Earth",(.004,.008,.001),(x,.007,.032),"void",0)
         for s in (-1,1):
             box("Live",(.007,.004,.001),(x+s*.011,-.011,.032),"void",0)
+        # Individual red power switch rocker flush within the 0.032 m face height.
+        box("SwitchWell",(.010,.014,.0012),(x+.02,.015,.0312),"gloss_dark",.0003)
+        box("SwitchRocker",(.008,.012,.0014),(x+.02,.015,.0314),"ink_red",.0003,(4,0,0))
 
 
 def folded_note():
@@ -1259,6 +1513,12 @@ def address_book():
     pad("Pages", .086,.128,.012,.004,"paper",(0,0,.002))
     for z in (0,.014):
         pad("Cover", .092,.132,.002,.005,"door_paint",(0,0,z))
+    box("Spine", (.005,.132,.0155), (-.044,0,.008), "door_paint", .0015)
+    # Stepped A-Z index tabs along the fore-edge and subtle gold foil border.
+    for i in range(6):
+        box("IndexTab", (.004,.016,.0015), (.0445,.046-i*.0185,.013-i*.0018), "paper", .0003)
+    box("BorderTop", (.072,.001,.0004), (0,.052,.0161), "ochre", 0)
+    box("BorderBot", (.072,.001,.0004), (0,-.052,.0161), "ochre", 0)
     text("Title","Addresses",.013,(0,.018,.0162),(0,0,0),"ochre",steps=4,face="serif")
     box("Elastic",(.006,.133,.017),(.033,0,.0086),"rubber",.0004)
     for i in range(12):
@@ -1661,7 +1921,7 @@ SAG = .007
 
 
 def board():
-    """One shelf, bowed by years of books. furnishings.gd uses the same SAG."""
+    """One shelf, bowed by years of books. bookshelf.gd uses the same SAG."""
     w, d, t = .86, .28, .02
     rings = []
     for i in range(25):
@@ -1717,20 +1977,30 @@ def wipeboard():
     for x in (-1, 1):
         for z in (.011, .509):
             pad("Corner", .03, .03, .019, .008, "casing_dark", (x * .387, .0005, z), .003, FRONT)
-    # The tray is bent from one strip. Its lip stops the pens rolling off.
-    section = [(0, .0005), (-.052, .0005), (-.052, .009), (-.0535, .009), (-.0535, -.001), (0, -.001)]
-    loft("Tray", [[(x, y, z) for y, z in section] for x in (-.17, .17)], "metal", smooth=20)
+    # The tray is bent from one strip, deep enough for the wiper. Its lip stops the pens rolling off.
+    section = [(0, .0005), (-.066, .0005), (-.066, .009), (-.0675, .009), (-.0675, -.001), (0, -.001)]
+    loft("Tray", [[(x, y, z) for y, z in section] for x in (-.28, .28)], "metal", smooth=20)
+    for sx in (-.282, .282):
+        box("TrayCap", (.004, .069, .011), (sx, -.034, .0045), "casing_dark", .001)
 
 
 def marker():
     """A dry-wipe pen lying down, one for each colour, and a felt wiper standing on its felt."""
     for i, colour in enumerate(("ink", "cover_red", "sticker")):
         lathe("Barrel", [(.0062, -.058), (.0082, -.056), (.0082, .012)], "print_white", (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
+        lathe("Band", [(.00835, -.004), (.00835, .003)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         lathe("Cap", [(.0086, .012), (.0086, .05), (.0072, .058), (.0045, .0595)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         lathe("End", [(.0064, -.0615), (.0064, -.058)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Marker{i}"
         box("Clip", (.03, .003, .0016), (.034, .1 * i, .0178), colour, .0006)["group"] = f"Marker{i}"
+        # The same pen in use, with its cap off.
+        lathe("Barrel", [(.0062, -.058), (.0082, -.056), (.0082, .012), (.0056, .015), (.0046, .023)], "print_white", (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
+        lathe("Band", [(.00835, -.004), (.00835, .003)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
+        lathe("End", [(.0064, -.0615), (.0064, -.058)], colour, (0, .1 * i, .0086), (0, 90, 0), 28)["group"] = f"Open{i}"
+        lathe("Nib", [(.0026, .023), (.0024, .028), (.0012, .0295)], colour, (0, .1 * i, .0086), (0, 90, 0), 20)["group"] = f"Open{i}"
     pad("Felt", .1, .042, .009, .003, "grille", (0, .3, 0), .001)["group"] = "Wiper"
     pad("Grip", .104, .046, .017, .006, "sticker", (0, .3, .009), .004)["group"] = "Wiper"
+    for sy in (-.0225, .0225):
+        box("FingerGroove", (.084, .002, .004), (0, .3 + sy, .018), "casing_dark", .0008)["group"] = "Wiper"
 
 
 def save(name):

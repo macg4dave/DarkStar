@@ -14,7 +14,10 @@ const PATIENCE := 30.0
 @export var proxy: LayoutBlock
 @export var socket: LayoutBlock
 @export var popup: DialoguePopup
-## Rings by itself after a while. A missed call is tried again.
+## Shares the line, so lifting the receiver or unplugging the line cuts off the Internet.
+@export var modem: Modem
+## Rings by itself after a while. A missed call is tried again. The office leaves it empty until the
+## telephone has real conversations, as the user decided on 2026-12-22.
 @export var first_call: DialogueScript
 @export var call_after := 20.0
 var hook: Interactable
@@ -41,24 +44,17 @@ func _ready() -> void:
 	receiver = phone.find_child("Handset", true, false) as MeshInstance3D
 	cord = phone.find_child("Coil", true, false) as MeshInstance3D
 	extended = phone.find_child("Extended", true, false) as MeshInstance3D
-	var body := _target("Receiver", Vector3(-0.052, 0.073, 0), Vector3(0.054, 0.037, 0.216))
+	var body := OfficeControl.target(self, "Receiver", Vector3(-0.052, 0.073, 0),
+			Vector3(0.054, 0.037, 0.216))
 	hook = OfficeControl.make(body, "Handset", "Lift", "Replace", false)
+	hook.models = [receiver]
 	jack.name = "PhonePlug"
 	add_child(jack)
 	jack.top_level = true
 	jack.global_position = socket.global_position + Vector3(0.02, 0.043, 0)
 	jack.global_basis = Basis(Vector3.UP, PI / 2)
-	var hit := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = Vector3(0.021, 0.02, 0.03)
-	hit.shape = shape
-	jack.add_child(hit)
-	var tip := MeshInstance3D.new()
-	var plastic := BoxMesh.new()
-	plastic.size = shape.size
-	tip.mesh = plastic
-	tip.material_override = Finish.named("phone")
-	jack.add_child(tip)
+	var hit := ItemShape.add_box(jack, Vector3(0.021, 0.02, 0.03))
+	jack.add_child(Finish.block((hit.shape as BoxShape3D).size, "phone"))
 	line = OfficeControl.make(jack, "Phone line", "Plug in", "Unplug", true)
 	for item: Interactable in [hook, line]:
 		item.changed.connect(_changed)
@@ -66,7 +62,7 @@ func _ready() -> void:
 	for i in 12:
 		var y := 0.028 - floorf(i / 3.0) * 0.019
 		var at := Vector3(0.013 + (i % 3) * 0.0225, 0.05 + y * 0.149, -y)
-		var key := _target("PhoneKey%d" % i, at, Vector3(0.018, 0.009, 0.014))
+		var key := OfficeControl.target(self, "PhoneKey%d" % i, at, Vector3(0.018, 0.009, 0.014))
 		var digit := "123456789*0#"[i]
 		var item := OfficeControl.press(key, "Telephone", "Dial " + digit)
 		item.changed.connect(_dial.bind(i))
@@ -80,6 +76,7 @@ func _ready() -> void:
 	timer.one_shot = true
 	timer.timeout.connect(_timed_out)
 	popup.finished.connect(_hang_up)
+	modem.dialling.connect(_engaged)
 	jack.attach(Vector3(-1.478, 0.007, 0.64))
 	jack.moved.connect(_wire)
 	_wire()
@@ -89,15 +86,26 @@ func _ready() -> void:
 		timer.start(call_after)
 
 
-## Start an incoming call. It replaces one that waits to be tried again. Returns false while
+## Start an incoming call. It replaces one that waits to be tried again. While the modem has the
+## line the caller finds it engaged and tries again later. Returns false while
 ## another call rings or is being answered.
 func ring(dialogue: DialogueScript) -> bool:
 	if not dialogue or calling or _talking:
 		return false
+	if modem.in_use:
+		_next = dialogue
+		timer.start(call_after)
+		return true
 	calling = dialogue
 	timer.start(PATIENCE)
 	_refresh()
 	return true
+
+
+## The modem took the line, so a ringing call is missed.
+func _engaged() -> void:
+	if calling:
+		_timed_out()
 
 
 func _timed_out() -> void:
@@ -129,19 +137,6 @@ func _hang_up(dialogue: StringName, _completed: bool) -> void:
 	_refresh()
 
 
-func _target(id: String, at: Vector3, size: Vector3) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.name = id
-	body.position = at
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	add_child(body)
-	return body
-
-
 func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
 	if ringing and hook.state.on:
 		_answer()
@@ -156,11 +151,9 @@ func _refresh() -> void:
 	cord.visible = not up
 	extended.visible = up
 	jack.connect_power(line.state.on)
+	modem.plugged = line.state.on
+	modem.taken = up and line.state.on
 	_update_line(up and line.state.on and not _talking)
-
-
-func update_lead() -> void:
-	_wire()
 
 
 func _wire() -> void:
@@ -197,43 +190,25 @@ func _dial(_action: InteractionAction, _decision: Dictionary, index: int) -> voi
 
 
 func _play(low: int, high: int, repeat: bool) -> void:
-	var tone := AudioStreamWAV.new()
-	tone.format = AudioStreamWAV.FORMAT_16_BITS
-	tone.mix_rate = RATE
-	var frames := 1600 if repeat else 2400
-	var samples := PackedByteArray()
-	samples.resize(2 * frames)
-	for i in frames:
+	var samples := Synth.silence(0.1 if repeat else 0.15, RATE)
+	for i in samples.size():
 		var phase := TAU * i / RATE
-		var gain := 1.0 if repeat else minf(1.0, mini(i, frames - i) / 80.0)
-		var value := sin(phase * low) + sin(phase * high)
-		samples.encode_s16(2 * i, roundi(value * 9000 * gain))
-	tone.data = samples
-	if repeat:
-		tone.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		tone.loop_end = frames
+		var gain := 1.0 if repeat else minf(1.0, mini(i, samples.size() - i) / 80.0)
+		samples[i] = 0.28 * gain * (sin(phase * low) + sin(phase * high))
 	audio.volume_db = TONE_DB
-	audio.stream = tone
+	audio.stream = Synth.wave(samples, repeat, RATE)
 	audio.play()
 
 
 ## The British double ring from an electronic ringer: two warbles, then two seconds of quiet.
 static func _warble() -> AudioStreamWAV:
-	var sound := AudioStreamWAV.new()
-	sound.format = AudioStreamWAV.FORMAT_16_BITS
-	sound.mix_rate = RATE
-	sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	sound.loop_end = 3 * RATE
-	var samples := PackedByteArray()
-	samples.resize(2 * sound.loop_end)
+	var samples := Synth.silence(3, RATE)
 	var burst := roundi(0.4 * RATE)
 	var phase := 0.0
 	for i in burst:
 		var pitch := 1050.0 if floori(i * 25.0 / RATE) % 2 else 1350.0
 		phase += TAU * pitch / RATE
 		var gain := minf(1.0, mini(i, burst - i) / 80.0)
-		var value := roundi((sin(phase) + 0.25 * sin(3 * phase)) * 14000 * gain)
-		samples.encode_s16(2 * i, value)
-		samples.encode_s16(2 * (i + roundi(0.6 * RATE)), value)
-	sound.data = samples
-	return sound
+		samples[i] = 0.44 * gain * (sin(phase) + 0.25 * sin(3 * phase))
+		samples[i + roundi(0.6 * RATE)] = samples[i]
+	return Synth.wave(samples, true, RATE)

@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Touch Typing in Ten Hours"
+subtitle = ""
+sections = Array[Dictionary]([{
+"title": "How to use this book",
+"text": "Ten lessons of one hour will teach you where every key is. Speed comes later, by itself.
+
+Two lessons of half an hour are worth more than one of an hour. Stop when your hands are tired.
+
+There is one rule. Do not look at the keys. Prop the book beside the screen and keep your eyes on it.
+
+Sit with your feet flat and your elbows level with the keyboard. Keep the wrists off the desk while you type."
+}, {
+"title": "Hour one: the home keys",
+"text": "Feel for the small ridges on F and J. Rest your first fingers there and let the others fall beside them.
+
+Left hand: A S D F
+Right hand: J K L ;
+
+Both thumbs rest over the space bar. After every stroke the finger returns to its own key.
+
+Type each line five times, slowly and evenly.
+
+asdf jkl; asdf jkl;
+fj fj dk dk sl sl a; a;
+a sad lad; all lads fall
+ask dad; add a salad"
+}, {
+"title": "Hours two and three: the top row",
+"text": "Each finger reaches up and slightly to the left.
+
+Left hand: Q W E R, and T with the first finger
+Right hand: U I O P, and Y with the first finger
+
+Start with E and I, then R and U, and add the rest two at a time.
+
+we were; you are; they tried
+try to write it properly
+the quiet writer used a typewriter"
+}, {
+"title": "Hours four and five: the bottom row",
+"text": "Here the fingers reach down and slightly to the right.
+
+Left hand: Z X C V, and B with the first finger
+Right hand: M , . / and N with the first finger
+
+Most people find these the hardest keys. Go slowly enough to make no mistakes.
+
+mix seven boxes of cement
+a brave man can climb down
+zinc, copper, carbon, boxwood."
+}, {
+"title": "Hour six: capitals",
+"text": "Hold down Shift with the little finger of the hand that is not typing the letter. For a capital A use the right Shift key, and for a capital L the left.
+
+Press Shift first, strike the letter, then let go of both.
+
+Anna met David in Leeds.
+May, June and July were dry."
+}, {
+"title": "Hours seven and eight: figures",
+"text": "The figures need the longest reach. Keep one finger of the hand at home, so that the others can find their way back.
+
+Left hand: 1 2 3 4 5
+Right hand: 6 7 8 9 0
+
+12 eggs, 34 plums, 56 nails
+The 7.45 train left at 8.10.
+Add 190 to 275 and take away 36."
+}, {
+"title": "Hours nine and ten: whole sentences",
+"text": "These sentences use every letter of the alphabet. Type each of them ten times. Count the mistakes and not the minutes.
+
+The quick brown fox jumps over the lazy dog.
+Pack my box with five dozen liquor jugs.
+
+To measure your speed, type for five minutes. Count every five strokes as one word, spaces included, and divide by five."
+}])
+id = &"book_touch_typing"
+category = &"book"

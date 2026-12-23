@@ -12,107 +12,126 @@ fn valid(s: &str) -> bool {
 }
 fn run() -> Result<()> {
     let args: Vec<_> = env::args().skip(1).collect();
-    let catalog = read("source_assets/catalogue.json")?;
+    let Value::Array(catalog) = read("source_assets/catalogue.json")? else {
+        return Err("catalogue must be an array".into());
+    };
     match args.first().map(String::as_str) {
-        Some("build" | "check") if args.len() == 2 => {
-            let plan: Plan = serde_json::from_value(read(&args[1])?)?;
-            let files = scene::compile(
-                &plan,
-                catalog.as_array().ok_or("catalogue must be an array")?,
-            )?;
-            let check = args[0] == "check";
-            for (path, data) in &files {
-                if check {
-                    if fs::read_to_string(path)?.replace("\r\n", "\n") != *data {
-                        return Err(format!("stale {path}").into());
-                    }
-                } else {
-                    fs::create_dir_all(Path::new(path).parent().unwrap())?;
-                    if fs::read_to_string(path).ok().as_ref() != Some(data) {
-                        fs::write(path, data)?;
-                    }
-                }
-            }
-            println!("{} {} files in {}", args[0], files.len(), plan.output);
+        Some("build") if args.len() == 2 => build(&args[1], &catalog),
+        Some("check") if args.len() == 2 => check(&args[1], &catalog),
+        Some("find") if args.len() > 1 => {
+            let rows = known(catalog, &args[1])?;
+            let found = rows.iter().filter(|row| matches(row, &args[1..]));
+            found.take(10).for_each(|row| println!("{}", line(row)));
+            Ok(())
         }
-        Some("find" | "show") if args.len() > 1 => {
-            let mut rows = Vec::new();
-            if let Ok(groups) = fs::read_dir("prefabs") {
-                let mut paths: Vec<_> = groups
-                    .flatten()
-                    .map(|g| g.path().join("index.json"))
-                    .filter(|p| p.is_file())
-                    .collect();
-                paths.sort();
-                for index in paths {
-                    rows.extend(serde_json::from_slice::<Vec<Value>>(&fs::read(index)?)?);
-                }
-            }
-            rows.sort_by_key(|r| (r["id"] != args[1], r["category"] == "objects"));
-            rows.extend_from_slice(catalog.as_array().ok_or("invalid catalogue")?);
-            let mut count = 0;
-            for row in rows {
-                let id = row["id"].as_str().unwrap_or_default();
-                if args[0] == "show" {
-                    if id == args[1] {
-                        println!("{}", serde_json::to_string_pretty(&row)?);
-                        return Ok(());
-                    }
-                    continue;
-                }
-                let text = [
-                    "id",
-                    "name",
-                    "description",
-                    "category",
-                    "tags",
-                    "capabilities",
-                    "variants",
-                ]
-                .map(|k| row[k].to_string())
-                .join(" ")
-                .to_lowercase();
-                if args[1..].iter().all(|arg| match arg.split_once('=') {
-                    Some((key, val)) => {
-                        row[key] == val
-                            || row[key]
-                                .as_array()
-                                .is_some_and(|a| a.iter().any(|i| i == val))
-                    }
-                    None => text.contains(&arg.to_lowercase()),
-                }) {
-                    let dims = row["dimensions"]
-                        .as_array()
-                        .into_iter()
-                        .flatten()
-                        .filter_map(Value::as_f64)
-                        .map(|n| format!("{n:.3}"))
-                        .collect::<Vec<_>>()
-                        .join("x");
-                    println!(
-                        "{} | {} | {} | {}",
-                        id,
-                        row["category"].as_str().unwrap_or_default(),
-                        dims,
-                        row["path"].as_str().unwrap_or_default()
-                    );
-                    count += 1;
-                    if count == 10 {
-                        break;
-                    }
-                }
-            }
-            if args[0] == "show" {
-                return Err("unknown id".into());
-            }
+        Some("show") if args.len() > 1 => {
+            let rows = known(catalog, &args[1])?;
+            let row = rows.iter().find(|row| row["id"] == args[1]);
+            let text = serde_json::to_string_pretty(row.ok_or("unknown id")?)?;
+            println!("{text}");
+            Ok(())
         }
-        _ => {
-            return Err(
-                "layout find WORD [category=...] | show ID | build PLAN | check PLAN".into(),
-            )
+        _ => Err("layout find WORD [category=...] | show ID | build PLAN | check PLAN".into()),
+    }
+}
+
+/// The files a plan makes, by path.
+fn compiled(plan: &str, catalog: &[Value]) -> Result<(String, BTreeMap<String, String>)> {
+    let plan: Plan = serde_json::from_value(read(plan)?)?;
+    let files = scene::compile(&plan, catalog)?;
+    Ok((plan.output, files))
+}
+
+fn build(plan: &str, catalog: &[Value]) -> Result<()> {
+    let (output, files) = compiled(plan, catalog)?;
+    for (path, data) in &files {
+        let target = Path::new(path);
+        let parent = target
+            .parent()
+            .ok_or_else(|| format!("no parent for {path}"))?;
+        fs::create_dir_all(parent)?;
+        if fs::read_to_string(target).ok().as_ref() != Some(data) {
+            let temp = target.with_extension("tmp");
+            fs::write(&temp, data)?;
+            if let Err(err) = fs::rename(&temp, target) {
+                let _ = fs::remove_file(&temp);
+                return Err(err.into());
+            }
         }
     }
+    println!("build {} files in {output}", files.len());
     Ok(())
+}
+
+fn check(plan: &str, catalog: &[Value]) -> Result<()> {
+    let (output, files) = compiled(plan, catalog)?;
+    for (path, data) in &files {
+        if fs::read_to_string(path)?.replace("\r\n", "\n") != *data {
+            return Err(format!("stale {path}").into());
+        }
+    }
+    println!("check {} files in {output}", files.len());
+    Ok(())
+}
+
+/// Every prefab and asset. The one with this id comes first and plain objects come after prefabs.
+fn known(catalog: Vec<Value>, id: &str) -> Result<Vec<Value>> {
+    let mut rows = Vec::new();
+    if let Ok(groups) = fs::read_dir("prefabs") {
+        let mut paths: Vec<_> = groups
+            .flatten()
+            .map(|group| group.path().join("index.json"))
+            .filter(|path| path.is_file())
+            .collect();
+        paths.sort();
+        for index in paths {
+            rows.extend(serde_json::from_slice::<Vec<Value>>(&fs::read(index)?)?);
+        }
+    }
+    rows.sort_by_key(|row| (row["id"] != id, row["category"] == "objects"));
+    rows.extend(catalog);
+    Ok(rows)
+}
+
+/// Each word is in the text of the row, and each key=value is one of its values.
+fn matches(row: &Value, words: &[String]) -> bool {
+    let text = [
+        "id",
+        "name",
+        "description",
+        "category",
+        "tags",
+        "capabilities",
+        "variants",
+    ]
+    .map(|key| row[key].to_string())
+    .join(" ")
+    .to_lowercase();
+    words.iter().all(|word| match word.split_once('=') {
+        Some((key, value)) => {
+            let list = row[key].as_array();
+            row[key] == value || list.is_some_and(|list| list.iter().any(|item| item == value))
+        }
+        None => text.contains(&word.to_lowercase()),
+    })
+}
+
+fn line(row: &Value) -> String {
+    let size: Vec<_> = row["dimensions"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_f64)
+        .map(|length| format!("{length:.3}"))
+        .collect();
+    let text = |key: &str| row[key].as_str().unwrap_or_default();
+    let size = size.join("x");
+    format!(
+        "{} | {} | {size} | {}",
+        text("id"),
+        text("category"),
+        text("path")
+    )
 }
 fn main() {
     if let Err(e) = run() {

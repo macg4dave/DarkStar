@@ -6,11 +6,13 @@
 [ext_resource type="PackedScene" path="res://rooms/office/clutter.tscn" id="clutter"]
 [ext_resource type="Script" path="res://gameplay/inventory/inventory.gd" id="inventory"]
 [ext_resource type="Script" path="res://rooms/office/curtains.gd" id="curtains"]
+[ext_resource type="Script" path="res://rooms/office/window.gd" id="window"]
 [ext_resource type="Script" path="res://rooms/office/telephone.gd" id="telephone"]
 [ext_resource type="Script" path="res://rooms/office/electrics.gd" id="electrics"]
 [ext_resource type="Script" path="res://rooms/office/appliances.gd" id="appliances"]
 [ext_resource type="Script" path="res://rooms/office/furnishings.gd" id="furniture"]
 [ext_resource type="Script" path="res://rooms/office/reflections.gd" id="reflections"]
+[ext_resource type="Shader" path="res://rooms/office/air.gdshader" id="air"]
 
 [ext_resource type="PackedScene" path="res://rooms/office/layout.tscn" id="1"]
 [ext_resource type="PackedScene" path="res://gameplay/player/player.tscn" id="2"]
@@ -25,7 +27,6 @@
 [ext_resource type="Script" path="res://gameplay/interaction/interaction_action.gd" id="11"]
 [ext_resource type="Resource" path="res://gameplay/interaction/adjust.tres" id="12"]
 [ext_resource type="Script" path="res://gameplay/dialogue/dialogue_popup.gd" id="dialogue"]
-[ext_resource type="Resource" path="res://resources/definitions/office_phone_call.tres" id="phone_call"]
 
 [sub_resource type="PanoramaSkyMaterial" id="dusk"]
 panorama = ExtResource("4")
@@ -71,20 +72,24 @@ volumetric_fog_enabled = true
 volumetric_fog_density = 0.0
 volumetric_fog_length = 6.0
 volumetric_fog_detail_spread = 1.0
+volumetric_fog_anisotropy = 0.35
+volumetric_fog_gi_inject = 0.15
 
-[sub_resource type="FogMaterial" id="dust_air"]
-density = 0.018
-albedo = Color(0.77, 0.81, 0.9, 1)
-edge_fade = 0.55
+[sub_resource type="FastNoiseLite" id="swirl"]
+seed = 2002
+frequency = 0.035
+fractal_octaves = 3
 
-[sub_resource type="StandardMaterial3D" id="mote_surface"]
-transparency = 1
-billboard_mode = 1
-albedo_color = Color(0.94, 0.82, 0.65, 0.32)
+[sub_resource type="NoiseTexture3D" id="wisps"]
+width = 64
+height = 64
+depth = 64
+seamless = true
+noise = SubResource("swirl")
 
-[sub_resource type="QuadMesh" id="mote"]
-material = SubResource("mote_surface")
-size = Vector2(0.0012, 0.0012)
+[sub_resource type="ShaderMaterial" id="air"]
+shader = ExtResource("air")
+shader_parameter/wisps = SubResource("wisps")
 
 [node name="HomeOffice" type="Node3D"]
 
@@ -122,10 +127,10 @@ path = "res://rooms/office/controls.cfg"
 
 [node name="Lighting" type="Node3D" parent="."]
 
-[node name="WindowAir" type="FogVolume" parent="Lighting"]
-position = Vector3(0, 1.42, -1.48)
-size = Vector3(1.65, 1.55, 1.36)
-material = SubResource("dust_air")
+[node name="Air" type="FogVolume" parent="Lighting"]
+position = Vector3(0, 1.2, 0)
+size = Vector3(3.2, 2.5, 4.1)
+material = SubResource("air")
 
 [node name="DoorGap" type="AreaLight3D" parent="Lighting"]
 position = Vector3(0.85, 0.012, 1.999)
@@ -162,6 +167,7 @@ position = Vector3(0, 1.5, -2.02)
 rotation_degrees = Vector3(-20, 180, 0)
 light_color = Color(0.7, 0.8, 1, 1)
 light_energy = 2.6
+light_volumetric_fog_energy = 0.45
 light_specular = 0.35
 area_range = 6.0
 area_size = Vector2(1.1, 1)
@@ -176,7 +182,6 @@ light_energy = 1.0
 light_size = 0.085
 light_specular = 0.18
 light_cull_mask = 4294967287
-shadow_caster_mask = 4294967287
 omni_range = 5.0
 shadow_enabled = true
 
@@ -195,6 +200,7 @@ position = Vector3(-1.11, 1.425, -0.513)
 rotation_degrees = Vector3(-64, -40, 0)
 light_color = Color(1, 0.83, 0.62, 1)
 light_energy = 1.2
+light_volumetric_fog_energy = 16.0
 light_specular = 0.16
 light_indirect_energy = 1.3
 light_size = 0.065
@@ -205,26 +211,11 @@ shadow_enabled = true
 shadow_caster_mask = 4294967293
 shadow_bias = 0.03
 
-[node name="Dust" type="CPUParticles3D" parent="Lighting/Lamp"]
-position = Vector3(0, 0, -0.31)
-amount = 64
-lifetime = 8.0
-preprocess = 8.0
-mesh = SubResource("mote")
-emission_shape = 3
-emission_box_extents = Vector3(0.27, 0.23, 0.23)
-direction = Vector3(1, 0, 0)
-spread = 165.0
-gravity = Vector3(0, -0.0008, 0)
-initial_velocity_min = 0.009
-initial_velocity_max = 0.028
-scale_amount_min = 0.35
-scale_amount_max = 1.15
-
 [node name="Bulb" type="OmniLight3D" parent="Lighting"]
 position = Vector3(-1.11, 1.425, -0.513)
 light_color = Color(1, 0.83, 0.62, 1)
 light_energy = 1.4
+light_volumetric_fog_energy = 0.0
 light_specular = 0.15
 light_bake_mode = 0
 light_cull_mask = 2
@@ -243,6 +234,7 @@ shadow_enabled = true
 position = Vector3(1.92, 2.7, -10.6)
 light_color = Color(1, 0.6, 0.25, 1)
 light_energy = 6.0
+light_volumetric_fog_energy = 0.0
 light_bake_mode = 0
 omni_range = 8.0
 light_cull_mask = 4
@@ -280,6 +272,11 @@ position = Vector3(-0.45, 1.35, -0.55)
 rotation_degrees = Vector3(-40, 65, 0)
 fov = 60.0
 
+[node name="Bulb" type="Camera3D" parent="Views"]
+position = Vector3(0.15, 1.8, 0.25)
+rotation_degrees = Vector3(53, 45, 0)
+fov = 30.0
+
 
 [node name="Furnishings" type="Node3D" parent="." node_paths=PackedStringArray("layout", "seat", "player", "ceiling")]
 script = ExtResource("furniture")
@@ -306,17 +303,21 @@ script = ExtResource("appliances")
 electrics = NodePath("../Electrics")
 light = NodePath("../Lighting/Standing")
 
-[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup")]
+[node name="Telephone" type="Node3D" parent="." node_paths=PackedStringArray("phone", "proxy", "socket", "popup", "modem")]
 script = ExtResource("telephone")
+modem = NodePath("../Computer/Modem")
 popup = NodePath("../Dialogue")
-first_call = ExtResource("phone_call")
 phone = NodePath("../Corner/Phone")
 proxy = NodePath("../Layout/Phone/Handset")
 socket = NodePath("../Layout/Walls/PhoneSocket")
 
-[node name="Curtains" type="Node3D" parent="." node_paths=PackedStringArray("window_model", "dusk")]
+[node name="Window" type="Node3D" parent="." node_paths=PackedStringArray("model", "player")]
+script = ExtResource("window")
+model = NodePath("../Corner/Window")
+player = NodePath("../Player")
+
+[node name="Curtains" type="Node3D" parent="." node_paths=PackedStringArray("dusk")]
 script = ExtResource("curtains")
-window_model = NodePath("../Corner/Window")
 dusk = NodePath("../Lighting/Dusk")
 
 [node name="Clutter" parent="." node_paths=PackedStringArray("bin") instance=ExtResource("clutter")]
@@ -326,11 +327,10 @@ bin = NodePath("../Layout/Cabinet/Bin")
 script = ExtResource("inventory")
 player = NodePath("../Player")
 
-[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("player", "inventory", "tower", "machine")]
+[node name="Drives" type="Node3D" parent="." node_paths=PackedStringArray("inventory", "tower", "machine")]
 script = ExtResource("drives")
 inventory = NodePath("../Inventory")
 machine = NodePath("../Computer/Machine")
-player = NodePath("../Player")
 tower = NodePath("../Corner/Tower")
 discs = Array[NodePath]([NodePath("../Clutter/Disc"), NodePath("../Clutter/SpareDisc")])
 floppies = Array[NodePath]([NodePath("../Clutter/FloppyDisk"), NodePath("../Clutter/SpareFloppy")])

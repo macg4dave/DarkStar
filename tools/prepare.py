@@ -13,6 +13,10 @@ parser.add_argument("output", type=Path)
 parser.add_argument("--scale", type=float, default=1.0)
 parser.add_argument("--yaw", type=float, default=0.0, help="degrees about world up")
 parser.add_argument("--convex", action="store_true")
+parser.add_argument("--coacd", action="store_true",
+                    help="decompose mesh into multi-hull -convcolonly proxies via CoACD")
+parser.add_argument("--coacd-threshold", type=float, default=0.05,
+                    help="CoACD concavity threshold (lower = tighter hulls)")
 parser.add_argument("--ratio", type=float, default=1.0, help="triangle fraction")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
 if not (0 < args.ratio <= 1 and 0 < args.scale < math.inf and math.isfinite(args.yaw)):
@@ -45,11 +49,36 @@ for obj in meshes:
         obj.data.flip_normals()
     if args.ratio < 1:
         obj.modifiers.new("Reduce", "DECIMATE").ratio = args.ratio
-    if args.convex:
+    if args.convex and not args.coacd:
         obj.name = obj.name[:44] + "-convcol"
     print(obj.name, "materials", len(obj.data.materials), "faces", len(obj.data.polygons))
+
+export_objs = list(meshes)
+if args.coacd:
+    try:
+        import coacd
+        import numpy as np
+    except ImportError as exc:
+        raise RuntimeError(
+            "CoACD not installed in Blender Python. Install with: "
+            "<blender-python> -m pip install coacd numpy"
+        ) from exc
+    for obj in meshes:
+        obj.data.calc_loop_triangles()
+        verts = np.array([v.co[:] for v in obj.data.vertices], dtype=np.float64)
+        tris = np.array([t.vertices[:] for t in obj.data.loop_triangles], dtype=np.int32)
+        parts = coacd.run_coacd(coacd.Mesh(verts, tris), threshold=args.coacd_threshold)
+        for idx, (p_verts, p_tris) in enumerate(parts):
+            hull_mesh = bpy.data.meshes.new(f"{obj.name[:32]}_hull{idx}-convcolonly")
+            hull_mesh.from_pydata(p_verts.tolist(), [], p_tris.tolist())
+            hull_mesh.update()
+            hull_obj = bpy.data.objects.new(hull_mesh.name, hull_mesh)
+            bpy.context.collection.objects.link(hull_obj)
+            export_objs.append(hull_obj)
+        print(obj.name, "coacd_hulls", len(parts))
+
 bpy.ops.object.select_all(action="DESELECT")
-for obj in meshes:
+for obj in export_objs:
     obj.select_set(True)
 bpy.context.view_layer.update()
 result = bpy.ops.export_scene.gltf(filepath=str(args.output.resolve()), export_format="GLB",

@@ -40,11 +40,7 @@ func _ready() -> void:
 			PI, false)
 	add_switch("LampSwitch", "Desk lamp", Vector3(-1.16, 0.743, -0.372), PI / 2, true)
 	lamp.clamp_switch = controls["LampSwitch"].get_parent() as StaticBody3D
-	var housing := MeshInstance3D.new()
-	var base := BoxMesh.new()
-	base.size = Vector3(0.048, 0.026, 0.03)
-	housing.mesh = base
-	housing.material_override = Finish.named("rubber")
+	var housing := Finish.block(Vector3(0.048, 0.026, 0.03), "rubber")
 	housing.position = Vector3(-1.185, 0.743, -0.372)
 	add_child(housing)
 	lamp.clamp_moved.connect(_move_clamp.bind(housing))
@@ -60,9 +56,9 @@ func _ready() -> void:
 	accessories = OfficeAccessories.new()
 	accessories.name = "Accessories"
 	add_child(accessories)
+	accessories.modem = computer.get_node("Modem") as Modem
 	accessories.setup(corner, sockets, live.bind("Extension"))
 	accessories.switched.connect(_refresh)
-	sockets.pulled.connect(_refresh)
 	var extension := controls["ExtensionPlug"].get_parent() as OfficePlug
 	extension.refused.assign(OfficeAccessories.NAMES)
 	_printer()
@@ -81,16 +77,9 @@ func _printer() -> void:
 	inkjet = OfficePrinter.new()
 	inkjet.name = "Inkjet"
 	add_child(inkjet)
-	inkjet.setup(printer)
-	var button := StaticBody3D.new()
-	button.name = "PrinterPower"
-	button.position = Vector3(-1.18, 0.788, -0.125)
-	var hit := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(0.023, 0.012, 0.023)
-	hit.shape = box
-	button.add_child(hit)
-	add_child(button)
+	inkjet.setup(printer, computer.machine)
+	var button := OfficeControl.target(self, "PrinterPower", Vector3(-1.18, 0.788, -0.125),
+			Vector3(0.023, 0.012, 0.023))
 	_connect(OfficeControl.make(button, "Printer", "Switch on", "Switch off", false))
 	printer_led = MeshInstance3D.new()
 	var lens := CylinderMesh.new()
@@ -104,8 +93,7 @@ func _printer() -> void:
 ## Two outlets on one plate, and the devices plugged into them if their names differ.
 func _pair(at: Vector3, side: int, first: String, second: String,
 		devices: Array[String] = [first, second]) -> void:
-	var face := OfficeProp.new()
-	face.model = preload("models/outlet.glb")
+	var face := OfficeProp.of(preload("models/outlet.glb"))
 	face.position = at
 	face.rotation.y = side * PI / 2
 	add_child(face)
@@ -144,14 +132,8 @@ func _body(body: PhysicsBody3D, id: String, at: Vector3, angle: float,
 	body.name = id
 	body.position = at
 	body.rotation.y = angle
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = size
-	shape.shape = box
-	body.add_child(shape)
-	var prop := OfficeProp.new()
-	prop.model = model
-	body.add_child(prop)
+	ItemShape.add_box(body, size)
+	body.add_child(OfficeProp.of(model))
 	add_child(body)
 
 
@@ -163,12 +145,8 @@ func add_switch(id: String, title: String, at: Vector3, angle: float, initial: b
 
 func _connect(item: Interactable) -> void:
 	controls[String(item.get_parent().name)] = item
-	item.changed.connect(_changed)
+	item.changed.connect(_refresh.unbind(2))
 	item.restored.connect(_refresh)
-
-
-func _changed(_action: InteractionAction, _decision: Dictionary) -> void:
-	_refresh()
 
 
 func is_on(id: String) -> bool:
@@ -198,12 +176,6 @@ func _refresh() -> void:
 	refreshed.emit()
 
 
-func rewire(device: String, body: RigidBody3D) -> void:
-	var original: Transform3D = body.initial
-	terminals[device] = body.global_transform * (original.affine_inverse() * TERMINALS[device])
-	_wire(device)
-
-
 func _wire(device: String) -> void:
 	var end := terminals[device]
 	var plug := controls[device + "Plug"].get_parent() as OfficePlug
@@ -217,6 +189,9 @@ func _wire(device: String) -> void:
 		var lip := Vector3(guide.x, OfficeLead.CABINET, 0.32)
 		points = OfficeLead.hang(start, lip, OfficePlug.SLACK)
 		points.append(guide)
+	elif not plug.seated() and plug.is_inside_tree():
+		points = OfficeLead.flex_colliding(plug.get_world_3d().direct_space_state, start, guide,
+				plug.shown_length())
 	else:
 		points = OfficeLead.flex(start, guide, plug.shown_length(), rest)
 	match device:

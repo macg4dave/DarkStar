@@ -1,7 +1,11 @@
 #!/bin/sh
 # The Internet icon: connects, or offers to disconnect. The game answers the call.
+# With --no-browser, as YellowWire uses it, it only connects.
+browse=true
+[ "${1:-}" = --no-browser ] && browse=false
 ask() { xmessage -center -title Internet "$@"; }
 if [ -e /run/online ]; then
+  $browse || exit 0
   ask -buttons "Open browser:0,Disconnect:2" -default "Open browser" "You are connected to the Internet."
   case $? in
     0) exec netsurf http://search.local/ ;;
@@ -28,4 +32,5 @@ while [ ! -e /run/online ]; do
   sleep 1
 done
 kill $window
+$browse || exit 0
 exec netsurf http://search.local/

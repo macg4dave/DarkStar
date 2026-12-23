@@ -2,7 +2,7 @@
 
 - Purpose and entry — [tools/layout](../tools/layout/src/main.rs) is a Rust CLI that searches prefabs and compiles a JSON plan into Godot scenes. [source_assets/suite.json](../source_assets/suite.json) is the working example.
 - Ownership — plans own generated scenes and their index. Never hand-edit generated files in prefabs/GROUP. Change the plan and rebuild. Scenes listed under existing, such as functional/open_door.tscn, are hand-authored.
-- Status and open work — demo suite only. Open: no production environments, and walking routes are not tested with a player.
+- Status and open work — the office is the canonical production room and the demo suite remains a layout fixture. Open: the layout suite has no other production environments, and walking routes are tested separately from the compiler.
 
 ## Workflow
 

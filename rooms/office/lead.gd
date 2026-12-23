@@ -27,6 +27,29 @@ static func flex(start: Vector3, end: Vector3, length: float, rest := FLOOR) -> 
 	return points
 
 
+## Physically draped flex using the Rust XpbdCable solver with per-node Jolt surface collision.
+static func flex_colliding(space: PhysicsDirectSpaceState3D, start: Vector3, end: Vector3,
+		length: float, radius := 0.003, segments := 14) -> PackedVector3Array:
+	var cable := XpbdCable.new()
+	cable.setup(start, end, length, segments, radius)
+	var pts := cable.points()
+	var sup := PackedFloat32Array()
+	sup.resize(pts.size())
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = PropHandle.FIXED | PropHandle.LOOSE
+	var grav := Vector3.DOWN * 9.81
+	for pass_idx in 6:
+		pts = cable.points()
+		for i in pts.size():
+			var p := pts[i]
+			ray.from = Vector3(p.x, maxf(p.y, maxf(start.y, end.y)) + 0.05, p.z)
+			ray.to = Vector3(p.x, minf(p.y, minf(start.y, end.y)) - 0.8, p.z)
+			var hit := space.intersect_ray(ray)
+			sup[i] = (hit.position as Vector3).y if hit else FLOOR - radius
+		cable.step(1.0 / 30.0, grav, sup)
+	return cable.points()
+
+
 ## Flex a little longer than the gap it crosses.
 static func hang(start: Vector3, end: Vector3, slack: float, rest := FLOOR) -> PackedVector3Array:
 	return flex(start, end, start.distance_to(end) + slack, rest)

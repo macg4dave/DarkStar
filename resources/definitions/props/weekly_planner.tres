@@ -8,4 +8,5 @@ title = "Weekly planner"
 mass = 0.018
 kind = &"small"
 id = &"prop_weekly_planner"
+material_id = &"paper"
 category = &"prop"

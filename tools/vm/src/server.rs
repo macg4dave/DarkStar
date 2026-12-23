@@ -1,11 +1,10 @@
 //! The hidden server behind the made-up Internet. It is a second, tiny virtual machine without a
 //! screen. A call starts it with one set of sites, and hanging up ends it.
-use crate::{host, line::Line, storage};
+use crate::{host, line::Line, machine, storage};
 use anyhow::{Context, Result};
 use std::{
     io::{BufRead, BufReader},
     net::{TcpListener, TcpStream},
-    path::Path,
     process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver},
     thread,
@@ -28,20 +27,18 @@ impl Drop for Server {
 }
 impl Server {
     fn start(sites: &str) -> Result<Self> {
-        let line = TcpListener::bind("127.0.0.1:0")?;
+        let (line, port) = machine::listen()?;
         line.set_nonblocking(true)?;
-        let port = line.local_addr()?.port();
-        let mut process = Command::new(Path::new(storage::BIN).join("qemu-system-x86_64.exe"))
-            .args(["-nodefaults", "-no-user-config", "-machine", "q35"])
-            .args(["-accel", "whpx", "-m", "128", "-display", "none"])
+        let mut command = machine::emulator()?;
+        plug_in(&mut command, port);
+        let mut process = command
+            .args(["-m", "128", "-display", "none"])
             .args(["-kernel", "server.kernel", "-initrd", "server.initrd"])
             .args(["-append", "console=ttyS0 quiet", "-serial", "stdio"])
             .args([
                 "-drive",
                 &format!("file={sites},if=virtio,format=raw,readonly=on"),
             ])
-            .args(["-netdev", &cable(port)])
-            .args(["-device", "virtio-net-pci,netdev=line,romfile="])
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .spawn()?;
@@ -79,9 +76,13 @@ impl Server {
     }
 }
 
-/// QEMU's end of the line. It can only ever reach the port of this service.
-pub fn cable(port: u16) -> String {
-    format!("stream,id=line,server=off,addr.type=inet,addr.host=127.0.0.1,addr.port={port}")
+/// Give a computer one end of the line. It can only ever reach the port of this service.
+pub fn plug_in(command: &mut Command, port: u16) {
+    let cable =
+        format!("stream,id=line,server=off,addr.type=inet,addr.host=127.0.0.1,addr.port={port}");
+    command
+        .args(["-netdev", &cable])
+        .args(["-device", "virtio-net-pci,netdev=line,romfile="]);
 }
 
 pub struct Modem {
@@ -110,15 +111,16 @@ impl Modem {
         self.number = 0;
         if number != 0 {
             let sites = format!("web{number}.iso");
-            let manifest = std::fs::read_to_string("images.sha256")?;
-            for file in ["server.kernel", "server.initrd", &sites] {
-                storage::verify_file(file, &manifest)?;
-            }
+            storage::verify(&["server.kernel", "server.initrd", &sites])?;
             self.server = Some(Server::start(&sites)?);
             self.number = number;
             self.waiting = true;
         }
         Ok(())
+    }
+    /// Packets sent and received over the line so far.
+    pub fn carried(&self) -> (u64, u64) {
+        self.line.carried()
     }
     /// True once, when the server has answered the call.
     pub fn answered(&mut self) -> Result<bool> {

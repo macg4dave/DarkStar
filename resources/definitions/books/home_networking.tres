@@ -1,0 +1,68 @@
+[gd_resource type="Resource" script_class="BookText" format=3]
+
+[ext_resource type="Script" path="res://gameplay/reading/book_text.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Home Networking"
+subtitle = "Step by step"
+sections = Array[Dictionary]([{
+"title": "Why join computers together?",
+"text": "Two computers in one house soon want the same things: the printer, the modem and each other's files. A network lets them share all three.
+
+The parts have become cheap. Each machine needs a network card. Two machines can be joined by a single cable. For three or more you need a hub or a switch, a small box with a row of sockets."
+}, {
+"title": "Cards and cables",
+"text": "Network cards come in two speeds, 10 and 100 megabits a second. Many do both and choose for themselves.
+
+Use the cable sold as Category 5, with a clear plastic plug at each end like a wide telephone plug. One run should be no longer than 100 metres.
+
+An ordinary cable joins a computer to a hub. To join two computers directly, ask for a crossover cable, in which two pairs of wires change places. The two look the same, so tie a label on it.
+
+Do not run network cable beside mains wiring. Turn off the computer and unplug it before you open the case."
+}, {
+"title": "Giving every machine an address",
+"text": "Each computer needs a number of its own. On a home network use these, which are set aside for private use.
+
+First computer: 192.168.0.1
+Second computer: 192.168.0.2
+Third computer: 192.168.0.3
+
+Set the subnet mask to 255.255.255.0 on all of them.
+
+Only the last figure may differ. Two machines with the same address will both misbehave, and the fault can be puzzling."
+}, {
+"title": "Is it working?",
+"text": "Look at the small lights first. There is one beside each socket on the hub and usually one on the card. If it is dark, the trouble is in the cable, the plug or the power.
+
+Next open a command window on the first computer and type:
+
+ping 192.168.0.2
+
+If the second computer answers, you will see a line for each reply and the time it took.
+
+No answer? Ping the machine's own address. If that fails, the card is not set up. If it works, check the cable and the other computer."
+}, {
+"title": "Sharing files and the printer",
+"text": "Share one folder and not the whole disk. Make a folder for the purpose and put copies in it.
+
+Give the share a password if other people use the house.
+
+A shared printer belongs to the computer that it is plugged into, and that computer must be on before anyone else can print."
+}, {
+"title": "Sharing the telephone line",
+"text": "One computer can dial for all of them. Connect the modem to it and turn on connection sharing. The others are then told to use its address, 192.168.0.1, as their gateway.
+
+Remember that everyone shares the same speed. A modem of 56 kilobits a second moves about five kilobytes each second in practice, so a file of one megabyte takes more than three minutes.
+
+While the modem is on the line, nobody can use the telephone."
+}, {
+"title": "Keeping it safe",
+"text": "A computer on the Internet can be reached by strangers. Do not share files on the machine that dials unless you must, and use a firewall program there.
+
+Keep a virus checker on every computer and bring it up to date each week. Be wary of files that arrive by electronic mail, even from friends.
+
+Last, make copies. A network makes it easy to keep the things that matter on two machines at once."
+}])
+id = &"book_home_networking"
+category = &"book"

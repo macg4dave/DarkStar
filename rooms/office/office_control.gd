@@ -19,19 +19,24 @@ static func press(body: PhysicsBody3D, title: String, label: String) -> Interact
 
 static func make(body: PhysicsBody3D, title: String, enable: String, disable: String,
 		initial: bool) -> Interactable:
-	var item := Interactable.new()
-	item.name = "Interactable"
-	item.entity_id = "office_" + String(body.name).to_snake_case()
-	item.definition_id = item.entity_id
-	item.title = title
+	var id := "office_" + String(body.name).to_snake_case()
+	var item := Interactable.make(id, id, title)
 	item.state = {"on": initial}
 	for on: bool in [true, false]:
-		var action := InteractionAction.new()
-		action.label = enable if on else disable
-		action.id = StringName(action.label.to_snake_case().replace(" ", "_"))
-		action.category = &"interaction"
-		action.when = {"on": not on}
+		var label := enable if on else disable
+		var action := InteractionAction.make(label.to_snake_case().replace(" ", "_"), label,
+				{"on": not on})
 		action.changes = {"on": on}
 		item.actions.append(action)
 	body.add_child(item)
 	return item
+
+
+## An unseen box to aim at, such as a key or a lid.
+static func target(parent: Node3D, id: String, at: Vector3, size: Vector3) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.name = id
+	body.position = at
+	ItemShape.add_box(body, size)
+	parent.add_child(body)
+	return body

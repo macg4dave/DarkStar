@@ -5,10 +5,14 @@ extends Node
 
 ## The power state changed.
 signal changed
+## The computer started again without losing power.
+signal restarted
 ## A new picture arrived. light is its average colour.
 signal drawn(light: Color)
 ## A fixed status line from the guest, such as "desktop".
 signal reported(words: PackedStringArray)
+## A program in the guest printed a page. It only comes after take_page.
+signal printed(page: PrintedPage)
 
 enum State {
 	OFF,
@@ -49,6 +53,9 @@ var disk := 0
 var cd_reads := 0
 ## Whether the guest runs the floppy motor, as it does for every access.
 var floppy_motor := false
+## Packets sent and received over the telephone line so far.
+var sent := 0
+var received := 0
 ## Pictures received since the start.
 var frames := 0
 ## Shortest time between pictures, in milliseconds. Negative stops them.
@@ -57,6 +64,8 @@ var _error := ""
 var _pipe: FileAccess
 var _reader := Thread.new()
 var _waiting := false
+## The reset button was pressed, and the service has not ended yet.
+var _restarting := false
 var _next := 0
 var _buttons := 0
 var _media: Dictionary[String, int] = {}
@@ -74,6 +83,15 @@ func _process(_delta: float) -> void:
 func _exit_tree() -> void:
 	cut_power()
 	_finish()
+
+
+## Where a file outside the game pack is on this PC. cargo dev package puts them in the computer
+## folder beside the program, because Windows cannot run or open anything inside the pack.
+static func host_path(source: String, packaged: String,
+		exported := not OS.has_feature("editor")) -> String:
+	if exported:
+		return OS.get_executable_path().get_base_dir().path_join("computer").path_join(packaged)
+	return ProjectSettings.globalize_path(source)
 
 
 func is_on() -> bool:
@@ -95,6 +113,12 @@ func dial(number: int) -> void:
 		_send({"op": "call", "number": number})
 
 
+## The printer in the room can take one page. Until then pages wait in the computer.
+func take_page() -> void:
+	if state == State.RUNNING:
+		_send({"op": "paper"})
+
+
 func media_number(drive: String) -> int:
 	return _media.get(drive, 0)
 
@@ -106,13 +130,15 @@ func start() -> void:
 	disk = 0
 	cd_reads = 0
 	floppy_motor = false
+	sent = 0
+	received = 0
 	frames = 0
 	_buttons = 0
 	_waiting = false
 	var folder := OS.get_environment("DARKVM_HOME")
 	if folder.is_empty():
-		folder = ProjectSettings.globalize_path(images)
-	var process := OS.execute_with_pipe(ProjectSettings.globalize_path(SERVICE),
+		folder = host_path(images, "images/" + images.get_file())
+	var process := OS.execute_with_pipe(host_path(SERVICE, SERVICE.get_file()),
 			["--images", folder, station])
 	if process.is_empty():
 		_fail("the darkvm service is missing. Build tools/vm")
@@ -133,6 +159,19 @@ func shut_down() -> void:
 	if is_on():
 		_send({"op": "shutdown"})
 		_enter(State.STOPPING)
+
+
+## Start again at once, as the reset button does. Unsaved work in the guest is lost.
+## The service starts anew, because the boot loader hangs after a warm reset under WHPX. Until then
+## the computer counts as on, so its lights and fan carry on.
+func reset() -> void:
+	if not is_on():
+		return
+	_restarting = true
+	restarted.emit()
+	_send({"op": "off"})
+	if state == State.STOPPING:
+		_enter(State.RUNNING)
 
 
 ## Switch off at once. Unsaved work in the guest is lost.
@@ -205,7 +244,12 @@ func _finish() -> void:
 	var switched_off: bool = _reader.wait_to_finish()
 	_pipe = null
 	texture = null
-	if state == State.STOPPING or (switched_off and _error.is_empty()):
+	var again := _restarting and state != State.STOPPING and _error.is_empty()
+	_restarting = false
+	if again:
+		state = State.OFF
+		start()
+	elif state == State.STOPPING or (switched_off and _error.is_empty()):
 		_enter(State.OFF)
 	else:
 		_fail(_error if _error else "the service ended without a reason")
@@ -222,11 +266,17 @@ func _report(packet: Dictionary) -> void:
 		cd_reads = int(packet.cd)
 	if packet.get("floppy") is bool:
 		floppy_motor = packet.floppy
+	if packet.get("sent") is float:
+		sent = int(packet.sent)
+	if packet.get("received") is float:
+		received = int(packet.received)
 	if packet.has("pid") and state == State.STARTING:
 		_enter(State.RUNNING)
 		for drive: String in _media:
 			if _media[drive]:
 				_send({"op": "media", "drive": drive, "number": _media[drive]})
+	if packet.has("unprintable"):
+		push_warning("Computer %s cannot print: %s" % [station, packet.unprintable])
 	if packet.has("no_answer"):
 		push_warning("Computer %s cannot go online: %s" % [station, packet.no_answer])
 	if packet.get("guest") is String:
@@ -263,20 +313,36 @@ func _read(pipe: FileAccess) -> bool:
 			return false
 		if packet.has("stopped"):
 			return true
+		if packet.has("paper"):
+			var dots := _dots(pipe, Vector2i(packet.paper[0], packet.paper[1]))
+			if not dots:
+				return false
+			_print.call_deferred(PrintedPage.of(dots, packet.words))
+			continue
 		if not packet.has("w"):
 			_report.call_deferred(packet)
 			continue
-		var size := Vector2i(packet.w, packet.h)
-		var pixels := PackedByteArray()
-		while pixels.size() < size.x * size.y * 3:
-			var part := pipe.get_buffer(size.x * size.y * 3 - pixels.size())
-			if part.is_empty():
-				return false
-			pixels.append_array(part)
+		var image := _dots(pipe, Vector2i(packet.w, packet.h))
+		if not image:
+			return false
 		# Prepare the picture here, so that the main thread only uploads it.
-		var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pixels)
 		image.convert(Image.FORMAT_RGBA8)
 		image.generate_mipmaps()
 		var last := image.get_data().slice(image.get_mipmap_offset(image.get_mipmap_count()))
 		_show.call_deferred(image, Color8(last[0], last[1], last[2]))
 	return false
+
+
+## Read a picture of this size, or nothing when the service ends first.
+func _dots(pipe: FileAccess, size: Vector2i) -> Image:
+	var pixels := PackedByteArray()
+	while pixels.size() < size.x * size.y * 3:
+		var part := pipe.get_buffer(size.x * size.y * 3 - pixels.size())
+		if part.is_empty():
+			return null
+		pixels.append_array(part)
+	return Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGB8, pixels)
+
+
+func _print(page: PrintedPage) -> void:
+	printed.emit(page)

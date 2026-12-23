@@ -2,7 +2,9 @@
 //! layer of its own files over that core. See docs/computers.md
 mod media;
 use crate::assets::digest;
-use crate::process::{cargo, check, godot, logged, publish};
+use crate::package::sum;
+use crate::process::{cargo, check, check_within, godot, logged, publish, qemu_dir, stdout};
+use crate::VM;
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::{
@@ -16,15 +18,18 @@ use std::{
 
 const CORE: &str = "tools/vm/core";
 const SYSTEMS: &str = "tools/vm/systems";
+const MEDIA: &str = "tools/vm/media";
+const YELLOWWIRE: &str = "tools/vm/yellowwire";
 const IMAGES: &str = ".local/images";
-const QEMU_IMG: &str = r"C:\Program Files\qemu\qemu-img.exe";
+/// The files of every system that never change once it is built.
+const FROZEN: [&str; 4] = ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"];
 const CORE_DATE: &str = "2002-01-15T12:00:00";
 /// Where the only partition starts on the disk, as tools/vm/core/build.sh makes it.
 const PARTITION: &str = "disk.raw?offset=1048576";
 
 #[derive(clap::Args)]
 pub struct Args {
-    /// A folder in tools/vm/systems, or core to rebuild the shared operating system
+    /// A folder in tools/vm/systems, core for the shared operating system, or yellowwire
     name: String,
 }
 
@@ -34,6 +39,9 @@ pub fn main(args: &Args) -> Result<()> {
     ensure!(plain(name), "bad system name {name}");
     if name == "core" {
         return core();
+    }
+    if name == "yellowwire" {
+        return yellowwire().map(drop);
     }
     ensure!(
         Path::new(SYSTEMS).join(name).is_dir(),
@@ -48,7 +56,7 @@ pub fn main(args: &Args) -> Result<()> {
 
 /// Start the finished image twice and use it. The image is frozen, so this leaves no trace in it.
 fn boot(name: &str) -> Result<()> {
-    let mut service = cargo("build", "tools/vm/Cargo.toml", &["--release"]);
+    let mut service = cargo("build", VM, &["--release"]);
     check("vm_build", &mut service, "Finished")?;
     let mut start = godot(["--headless", "--path", ".", "--script", "tests/vm/home.gd"]);
     start.env("DARKVM_HOME", ready(name)?);
@@ -65,6 +73,74 @@ pub fn ready(name: &str) -> Result<PathBuf> {
         "{name} is not built. Run cargo dev image {name}"
     );
     Ok(std::path::absolute(folder)?)
+}
+
+/// Copy a built system for other people. Its discs are built again without the files that Git
+/// ignores, because saved copies of real sites belong to their owners.
+pub fn release(name: &str, target: &Path) -> Result<()> {
+    let built = ready(name)?;
+    let local = ignored(&[MEDIA, SYSTEMS, CORE])?;
+    if let Some(path) = local.iter().find(|path| !path.starts_with(MEDIA)) {
+        bail!("{path} is ignored by Git but may be in the image");
+    }
+    let text = fs::read_to_string(Path::new(SYSTEMS).join(name).join("system.json"))?;
+    let settings = Settings::parse(&text)?;
+    let manifest = fs::read_to_string(built.join("images.sha256"))?;
+    let stage = tempfile::Builder::new()
+        .prefix(".release-")
+        .tempdir_in(IMAGES)?;
+    for file in FROZEN {
+        fs::copy(built.join(file), stage.path().join(file))?;
+        ensure!(
+            manifest.contains(&sum(&stage.path().join(file))?),
+            "{file} changed"
+        );
+    }
+    fs::copy(
+        built.join("machine.json"),
+        stage.path().join("machine.json"),
+    )?;
+    finish(stage.path(), &settings, &local)?;
+    fs::rename(stage.keep(), target)?;
+    Ok(())
+}
+
+/// Add the discs to a system, and the list of sums that the computer service checks.
+fn finish(stage: &Path, settings: &Settings, local: &HashSet<String>) -> Result<()> {
+    let discs = media::build(stage, seconds(&settings.clock)?, local)?;
+    let files = FROZEN.into_iter().chain(discs.iter().map(String::as_str));
+    let sums: String = files
+        .map(|file| sum(&stage.join(file)))
+        .collect::<Result<_>>()?;
+    fs::write(stage.join("images.sha256"), sums)?;
+    Ok(())
+}
+
+/// Names and versions of the Linux packages in the core of a built system.
+pub fn packages(name: &str) -> Result<String> {
+    let core = folder("core");
+    ensure!(
+        digest(&core.join("core.qcow2"))? == digest(&ready(name)?.join("core.qcow2"))?,
+        "{name} uses an older core. Run cargo dev image {name}"
+    );
+    Ok(fs::read_to_string(core.join("versions"))?)
+}
+
+fn ignored(folders: &[&str]) -> Result<HashSet<String>> {
+    let options = ["--others", "--ignored", "--exclude-standard"];
+    Ok(git_files(&options, folders)?.into_iter().collect())
+}
+
+/// Paths that git ls-files gives.
+pub fn git_files(options: &[&str], folders: &[&str]) -> Result<Vec<String>> {
+    let mut command = Command::new("git");
+    command
+        .args(["ls-files", "-z"])
+        .args(options)
+        .arg("--")
+        .args(folders);
+    let text = stdout(&mut command)?;
+    Ok(text.split_terminator('\0').map(str::to_owned).collect())
 }
 
 /// Where a finished image lives.
@@ -105,7 +181,9 @@ fn core() -> Result<()> {
         build.args(["--exec", "bash", "tools/vm/core/build.sh"]);
         let place = stage.file_name().context("unnamed folder")?;
         build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
-        check("image_core", &mut build, "CORE_READY")?;
+        // It also downloads and compiles the browser.
+        let limit = Duration::from_secs(1200);
+        check_within(limit, "image_core", &mut build, "CORE_READY")?;
         let mut tree = tree(&fs::read_to_string(stage.join("tree"))?)?;
         let os = stage.join("os.qcow2");
         let raw = stage.join("disk.raw");
@@ -128,12 +206,44 @@ fn core() -> Result<()> {
     })
 }
 
+/// Build YellowWire for the guest, unless what is built is newer than its source.
+fn yellowwire() -> Result<PathBuf> {
+    let program = folder("yellowwire").join("yellowwire");
+    let source = Path::new(YELLOWWIRE);
+    let mut files: Vec<PathBuf> = ["Cargo.toml", "Cargo.lock", "build.sh", "files.txt"]
+        .map(|name| source.join(name))
+        .into();
+    for entry in fs::read_dir(source.join("src"))? {
+        files.push(entry?.path());
+    }
+    if program.is_file() {
+        let built = fs::metadata(&program)?.modified()?;
+        let mut current = true;
+        for file in files {
+            current &= fs::metadata(file)?.modified()? < built;
+        }
+        if current {
+            return Ok(program);
+        }
+    }
+    staged("yellowwire", |stage| {
+        let mut build = Command::new("wsl");
+        build.args(["--exec", "bash", "tools/vm/yellowwire/build.sh"]);
+        let place = stage.file_name().context("unnamed folder")?;
+        build.arg(format!("{IMAGES}/{}", place.to_string_lossy()));
+        let limit = Duration::from_secs(1200);
+        check_within(limit, "image_yellowwire", &mut build, "YELLOWWIRE_READY")
+    })?;
+    Ok(program)
+}
+
 fn system(name: &str) -> Result<()> {
     let source = Path::new(SYSTEMS).join(name);
     let path = source.join("system.json");
     let text = fs::read_to_string(&path).with_context(|| path.display().to_string())?;
     let settings = Settings::parse(&text).with_context(|| path.display().to_string())?;
     let core = folder("core");
+    let program = yellowwire()?;
     staged(name, |stage| {
         // A link shares the space, and keeps this system working when the core is rebuilt.
         for file in ["core.qcow2", "server.kernel", "server.initrd"] {
@@ -146,6 +256,9 @@ fn system(name: &str) -> Result<()> {
         let dates = |path: &str| settings.date(path);
         let used = apply(stage, &source.join("files"), &mut tree, &dates)?;
         let boot = tempfile::tempdir()?;
+        let programs = boot.path().join("usr/local/bin");
+        fs::create_dir_all(&programs)?;
+        fs::copy(&program, programs.join("yellowwire"))?;
         fs::create_dir_all(boot.path().join("boot/grub"))?;
         fs::write(boot.path().join("boot/grub/grub.cfg"), settings.loader())?;
         apply(stage, boot.path(), &mut tree, &dates)?;
@@ -163,12 +276,7 @@ fn system(name: &str) -> Result<()> {
             &stage.join("machine.json"),
             settings.machine().to_string().as_bytes(),
         )?;
-        let mut sums = String::new();
-        for file in ["core.qcow2", "base.qcow2", "server.kernel", "server.initrd"] {
-            writeln!(sums, "{}  {file}", digest(&stage.join(file))?)?;
-        }
-        media::build(stage, &mut sums, seconds(&settings.clock)?)?;
-        fs::write(stage.join("images.sha256"), sums)?;
+        finish(stage, &settings, &HashSet::new())?;
         let size = fs::metadata(layer)?.len() / 1024;
         println!("{} files, {size} KB over the core", used.len());
         Ok(())
@@ -176,13 +284,9 @@ fn system(name: &str) -> Result<()> {
 }
 
 fn qemu_img(words: &[&str], paths: &[&Path]) -> Result<()> {
-    let output = Command::new(QEMU_IMG)
-        .args(words)
-        .args(paths)
-        .output()
-        .context("cannot start qemu-img")?;
-    let error = String::from_utf8_lossy(&output.stderr);
-    ensure!(output.status.success(), "qemu-img {}: {error}", words[0]);
+    let mut command = Command::new(qemu_dir().join("qemu-img.exe"));
+    command.args(words).args(paths);
+    stdout(&mut command)?;
     Ok(())
 }
 
@@ -343,7 +447,7 @@ fn apply(
         let mut mode = 0o040755;
         if !is_folder {
             let data = fs::read(files.join(&path))?;
-            mode = if data.starts_with(b"#!") {
+            mode = if data.starts_with(b"#!") || data.starts_with(b"\x7fELF") {
                 0o100755
             } else {
                 0o100644

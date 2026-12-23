@@ -23,40 +23,77 @@ const STAVES := 12
 ## Flat paper supports things on its face, below the curled corners of its mesh.
 @export var sheet := false
 @export var draw_up := false
+## Physical material preset name (paper, cardboard, wood, plastic, ceramic, metal, rubber, fabric)
+## or an explicit MaterialSpec override.
+@export var material_id: StringName = &""
+@export var material: MaterialSpec
+## What it says, for a book that can be opened and read.
+@export var text: BookText
+
+
+## Build a loose prop with its identity, title, weight and placement.
+static func make(id: String, title_text: String, weight: float, at := Transform3D.IDENTITY,
+		def: PropDefinition = null) -> LooseProp:
+	var body := LooseProp.new()
+	body.definition = def
+	body.name = id
+	body.title = title_text
+	body.mass = weight
+	body.transform = at
+	return body
 
 
 func _ready() -> void:
 	if definition:
 		title = definition.title
 		mass = definition.mass
+	var spec := _resolve_material()
 	collision_layer = PropHandle.LOOSE
 	collision_mask = PropHandle.FIXED | PropHandle.LOOSE
 	continuous_cd = true
-	angular_damp = 1.5
-	var box := _bounds()
+	linear_damp = spec.linear_damp
+	angular_damp = spec.angular_damp
+	physics_material_override = spec.physics_material()
+	set_meta(&"material_spec", spec)
+	Finish.unbaked(self)
+	var box := ItemShape.seen(self)
 	if hollow:
 		_cup(box)
 	elif tray:
 		_tray(box)
+	elif ItemShape.adopt_hulls(self, self) > 0:
+		contact_monitor = true
+		max_contacts_reported = 8
 	else:
 		var size := box.size.max(Vector3.ONE * thinnest)
 		if sheet:
 			size.y = 0.001
+			PaperSheet.attach(self, box.size.x * box.size.z, String(name).hash())
 		# Thicken upwards only, or paper would float above the desk.
-		_add_box(box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0), size)
-	var item := Interactable.new()
-	item.name = "Interactable"
-	item.entity_id = "office_" + String(name).to_snake_case()
-	item.definition_id = "office_loose"
-	item.title = title
+		ItemShape.add_box(self, size, box.get_center() + Vector3(0, (size.y - box.size.y) / 2, 0))
+	if balance_height > 0.0 and center_of_mass_mode != RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM:
+		center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM
+		center_of_mass = Vector3(box.get_center().x, box.position.y + box.size.y * balance_height,
+				box.get_center().z)
+	var item := Interactable.make("office_" + String(name).to_snake_case(), "office_loose", title)
 	item.reach = 2.0
 	item.actions = [
 		preload("res://gameplay/interaction/pick_up.tres"),
-		preload("res://gameplay/interaction/inspect.tres"),
 	]
-	if definition and definition.kind:
-		item.add_to_group(&"storable")
-		item.set_meta(&"kind", String(definition.kind))
+	item.add_to_group(&"storable")
+	item.set_meta(&"kind", String(definition.kind) if definition else "")
+	if definition and definition.tool:
+		item.set_meta(&"tool", definition.tool)
+	if definition and definition.recording:
+		item.set_meta(&"recording", definition.recording)
+	if text:
+		item.set_meta(&"text", text)
+		Inventory.add_carried(item, &"read", "Read")
+		item.drag_action = item.actions[0]
+	if find_children("*", "WritingSurface", false, false).is_empty() and (spec.id == &"paper" or sheet):
+		WritingSurface.attach_paper(self, box, sheet)
+	for page: WritingSurface in find_children("*", "WritingSurface", false, false):
+		page.belong(item)
 	item.changed.connect(_used.bind(item))
 	add_child(item)
 	var handle := PropHandle.new()
@@ -65,20 +102,28 @@ func _ready() -> void:
 	handle.draw_up = draw_up
 	handle.taken.connect(_touch.bind(item))
 	add_child(handle)
+	ContactAudio.attach(self, spec.acoustic_class)
+	Inventory.offer(item)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
-	get_tree().physics_frame.connect(_rest, CONNECT_ONE_SHOT)
+	get_tree().physics_frame.connect(set_sleeping.bind(true), CONNECT_ONE_SHOT)
 
 
-func _rest() -> void:
-	sleeping = true
+func _resolve_material() -> MaterialSpec:
+	if material:
+		return material
+	if material_id != &"":
+		return MaterialSpec.preset(material_id)
+	if sheet:
+		return MaterialSpec.preset(&"paper")
+	if definition:
+		return definition.physical_material()
+	if hollow > 0.0:
+		return MaterialSpec.preset(&"ceramic")
+	return MaterialSpec.preset(&"plastic")
 
 
 func _used(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.id == &"inspect" and not get_tree().paused:
-		var preview := preload("inspection.gd").new()
-		add_child(preview)
-		preview.show_item(item)
-	elif action.id == &"store":
+	if action.id == &"store":
 		_remember(item)
 
 
@@ -91,17 +136,6 @@ func _touch(at: Vector3, item: Interactable) -> void:
 	_remember(item)
 	var local := to_local(at)
 	item.state.contact = [local.x, local.y, local.z]
-
-
-func _bounds() -> AABB:
-	var box := AABB()
-	var into := global_transform.affine_inverse()
-	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
-		# Baked bounce would stay behind when the thing is moved. It still receives bounced light.
-		mesh.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-		var part := into * mesh.global_transform * mesh.get_aabb()
-		box = box.merge(part) if box.has_volume() else part
-	return box
 
 
 ## A floor and a ring of staves, so things can stand inside.
@@ -119,38 +153,38 @@ func _cup(box: AABB) -> void:
 	var base := CylinderShape3D.new()
 	base.radius = hollow
 	base.height = WALL
-	_add(base, Transform3D(Basis.IDENTITY, Vector3(0, WALL / 2, 0)))
+	ItemShape.add(self, base, Transform3D(Basis.IDENTITY, Vector3(0, WALL / 2, 0)))
 	var width := 2 * hollow * tan(PI / STAVES)
 	for i in STAVES:
 		var turned := Basis(Vector3.UP, TAU * i / STAVES)
 		var at := turned * Vector3(0, height / 2, hollow - WALL / 2)
-		_add_box(at, Vector3(width, height, WALL), turned)
+		ItemShape.add_box(self, Vector3(width, height, WALL), at, turned)
 	var spare := box.end.x - hollow
 	if spare > 0.01:
-		_add_box(Vector3(hollow + spare / 2, height / 2, 0), Vector3(spare, height * 0.6, 0.014))
+		ItemShape.add_box(self, Vector3(spare, height * 0.6, 0.014),
+				Vector3(hollow + spare / 2, height / 2, 0))
 
 
 func _tray(box: AABB) -> void:
 	contact_monitor = true
 	max_contacts_reported = 8
 	var middle := box.get_center()
-	_add_box(Vector3(middle.x, box.position.y + tray / 2, middle.z),
-			Vector3(box.size.x, tray, box.size.z))
+	ItemShape.add_box(self, Vector3(box.size.x, tray, box.size.z),
+			Vector3(middle.x, box.position.y + tray / 2, middle.z))
 	for side: float in [-0.5, 0.5]:
-		_add_box(middle + Vector3(side * (box.size.x - tray), 0, 0),
-				Vector3(tray, box.size.y, box.size.z))
-		_add_box(middle + Vector3(0, 0, side * (box.size.z - tray)),
-				Vector3(box.size.x, box.size.y, tray))
+		ItemShape.add_box(self, Vector3(tray, box.size.y, box.size.z),
+				middle + Vector3(side * (box.size.x - tray), 0, 0))
+		ItemShape.add_box(self, Vector3(box.size.x, box.size.y, tray),
+				middle + Vector3(0, 0, side * (box.size.z - tray)))
 
 
-func _add_box(at: Vector3, size: Vector3, turned := Basis.IDENTITY) -> void:
-	var shape := BoxShape3D.new()
-	shape.size = size
-	_add(shape, Transform3D(turned, at))
-
-
-func _add(shape: Shape3D, at: Transform3D) -> void:
-	var node := CollisionShape3D.new()
-	node.shape = shape
-	node.transform = at
-	add_child(node)
+## Look like a copy of this part, stretched to a size.
+func wear(part: MeshInstance3D, size: Vector3) -> void:
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = part.mesh
+	var bounds := mesh.get_aabb()
+	size.z -= 0.001
+	mesh.scale = size / bounds.size
+	mesh.position = mesh.basis * -bounds.get_center()
+	mesh.position.y = -bounds.position.y * mesh.scale.y
+	add_child(mesh)

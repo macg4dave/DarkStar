@@ -18,9 +18,22 @@ signal activity(action: InteractionAction, phase: String, elapsed: float)
 ## Used where it stands, such as a screen in the room. The prompt leaves the view clear, the
 ## window pointer is hidden and the owner moves the camera.
 @export var in_place := false
+## What to highlight when the visible model stands outside the body. Empty uses the body's own
+## meshes, or else frames its collision boxes.
+@export var models: Array[Node3D]
 ## Optional alternative to the default click when the pointer moves with the button down.
 var drag_action: InteractionAction
 var busy := false
+
+
+## An item made by code. Add it to its body, which gives it its place.
+static func make(entity: String, definition: String, words: String) -> Interactable:
+	var item := Interactable.new()
+	item.name = "Interactable"
+	item.entity_id = entity
+	item.definition_id = definition
+	item.title = words
+	return item
 
 
 func _ready() -> void:
@@ -31,13 +44,16 @@ func _ready() -> void:
 
 func available(point: StringName) -> Array[InteractionAction]:
 	var result: Array[InteractionAction] = []
+	# What one part does comes before what the whole thing does.
+	var whole: Array[InteractionAction] = []
 	if state.get("disabled", false):
 		return result
 	for action in actions:
 		if action.point and action.point != point:
 			continue
 		if action.matches(state):
-			result.append(action)
+			(result if action.point else whole).append(action)
+	result.append_array(whole)
 	return result
 
 

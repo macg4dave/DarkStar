@@ -8,4 +8,5 @@ title = "Sticky notes"
 mass = 0.06
 kind = &"small"
 id = &"prop_sticky_notes"
+material_id = &"paper"
 category = &"prop"

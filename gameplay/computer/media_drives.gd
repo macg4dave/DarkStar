@@ -14,7 +14,6 @@ const TRAVEL := 0.139
 const TRAY_TIME := 0.45
 
 @export var machine: VirtualMachine
-@export var player: Player
 @export var inventory: Inventory
 @export var tower: Node3D
 @export var discs: Array[NodePath]
@@ -27,24 +26,35 @@ var tray: MeshInstance3D
 var tray_shape: CollisionShape3D
 var motion: Tween
 ## Closes the tray by pushing it, because an open tray hides its button from above.
-var push := InteractionAction.new()
+var push := InteractionAction.make(&"drive_disc_push", "Close tray", {"open": true}, &"Lip")
+## Pushes the floppy out with the button of its drive.
+var release := InteractionAction.make(&"drive_floppy_release", "Eject", {"loaded": true},
+		&"Button")
 
 
 func _ready() -> void:
+	add_to_group(HeldUse.GROUP)
 	global_transform = tower.global_transform
 	_register(discs, CD)
 	_register(floppies, FLOPPY)
-	slots[CD] = _control("Disc", "CD-ROM", 0.384, 0.148, 0.028)
+	slots[CD] = _control("Disc", "CD drive", 0.384, 0.148, 0.028)
 	slots[FLOPPY] = _control("Floppy", "Floppy drive", 0.278, 0.148, 0.056)
-	eject = _control("Eject", "CD button", 0.36, 0.14, 0.019)
-	push.id = &"drive_disc_push"
-	push.category = &"interaction"
-	push.label = "Close tray"
-	push.tags = PackedStringArray(["removable_media"])
-	push.when = {"open": true}
+	eject = _control("Eject", "CD button", 0.361, 0.034, 0.019)
+	# The button at the right of the CD drive, not the whole strip below the tray.
+	eject.get_parent_node_3d().position.x = 0.056
+	TouchPart.add(eject, &"Button", AABB(Vector3(-0.017, -0.0095, -0.006),
+			Vector3(0.034, 0.019, 0.012)))
+	release.tags = PackedStringArray(["removable_media"])
+	push.tags = release.tags
+	TouchPart.add(slots[FLOPPY], release.point,
+			AABB(Vector3(0.021, -0.02, -0.006), Vector3(0.031, 0.026, 0.012)))
+	slots[FLOPPY].actions.append(release)
+
+	# The front of the open tray, where a finger pushes it.
+	TouchPart.add(slots[CD], push.point, AABB(Vector3(-0.07, -0.03, 0.1), Vector3(0.14, 0.05, 0.05)))
 	slots[CD].actions.append(push)
 	eject.state.open = false
-	eject.changed.connect(_toggle)
+	eject.changed.connect(_toggle.unbind(2))
 	for kind: String in slots:
 		slots[kind].changed.connect(_use.bind(kind))
 	_make_tray()
@@ -55,7 +65,7 @@ func _ready() -> void:
 ## The guest may open the tray, but only to give back a disc it has.
 func _eject_requested() -> void:
 	if machine.is_on() and machine.media_number("cd") and not eject.state.open:
-		_toggle(null, {})
+		_toggle()
 
 
 ## Record only a mount report matching a medium physically attached to this guest.
@@ -97,8 +107,11 @@ func refresh() -> void:
 		if kind == CD and not opened:
 			label = "Open tray"
 		elif loaded:
-			label = "Take %s into inventory" % loaded[0].title
+			label = "Take out " + loaded[0].title
 		slots[kind].actions[0].label = label
+		if kind == FLOPPY:
+			slots[kind].state.loaded = not loaded.is_empty()
+			release.label = "Eject " + loaded[0].title if loaded else "Eject"
 
 
 func moving() -> bool:
@@ -113,10 +126,24 @@ func insert(item: Interactable, kind: String) -> bool:
 	inventory.move(item, "drive")
 	if kind == CD:
 		refresh()
-		_toggle(null, {})
+		_toggle()
 	else:
 		_feed(item, true)
 	return true
+
+
+## Put a medium in from the inventory, opening the tray for it first.
+func _load(item: Interactable, kind: String) -> void:
+	if kind == CD and not eject.state.open:
+		_toggle()
+		if motion and motion.is_valid():
+			await motion.finished
+		if not is_inside_tree() or not is_instance_valid(item):
+			return
+		await get_tree().physics_frame
+		if not is_inside_tree() or not is_instance_valid(item):
+			return
+	insert(item, kind)
 
 
 func _selected(item: Interactable) -> void:
@@ -126,9 +153,8 @@ func _selected(item: Interactable) -> void:
 func _register(paths: Array[NodePath], kind: String) -> void:
 	for i in paths.size():
 		var item := get_node(paths[i]).get_node("Interactable") as Interactable
-		item.title = "%s %d" % [kind, i + 1]
+		item.title = "%s %d" % ["Floppy disk" if kind == FLOPPY else kind, i + 1]
 		numbers[item] = i + 1
-		item.changed.connect(_drop.bind(item))
 
 
 func _control(id: String, title: String, height: float, width: float, depth: float) -> Interactable:
@@ -136,20 +162,10 @@ func _control(id: String, title: String, height: float, width: float, depth: flo
 	body.name = id
 	body.position = Vector3(0, height, 0.223)
 	add_child(body)
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(width, depth, 0.012)
-	shape.shape = box
-	body.add_child(shape)
-	var item := Interactable.new()
-	item.name = "Interactable"
-	item.entity_id = "drive_" + id.to_snake_case()
-	item.definition_id = "removable_drive"
-	item.title = title
+	ItemShape.add_box(body, Vector3(width, depth, 0.012))
+	var item := Interactable.make("drive_" + id.to_snake_case(), "removable_drive", title)
 	item.reach = 2.0
-	var action := InteractionAction.new()
-	action.id = StringName(item.entity_id)
-	action.category = &"interaction"
+	var action := InteractionAction.make(item.entity_id, "")
 	action.tags = PackedStringArray(["removable_media"])
 	item.actions = [action]
 	body.add_child(item)
@@ -174,11 +190,7 @@ func _make_tray() -> void:
 	lip.mesh = face
 	lip.position.z = TRAVEL / 2
 	tray.add_child(lip)
-	tray_shape = CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = box.size
-	tray_shape.shape = shape
-	slots[CD].get_parent().add_child(tray_shape)
+	tray_shape = ItemShape.add_box(slots[CD].get_parent(), box.size)
 
 
 func _slide(offset: float) -> void:
@@ -191,12 +203,7 @@ func _slide(offset: float) -> void:
 		body.visible = tray.visible
 
 
-func follow_tower() -> void:
-	if not moving() and eject.state.open:
-		_slide(TRAVEL)
-
-
-func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
+func _toggle() -> void:
 	if moving():
 		return
 	eject.state.open = not eject.state.open
@@ -210,11 +217,11 @@ func _toggle(_action: InteractionAction, _decision: Dictionary) -> void:
 	motion.finished.connect(refresh)
 
 
-func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void:
+func _use(action: InteractionAction, _decision: Dictionary, kind: String) -> void:
 	if moving():
 		return
 	if action == push or (kind == CD and not eject.state.open):
-		_toggle(action, decision)
+		_toggle()
 		return
 	var loaded := inventory.matching(kind, "drive")
 	if loaded:
@@ -222,27 +229,28 @@ func _use(action: InteractionAction, decision: Dictionary, kind: String) -> void
 			machine.set_media("floppy", 0)
 			_feed(loaded[0], false)
 			return
-		inventory.move(loaded[0], "inventory")
+		inventory.give(loaded[0])
 		refresh()
 	else:
 		inventory.picker.choose(slots[kind].title, inventory.matching(kind), "Insert", _selected)
 
 
-func _drop(action: InteractionAction, _decision: Dictionary, item: Interactable) -> void:
-	if action.mode != InteractionAction.Mode.MOVE or item.state.location != "world":
-		return
-	var user := player.interactor
-	var camera := user.camera
-	var direction := -camera.global_basis.z
-	if user.pointing:
-		direction = camera.project_ray_normal(user.pointer)
-	var probe := InteractionProbe.new()
-	probe.exclude = user.probe.exclude.duplicate()
-	probe.exclude.append((item.get_parent() as RigidBody3D).get_rid())
-	var hit := probe.scan(camera, direction, null, 2.0, user.mask)
-	var kind := inventory.kinds[item]
-	if hit == slots[kind]:
-		insert(item, kind)
+## The drive for the medium in hand. A closed tray has to be opened first.
+func held_uses(item: Interactable) -> Array[HeldUse]:
+	var found: Array[HeldUse] = []
+	var kind: String = inventory.kinds.get(item, "")
+	if moving() or not numbers.has(item) or inventory.matching(kind, "drive"):
+		return found
+	var body := slots[kind].get_parent() as StaticBody3D
+	var use := HeldUse.make("Insert " + item.title, body.global_transform, ItemShape.boxes(body),
+			insert.bind(item, kind))
+	use.named(slots[kind].title, _load.bind(item, kind))
+	if kind == CD and not eject.state.open:
+		use.label = "Open tray"
+		use.act = _toggle
+		use.keeps = true
+	found.append(use)
+	return found
 
 
 func _feed(item: Interactable, inserting: bool) -> void:
@@ -258,5 +266,5 @@ func _feed(item: Interactable, inserting: bool) -> void:
 	motion.tween_callback(func() -> void:
 		body.hide()
 		if not inserting:
-			inventory.move(item, "inventory")
+			inventory.give(item)
 		refresh())

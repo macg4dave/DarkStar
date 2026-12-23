@@ -98,6 +98,7 @@ func _ready() -> void:
 	handle.draw_up = draw_up
 	handle.taken.connect(_touch.bind(item))
 	add_child(handle)
+	ContactAudio.attach(self, spec.acoustic_class)
 	Inventory.offer(item)
 	# Placing a body wakes it, so it can only be put to rest once it is in place.
 	get_tree().physics_frame.connect(set_sleeping.bind(true), CONNECT_ONE_SHOT)

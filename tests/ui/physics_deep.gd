@@ -16,6 +16,8 @@ func _initialize() -> void:
 	await check_centered_stack()
 	await check_no_table_clip()
 	await check_notepad_overhang_flip()
+	await check_xpbd_paper_drape()
+	await check_contact_audio()
 	await close()
 
 
@@ -102,6 +104,46 @@ func check_notepad_overhang_flip() -> void:
 	check(flipped,
 			"Overhanging pad did not tip/flip under mug weight: up.y=%.3f pad=%s mug=%s edge_x=%.3f"
 			% [pad.global_basis.y.y, pad.global_position, mug.global_position, edge_x])
+
+
+## Real XPBD thin-shell paper bends and drapes downward when overhanging the desk edge.
+func check_xpbd_paper_drape() -> void:
+	var bill := room.get_node("Clutter/Bill") as LooseProp
+	var paper := bill.get_node("PaperSheet") as PaperSheet
+	check(paper != null, "Bill missing PaperSheet")
+	var top_y := desk_box.end.y
+	var edge_x := desk_box.end.x
+	var cz := -0.68
+	# Place Bill flat on the center of the desk first: minimal droop.
+	_place_body(bill, Vector3(-0.92, top_y + 0.002, cz))
+	paper.wake_sheet()
+	await ticks(40)
+	var flat_droop := paper.vertical_droop()
+	check(flat_droop < 0.015, "Flat paper drooped unexpectedly: %.4f m" % flat_droop)
+	# Now move Bill so ~45% overhangs the desk edge (+X) and let XPBD drape it downward.
+	_place_body(bill, Vector3(edge_x - 0.02, top_y + 0.002, cz))
+	bill.sleeping = true
+	paper.wake_sheet()
+	await ticks(60)
+	var overhang_droop := paper.vertical_droop()
+	check(overhang_droop > 0.025,
+			"Overhanging XPBD paper stayed stiff as a board: droop=%.4f m" % overhang_droop)
+
+
+## Dropping the ceramic mug onto the desk triggers ContactAudio with ceramic acoustic class.
+func check_contact_audio() -> void:
+	var mug := corner.get_node("Mug") as LooseProp
+	var audio := mug.get_node("ContactAudio") as ContactAudio
+	check(audio != null, "Mug missing ContactAudio")
+	audio.last_class = &""
+	audio.last_speed = 0.0
+	var mug_box := ItemShape.join(ItemShape.boxes(mug))
+	var top_y := desk_box.end.y
+	_place_body(mug, Vector3(-0.84, top_y - mug_box.position.y + 0.14, -0.55))
+	await ticks(45)
+	check(audio.last_class == &"ceramic" and audio.last_speed > ContactAudio.MIN_SPEED,
+			"ContactAudio did not trigger on mug drop: class=%s speed=%.3f"
+			% [audio.last_class, audio.last_speed])
 
 
 func _place_body(body: RigidBody3D, pos: Vector3, rot := Basis.IDENTITY) -> void:

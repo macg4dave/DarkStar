@@ -1,0 +1,15 @@
+[package]
+name = "xpbd_sim"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+godot = { version = "0.2", features = ["api-4-3"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"

@@ -185,6 +185,7 @@ func check_examine() -> void:
 			"Closing Examine Mode did not return to inventory")
 	await press(KEY_ESCAPE)
 	check(not paused and not inventory.picker.visible, "Escape did not close inventory")
+	await ticks(2)
 	inventory.move(book, "world")
 
 

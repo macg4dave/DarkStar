@@ -309,6 +309,10 @@ func _hold_out(item: Interactable) -> bool:
 			var pose := Transform3D(turned, middle - turned * box.get_center())
 			if space.intersect_ray(way).is_empty() and ItemShape.clear(body, pose):
 				body.global_transform = pose
+				body.linear_velocity = Vector3.ZERO
+				body.angular_velocity = Vector3.ZERO
+				PhysicsServer3D.body_set_state(body.get_rid(),
+						PhysicsServer3D.BODY_STATE_TRANSFORM, pose)
 				move(item, "world")
 				return true
 	return false

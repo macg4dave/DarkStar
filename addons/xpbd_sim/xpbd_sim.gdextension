@@ -4,5 +4,5 @@ compatibility_minimum = 4.3
 reloadable = false
 
 [libraries]
-windows.debug.x86_64 = "res://tools/xpbd_sim/target/release/xpbd_sim.dll"
-windows.release.x86_64 = "res://tools/xpbd_sim/target/release/xpbd_sim.dll"
+windows.debug.x86_64 = "res://tools/xpbd_sim/target/release/darkstar_xpbd.dll"
+windows.release.x86_64 = "res://tools/xpbd_sim/target/release/darkstar_xpbd.dll"

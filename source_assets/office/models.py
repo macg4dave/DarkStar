@@ -1471,7 +1471,7 @@ def strip():
     # Moulded cord strain-relief collar, neon master indicator and rubber anti-slip pads.
     for i in range(3):
         lathe("CordCollar", [(.0062 - i*.0006, 0), (.0062 - i*.0006, .004)], "rubber", (-.148 - i*.005, 0, .014), (0, -90, 0), 16)
-    pad("Neon", .008, .004, .002, .001, "led_amber", (-.134, .022, .03), .0004)
+    pad("Neon", .008, .004, .0015, .0008, "led_amber", (-.134, .022, .0298), .0003)
     for sx in (-.125, .125):
         for sy in (-.022, .022):
             lathe("Pad", [(.007, 0), (.0065, .0015)], "rubber", (sx, sy, 0.0), (0, 0, 0), 14)
@@ -1482,9 +1482,9 @@ def strip():
         box("Earth",(.004,.008,.001),(x,.007,.032),"void",0)
         for s in (-1,1):
             box("Live",(.007,.004,.001),(x+s*.011,-.011,.032),"void",0)
-        # Individual red power switch rocker beside earth pin.
-        box("SwitchWell",(.010,.014,.0015),(x+.02,.015,.0315),"gloss_dark",.0003)
-        box("SwitchRocker",(.008,.012,.0025),(x+.02,.015,.0328),"ink_red",.0004,(8,0,0))
+        # Individual red power switch rocker flush within the 0.032 m face height.
+        box("SwitchWell",(.010,.014,.0012),(x+.02,.015,.0312),"gloss_dark",.0003)
+        box("SwitchRocker",(.008,.012,.0014),(x+.02,.015,.0314),"ink_red",.0003,(4,0,0))
 
 
 def folded_note():

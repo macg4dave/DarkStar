@@ -53,11 +53,14 @@ func _physics_process(delta: float) -> void:
 	if _slide_cooldown <= 0.0 and _body.get_contact_count() > 0:
 		var horiz := Vector2(_prev_vel.x, _prev_vel.z).length()
 		if horiz >= SLIDE_MIN and absf(_prev_vel.y) < 0.15:
+			var host := _body.get_parent_node_3d()
+			if not host:
+				return
 			_slide_cooldown = SLIDE_COOLDOWN
 			last_slide_speed = horiz
 			var intensity := clampf((horiz - SLIDE_MIN) / 1.2, 0.05, 1.0)
 			var db := lerpf(-32.0, -16.0, sqrt(intensity))
-			Synth.once(_body.get_parent_node_3d(), _scrape_clip(_acoustic), _body.global_position,
+			Synth.once(host, _scrape_clip(_acoustic), _body.global_position,
 					db, 0.9 + 0.2 * intensity, 2.5)
 
 
@@ -69,6 +72,9 @@ func _on_hit(other: Node) -> void:
 	var impact := (_prev_vel - other_vel).length()
 	if impact < MIN_SPEED:
 		return
+	var host := _body.get_parent_node_3d()
+	if not host:
+		return
 	_cooldown = COOLDOWN
 	last_class = _acoustic
 	last_speed = impact
@@ -76,7 +82,7 @@ func _on_hit(other: Node) -> void:
 	var db := lerpf(-28.0, -8.0, sqrt(intensity))
 	var pitch := 0.92 + 0.16 * fposmod(absf(sin(_body.global_position.x * 37.0 + impact * 13.0)),
 			1.0)
-	Synth.once(_body.get_parent_node_3d(), _clip(_acoustic), _body.global_position, db, pitch, 3.0)
+	Synth.once(host, _clip(_acoustic), _body.global_position, db, pitch, 3.0)
 
 
 static func _clip(kind: StringName) -> AudioStreamWAV:

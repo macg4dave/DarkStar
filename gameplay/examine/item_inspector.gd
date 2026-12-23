@@ -145,7 +145,7 @@ func open(target: Interactable, return_to_inventory := false) -> void:
 	_hovered_action = null
 	_sheet.hide()
 	_rebuild_model()
-	if _bounds.size.y < _bounds.size.z * 0.5:
+	if item.state.has("print") or _bounds.size.y < _bounds.size.z * 0.5:
 		_orient = Basis(Vector3.RIGHT, PI / 2)
 	if item.state.has("print"):
 		_orient = _orient * Basis(Vector3.UP, PI / 2)

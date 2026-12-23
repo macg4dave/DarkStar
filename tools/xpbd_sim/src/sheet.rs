@@ -65,7 +65,7 @@ impl IRefCounted for XpbdSheet {
             pin_targets: Vec::new(),
             stretch: Vec::new(),
             bend: Vec::new(),
-            bend_compliance: 0.0025,
+            bend_compliance: 0.0008,
             crease_threshold: 0.35,
             substeps: 4,
             drag_normal: 4.5,

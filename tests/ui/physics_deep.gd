@@ -113,9 +113,10 @@ func check_xpbd_paper_drape() -> void:
 	check(paper != null, "Bill missing PaperSheet")
 	var top_y := desk_box.end.y
 	var edge_x := desk_box.end.x
-	var cz := -0.68
-	# Place Bill flat on the center of the desk first: minimal droop.
-	_place_body(bill, Vector3(-0.92, top_y + 0.002, cz))
+	var cz := -0.82
+	# Place Bill flat on a clear patch of the desk first: minimal droop.
+	_place_body(bill, Vector3(-0.96, top_y + 0.002, cz))
+	bill.sleeping = true
 	paper.wake_sheet()
 	await ticks(40)
 	var flat_droop := paper.vertical_droop()

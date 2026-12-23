@@ -1,3 +1,5 @@
+#![allow(clippy::result_large_err)]
+
 use godot::prelude::*;
 
 #[derive(Clone, Copy)]
@@ -75,6 +77,186 @@ impl IRefCounted for XpbdSheet {
     }
 }
 
+impl XpbdSheet {
+    fn build_particles(&mut self, mass: f32, origin: Transform3D) {
+        let count = (self.cols + 1) * (self.rows + 1);
+        let inv_m = (count as f32) / mass.max(0.001);
+        self.pos.clear();
+        self.prev.clear();
+        self.vel.clear();
+        self.inv_mass.clear();
+        self.base_inv_mass.clear();
+        self.pinned.clear();
+        self.pin_targets.clear();
+
+        for row in 0..=self.rows {
+            let x = (0.5 - (row as f32) / (self.rows as f32)) * self.length;
+            for col in 0..=self.cols {
+                let z = ((col as f32) / (self.cols as f32) - 0.5) * self.width;
+                let world_p = origin * Vector3::new(x, 0.0, z);
+                self.pos.push(world_p);
+                self.prev.push(world_p);
+                self.vel.push(Vector3::ZERO);
+                self.inv_mass.push(inv_m);
+                self.base_inv_mass.push(inv_m);
+                self.pinned.push(false);
+                self.pin_targets.push(world_p);
+            }
+        }
+    }
+
+    fn build_constraints(&mut self) {
+        self.stretch.clear();
+        self.bend.clear();
+        let stride = self.cols + 1;
+        let idx = |row: usize, col: usize| row * stride + col;
+        let stretch_comp = 1.0e-7_f32;
+
+        for row in 0..=self.rows {
+            for col in 0..=self.cols {
+                let i = idx(row, col);
+                if col < self.cols {
+                    self.push_stretch(i, idx(row, col + 1), stretch_comp);
+                }
+                if row < self.rows {
+                    self.push_stretch(i, idx(row + 1, col), stretch_comp);
+                }
+                if row < self.rows && col < self.cols {
+                    self.push_stretch(i, idx(row + 1, col + 1), stretch_comp * 2.0);
+                    self.push_stretch(idx(row, col + 1), idx(row + 1, col), stretch_comp * 2.0);
+                }
+                if col + 2 <= self.cols {
+                    self.push_bend(i, idx(row, col + 2));
+                }
+                if row + 2 <= self.rows {
+                    self.push_bend(i, idx(row + 2, col));
+                }
+            }
+        }
+    }
+
+    fn push_stretch(&mut self, a: usize, b: usize, compliance: f32) {
+        self.stretch.push(DistanceConstraint {
+            a,
+            b,
+            rest: self.pos[a].distance_to(self.pos[b]),
+            compliance,
+        });
+    }
+
+    fn push_bend(&mut self, a: usize, b: usize) {
+        self.bend.push(BendConstraint {
+            a,
+            b,
+            rest: self.pos[a].distance_to(self.pos[b]),
+            compliance: self.bend_compliance,
+        });
+    }
+
+    fn predict_particles(&mut self, dt: f32, gravity: Vector3) {
+        for i in 0..self.pos.len() {
+            self.prev[i] = self.pos[i];
+            if self.pinned[i] {
+                self.pos[i] = self.pin_targets[i];
+                self.vel[i] = Vector3::ZERO;
+                continue;
+            }
+            let v = self.vel[i];
+            let drag = -v * (self.drag_edge + self.drag_normal * v.y.abs().min(2.0));
+            let next_v = v + (gravity + drag) * dt;
+            self.vel[i] = next_v;
+            self.pos[i] += next_v * dt;
+        }
+    }
+
+    fn solve_stretch(&mut self, dt2: f32) {
+        for c in &self.stretch {
+            let w1 = self.inv_mass[c.a];
+            let w2 = self.inv_mass[c.b];
+            let w_sum = w1 + w2;
+            if w_sum <= 0.0 {
+                continue;
+            }
+            let diff = self.pos[c.a] - self.pos[c.b];
+            let len = diff.length();
+            if len < 1.0e-6 {
+                continue;
+            }
+            let corr = (len - c.rest) / (w_sum + c.compliance / dt2);
+            let dir = diff / len;
+            if w1 > 0.0 {
+                self.pos[c.a] -= dir * (corr * w1);
+            }
+            if w2 > 0.0 {
+                self.pos[c.b] += dir * (corr * w2);
+            }
+        }
+    }
+
+    fn solve_bend(&mut self, dt2: f32) {
+        for b in &mut self.bend {
+            let w1 = self.inv_mass[b.a];
+            let w2 = self.inv_mass[b.b];
+            let w_sum = w1 + w2;
+            if w_sum <= 0.0 {
+                continue;
+            }
+            let diff = self.pos[b.a] - self.pos[b.b];
+            let len = diff.length();
+            if len < 1.0e-6 {
+                continue;
+            }
+            let strain = (b.rest - len) / b.rest.max(1.0e-4);
+            if strain > self.crease_threshold {
+                b.rest = b.rest.lerp(len, 0.08);
+            }
+            let corr = (len - b.rest) / (w_sum + b.compliance / dt2);
+            let dir = diff / len;
+            if w1 > 0.0 {
+                self.pos[b.a] -= dir * (corr * w1);
+            }
+            if w2 > 0.0 {
+                self.pos[b.b] += dir * (corr * w2);
+            }
+        }
+    }
+
+    fn solve_support(&mut self, sup: &[f32]) {
+        if sup.len() != self.pos.len() {
+            return;
+        }
+        let friction_damp = 0.72_f32;
+        for i in 0..self.pos.len() {
+            if self.pinned[i] {
+                continue;
+            }
+            let floor_y = sup[i] + 0.0004;
+            if self.pos[i].y < floor_y && self.prev[i].y >= floor_y - 0.025 {
+                self.pos[i].y = floor_y;
+                let dx = self.pos[i].x - self.prev[i].x;
+                let dz = self.pos[i].z - self.prev[i].z;
+                self.pos[i].x = self.prev[i].x + dx * (1.0 - friction_damp);
+                self.pos[i].z = self.prev[i].z + dz * (1.0 - friction_damp);
+            }
+        }
+    }
+
+    fn update_sleep(&mut self, delta: f32) {
+        let mut max_speed_sq = 0.0_f32;
+        for v in &self.vel {
+            max_speed_sq = max_speed_sq.max(v.length_squared());
+        }
+        if max_speed_sq < 0.0004 {
+            self.sleep_timer += delta;
+            if self.sleep_timer > 0.35 {
+                self.sleeping = true;
+            }
+        } else {
+            self.sleep_timer = 0.0;
+        }
+    }
+}
+
 #[godot_api]
 impl XpbdSheet {
     /// Initialize a rectangular thin-shell paper grid in world space.
@@ -89,113 +271,12 @@ impl XpbdSheet {
         mass: f32,
         origin: Transform3D,
     ) {
-        let c = cols.clamp(2, 24) as usize;
-        let r = rows.clamp(2, 32) as usize;
-        self.cols = c;
-        self.rows = r;
+        self.cols = cols.clamp(2, 24) as usize;
+        self.rows = rows.clamp(2, 32) as usize;
         self.length = length.max(0.02);
         self.width = width.max(0.02);
-        let count = (c + 1) * (r + 1);
-        let pt_mass = (mass.max(0.001)) / (count as f32);
-        let inv_m = 1.0 / pt_mass;
-
-        self.pos.clear();
-        self.prev.clear();
-        self.vel.clear();
-        self.inv_mass.clear();
-        self.base_inv_mass.clear();
-        self.pinned.clear();
-        self.pin_targets.clear();
-        self.stretch.clear();
-        self.bend.clear();
-
-        for row in 0..=r {
-            let v = (row as f32) / (r as f32);
-            let x = (0.5 - v) * self.length;
-            for col in 0..=c {
-                let u = (col as f32) / (c as f32);
-                let z = (u - 0.5) * self.width;
-                let world_p = origin * Vector3::new(x, 0.0, z);
-                self.pos.push(world_p);
-                self.prev.push(world_p);
-                self.vel.push(Vector3::ZERO);
-                self.inv_mass.push(inv_m);
-                self.base_inv_mass.push(inv_m);
-                self.pinned.push(false);
-                self.pin_targets.push(world_p);
-            }
-        }
-
-        let stride = c + 1;
-        let idx = |row: usize, col: usize| row * stride + col;
-
-        // Structural + shear stretch constraints (near-inextensible for real paper).
-        let stretch_comp = 1.0e-7_f32;
-        for row in 0..=r {
-            for col in 0..=c {
-                let i = idx(row, col);
-                if col < c {
-                    let j = idx(row, col + 1);
-                    self.stretch.push(DistanceConstraint {
-                        a: i,
-                        b: j,
-                        rest: self.pos[i].distance_to(self.pos[j]),
-                        compliance: stretch_comp,
-                    });
-                }
-                if row < r {
-                    let j = idx(row + 1, col);
-                    self.stretch.push(DistanceConstraint {
-                        a: i,
-                        b: j,
-                        rest: self.pos[i].distance_to(self.pos[j]),
-                        compliance: stretch_comp,
-                    });
-                }
-                if row < r && col < c {
-                    let j = idx(row + 1, col + 1);
-                    self.stretch.push(DistanceConstraint {
-                        a: i,
-                        b: j,
-                        rest: self.pos[i].distance_to(self.pos[j]),
-                        compliance: stretch_comp * 2.0,
-                    });
-                    let a2 = idx(row, col + 1);
-                    let b2 = idx(row + 1, col);
-                    self.stretch.push(DistanceConstraint {
-                        a: a2,
-                        b: b2,
-                        rest: self.pos[a2].distance_to(self.pos[b2]),
-                        compliance: stretch_comp * 2.0,
-                    });
-                }
-            }
-        }
-
-        // Isometric 2-hop bending constraints along rows, columns and diagonals.
-        for row in 0..=r {
-            for col in 0..=c {
-                let i = idx(row, col);
-                if col + 2 <= c {
-                    let j = idx(row, col + 2);
-                    self.bend.push(BendConstraint {
-                        a: i,
-                        b: j,
-                        rest: self.pos[i].distance_to(self.pos[j]),
-                        compliance: self.bend_compliance,
-                    });
-                }
-                if row + 2 <= r {
-                    let j = idx(row + 2, col);
-                    self.bend.push(BendConstraint {
-                        a: i,
-                        b: j,
-                        rest: self.pos[i].distance_to(self.pos[j]),
-                        compliance: self.bend_compliance,
-                    });
-                }
-            }
-        }
+        self.build_particles(mass, origin);
+        self.build_constraints();
         self.sleeping = false;
         self.sleep_timer = 0.0;
     }
@@ -214,11 +295,9 @@ impl XpbdSheet {
     fn reset_pose(&mut self, origin: Transform3D) {
         let stride = self.cols + 1;
         for row in 0..=self.rows {
-            let v = (row as f32) / (self.rows as f32);
-            let x = (0.5 - v) * self.length;
+            let x = (0.5 - (row as f32) / (self.rows as f32)) * self.length;
             for col in 0..=self.cols {
-                let u = (col as f32) / (self.cols as f32);
-                let z = (u - 0.5) * self.width;
+                let z = ((col as f32) / (self.cols as f32) - 0.5) * self.width;
                 let i = row * stride + col;
                 let world_p = origin * Vector3::new(x, 0.0, z);
                 self.pos[i] = world_p;
@@ -305,118 +384,21 @@ impl XpbdSheet {
         let dt = delta.min(1.0 / 30.0) / (self.substeps as f32);
         let dt2 = dt * dt;
         let sup = support_y.as_slice();
-        let has_sup = sup.len() == self.pos.len();
-        let friction_damp = 0.72_f32;
 
         for _ in 0..self.substeps {
-            // 1. Predict positions with gravity + anisotropic aerodynamic drag.
+            self.predict_particles(dt, gravity);
+            self.solve_stretch(dt2);
+            self.solve_bend(dt2);
+            self.solve_support(sup);
             for i in 0..self.pos.len() {
-                self.prev[i] = self.pos[i];
-                if self.pinned[i] {
-                    self.pos[i] = self.pin_targets[i];
-                    self.vel[i] = Vector3::ZERO;
-                    continue;
-                }
-                let v = self.vel[i];
-                let drag = -v * (self.drag_edge + self.drag_normal * v.y.abs().min(2.0));
-                let next_v = v + (gravity + drag) * dt;
-                self.vel[i] = next_v;
-                self.pos[i] += next_v * dt;
-            }
-
-            // 2. Solve inextensible stretch constraints.
-            for c in &self.stretch {
-                let w1 = self.inv_mass[c.a];
-                let w2 = self.inv_mass[c.b];
-                let w_sum = w1 + w2;
-                if w_sum <= 0.0 {
-                    continue;
-                }
-                let diff = self.pos[c.a] - self.pos[c.b];
-                let len = diff.length();
-                if len < 1.0e-6 {
-                    continue;
-                }
-                let alpha = c.compliance / dt2;
-                let corr = (len - c.rest) / (w_sum + alpha);
-                let dir = diff / len;
-                if w1 > 0.0 {
-                    self.pos[c.a] -= dir * (corr * w1);
-                }
-                if w2 > 0.0 {
-                    self.pos[c.b] += dir * (corr * w2);
-                }
-            }
-
-            // 3. Solve bending constraints (with optional crease plasticity).
-            for b in &mut self.bend {
-                let w1 = self.inv_mass[b.a];
-                let w2 = self.inv_mass[b.b];
-                let w_sum = w1 + w2;
-                if w_sum <= 0.0 {
-                    continue;
-                }
-                let diff = self.pos[b.a] - self.pos[b.b];
-                let len = diff.length();
-                if len < 1.0e-6 {
-                    continue;
-                }
-                let strain = (b.rest - len) / b.rest.max(1.0e-4);
-                if strain > self.crease_threshold {
-                    // Plastic creasing: relax rest length slightly when folded sharply.
-                    b.rest = b.rest.lerp(len, 0.08);
-                }
-                let alpha = b.compliance / dt2;
-                let corr = (len - b.rest) / (w_sum + alpha);
-                let dir = diff / len;
-                if w1 > 0.0 {
-                    self.pos[b.a] -= dir * (corr * w1);
-                }
-                if w2 > 0.0 {
-                    self.pos[b.b] += dir * (corr * w2);
-                }
-            }
-
-            // 4. Support surface contact + Coulomb-like tangential friction.
-            if has_sup {
-                for i in 0..self.pos.len() {
-                    if self.pinned[i] {
-                        continue;
-                    }
-                    let floor_y = sup[i] + 0.0004;
-                    if self.pos[i].y < floor_y && self.prev[i].y >= floor_y - 0.025 {
-                        self.pos[i].y = floor_y;
-                        let dx = self.pos[i].x - self.prev[i].x;
-                        let dz = self.pos[i].z - self.prev[i].z;
-                        self.pos[i].x = self.prev[i].x + dx * (1.0 - friction_damp);
-                        self.pos[i].z = self.prev[i].z + dz * (1.0 - friction_damp);
-                    }
-                }
-            }
-
-            // 5. Update velocities from XPBD position deltas.
-            for i in 0..self.pos.len() {
-                if self.pinned[i] {
-                    self.vel[i] = Vector3::ZERO;
+                self.vel[i] = if self.pinned[i] {
+                    Vector3::ZERO
                 } else {
-                    self.vel[i] = (self.pos[i] - self.prev[i]) / dt;
-                }
+                    (self.pos[i] - self.prev[i]) / dt
+                };
             }
         }
-
-        // Sleep once all vertices settle.
-        let mut max_speed_sq = 0.0_f32;
-        for v in &self.vel {
-            max_speed_sq = max_speed_sq.max(v.length_squared());
-        }
-        if max_speed_sq < 0.0004 {
-            self.sleep_timer += delta;
-            if self.sleep_timer > 0.35 {
-                self.sleeping = true;
-            }
-        } else {
-            self.sleep_timer = 0.0;
-        }
+        self.update_sleep(delta);
     }
 
     /// Return current particle positions in world space.

@@ -231,7 +231,7 @@ func _refresh_support() -> void:
 	ray.exclude = [_body.get_rid()]
 	for i in count:
 		var p := world_pts[i]
-		ray.from = Vector3(p.x, p.y + 0.03, p.z)
+		ray.from = Vector3(p.x, p.y + 0.012, p.z)
 		ray.to = Vector3(p.x, p.y - 0.18, p.z)
 		var hit := space.intersect_ray(ray)
 		_support_y[i] = (hit.position as Vector3).y if hit else -1000.0

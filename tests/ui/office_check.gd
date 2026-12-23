@@ -88,6 +88,8 @@ func open(walking := false) -> void:
 func close() -> void:
 	DirAccess.remove_absolute(settings())
 	room.queue_free()
+	Synth.clear_cache()
+	SoundLibrary.clear_cache()
 	var freed := Time.get_ticks_msec()
 	while Time.get_ticks_msec() - freed < AUDIO_RELEASE_MS:
 		await process_frame

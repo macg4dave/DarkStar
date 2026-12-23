@@ -12,7 +12,7 @@ const MEDIUM_MAX_MASS := 0.45
 const COOLDOWN := 0.07
 const RUSTLE_COOLDOWN := 0.18
 const SLIDE_MIN := 0.08
-const ROLL_MIN := 0.9
+const ROLL_MIN := 1.5
 const LOOP_SILENT_DB := -62.0
 
 var _body: RigidBody3D
@@ -35,6 +35,9 @@ var last_surface: StringName = &""
 var last_tier: StringName = &""
 var last_speed := 0.0
 var last_db := -60.0
+var last_impact_state: StringName = &""
+var last_impact_surface: StringName = &""
+var last_impact_db := -60.0
 var last_slide_speed := 0.0
 var last_roll_speed := 0.0
 var event_count := 0
@@ -104,28 +107,22 @@ func play_place() -> void:
 
 func _play_handling(state: StringName, base_db: float, mass_weight: float,
 		pitch_mul: float) -> void:
-	if not _body:
-		return
-	var host := _body.get_parent_node_3d()
-	if not host:
+	if not _body or not _body.is_inside_tree():
 		return
 	var db := clampf(base_db + _mass_db() * mass_weight, -39.0, -18.0)
 	var stream := SoundLibrary.material_stream(_acoustic, state)
-	Synth.once(host, stream, _body.global_position, db, _mass_pitch() * pitch_mul, _reach_size())
+	Synth.once(_body, stream, _body.global_position, db, _mass_pitch() * pitch_mul, _reach_size())
 	_record(state, &"", &"", 0.0, db)
 
 
 func play_rustle(intensity := 0.45) -> void:
-	if not _body or _rustle_cooldown > 0.0:
-		return
-	var host := _body.get_parent_node_3d()
-	if not host:
+	if not _body or not _body.is_inside_tree() or _rustle_cooldown > 0.0:
 		return
 	_rustle_cooldown = RUSTLE_COOLDOWN
 	var clamped := clampf(intensity, 0.1, 1.0)
 	var db := lerpf(-34.0, -22.0, clamped)
 	var stream := SoundLibrary.material_stream(_acoustic, &"rustle")
-	Synth.once(host, stream, _body.global_position, db, 0.95 + 0.14 * clamped, 1.4)
+	Synth.once(_body, stream, _body.global_position, db, 0.95 + 0.14 * clamped, 1.4)
 	_record(&"rustle", &"", &"", clamped, db)
 
 
@@ -148,8 +145,7 @@ func _on_hit(other: Node) -> void:
 	var impact := (_prev_vel - other_vel).length()
 	if impact < MIN_SPEED:
 		return
-	var host := _body.get_parent_node_3d()
-	if not host:
+	if not _body.is_inside_tree():
 		return
 	var other_audio := other.get_node_or_null("ContactAudio") as ContactAudio
 	if other_audio:
@@ -160,9 +156,9 @@ func _on_hit(other: Node) -> void:
 				or (absf(their_speed - my_speed) <= 0.05
 				and _body.get_instance_id() > other.get_instance_id()):
 			return
-		_emit_object_pair(host, other as RigidBody3D, other_audio, impact)
+		_emit_object_pair(_body, other as RigidBody3D, other_audio, impact)
 		return
-	_emit_surface_hit(host, other, impact)
+	_emit_surface_hit(_body, other, impact)
 
 
 ## Emit both objects' acoustic voices when two loose props collide (e.g. eraser on floppy disk).
@@ -336,4 +332,8 @@ func _record(state: StringName, surface: StringName, tier: StringName, speed: fl
 	last_tier = tier
 	last_speed = speed
 	last_db = db
+	if state == &"impact" or state == &"object_impact":
+		last_impact_state = state
+		last_impact_surface = surface
+		last_impact_db = db
 	event_count += 1

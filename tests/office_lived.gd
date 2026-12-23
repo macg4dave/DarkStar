@@ -64,6 +64,9 @@ func _press(btn: Button, from := Vector2.INF) -> void:
 	if from.is_finite():
 		mouse(from, true)
 		await physics_frame
+		move_to(from + Vector2(24, 0))
+		await physics_frame
+		await process_frame
 	# The bar makes room for what is picked up, so only now is the button where it stays.
 	var at := btn.get_global_rect().get_center()
 	check(root.get_visible_rect().has_point(at), "Button off screen")
@@ -131,10 +134,11 @@ func _printer() -> void:
 	await _printed(printer)
 	check(printer.paper_count() == 1, "Printing did not consume a loaded sheet")
 	check(printer.pages.size() == 1, "Output did not land in tray as a loose sheet")
-	var sound := room.get_node("Sound")
-	var voices := sound.get_child_count()
-	_use("Electrics/Inkjet/Sheet0")
-	check(sound.get_child_count() == voices + 1, "A printed sheet makes no sound")
+	var plays := Synth.play_count
+	var sheet_handle := printer.pages[0].get_node("Handle") as PropHandle
+	sheet_handle.take(printer.pages[0].global_position)
+	sheet_handle.let_go()
+	check(Synth.play_count > plays, "A printed sheet makes no sound")
 	check(not printer.feed.available(&"").is_empty(), "The printer stopped after one sheet")
 	printer.set_sheet_count(OfficePrinter.MOST)
 	var carried := printer.pages[1]
@@ -188,7 +192,7 @@ func _prints() -> void:
 	check(not printer.page.visible, "Printer started printing without loaded paper")
 	# Load two blank sheets so both pages can print back-to-back.
 	printer.feed.state.paper = 2
-	var began := Time.get_ticks_msec()
+	var began := Engine.get_physics_frames()
 	printer.supply(true)
 	check(printer.working() and save.save_room().has("error"), "Saved half a page")
 	await ticks(100)
@@ -207,7 +211,7 @@ func _prints() -> void:
 	check(head_moved, "Printhead did not move with the lid open")
 	_use("Electrics/Inkjet/PrinterCover")
 	await _printed(printer)
-	var took := (Time.get_ticks_msec() - began) / 1000.0
+	var took := float(Engine.get_physics_frames() - began) / float(Engine.physics_ticks_per_second)
 	check(took > made.inked.count(1) * OfficePrinter.CROSS + 4.0, "Printed in %.1f s" % took)
 	await ticks(4)
 	check(printer.pages.size() == before + 1 and printer.paper_count() == 1,

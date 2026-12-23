@@ -419,6 +419,7 @@ func check_contact_audio() -> void:
 			"Unexpected impact tier: %s" % audio.last_tier)
 	# 4. Sliding horizontally engages continuous scrape loop.
 	mug.sleeping = false
+	mug.angular_velocity = Vector3.ZERO
 	mug.linear_velocity = Vector3(-0.35, 0.0, 0.0)
 	await ticks(20)
 	check(audio.last_slide_speed >= ContactAudio.SLIDE_MIN,
@@ -446,6 +447,10 @@ func check_contact_audio() -> void:
 	check(Synth.pool_size(room) <= Synth.MAX_POOL_VOICES,
 			"Synth voice pool exceeded cap: %d" % Synth.pool_size(room))
 	# 8. Small-object audibility & object-on-object pair audio: drop Eraser (rubber) onto Floppy (plastic).
+	await _check_pair_audio(top_y)
+
+
+func _check_pair_audio(top_y: float) -> void:
 	var eraser := corner.get_node("Eraser") as LooseProp
 	var floppy := room.get_node("Clutter/FloppyDisk") as LooseProp
 	var eraser_audio := eraser.get_node("ContactAudio") as ContactAudio
@@ -454,24 +459,29 @@ func check_contact_audio() -> void:
 	var eraser_box := ItemShape.join(ItemShape.boxes(eraser))
 	_place_body(floppy, Vector3(-0.78, top_y - floppy_box.position.y + 0.002, -0.35))
 	await ticks(12)
-	eraser_audio.last_state = &""
-	eraser_audio.last_surface = &""
-	floppy_audio.last_state = &""
-	floppy_audio.last_surface = &""
+	eraser_audio.last_impact_state = &""
+	eraser_audio.last_impact_surface = &""
+	eraser_audio.last_impact_db = -60.0
+	floppy_audio.last_impact_state = &""
+	floppy_audio.last_impact_surface = &""
+	floppy_audio.last_impact_db = -60.0
 	_place_body(eraser, Vector3(-0.78, top_y + floppy_box.size.y - eraser_box.position.y + 0.14,
 			-0.35))
 	await ticks(35)
-	check(eraser_audio.last_state == &"object_impact" and eraser_audio.last_class == &"rubber"
-			and eraser_audio.last_surface == &"plastic",
+	check(eraser_audio.last_impact_state == &"object_impact" and eraser_audio.last_class == &"rubber"
+			and eraser_audio.last_impact_surface == &"plastic",
 			"Eraser-on-floppy pair impact did not fire: state=%s class=%s surface=%s"
-			% [eraser_audio.last_state, eraser_audio.last_class, eraser_audio.last_surface])
-	check(eraser_audio.last_tier == &"impact_light" and eraser_audio.last_db >= -26.0,
+			% [eraser_audio.last_impact_state, eraser_audio.last_class,
+			eraser_audio.last_impact_surface])
+	check(eraser_audio.last_tier == &"impact_light" and eraser_audio.last_impact_db >= -26.0,
 			"Small object impact too quiet or wrong tier: tier=%s db=%.1f"
-			% [eraser_audio.last_tier, eraser_audio.last_db])
-	check(floppy_audio.last_state == &"object_impact" and floppy_audio.last_surface == &"rubber"
-			and floppy_audio.last_db >= -27.0,
+			% [eraser_audio.last_tier, eraser_audio.last_impact_db])
+	check(floppy_audio.last_impact_state == &"object_impact"
+			and floppy_audio.last_impact_surface == &"rubber"
+			and floppy_audio.last_impact_db >= -27.0,
 			"Struck floppy did not emit paired voice: state=%s surface=%s db=%.1f"
-			% [floppy_audio.last_state, floppy_audio.last_surface, floppy_audio.last_db])
+			% [floppy_audio.last_impact_state, floppy_audio.last_impact_surface,
+			floppy_audio.last_impact_db])
 
 
 func _place_body(body: RigidBody3D, pos: Vector3, rot := Basis.IDENTITY) -> void:

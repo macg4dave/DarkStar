@@ -353,6 +353,11 @@ static func bank_ids() -> Array[StringName]:
 	return ids
 
 
+## Release cached AudioStreamRandomizer banks (called during test teardown to avoid exit leaks).
+static func clear_cache() -> void:
+	_banks.clear()
+
+
 static func _resolve_bank_id(kind: StringName, state: StringName) -> StringName:
 	match state:
 		&"pickup":

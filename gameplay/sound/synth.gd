@@ -12,6 +12,7 @@ static var _roll_loops: Dictionary[String, AudioStreamWAV] = {}
 static var _switches: Dictionary[String, AudioStreamWAV] = {}
 static var _rng := RandomNumberGenerator.new()
 static var _rng_seeded := false
+static var play_count := 0
 
 
 static func _rand() -> RandomNumberGenerator:
@@ -234,6 +235,23 @@ static func once(to: Node3D, stream: AudioStream, at: Vector3, db: float, pitch 
 	player.pitch_scale = clampf(final_pitch, 0.4, 2.5)
 	player.global_position = at
 	player.play()
+	play_count += 1
+
+
+## Release pooled speakers and cached procedural streams (called during test teardown).
+static func clear_cache() -> void:
+	for pool: Array in _pools.values():
+		for item in pool:
+			if is_instance_valid(item):
+				var p := item as AudioStreamPlayer3D
+				p.stop()
+				p.stream = null
+				p.free()
+	_pools.clear()
+	_pool_cursors.clear()
+	_scrape_loops.clear()
+	_roll_loops.clear()
+	_switches.clear()
 
 
 ## Number of live pooled voices on the given node's tree (for diagnostics/tests).
